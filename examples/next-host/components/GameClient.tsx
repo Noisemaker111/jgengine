@@ -1,29 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
-import { GamePlayerShell } from "@jgengine/shell/GamePlayerShell";
-import type { GameRegistry, PlayableGame } from "@jgengine/shell/registry";
+import { GamePlayer } from "@jgengine/shell/GamePlayer";
+import type { GameRegistry } from "@jgengine/shell/registry";
 
 const gameRegistry: GameRegistry = {
   demo: () => import("@jgengine/shell/demo/demoGame").then((module) => module.demoGame),
   "block-stacker": () => import("@games/block-stacker").then((module) => module.game),
 };
 
-const GAME_ID = process.env.NEXT_PUBLIC_GAME_ID ?? "block-stacker";
-
 export default function GameClient() {
-  const [playable, setPlayable] = useState<PlayableGame | null>(null);
-  useEffect(() => {
-    const load = gameRegistry[GAME_ID] ?? gameRegistry.demo;
-    if (load !== undefined) void load().then(setPlayable);
-  }, []);
-  if (playable === null) {
-    return (
-      <div className="flex h-full items-center justify-center bg-neutral-950 text-sm text-neutral-400">
-        Loading game…
-      </div>
-    );
-  }
-  return <GamePlayerShell playable={playable} />;
+  return (
+    <GamePlayer
+      gameId={process.env.NEXT_PUBLIC_GAME_ID ?? "block-stacker"}
+      registry={gameRegistry}
+      fallbackGameId="demo"
+      loading={
+        <div className="flex h-full items-center justify-center bg-neutral-950 text-sm text-neutral-400">
+          Loading game…
+        </div>
+      }
+    />
+  );
 }
