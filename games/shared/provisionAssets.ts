@@ -36,13 +36,13 @@ interface LibraryPullJob extends PullJob {
 
 const LIBRARY_KEY = /["'`]((?:ambientcg|polyhaven|gameicons|sketchfab|kaykit|quaternius|rocketbox|makehuman|smithsonian):[A-Za-z0-9_./-]+)["'`]/g;
 
-function sourceText(dir: string): string {
+function filesText(dir: string, wanted: (name: string) => boolean): string {
   if (!existsSync(dir)) return "";
   let text = "";
   for (const entry of readdirSync(dir)) {
     const path = join(dir, entry);
-    if (statSync(path).isDirectory()) text += sourceText(path);
-    else if (/\.(ts|tsx)$/.test(entry) && !/\.test\.tsx?$/.test(entry)) text += readFileSync(path, "utf8");
+    if (statSync(path).isDirectory()) text += filesText(path, wanted);
+    else if (wanted(entry)) text += readFileSync(path, "utf8");
   }
   return text;
 }
@@ -50,7 +50,7 @@ function sourceText(dir: string): string {
 /**
  * The packs and library models a game's `src/` names that its `public/` lacks. A pack counts as
  * referenced when its id, or an alias that resolves into it (`"asset:prop_crate"`), appears as a
- * string literal, as does a material-library name (`"ground/beach"`) that maps to it; generated library models are committed by the game itself, so they never need a pull.
+ * string literal, when a served path names its folder (`/models/<id>/Knight.glb`), as does a material-library name (`"ground/beach"`) that maps to it; generated library models are committed by the game itself, so they never need a pull.
  */
 export function missingPulls(text: string, publicDir: string, catalogs: AssetCatalogs): PullJob[] {
   const quoted = (id: string): boolean => text.includes(`"${id}"`) || text.includes(`'${id}'`);
@@ -59,8 +59,8 @@ export function missingPulls(text: string, publicDir: string, catalogs: AssetCat
   const jobs: PullJob[] = [];
   const named = new Set((catalogs.materials ?? []).filter((entry) => entry.source !== undefined && quoted(entry.name)).map((entry) => entry.source));
   for (const source of catalogs.sources) {
-    if (!quoted(source.id) && !imported.has(packExportName(source.id)) && !aliased.has(source.id) && !named.has(source.id)) continue;
     const subdir = source.kind === "material" ? "materials" : source.kind === "sprite" ? "sprites" : "models";
+    if (!quoted(source.id) && !text.includes(`/${subdir}/${source.id}/`) && !imported.has(packExportName(source.id)) && !aliased.has(source.id) && !named.has(source.id)) continue;
     const dir = join(subdir, source.id);
     const files = subdir === "models" ? catalogs.packFiles?.(source.id) : undefined;
     if (!dirHasFiles(join(publicDir, dir), files)) jobs.push({ target: source.id, dir, ...(files === undefined ? {} : { files }) });
@@ -96,15 +96,14 @@ export function drawsPavedRoad(sourceText: string, sceneText: string): boolean {
 }
 
 /**
- * Everything a game names assets in: its source, its editor scene (where authored ground and props
- * name their surfaces), and the default road scan's pack id when it draws a paved road, since no
+ * Everything a game (or the runner, `apps/dev`) names assets in: its source, its scene documents
+ * (where authored ground and props name their surfaces), and the default road scan's pack id when it draws a paved road, since no
  * line names that pack. Provisioning and the site check read the same text, so what one wants the
  * other pulls.
  */
 export function gameAssetText(gameDir: string): string {
-  const text = sourceText(join(gameDir, "src"));
-  const scene = join(gameDir, "src", "editor.scene.json");
-  const sceneText = existsSync(scene) ? readFileSync(scene, "utf8") : "";
+  const text = filesText(join(gameDir, "src"), (name) => /\.(ts|tsx)$/.test(name) && !/\.(test\.tsx?|d\.ts)$/.test(name));
+  const sceneText = filesText(join(gameDir, "src"), (name) => name.endsWith(".scene.json"));
   const road = drawsPavedRoad(text, sceneText) ? `\n"${DEFAULT_ROAD_SCAN_SOURCE}"` : "";
   return `${text}${road}\n${sceneText}`;
 }
@@ -284,10 +283,10 @@ export function textureVariantMiddleware(publicDir: string, variantDir: string) 
   };
 }
 
-/** Run `games:provision` for one game in Bun (Vite runs under Node, which cannot load the catalogs' TypeScript). */
-function provisionInBun(gameDir: string): Promise<boolean> {
+/** Run `games:provision` for one game, or for every game and the runner with no target, in Bun (Vite runs under Node, which cannot load the catalogs' TypeScript). */
+function provisionInBun(dir: string, target: string | null = basename(dir)): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
-    const child = spawn(bunExecutable(), [provisionScript, basename(gameDir)], { cwd: gameDir, stdio: "inherit", windowsHide: true });
+    const child = spawn(bunExecutable(), target === null ? [provisionScript] : [provisionScript, target], { cwd: dir, stdio: "inherit", windowsHide: true });
     child.once("error", () => resolve(false));
     child.once("exit", (code) => resolve(code === 0));
   });
@@ -330,6 +329,37 @@ export function viteProvisionAssets(): {
       const ok = await provisionInBun(server.config.root);
       if (!ok) console.error(`dev: some models are not on disk and will show as named MISSING boxes; run: bun run games:provision ${game}`);
       startTextureCompression(server.config.root, [game]);
+    },
+  };
+}
+
+/**
+ * Vite plugin for the runner (`apps/dev`): the games it hosts and its own demos load packs that live
+ * in the `packs` release mirror, not in git, so it runs `games:provision` for every game and itself.
+ * A build waits for it and fails when something could not be provisioned; the dev server starts at
+ * once and each pack joins its game on the next page load. Skipped in CI and with `JG_DEV_PROVISION=0`.
+ */
+export function viteProvisionRunner(): {
+  name: string;
+  configResolved(config: { command: "build" | "serve"; root: string }): void;
+  buildStart(): Promise<void>;
+  configureServer(server: { config: { root: string } }): void;
+} {
+  let build: { root: string } | null = null;
+  return {
+    name: "jg-dev-provision-runner",
+    configResolved(config) {
+      build = config.command === "build" ? { root: config.root } : null;
+    },
+    async buildStart() {
+      if (build === null || !shouldProvision(process.env)) return;
+      if (!(await provisionInBun(build.root, null))) throw new Error("build: some games' or the runner's models or textures could not be provisioned, so the build would ship placeholders; run: bun run games:provision");
+    },
+    configureServer(server) {
+      if (!shouldProvision(process.env)) return;
+      void provisionInBun(server.config.root, null).then((ok) => {
+        if (!ok) console.error("dev: some models are not on disk and will show as named MISSING boxes; run: bun run games:provision");
+      });
     },
   };
 }

@@ -53,6 +53,17 @@ describe("dev provisions what a game references", () => {
     }
   });
 
+  test("a served path names its pack: /models/<id>/ for models, /materials/<id>/ for materials", () => {
+    const publicDir = mkdtempSync(join(import.meta.dir, "../../.scratch/jg-provision-"));
+    try {
+      const text = `load("/models/kaykit-city/building_A.glb"); map("/materials/ambient-rock/color.jpg"); wrong("/models/ambient-rock/x.glb")`;
+      expect(missingPulls(text, publicDir, catalogs).map((job) => job.target)).toEqual(["kaykit-city", "ambient-rock"]);
+      expect(missingPulls(`load("/models/kaykit-city-extra/a.glb")`, publicDir, catalogs)).toEqual([]);
+    } finally {
+      rmSync(publicDir, { recursive: true, force: true });
+    }
+  });
+
   test("pulls referenced packs and library models that are not on disk, and nothing else", () => {
     const publicDir = mkdtempSync(join(import.meta.dir, "../../.scratch/jg-provision-"));
     try {
@@ -79,6 +90,18 @@ describe("the editor scene names assets too", () => {
       expect(missingPulls(gameAssetText(gameDir), join(gameDir, "public"), withMaterials).map((job) => job.target)).toEqual(["ambient-rock"]);
     } finally {
       rmSync(gameDir, { recursive: true, force: true });
+    }
+  });
+
+  test("every scene document under src/ counts, as the runner's demos keep one per demo", () => {
+    const appDir = mkdtempSync(join(import.meta.dir, "../../.scratch/jg-provision-game-"));
+    try {
+      mkdirSync(join(appDir, "src", "demo"), { recursive: true });
+      writeFileSync(join(appDir, "src", "demo", "showcase.scene.json"), JSON.stringify({ ground: { url: "/materials/ambient-rock/color.jpg" } }));
+      writeFileSync(join(appDir, "src", "demo", "notes.json"), JSON.stringify({ pack: "kaykit-city" }));
+      expect(missingPulls(gameAssetText(appDir), join(appDir, "public"), catalogs).map((job) => job.target)).toEqual(["ambient-rock"]);
+    } finally {
+      rmSync(appDir, { recursive: true, force: true });
     }
   });
 });

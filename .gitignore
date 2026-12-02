@@ -4,23 +4,13 @@ dist/
 *.log
 .DS_Store
 shots/
+# Model packs and scanned materials come from the `packs` release mirror (games:provision), never git.
 **/public/models/*
+**/public/materials/ambientcg-*/
 !**/public/models/imported/
 !apps/dev/public/models/material-showcase/
 !apps/dev/public/models/lantern-reach/
 !apps/dev/public/models/kaykit-adventurers/
-!apps/dev/public/models/kaykit-city-builder/
-!apps/dev/public/models/kaykit-dungeon/
-!apps/dev/public/models/kaykit-furniture/
-!apps/dev/public/models/kaykit-skeletons/
-!apps/dev/public/models/kaykit-space-base/
-!apps/dev/public/models/quaternius-5-low-poly-animals/
-!apps/dev/public/models/quaternius-animated-fish/
-!apps/dev/public/models/quaternius-medieval-village/
-!apps/dev/public/models/quaternius-lowpoly-cars/
-!apps/dev/public/models/quaternius-modular-scifi/
-!apps/dev/public/models/quaternius-stylized-nature/
-!apps/dev/public/models/quaternius-textured-cute-monster-pack/
 **/.jgengine-assets-tmp/
 # jgengine desktop staging (the Tauri project, app, Steam depot and private source maps)
 **/.jgengine/desktop/

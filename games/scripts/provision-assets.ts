@@ -3,8 +3,9 @@
  * downloading into the store only what no checkout on this machine has pulled yet. A game's own
  * `bun run dev` does the same for that game on start (`viteProvisionAssets`).
  *
- *   bun run games:provision                     every game
+ *   bun run games:provision                     every game and the runner (apps/dev)
  *   bun run games:provision ember-command       one game
+ *   bun run games:provision runner              the runner's own demos (apps/dev/public)
  *   bun run games:provision --link-only         link what the store has, download nothing
  *   bun run games:provision fernwild --library gameicons:lorc/wheat   serve one library key; prints { url }
  *
@@ -24,7 +25,7 @@ import { provisionGame, provisionLibraryKey, shouldProvision } from "../shared/p
 
 const root = join(import.meta.dir, "..");
 const argv = process.argv.slice(2).filter((arg) => arg !== "--");
-const usage = "usage: games:provision [game ...] [--link-only] | <game> --library <source>:<id> | build [game ...] [--textures-only] [--no-impostors]";
+const usage = "usage: games:provision [game ... | runner] [--link-only] | <game> --library <source>:<id> | build [game ...] [--textures-only] [--no-impostors]";
 if (argv.includes("--help") || argv.includes("-h")) {
   console.log(usage);
   process.exit(0);
@@ -87,10 +88,12 @@ const only = argv.filter((arg) => !arg.startsWith("--"));
 const games = readdirSync(root)
   .filter((name) => existsSync(join(root, name, "src")) && existsSync(join(root, name, "package.json")))
   .filter((name) => only.length === 0 || only.includes(name));
+const dirs = new Map(games.map((game) => [game, join(root, game)]));
+if (only.length === 0 || only.includes("runner")) dirs.set("runner", join(root, "..", "apps", "dev"));
 let failed = false;
 const counts = { linked: 0, pulled: 0, absent: 0 };
-for (const game of games) {
-  const result = await provisionGame(join(root, game), { download: !linkOnly });
+for (const [game, dir] of dirs) {
+  const result = await provisionGame(dir, { download: !linkOnly });
   counts.linked += result.linked.length;
   counts.pulled += result.pulled.length;
   counts.absent += result.absent.length;
@@ -100,7 +103,7 @@ for (const game of games) {
   }
 }
 console.log(
-  `games:provision: ${games.length} game(s), ${counts.linked} linked from ${assetStoreRoot(join(root, ".."))}, ${counts.pulled} downloaded` +
+  `games:provision: ${dirs.size} target(s), ${counts.linked} linked from ${assetStoreRoot(join(root, ".."))}, ${counts.pulled} downloaded` +
     (counts.absent > 0 ? `, ${counts.absent} not in the store yet (bun run games:provision pulls them)` : ""),
 );
 process.exit(failed ? 1 : 0);
