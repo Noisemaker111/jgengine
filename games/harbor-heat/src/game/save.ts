@@ -8,6 +8,7 @@ import type { SpawnDirectorState } from "@jgengine/core/waves/spawnDirector";
 import type { SessionLoopState } from "@jgengine/core/run/sessionLoop";
 
 import { streetPlayOf } from "./streetPlay";
+import { migrateIds } from "./saveCompatibility";
 import { harborProfileSystem } from "./menuProfile";
 import { catchUpAway, noteSavedAt } from "./away";
 import type { PursuitSave } from "./hhpd/pursuit";
@@ -206,7 +207,7 @@ function cashSystem(ctx: GameContext): GameSaveSystem {
     snapshot: () => ledgerState(ctx),
     restore(section) {
       if (!isLedgerShape(section)) return;
-      restoreLedger(ctx, section as never);
+      restoreLedger(ctx, migrateIds(section) as never);
     },
     reset() {
       resetLedger(ctx);

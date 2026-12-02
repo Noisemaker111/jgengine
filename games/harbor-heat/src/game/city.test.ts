@@ -18,7 +18,7 @@ describe("Mainsail's world model", () => {
   test("the story opens with one thing to do and Marco on the phone", () => {
     const world = createWorldModel(city, { markers });
     expect(world.next()?.jobId).toBe("welcome");
-    expect(world.contacts().map((contact) => contact.name)).toEqual(["Marco Vance"]);
+    expect(world.contacts().map((contact) => contact.name)).toEqual(["Marco Dellaro"]);
   });
 
   test("clearing the docks hands Port Carmine over, changes what Marco says and introduces Dee", () => {
@@ -46,7 +46,7 @@ describe("Mainsail's world model", () => {
     expect(world.num("hhpd.mood")).toBe(-25);
     expect(world.says("dee")[0]).toBe("You shot a cop. Don't call me again.");
     expect(world.job("clean_hands")?.status).toBe("locked");
-    expect(world.log().at(-1)?.text).toBe("Officer down in Downtown Crown.");
+    expect(world.log().at(-1)?.text).toBe("Officer down in Downtown Lantern.");
   });
 
   test("killing Carmine crew wears a block down until it flips, and a held block pays protection into the safe", () => {

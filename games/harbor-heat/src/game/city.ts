@@ -126,7 +126,7 @@ export const city = defineWorldModel({
   },
   places: {
     boulevard: { label: "Mainsail Boulevard", position: [-170, 0], radius: 110, owner: "locals", facts: { fear: calm(0, 1.5) } },
-    downtown: { label: "Downtown Crown", position: [40, -60], radius: 120, owner: "locals", facts: { fear: calm(0, 1.5) } },
+    downtown: { label: "Downtown Lantern", position: [40, -60], radius: 120, owner: "locals", facts: { fear: calm(0, 1.5) } },
     port: { label: "Port Carmine", marker: "dock_fight", radius: 100, owner: "carmine", facts: { fear: calm(0, 1.5), grip: grip(60) } },
     heights: { label: "Palm Heights", marker: "kingpin", radius: 90, owner: "carmine", facts: { fear: calm(0, 1.5), grip: grip(80) } },
     canal: { label: "Canal Row", marker: "bounty_canal", radius: 42, owner: "carmine", facts: { fear: calm(0, 1.5), grip: grip(50) } },
@@ -140,7 +140,7 @@ export const city = defineWorldModel({
   },
   people: {
     marco: {
-      name: "Marco Vance",
+      name: "Marco Dellaro",
       faction: "locals",
       at: "neon",
       phone: true,

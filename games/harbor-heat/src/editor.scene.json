@@ -305,7 +305,7 @@
       },
       "rotationY": 0,
       "color": "#e85d4a",
-      "label": "Marlin Prop",
+      "label": "Petrel Prop",
       "meta": {
         "assetId": "air_prop"
       }
@@ -350,7 +350,7 @@
       },
       "rotationY": 0,
       "color": "#6b7d52",
-      "label": "Vagabond",
+      "label": "Ridgeback",
       "meta": {
         "assetId": "car_suv"
       }
@@ -380,7 +380,7 @@
       },
       "rotationY": 0,
       "color": "#d64545",
-      "label": "Bandolero",
+      "label": "Brawler",
       "meta": {
         "assetId": "car_muscle"
       }
@@ -410,7 +410,7 @@
       },
       "rotationY": 0,
       "color": "#3d5a45",
-      "label": "Vagabond",
+      "label": "Ridgeback",
       "meta": {
         "assetId": "car_suv"
       }
@@ -425,7 +425,7 @@
       },
       "rotationY": 0,
       "color": "#7a3b3b",
-      "label": "Bandolero",
+      "label": "Brawler",
       "meta": {
         "assetId": "car_muscle"
       }
@@ -485,7 +485,7 @@
       },
       "rotationY": 3.14159,
       "color": "#333844",
-      "label": "Bandolero",
+      "label": "Brawler",
       "meta": {
         "assetId": "car_muscle"
       }
@@ -4883,7 +4883,7 @@
         "z": -60
       },
       "radius": 120,
-      "label": "Downtown Crown"
+      "label": "Downtown Lantern"
     },
     {
       "id": "port_carmine",

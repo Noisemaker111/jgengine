@@ -40,19 +40,42 @@ const LEGACY_IDS: Readonly<Record<string, string>> = {
   "vice.wanted": "harbor.wanted"
 };
 
-function translate(value: unknown): unknown {
-  if (typeof value === "string") return LEGACY_IDS[value] ?? value;
-  if (Array.isArray(value)) return value.map(translate);
+const OLD_DISPLAY: readonly (readonly [RegExp, string])[] = [
+  [/Hot Wheels/g, "Borrowed Wheels"],
+  [/Downtown Vice/g, "Downtown Lantern"],
+  [/Ammu-Isle/g, "Brine Arms"],
+  [/Kevlar Vest/g, "Ballistic Vest"],
+  [/Marco Vance/g, "Marco Dellaro"],
+  [/Marlin Prop/g, "Petrel Prop"],
+  [/Sunbeam Cab/g, "Dayglow Cab"],
+  [/\bBandolero\b/g, "Brawler"],
+  [/\bMarlin\b/g, "Halyard"],
+  [/\bVerve\b/g, "Flick"],
+  [/\bVagabond\b/g, "Ridgeback"],
+  [/Mainsail Marlins/g, "Mainsail Gulls"],
+  [/Slow Burn on Ocean Drive/g, "Slow Burn on Mainsail"],
+];
+
+const renamed = (id: string): string => (Object.hasOwn(LEGACY_IDS, id) ? LEGACY_IDS[id]! : id);
+
+/** Translate renamed content ids (keys and values) and the old display names saved inside log and message text. A modern key wins over an old one. */
+export function migrateIds(value: unknown): unknown {
+  if (typeof value === "string") return OLD_DISPLAY.reduce((text, [from, to]) => text.replace(from, to), renamed(value));
+  if (Array.isArray(value)) return value.map(migrateIds);
   if (value === null || typeof value !== "object") return value;
-  return Object.fromEntries(Object.entries(value).map(([key, item]) => [LEGACY_IDS[key] ?? key, translate(item)]));
+  const out: Record<string, unknown> = {};
+  const entries = Object.entries(value);
+  for (const [key, item] of entries) if (renamed(key) === key) out[key] = migrateIds(item);
+  for (const [key, item] of entries) if (renamed(key) !== key && !Object.hasOwn(out, renamed(key))) out[renamed(key)] = migrateIds(item);
+  return out;
 }
 
-/** Whole-world save version 2 renames content ids; a version-1 slot under the current key is translated on load. */
+/** Whole-world save version 2 renames content; a version-1 slot under the current key is translated on load. */
 export const HARBOR_WORLD_SAVE: PersistConfig = {
   version: 2,
   migrate: (data) => {
     if (data === null || typeof data !== "object" || Array.isArray(data)) return data as WorldSnapshot;
-    return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, translate(value)])) as unknown as WorldSnapshot;
+    return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, migrateIds(value)])) as unknown as WorldSnapshot;
   },
 };
 
