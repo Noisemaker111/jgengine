@@ -4,7 +4,7 @@ import type { DecayMeterConfig } from "@jgengine/core/survival/decayMeter";
 /**
  * The diver's body: food and water drain over play time (faster in the cold, thirstier in the ink),
  * an empty meter bleeds the suit, and Marrow's galley tops the body up whenever you stand at home.
- * Early on the galley is three tins and three flasks; once a still and a growbed run, it refills
+ * Early on the galley is three tins and three flasks; once a still and a seedbed run, it refills
  * itself while you dive and the meters stop being the thing that ends a Life.
  */
 export const BODY: readonly DecayMeterConfig[] = [

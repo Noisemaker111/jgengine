@@ -240,7 +240,7 @@ a fight and strongest at the end of one.
 | **Wall run** | Run along vertical surfaces. | Stocked |
 | **Mag boots** | Walls and ceilings become floor. | Stocked |
 | **Grapple winch** | Pull yourself to any surface you can see. | Stocked |
-| **Hookshot** | Pull, and swing from what you pulled. | Restricted |
+| **Tether hook** | Pull, and swing from what you pulled. | Restricted |
 | **Zip line** | Fire a line between two points the whole squad can use. | Restricted |
 | **Leap rig** | High jump, ground slam on landing. | Stocked |
 | **Kick plates** | A shove that launches enemies instead of you. | Stocked |

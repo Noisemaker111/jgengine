@@ -61,7 +61,7 @@ test("lifts chart the strata, the scanner teaches blueprints, and the cold store
   expect(viewStore.read(ctx).deep.charted).toEqual(["vault", "cold"]);
   expect(captureProbe(ctx).stratum).toBe(2);
 
-  // Two cart wrecks teach the plasma cutter: the first leaves it half-learned.
+  // Two cart wrecks teach the kerf torch: the first leaves it half-learned.
   hold(ctx, FRAGMENTS.find(fragment => fragment.id === "cold-cart-wreck")!.at);
   expect(viewStore.read(ctx).deep.codex.progress?.cutter).toBe(1);
   expect(viewStore.read(ctx).hint).toContain("fragment 1 of 2");

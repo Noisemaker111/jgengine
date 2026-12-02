@@ -64,7 +64,7 @@ export function goals(deep: Deep, world: WorldModel | null): Goal[] {
   return [
     { id: "galley", text: "Bring food and water home from the receiving shelves", done: num("marrow.food") + num("marrow.water") >= 8 || num("marrow.stills") + num("marrow.growbeds") > 0 },
     { id: "generator", text: "Build a cell generator in a Marrow bay (2 power cells)", done: num("marrow.generators") >= 1 },
-    { id: "cutter", text: "Scan two rail cart wrecks and print the plasma cutter", done: has(deep, "cutter") },
+    { id: "cutter", text: "Scan two rail cart wrecks and print the kerf torch", done: has(deep, "cutter") },
     { id: "mast", text: "Raise a radio mast in a powered bay", done: fact("story.signal") },
     { id: "seal2", text: "Scan three frozen suits in the cold stores; print Seal Mk II", done: has(deep, "seal2") },
     { id: "relay", text: "Find the relay in the Ink Wells for the last lift's cage code", done: fact("story.relay") },
