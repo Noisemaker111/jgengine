@@ -2,11 +2,10 @@
 
 A hot, rusting scrapyard at the end of the day: oil-black ground, slag glow, hazard-yellow steel and a compactor that fills the sky behind you. Fast and readable at speed; chunky toy-scale buggies against a heavy industrial backdrop.
 
-## Reference images
-- Trackmania for track readability at speed: clear edges, bold markers, no clutter on the racing line.
-- Trials HD for the industrial obstacle-course staging and silhouettes against a bright sky.
-- Mad Max (2015 game) for rust, dust, scrap piles and an orange-amber sky.
-- Film: *Mad Max: Fury Road* (2015) for the bleached orange and teal grade.
+## Visual goals
+- Track readability at speed: clear edges, bold markers, no clutter on the racing line.
+- Industrial obstacle-course staging, with obstacle silhouettes against a bright sky.
+- Rust, dust, scrap piles and an orange-amber sky, graded bleached orange and teal.
 
 ## World palette
 - `#232019` oil black: track surface and shadow.
