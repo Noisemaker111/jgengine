@@ -87,6 +87,14 @@ export interface HostedWorldSession {
   projectsViewers(): boolean;
   revision(): number;
   members(): readonly string[];
+  /** The record {@link save} writes: the detached authoritative world and its revision. */
+  state(): HostedWorldRecord;
+  /**
+   * Adopt a saved record into this live session: the world, retry receipts and known players come from the record, the
+   * replication cursor moves to its revision (clients behind or ahead of it get a baseline), and a write still pending is
+   * dropped. A record whose session state is malformed throws and leaves the session unchanged.
+   */
+  restore(record: HostedWorldRecord): void;
   /** Force-persist the current world to the store. */
   save(): void | Promise<void>;
   /** Most recent automatic save failure; cleared by a successful write. Explicit `save()` also rejects. */
@@ -152,6 +160,8 @@ export function createHostedWorldSession<TAssetRef extends ModelAssetRef, TMulti
     applyWorldSnapshot([sessionModule as SnapshotModule], loaded.snapshot);
   }
 
+  let floor = loaded?.revision ?? 0;
+  let generation = 0;
   let savedRevision = loaded?.revision ?? 0;
   let savedVersion = runner.context().version();
   let savedSimTick = runner.context().sim.tick();
@@ -163,13 +173,15 @@ export function createHostedWorldSession<TAssetRef extends ModelAssetRef, TMulti
     const record = { snapshot: runner.state(), revision: runner.revision() };
     const version = runner.context().version();
     const simTick = runner.context().sim.tick();
+    const stamp = generation;
     const success = () => {
+      if (stamp !== generation) return;
       savedRevision = record.revision;
       savedVersion = version;
       savedSimTick = simTick;
       saveFailure = null;
     };
-    const write = () => store.save(record);
+    const write = () => (stamp === generation ? store.save(record) : undefined);
     let pending: void | Promise<void>;
     try {
       pending = writing === null ? write() : writing.catch(() => {}).then(write);
@@ -182,7 +194,7 @@ export function createHostedWorldSession<TAssetRef extends ModelAssetRef, TMulti
       return;
     }
     const completion = pending.then(success, (error: unknown) => {
-      saveFailure = error;
+      if (stamp === generation) saveFailure = error;
       throw error;
     });
     writing = completion;
@@ -193,14 +205,14 @@ export function createHostedWorldSession<TAssetRef extends ModelAssetRef, TMulti
   }
 
   const pull = (sinceRevision: number | null): HostedWorldSync => {
-    if (sinceRevision === null || sinceRevision <= (loaded?.revision ?? 0) || sinceRevision > runner.revision()) {
+    if (sinceRevision === null || sinceRevision <= floor || sinceRevision > runner.revision()) {
       return { kind: "baseline", revision: runner.revision(), snapshot: runner.snapshot() };
     }
     return { kind: "diff", diff: runner.diff(sinceRevision) };
   };
 
   const pullFor = (viewer: SnapshotViewer, sinceRevision: number | null, state: WorldViewState): HostedWorldSync => {
-    if (state.sent === null || sinceRevision === null || sinceRevision <= (loaded?.revision ?? 0) || sinceRevision > runner.revision()) {
+    if (state.sent === null || sinceRevision === null || sinceRevision <= floor || sinceRevision > runner.revision()) {
       const snapshot = runner.snapshot(viewer);
       const held = snapshot["entities"];
       state.sent = new Set(Array.isArray(held) ? held.flatMap((entity: unknown) => typeof entity === "object" && entity !== null && "id" in entity && typeof entity.id === "string" ? [entity.id] : []) : []);
@@ -275,6 +287,20 @@ export function createHostedWorldSession<TAssetRef extends ModelAssetRef, TMulti
     projectsViewers: () => runner.projectsViewers(),
     revision: () => runner.revision(),
     members: () => runner.members(),
+    state: () => ({ snapshot: runner.state(), revision: runner.revision() }),
+    restore(record) {
+      if (Object.hasOwn(record.snapshot, "hostSession") && sessionModule.decode!(record.snapshot["hostSession"]) === null) {
+        throw new Error("Invalid hosted player/retry state; session left untouched");
+      }
+      knownPlayers.clear();
+      operations.clear();
+      runner.restore(record.snapshot, record.revision);
+      generation += 1;
+      writing = null;
+      saveFailure = null;
+      floor = record.revision;
+      savedRevision = -1;
+    },
     save: persist,
     persistenceError: () => saveFailure,
     runner: () => runner,

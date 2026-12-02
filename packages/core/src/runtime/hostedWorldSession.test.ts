@@ -27,6 +27,11 @@ function session(opts: { store?: SyncHostedWorldStore; now?: () => number; saveI
       loop: {
         onInit(ctx: GameContext) {
           ctx.scene.entity.spawn("mover", { id: "mover", position: [0, 0, 0] });
+          ctx.game.commands.define<{ by: number }>("bump", {
+            apply(state, input) {
+              state.game.store.set("bumped", ((state.game.store.get("bumped") as number | undefined) ?? 0) + input.by);
+            },
+          });
         },
         onNewPlayer(ctx: GameContext, player) {
           ctx.game.store.set("lastJoin", player!.userId);
@@ -43,6 +48,58 @@ function session(opts: { store?: SyncHostedWorldStore; now?: () => number; saveI
 }
 
 describe("hosted world session", () => {
+  test("a live session adopts a record saved mid-session and carries on with the same revision, members and retry receipts", () => {
+    const s = session();
+    s.join("alice", true);
+    s.tick(1);
+    expect(s.command("alice", "bump", { by: 2 }, "op-1").status).toBe("applied");
+    s.tick(1);
+    const record = s.state();
+    const revision = s.revision();
+    expect(record.revision).toBe(revision);
+
+    expect(s.command("alice", "bump", { by: 5 }, "op-2").status).toBe("applied");
+    s.tick(2);
+    s.join("bob", true);
+    expect(s.revision()).toBeGreaterThan(revision);
+
+    s.restore(record);
+    expect(s.revision()).toBe(revision);
+    expect(s.runner().context().game.store.get("bumped")).toBe(2);
+    expect(s.hasPlayer("alice")).toBe(true);
+    expect(s.hasPlayer("bob")).toBe(false);
+    expect(s.sync(revision).kind).toBe("baseline");
+
+    expect(s.command("alice", "bump", { by: 2 }, "op-1").status).toBe("applied");
+    expect(s.runner().context().game.store.get("bumped")).toBe(2);
+    s.tick(1);
+    expect(s.revision()).toBe(revision + 1);
+    const next = s.sync(revision + 1);
+    expect(next.kind).toBe("diff");
+  });
+
+  test("restoring drops a write still in flight and refuses a malformed record untouched", async () => {
+    const records: number[] = [];
+    let finish!: () => void;
+    const slow: SyncHostedWorldStore = {
+      load: () => null,
+      save: (record) => new Promise<void>((resolve) => { finish = () => { records.push(record.revision); resolve(); }; }) as never,
+    };
+    const s = session({ store: slow });
+    s.join("alice", true);
+    const earlier = s.state();
+    s.tick(1);
+    const pending = s.save();
+    s.restore(earlier);
+    finish();
+    await pending;
+    expect(s.persistenceError()).toBeNull();
+    const before = s.revision();
+    expect(() => s.restore({ revision: 9, snapshot: { hostSession: { players: [1] } } })).toThrow("Invalid hosted player/retry state");
+    expect(s.revision()).toBe(before);
+    expect(s.hasPlayer("alice")).toBe(true);
+  });
+
   test("malformed persisted receipts cannot silently reset deduplication", () => {
     const store = memoryWorldStore({ revision: 1, snapshot: { hostSession: { players: ["alice"], operations: [["alice", [{ id: 1 }]]] } } });
     expect(() => session({ store })).toThrow("Invalid hosted player/retry state");

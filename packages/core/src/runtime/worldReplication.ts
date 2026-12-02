@@ -246,7 +246,17 @@ export function createWorldReplicator(
     };
   }
 
-  return { commit, diff, revision: () => revision };
+  /** Forget everything tracked and continue from `next`: the live world was replaced, so the next commit reports all of it as changed above `next`. */
+  function reset(next: number): void {
+    entities.clear(); removedEntities.clear();
+    stats.clear(); removedStats.clear();
+    store.clear(); removedStore.clear();
+    modules.clear(); removedModules.clear();
+    committedVersion = undefined;
+    revision = next;
+  }
+
+  return { commit, diff, reset, revision: () => revision };
 }
 
 /** The stateful diff tracker returned by {@link createWorldReplicator}: `commit()`, `diff(sinceRevision)`, `revision()`. */
