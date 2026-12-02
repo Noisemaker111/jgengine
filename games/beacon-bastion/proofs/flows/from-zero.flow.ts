@@ -1,47 +1,50 @@
 import { defineFlow } from "@jgengine/core/play/flow";
-
 import { game } from "../../src/game.config";
-import { BUILD_PLOTS } from "../../src/game/world/path";
 
-/** A tower's hotbar key: 1 archers, 2 cannon, as the build bar's number badges read. */
-const ARCHERS = "Digit1";
-const CANNON = "Digit2";
-/** What archers and a cannon cost, the gold a build waits for. */
-const TOWER_GOLD = 50;
-const CANNON_GOLD = 90;
-/** A player glances at the field and the purse about once a second. */
-const LOOK_MS = 1000;
-/** A run is a few dozen waves; past this the run has not ended and the flow fails. */
-const MAX_LOOKS = 3600;
+/** A click on Main Street at ground point (x, z), as the street's build command receives it. */
+const at = (x: number, z: number) => ({ point: [x, 0, z] });
 
 /**
- * A new keep defended the way a first-time player defends it: take the plots one by one in the order
- * the road reaches them (archers first, a cannon every third), call each wave when the horn is ready,
- * and spend spare gold on the towers that stand, until the run ends with the keep held or fallen.
+ * A career from nothing, at 1x game time, through the commands the HUD's own buttons run: four
+ * trades in the union (the build bar refuses the rest, `union.test.ts`); the starter crew on Main Street's corners; the waves called
+ * as the street clears; the day ends; its dues hire the next trade in the union hall; the next day
+ * opens with that trade on the build bar.
  */
 export default defineFlow(game, {
   async run(f) {
-    await f.expect((p) => p.wave === 1 && p.creeps === 0 && p.towers === 0, "a new keep: wave 1 waiting, the road empty, no towers yet");
-    let built = 0;
-    for (let look = 0; look < MAX_LOOKS; look += 1) {
-      const p = await f.probe();
-      if (p.held === 1 || p.fallen === 1) break;
-      const plot = BUILD_PLOTS[built];
-      const cannon = built % 3 === 2;
-      if (plot !== undefined && p.gold >= (cannon ? CANNON_GOLD : TOWER_GOLD)) {
-        // The build bar's key, then a click on the plot.
-        await f.press(cannon ? CANNON : ARCHERS);
-        const result = await f.tryCommand("tower.build", { point: [plot.position[0], 0, plot.position[2]] });
-        if (result.status === "applied") built += 1;
-        continue;
-      }
-      if (plot === undefined && p.gold >= TOWER_GOLD * 2) {
-        // Every plot taken: the gold goes into the towers instead.
-        await f.tryCommand("upgradeTower", {});
-      }
-      if (p.waveReady === 1 && p.creeps === 0) await f.tryCommand("wave.send", {});
-      await f.wait(LOOK_MS);
+    await f.command("run.begin", {});
+    await f.expect((p) => p.towers === 0 && p.hired === 4 && p.dues === 0, "day one: an empty street, four trades in the union, no dues yet");
+
+    // The opening till buys two: a barista at the bend and a farmer for the flyers.
+    await f.command("buildTower1", {});
+    await f.command("tower.build", at(0, 4));
+    await f.wait(1500);
+    await f.command("buildTower3", {});
+    await f.command("tower.build", at(-12, -3.2));
+    await f.waitFor((p) => p.towers >= 2, { timeoutMs: 20000, note: "the first two trades have clocked in" });
+
+    // Call the first wave, then hire with the kill pay: a teacher for the phones, a plumber, then more.
+    await f.command("wave.send", {});
+    const hires: [string, number, number, number][] = [
+      ["buildTower6", 90, 22, 0], ["buildTower2", 65, 6, 14], ["buildTower3", 60, 12, 16], ["buildTower1", 50, -18, -14], ["buildTower3", 60, 24, 16], ["buildTower1", 50, 32, 2],
+    ];
+    for (const [key, cost, x, z] of hires) {
+      const p = await f.waitFor((p) => p.gold >= cost || p.ended === 1, { timeoutMs: 300_000, note: "kill pay for the next hire" });
+      if (p.ended === 1) break;
+      await f.command(key, {});
+      await f.command("tower.build", at(x, z));
     }
-    await f.expect((p) => (p.held === 1 || p.fallen === 1) && p.wave > 1, "the run is over: the keep held, or fell after holding at least one wave");
+    // The rest of the day: the waves march on their own once each break runs out.
+    await f.waitFor((p) => p.ended === 1, { timeoutMs: 900_000, note: "the first day ends, held or lost" });
+    await f.expect((p) => p.dues > 0, "the day paid union dues");
+
+    // The union hall: the grandma is the cheapest new hire, and the next day offers her.
+    await f.command("union.buy", { hire: "worker_grandma" });
+    await f.expect((p) => p.hired === 5, "five trades in the union after the first hire");
+    await f.command("legacy.choose", { boon: null });
+    await f.expect((p) => p.ended === 0 && p.towers === 0, "the next day opens on a clear street");
+    await f.command("buildTower4", {});
+    await f.command("tower.build", at(0, 4));
+    await f.waitFor((p) => p.towers === 1, { timeoutMs: 20000, note: "the newly hired grandma clocks in on day two" });
   },
 });

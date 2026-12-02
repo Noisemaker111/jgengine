@@ -9598,6 +9598,16 @@
       "intent": "expose the live renderer to outside-canvas HUD (photo mode, save thumbnails)"
     },
     {
+      "id": "scene-set",
+      "packages": [
+        "@jgengine/core"
+      ],
+      "module": "@jgengine/core/editor/sceneSet",
+      "gameFacing": false,
+      "probe": null,
+      "intent": "several authored scene documents per game with a live, switchable active scene"
+    },
+    {
       "id": "scene-swap-card",
       "packages": [
         "@jgengine/core"
