@@ -81,7 +81,7 @@ Genres: creature-survival. 67/67 proven.
 | `creatures.work.gather` | proven | Species have gather roles: a tame gathers its specialty resource far faster than the player's best tool. | proofs/sim/tame-gather.proof.ts |
 | `creatures.work.haul` | proven | A tame carries weight so the player can haul more. | proofs/sim/tame-haul.proof.ts |
 | `creatures.work.lighter-loads` | proven | A specialist tame carries its specialty resource at reduced weight. | proofs/sim/tame-lighter-loads.proof.ts |
-| `creatures.work.airlift` | proven | A flying tame picks up a smaller creature or technician and carries it. | proofs/sim/airlift.proof.ts |
+| `creatures.work.airlift` | proven | A flying tame picks up a smaller creature or survivor and carries it. | proofs/sim/airlift.proof.ts |
 | `creatures.feed-starve` | proven | Tames eat from their own inventory or a shared trough; an unfed tame starves and dies. | proofs/sim/tame-hunger.proof.ts |
 | `creatures.guard-base` | proven | Tames left at the base defend it. | proofs/sim/guard-base.proof.ts |
 | `creatures.behavior-modes` | proven | Set a tame passive, neutral or aggressive, and it fights accordingly. | proofs/sim/behavior-modes.proof.ts |
