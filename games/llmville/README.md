@@ -37,10 +37,10 @@ and is enforced by the Convex mutations in `packages/backend/convex/`.
   the first fine-tuned model at about $200/hr. By hour 5 research has bought faster cards,
   several models share the TFLOP pool between training and serving, and bills and the daily
   market decide which models are worth keeping on.
-- **References it is chasing.**
-  - *Stardew Valley* - feel: a cosy plot that grows one placed piece at a time.
-  - *Factorio* - density: every machine is busy on a job you assigned and its output is visible.
-  - *Cookie Clicker* - progression: numbers that compound into the next unlock tier.
+- **Design pillars.**
+  - Feel: a cosy plot that grows one placed piece at a time.
+  - Density: every machine is busy on a job you assigned and its output is visible.
+  - Progression: numbers that compound into the next unlock tier.
 - **Gap to target.** No sound at all; tok/s readouts in the model deck print unrounded
   floats; bots need the agent REST API and a key.
 
@@ -83,9 +83,9 @@ the game by pressing actions; `proofs/runeUiFixture.tsx` samples any screen's na
 
 ## Deployment
 
-Production (llmville.com on Cloudflare Workers, Convex `adorable-oriole-506`) still deploys
-from the `master` branch of `Noisemaker111/LLMville`. Nothing in this repository deploys
-LLMville yet; `wrangler.jsonc` here is kept for the day deploys move.
+Production (llmville.com on Cloudflare Workers, Convex `adorable-oriole-506`) deploys from this
+repository with the hand-run `.github/workflows/deploy-llmville.yml` (`workflow_dispatch` only;
+Convex first, then the Worker built from `wrangler.jsonc`).
 
 ## Shared-world storage upgrade
 
