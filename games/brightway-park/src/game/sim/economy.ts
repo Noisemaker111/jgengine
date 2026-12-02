@@ -112,10 +112,12 @@ export function tickRating(ctx: GameContext, dt: number, metrics: ParkMetrics): 
   const target = ratingTarget(metrics, w.num("park.mood"), crowd, w.num("park.litter"), w.num("park.complaints"));
   const before = w.num("park.rating");
   const rating = before + (target - before) * (1 - Math.exp(-dt * RATING_EASE));
-  w.set("park.rating", rating);
   const peak = w.num("park.peak");
-  if (rating <= peak) return;
-  w.set("park.peak", rating);
+  if (rating <= peak) {
+    w.set("park.rating", rating);
+    return;
+  }
+  w.setMany({ "park.rating": rating, "park.peak": rating });
   for (const milestone of milestonesCrossed(peak, rating)) {
     w.emit({ kind: "award", scale: milestone.prize });
     ctx.game.notices.push({ text: `Award! ${milestone.label} — $${milestone.prize.toLocaleString()} prize`, tone: "success" });
