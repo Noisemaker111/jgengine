@@ -7,7 +7,7 @@ import { ContextMap } from "@jgengine/core/runtime/contextIdentity";
 
 /**
  * Marrow as a living base, declared once and run by the engine's world model: modules built in the
- * workshop bays draw or make power, the growbed and the still fill the galley while you are down in
+ * workshop bays draw or make power, the seedbed and the still fill the galley while you are down in
  * Bellwether, and the radio mast is how the story reaches you. The salvage a module costs is paid
  * from the stash by the fabricator; the world model owns everything after that.
  */
@@ -18,7 +18,7 @@ export const MODULES: Record<Module, ModuleDef> = {
   generator: { name: "Cell generator", effect: "+3 power", power: 3, recipe: cost("generator", [{ itemId: "cells", count: 2 }]) },
   scrubber: { name: "Air scrubber", effect: "+25 s of air every departure while powered", power: -1, recipe: cost("scrubber", [{ itemId: "polymer", count: 1 }, { itemId: "wire", count: 1 }]) },
   still: { name: "Water still", effect: "One water an 80 s while powered", power: -1, recipe: cost("still", [{ itemId: "wire", count: 1 }, { itemId: "polymer", count: 1 }]) },
-  growbed: { name: "Growbed", effect: "One ration a 110 s while powered", power: -1, recipe: cost("growbed", [{ itemId: "polymer", count: 1 }, { itemId: "cells", count: 1 }]) },
+  growbed: { name: "Seedbed", effect: "One ration a 110 s while powered", power: -1, recipe: cost("growbed", [{ itemId: "polymer", count: 1 }, { itemId: "cells", count: 1 }]) },
   mast: { name: "Radio mast", effect: "Listens below Bellwether while powered", power: -1, recipe: cost("mast", [{ itemId: "wire", count: 2 }, { itemId: "cells", count: 1 }]) },
 };
 export const MODULE_ORDER: readonly Module[] = ["generator", "still", "growbed", "scrubber", "mast"];
@@ -41,7 +41,7 @@ export const marrowSpec = defineGameSpec({
         name: "Halloway", at: "marrow", known: true,
         says: [
           { text: "The printer has you again. Food and water first; the galley is thin. Bring home what the shelves still hold." },
-          { text: "A generator in a bay and Marrow can run a still and a growbed while you're down there.", when: { "marrow.power": { atMost: 0 }, "marrow.generators": { atMost: 0 } } },
+          { text: "A generator in a bay and Marrow can run a still and a seedbed while you're down there.", when: { "marrow.power": { atMost: 0 }, "marrow.generators": { atMost: 0 } } },
           { text: "The modules are pulling more than the generator makes. Nothing runs until the power is back over zero.", when: { "marrow.power": { atMost: -1 } } },
           { text: "With power to spare, raise a radio mast. Something below Bellwether has been broadcasting since the shift went quiet.", when: { "marrow.generators": { atLeast: 1 }, "marrow.masts": { atMost: 0 } } },
           { text: "The mast has it: a cage code for the lift under the cold stores, and a voice calling itself Printer Zero.", when: { "story.signal": true, "story.relay": false } },
@@ -57,7 +57,7 @@ export const marrowSpec = defineGameSpec({
     kinds: Object.fromEntries((Object.keys(MODULES) as Module[]).map(id => [id, {
       label: MODULES[id].name, tags: ["module"], slot: "bay", takes: id === "generator" ? 6 : 10,
       facts: { power: MODULES[id].power },
-      ...(id === "growbed" ? { when: { "live.growbedKnown": true }, refuse: "Scan a seed tray in the cold stores to learn the growbed" } : {}),
+      ...(id === "growbed" ? { when: { "live.growbedKnown": true }, refuse: "Scan a seed tray in the cold stores to learn the seedbed" } : {}),
       ...(id === "mast" ? { limit: 1 } : {}),
     }])),
     slots: { bay: Object.fromEntries(BAYS.map((bay, index) => [bay.id, { marker: bay.id, label: `Bay ${index + 1}` }])) },

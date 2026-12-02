@@ -146,9 +146,9 @@ export default defineFlow(game, {
     await f.command("deepward.openFabricator");
     await f.see("Marrow's fabricator");
     await shot("native-fabricator");
-    await press("Print Plasma cutter");
+    await press("Print Kerf torch");
     await f.waitFor((p) => p["gear"] === 1, { timeoutMs: 5000 });
-    await f.see("Plasma cutter printed");
+    await f.see("Kerf torch printed");
     await press("Back to Marrow");
 
     // The cache: a staged dive with three searched items; open, select, move, rotate, then drag to drop.
