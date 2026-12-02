@@ -25,7 +25,7 @@ export const CODEX_ENTRIES: readonly CodexEntryDef<CodexMeta>[] = [
   blueprint("cutter", "Plasma cutter", 2, "Opens sealed cable runs for wire and cells."),
   blueprint("seal2", "Seal Mk II", 3, "Rates the suit to pressure 3: the Ink Wells."),
   blueprint("drill", "Seam drill", 2, "Bores ink seams for raw printer ink."),
-  blueprint("growbed", "Growbed", 1, "A Marrow bay module that grows rations while powered."),
+  blueprint("growbed", "Seedbed", 1, "A Marrow bay module that grows rations while powered."),
   blueprint("lure", "Blood lure", 1, "A thrown tin of print-blood. Predators go where it lands."),
   blueprint("o2", "Spare cylinder", 1, "Forty more seconds of air on every departure."),
   blueprint("seal3", "Seal Mk III", 3, "Rates the suit to pressure 4: the Choir Deep."),

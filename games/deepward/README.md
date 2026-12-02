@@ -138,7 +138,7 @@ not the full design, is what the numbers describe.
     blueprints over one to three fragments each: plasma cutter (cable runs), Seal Mk II and III, seam drill
     (ink seams), blood lure, spare cylinder (+40 s air) and rail crawler (land at your deepest lift, ride
     home from any lift). Each prints from banked salvage.
-  - Marrow's bays. Six bays take a cell generator (+3 power), water still (one water a 80 s), growbed
+  - Marrow's bays. Six bays take a cell generator (+3 power), water still (one water a 80 s), seedbed
     (one ration a 110 s), air scrubber (+25 s air) and radio mast (the story's ears), each costing power,
     each built over 6-10 s while Marrow runs, all saved with the record.
   - Body. Food and water drain on every dive (faster in the cold); rations and water ride a belt (Q eats)
@@ -158,19 +158,19 @@ not the full design, is what the numbers describe.
 - **Minute 5 → hour 5.** At 5:00 you are on the first departure with the sidearm and two or three items,
   still deciding whether the rifle is worth three cache squares. Hour five is roughly two or three Lives
   in, both refits installed, and the light-or-armed departure actually costing something.
-- **References it is chasing.**
-  - *Escape from Tarkov* — feel: the way out is the whole tension; density: loot scattered through rooms
-    rather than poured out of one chest; UI: the timer and the extraction point, plus grid packing.
-  - *Subnautica* — feel: oxygen as the only clock, so depth is a bet; density: one route out that you
-    re-cross; UI: air and depth readable without opening a map.
-  - *Prey (2017)* — feel: a station that reads as somewhere people worked; density: rooms with a job, not
-    corridors with props; UI: a hand wheel instead of a spellbook.
+- **Targets.**
+  - The way out is the whole tension. Density: loot scattered through rooms rather than poured out of one
+    chest. UI: the timer and the extraction point, plus grid packing.
+  - Oxygen is the only clock, so depth is a bet. Density: one route out that you re-cross. UI: air and
+    depth readable without opening a map.
+  - A station that reads as somewhere people worked. Density: rooms with a job, not corridors with props.
+    UI: a hand wheel instead of a spellbook.
 - **Depth proof.** `depth-run` seeds a few-dives-in record, then plays two dives through the real verbs:
   build a generator, still and mast and print the cutter, Seal Mk II and two lures; hear the mast's signal;
   scan the cold stores' seed tray, cut a cable (its noise draws the courier), take rations, lure the
-  courier off a dark diver, extract; wait for the still to fill the galley, build the growbed the scan
+  courier off a dark diver, extract; wait for the still to fill the galley, build the seedbed the scan
   taught; dive to the Ink Wells, scan the relay, step into the Choir past the seal's rating, ride home and
-  watch the growbed add a ration. The camera keeps its own heading, so its stills face the way the diver
+  watch the seedbed add a ration. The camera keeps its own heading, so its stills face the way the diver
   walked in, not each target.
 - **Gap to target.** Five item kinds are the entire loot table even though every instance now rolls a
   level and a rarity. [DESIGN.md](DESIGN.md) describes six hand families and per-item trees; until some of

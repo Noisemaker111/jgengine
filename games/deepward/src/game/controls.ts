@@ -134,7 +134,7 @@ function disarm(ctx: GameContext): void {
 }
 /** The scanner's codex as the record holds it; rebuilt from the snapshot at each scan. */
 function knows(deep: Deep, id: string): boolean { return Object.hasOwn(deep.codex.discovered, id); }
-/** Tell Marrow's world what it cannot read for itself: a learned growbed, and whether you are home. */
+/** Tell Marrow's world what it cannot read for itself: a learned seedbed, and whether you are home. */
 function liveMarrow(ctx: GameContext): void {
   const v = viewStore.read(ctx);
   setMarrowLive(ctx, { growbedKnown: knows(v.deep, "growbed"), home: v.mode !== "dive" });
