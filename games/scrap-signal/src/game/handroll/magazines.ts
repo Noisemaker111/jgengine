@@ -18,7 +18,7 @@ export function effectiveReloadMs(gun: GunDef): number {
 
 /**
  * Where a gun's live reload pace and reload-start notice come from beyond talents — the perk runtime
- * (Outlaw speeds reloads, Kill Clip listens for one). Hooks, not an import, so this module stays below
+ * (Bolt Hand speeds reloads, Hot Swap listens for one). Hooks, not an import, so this module stays below
  * the perk runtime in the dependency order.
  */
 export interface MagazineHooks {
@@ -90,7 +90,7 @@ export function cancelReload(ctx: GameContext, gun: GunDef): boolean {
 
 /**
  * Put `rounds` back in a gun's magazine without touching the reserve, clamped to its capacity; returns
- * how many went in. A reload in flight keeps its progress. Subsistence and Triple Tap land here.
+ * how many went in. A reload in flight keeps its progress. Scavenger and Third Strike land here.
  */
 export function refundRounds(ctx: GameContext, gun: GunDef, rounds: number): number {
   const mag = gunMagazine(ctx, gun);

@@ -1,6 +1,6 @@
 # scrap-signal plan
 
-Brief: a Borderlands-like looter-shooter with a thought-out loop and hours of content, modelled on how Borderlands 2's first hours work.
+Brief: a first-person looter-shooter with a thought-out loop and hours of content, paced so the first hours teach one new thing at a time.
 
 <!-- suite-score: written by `bun run gen` from proofs/suite-report.json -->
 ## Suite score
@@ -52,8 +52,8 @@ Genres: shooter, looter. 6/20 proven · 14 missing.
 
 ## Direction
 
-- References: Borderlands 2 (its opening hours: start unarmed, a guide robot, a chest with a plain pistol, quests one at a time from people, rolled guns from makers, a hub town with a vendor and a bank, a boss per act, "fight for your life"); Destiny 2 (gunfeel, a tracker that never covers the reticle); Diablo III (power you feel per level, loot you compare in the field).
-- Faithfulness: inspired by. Borderlands 2's structure and pacing, Scrap Signal's own world (Ferralon), makers, numbers and names.
+- Genre conventions: a looter-shooter's opening hours (start unarmed, a guide robot, a chest with a plain pistol, quests one at a time from people, rolled guns from makers, a hub town with a vendor and a bank, a boss per act, a short window to fight your way back up); gunfeel and a tracker that never covers the reticle; power you feel per level and loot you compare in the field.
+- Identity: Scrap Signal's own world (Ferralon), makers, numbers and names.
 - Breadth in: first-person shooting, three characters with skill trees, XP and levels to 30, rolled guns (maker, family, element, parts, rarity, perks), element weaknesses, quests from NPCs, story gates between zones, a hub with vendors, a black market and a bank, a boss per act, second wind, side activities (signal mast, relay contract), Overdrive as the endgame.
 - Out: co-op, vehicles, a second campaign, class mods and relics, a level cap past 30.
 - Look and controls: first person, mouse and keyboard on desktop, the existing Ferralon desert art and rig HUD. Solo.
