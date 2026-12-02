@@ -6,7 +6,7 @@
 // A raised budget or a strict matcher swapped for a looser one is not listed: most such edits are
 // sanctioned re-records, and a scanner cannot tell those from the rest.
 //
-//   bun scripts/bends.ts [--base origin/v0]     print the section for this branch
+//   bun scripts/bends.ts [--base origin/main]     print the section for this branch
 import { spawnSync } from "node:child_process";
 
 type BendKind = "assertion removed" | "test skipped" | "check disabled";
@@ -161,7 +161,7 @@ function branchDiff(root: string, base: string): string {
 if (import.meta.main) {
   const argv = process.argv.slice(2);
   const at = argv.indexOf("--base");
-  const base = at >= 0 ? (argv[at + 1] ?? "origin/v0") : "origin/v0";
+  const base = at >= 0 ? (argv[at + 1] ?? "origin/main") : "origin/main";
   const section = bendsSection(findBends(branchDiff(process.cwd(), base)));
   console.log(section === "" ? "no bends in the diff" : section);
 }

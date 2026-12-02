@@ -20,7 +20,7 @@
 // `bun run ci:status --branch <base>` (or the run id it names). If the batch
 // tip comes back red, `--explain` walks the recorded commits in order and names the first one that
 // cannot verify on its own, which is the likely cause. Each landed branch is then deleted on origin,
-// unless another open PR still uses it or it is a kept name (v0, main, release/*, ...).
+// unless another open PR still uses it or it is a kept name (main, backup/*, rescue/*, pr-shots).
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -39,7 +39,7 @@ const BATCH_USAGE = {
   flags: [
     { flag: "<branch ...>", detail: "branches to land, in the order given" },
     { flag: "--file <path>", detail: "also read branches from this file, one per line (# comments allowed)" },
-    { flag: "--base <branch>", detail: "branch to land into (default: v0)" },
+    { flag: "--base <branch>", detail: "branch to land into (default: main)" },
     { flag: "--verify <command>", detail: "run after each merge, before the push (default: bun run verify:fast)" },
     { flag: "--skill-api", detail: "also run the verify command with --skill-api once, on the finished tip" },
     { flag: "--dry-run", detail: "build and verify the chain, then stop without pushing" },
@@ -71,7 +71,7 @@ export interface BatchArgs {
 
 /** Positional branches, `--file`, `--base`, `--verify`, `--skill-api`, `--dry-run` and `--explain`. */
 export function parseArgs(argv: readonly string[]): BatchArgs {
-  const args: BatchArgs = { base: "v0", branches: [], verify: "bun run verify:fast", skillApi: false, dryRun: false, explain: false };
+  const args: BatchArgs = { base: "main", branches: [], verify: "bun run verify:fast", skillApi: false, dryRun: false, explain: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] ?? "";
     if (arg === "--base") args.base = value(argv, (i += 1), arg);
@@ -83,7 +83,6 @@ export function parseArgs(argv: readonly string[]): BatchArgs {
     else if (arg.startsWith("--")) throw new Error(`unknown argument ${arg}`);
     else args.branches.push(arg);
   }
-  if (args.base === "main") throw new Error("--base main: main is the released line and moves only through bun run release");
   return args;
 }
 
@@ -224,7 +223,7 @@ export function landBatch(args: BatchArgs, io: BatchIo): BatchOutcome {
   }
   outcome.baseSha = baseSha;
 
-  const original = io.git(["rev-parse", "--abbrev-ref", "HEAD"]).stdout.trim() || "v0";
+  const original = io.git(["rev-parse", "--abbrev-ref", "HEAD"]).stdout.trim() || "main";
   const prs = openPrs(io, args.base);
   io.log(`${branches.length} branch(es) into ${args.base} at ${short(baseSha)}`);
 
@@ -417,7 +416,7 @@ export function readRecord(git: Git): BatchRecord | null {
   try {
     const parsed = JSON.parse(readFileSync(recordPath(git), "utf8")) as Partial<BatchRecord>;
     if (!Array.isArray(parsed.entries) || typeof parsed.tip !== "string") return null;
-    return { base: parsed.base ?? "v0", baseSha: parsed.baseSha ?? "", tip: parsed.tip, at: parsed.at ?? 0, entries: parsed.entries };
+    return { base: parsed.base ?? "main", baseSha: parsed.baseSha ?? "", tip: parsed.tip, at: parsed.at ?? 0, entries: parsed.entries };
   } catch {
     return null;
   }
@@ -431,7 +430,7 @@ export interface ExplainIo {
 }
 
 /**
- * The verify command for one commit of a landed batch. The batch's own tip is `v0` once it
+ * The verify command for one commit of a landed batch. The batch's own tip is `main` once it
  * landed, so a plain run sees nothing to check; `--base <the base the batch started from>` is what
  * keeps each commit's own contribution in view. Only the repo's own verifier takes that flag.
  */

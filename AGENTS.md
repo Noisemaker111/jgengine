@@ -28,14 +28,13 @@ Games run package source from the same commit, not npm releases.
 
 ## Landing
 
-`v0` is the trunk (the 0.x line, the default branch) and `main` is what was released. Branch from
-`origin/v0`. `bun run lane:close -m "<what changed>"` (harness background) is not a dry run: it runs
-setup, generation and the gate, then commits, pushes, opens the PR, merges into v0 and deletes the
+`main` is the only long-lived branch. Branch from `origin/main`. `bun run lane:close -m "<what changed>"` (harness background) is not a dry run: it runs
+setup, generation and the gate, then commits, pushes, opens the PR, merges into main and deletes the
 branch. It reuses a passing gate of the same tree; one run per worktree.
 
-`main` is Jon's: nothing pushes, merges or opens a PR into it except a release. A release happens
-only on Jon's own words for that one release: `bun run release --go "<when>: <his words>"` commits
-the cut to v0, waits for CI, fast-forwards main to it and pushes a `v<version>` tag, which publishes.
+A release is a `v<version>` tag on main (tags can't be moved or deleted) and happens only on Jon's
+own words for that one release: `bun run release --go "<when>: <his words>"` commits the cut to main,
+waits for CI and pushes the tag, which publishes.
 
 ## Where to start
 

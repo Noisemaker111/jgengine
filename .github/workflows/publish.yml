@@ -1,7 +1,7 @@
 name: Publish
 
-# A release is a `v<version>` tag on a v0 commit whose CI is already green and that `main` now
-# holds: `bun run release` (Jon's go only) fast-forwards main and pushes the tag only after that verdict, so this workflow reads it instead of running the 10,574
+# A release is a `v<version>` tag on a main commit whose CI is already green: `bun run release`
+# (Jon's go only) pushes the tag only after that verdict, so this workflow reads it instead of running the 10,574
 # tests again (one environment-sensitive test used to block a release the PR had passed, #2279).
 # Re-run a release with `gh workflow run publish.yml --ref v<version>`.
 #
@@ -57,16 +57,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: bun scripts/check-release-ci.ts --sha "$(git rev-parse HEAD)"
-      - name: Refuse to publish a commit that is not on v0
-        # A release commit on v0 landed through it; v0 moving on since is not a stale cut.
+      - name: Refuse to publish a commit that is not on main
+        # A release commit on main landed through it; main moving on since is not a stale cut.
         run: bun scripts/check-release-ancestor.ts --landed
-      - name: Refuse to publish a commit main does not hold
-        # main is the released line and moves only on Jon's go; bun run release fast-forwards it before tagging.
-        run: |
-          git merge-base --is-ancestor HEAD origin/main || {
-            echo "publish: $(git rev-parse --short HEAD) is not on main; a release moves main first (bun run release)"
-            exit 1
-          }
       # One copy of the changelog (core) and of the skills (the CLI, which installs them), not one per package.
       - name: Stage the changelog into core
         run: cp CHANGELOG.md packages/core/CHANGELOG.md

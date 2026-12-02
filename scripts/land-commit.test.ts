@@ -41,20 +41,20 @@ function gitOk(cwd: string, args: string[]): string {
   return result.stdout.trim();
 }
 
-/** A bare origin and a work clone on `v0`, inside `.scratch` so the fixture gate holds here too. */
+/** A bare origin and a work clone on `main`, inside `.scratch` so the fixture gate holds here too. */
 function originWithTrunk(): { bare: string; work: string } {
   const base = join(SCRATCH, `land-commit-${crypto.randomUUID()}`);
   made.push(base);
   mkdirSync(base, { recursive: true });
   const bare = join(base, "origin.git");
   const work = join(base, "work");
-  gitOk(base, ["init", "-q", "--bare", "-b", "v0", bare]);
-  gitOk(base, ["init", "-q", "-b", "v0", work]);
+  gitOk(base, ["init", "-q", "--bare", "-b", "main", bare]);
+  gitOk(base, ["init", "-q", "-b", "main", work]);
   writeFileSync(join(work, "shared.txt"), "one\n");
   gitOk(work, ["add", "-A"]);
   gitOk(work, ["commit", "-q", "-m", "base work"]);
   gitOk(work, ["remote", "add", "origin", bare]);
-  gitOk(work, ["push", "-q", "-u", "origin", "v0"]);
+  gitOk(work, ["push", "-q", "-u", "origin", "main"]);
   return { bare, work };
 }
 
@@ -72,7 +72,7 @@ function fragmentsIn(dir: string): FragmentFile[] {
 function commitIn(work: string, log: string[] = [], messages: string[] = []) {
   return commitLane({
     messages,
-    base: "v0",
+    base: "main",
     branch: "agent/lane-x",
     git: (args) => gitIn(work, args),
     checkout: work,
@@ -184,7 +184,7 @@ test("a fragment another lane left is not used; this branch writes its own from 
   writeFileSync(join(work, "changes", "other-lane.md"), "### Added\n\n- Someone else's work.\n");
   gitOk(work, ["add", "-A"]);
   gitOk(work, ["commit", "-q", "-m", "someone else's note"]);
-  gitOk(work, ["push", "-q", "origin", "v0"]);
+  gitOk(work, ["push", "-q", "origin", "main"]);
   gitOk(work, ["checkout", "-q", "-b", "agent/lane-x"]);
   gitOk(work, ["commit", "-q", "--allow-empty", "-m", "my own work"]);
   writeFileSync(join(work, "shared.txt"), "one\nmine\n");
@@ -232,7 +232,7 @@ test("-m writes the note: sections from prefixes, the API the diff added, the se
   writeFileSync(api, surface("- `oldDen` (function): function oldDen(): void — Old den.\n"));
   gitOk(work, ["add", "-A"]);
   gitOk(work, ["commit", "-q", "-m", "api"]);
-  gitOk(work, ["push", "-q", "origin", "v0"]);
+  gitOk(work, ["push", "-q", "origin", "main"]);
   gitOk(work, ["checkout", "-q", "-b", "agent/lane-x"]);
   writeFileSync(
     api,
@@ -280,7 +280,7 @@ test("-m writes the note: sections from prefixes, the API the diff added, the se
   expect(readFileSync(join(work, "changes", "agent-lane-x.md"), "utf8")).toBe(before.replace("- Wolves sleep in dens\n", "- Wolves sleep in dens\n- Dens show on the map\n"));
 });
 
-test("exports v0 gained or dropped after the branch point are never this branch's Added or Removed (#2708)", () => {
+test("exports main gained or dropped after the branch point are never this branch's Added or Removed (#2708)", () => {
   const { work } = originWithTrunk();
   const surface = (body: string) =>
     `<!-- GENERATED -->\n\n# jgengine-world — exported API surface\n\n## @jgengine/core/den/den\n\n${body}`;
@@ -290,13 +290,13 @@ test("exports v0 gained or dropped after the branch point are never this branch'
   writeFileSync(api, surface(den));
   gitOk(work, ["add", "-A"]);
   gitOk(work, ["commit", "-q", "-m", "api"]);
-  gitOk(work, ["push", "-q", "origin", "v0"]);
+  gitOk(work, ["push", "-q", "origin", "main"]);
   gitOk(work, ["checkout", "-q", "-b", "agent/lane-x"]);
-  // Another PR lands on v0 after the branch point: it adds plantFor and removes oldDen.
-  gitOk(work, ["checkout", "-q", "v0"]);
+  // Another PR lands on main after the branch point: it adds plantFor and removes oldDen.
+  gitOk(work, ["checkout", "-q", "main"]);
   writeFileSync(api, surface("- `plantFor` (function): function plantFor(): void — A plant.\n"));
   gitOk(work, ["commit", "-q", "-am", "plants"]);
-  gitOk(work, ["push", "-q", "origin", "v0"]);
+  gitOk(work, ["push", "-q", "origin", "main"]);
   gitOk(work, ["checkout", "-q", "agent/lane-x"]);
   writeFileSync(api, surface(`${den}- \`bikeFor\` (function): function bikeFor(): void — A bike.\n`));
 
@@ -326,7 +326,7 @@ test("a second close keeps the note the first wrote; -m adds to it, never wiping
 test("a lane with no commit, no fragment and no -m is refused, never given the base's merge subject", () => {
   const { work } = originWithTrunk();
   gitOk(work, ["commit", "-q", "--allow-empty", "-m", "Merge pull request #1 from someone/else"]);
-  gitOk(work, ["push", "-q", "origin", "v0"]);
+  gitOk(work, ["push", "-q", "origin", "main"]);
   gitOk(work, ["checkout", "-q", "-b", "agent/lane-x"]);
   writeFileSync(join(work, "shared.txt"), "one\nmine\n");
 
@@ -360,8 +360,8 @@ function scriptedGit(options: {
       return { status: 0, stdout: statuses === 1 ? (options.status ?? "") : "", stderr: "" };
     }
     if (joined.startsWith("log -1")) return { status: 0, stdout: `${options.summary ?? "the summary"}\n`, stderr: "" };
-    if (joined.startsWith("diff --name-only origin/v0...HEAD")) return { status: 0, stdout: options.diff ?? "", stderr: "" };
-    if (joined.startsWith("diff --name-only --diff-filter=A origin/v0...HEAD")) return { status: 0, stdout: options.diff ?? "", stderr: "" };
+    if (joined.startsWith("diff --name-only origin/main...HEAD")) return { status: 0, stdout: options.diff ?? "", stderr: "" };
+    if (joined.startsWith("diff --name-only --diff-filter=A origin/main...HEAD")) return { status: 0, stdout: options.diff ?? "", stderr: "" };
     if (joined.startsWith("diff --name-only --cached")) {
       return { status: 0, stdout: (options.staged ?? []).map((path) => `${path}\n`).join(""), stderr: "" };
     }
@@ -409,7 +409,7 @@ test("land --commit commits with the branch fragment, then hands the PR over in 
   const { io, logs } = handOffIo(git, gh);
 
   const code = landBranch({
-    args: { base: "v0", commit: true, allow: [], messages: [] },
+    args: { base: "main", commit: true, allow: [], messages: [] },
     branch: "agent/lane-x",
     lock: join(SCRATCH, `lock-${crypto.randomUUID()}.lock`),
     io,
@@ -432,7 +432,7 @@ test("land --commit with nothing to commit lands what the branch already has", (
   const { io, logs } = handOffIo(git, gh);
 
   const code = landBranch({
-    args: { base: "v0", commit: true, allow: [], messages: [] },
+    args: { base: "main", commit: true, allow: [], messages: [] },
     branch: "agent/lane-x",
     lock: join(SCRATCH, `lock-${crypto.randomUUID()}.lock`),
     io,
@@ -453,7 +453,7 @@ test("a failed commit stops the landing before anything is pushed", () => {
     args[0] === "commit" ? { status: 1, stdout: "", stderr: "nothing added to commit" } : git(args);
 
   const code = landBranch({
-    args: { base: "v0", commit: true, allow: [], messages: [] },
+    args: { base: "main", commit: true, allow: [], messages: [] },
     branch: "agent/lane-x",
     lock: join(SCRATCH, `lock-${crypto.randomUUID()}.lock`),
     io: { ...io, git: failing },
@@ -467,10 +467,10 @@ test("a failed commit stops the landing before anything is pushed", () => {
 
 test("--commit skips the dirty-tree refusal that stops a plain landing", () => {
   const dirty = " M scripts/land.ts\n";
-  expect(refusalFor({ base: "v0", commit: false, allow: [], messages: [] }, "agent/x", dirty)).toContain("dirty tree");
-  expect(refusalFor({ base: "v0", commit: true, allow: [], messages: [] }, "agent/x", dirty)).toBeNull();
-  expect(refusalFor({ base: "v0", commit: true, allow: [], messages: [] }, "v0", dirty)).toContain("refusing to land v0");
-  expect(parseArgs(["--commit"])).toEqual({ base: "v0", commit: true, allow: [], messages: [] });
+  expect(refusalFor({ base: "main", commit: false, allow: [], messages: [] }, "agent/x", dirty)).toContain("dirty tree");
+  expect(refusalFor({ base: "main", commit: true, allow: [], messages: [] }, "agent/x", dirty)).toBeNull();
+  expect(refusalFor({ base: "main", commit: true, allow: [], messages: [] }, "main", dirty)).toContain("refusing to land main");
+  expect(parseArgs(["--commit"])).toEqual({ base: "main", commit: true, allow: [], messages: [] });
 });
 
 test("a scratch artifact, an ignored path, a stray lockfile and a stranger's new fragment are refused", () => {
@@ -526,7 +526,7 @@ test("--commit prints every path it will commit, and refuses the whole set with 
   const { io, logs, errors } = handOffIo(git, gh);
 
   const code = landBranch({
-    args: { base: "v0", commit: true, allow: [], messages: [] },
+    args: { base: "main", commit: true, allow: [], messages: [] },
     branch: "agent/lane-one-command",
     lock: join(SCRATCH, `lock-${crypto.randomUUID()}.lock`),
     io,
@@ -556,7 +556,7 @@ test("--allow keeps one refused file on purpose", () => {
   const { io } = handOffIo(git, gh);
 
   const code = landBranch({
-    args: { base: "v0", commit: true, allow: ["bun.lock", "changes/agent-lane-x.md"], messages: [] },
+    args: { base: "main", commit: true, allow: ["bun.lock", "changes/agent-lane-x.md"], messages: [] },
     branch: "agent/lane-one-command",
     lock: join(SCRATCH, `lock-${crypto.randomUUID()}.lock`),
     io,

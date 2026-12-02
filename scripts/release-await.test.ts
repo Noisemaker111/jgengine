@@ -45,7 +45,7 @@ describe("which run is this release's", () => {
   });
 });
 
-describe("waiting on v0's CI before the tag", () => {
+describe("waiting on main's CI before the tag", () => {
   const ciRuns = (...runs: { status: string; conclusion: string | null }[]) =>
     JSON.stringify({ workflow_runs: runs.map((entry, i) => ({ id: i + 1, head_sha: "a".repeat(40), event: "push", html_url: `u${i}`, ...entry })) });
 
@@ -90,7 +90,7 @@ describe("waiting on v0's CI before the tag", () => {
       },
     });
     expect(result.ok).toBe(false);
-    expect(result.line).toContain("no ci.yml run for aaaaaaaa 60s after it reached v0");
+    expect(result.line).toContain("no ci.yml run for aaaaaaaa 60s after it reached main");
   });
 });
 
@@ -245,7 +245,7 @@ describe("waiting on the publish run", () => {
     const gh = (args: readonly string[]) => {
       if (args[0] === "run") return { status: 0, stdout: JSON.stringify([run({ headSha: sha, conclusion: "failure" })]), stderr: "" };
       if (args[1]?.endsWith("/jobs")) return { status: 0, stdout: JSON.stringify({ jobs: [{ id: 9, name: "publish", conclusion: "failure", html_url: "u" }] }), stderr: "" };
-      if (args[1]?.endsWith("/jobs/9")) return { status: 0, stdout: JSON.stringify({ steps: [{ name: "Refuse to publish a commit behind v0", conclusion: "failure" }] }), stderr: "" };
+      if (args[1]?.endsWith("/jobs/9")) return { status: 0, stdout: JSON.stringify({ steps: [{ name: "Refuse to publish a commit behind main", conclusion: "failure" }] }), stderr: "" };
       return { status: 0, stdout: JSON.stringify(run({ headSha: sha, conclusion: "failure" })), stderr: "" };
     };
     const result = await awaitPublish({
@@ -257,7 +257,7 @@ describe("waiting on the publish run", () => {
       log: () => {},
     });
     expect(result.ok).toBe(false);
-    expect(result.line).toContain('at step "Refuse to publish a commit behind v0"');
+    expect(result.line).toContain('at step "Refuse to publish a commit behind main"');
     expect(asked).toBe(false);
   });
 

@@ -50,17 +50,17 @@ test("a command printing more than Node's 1 MiB default comes back whole, as `gi
   expect(out.stdout.length).toBe(size);
 });
 
-test("parses flags with values and defaults the base to v0", () => {
-  expect(parseArgs([])).toEqual({ base: "v0", commit: false, allow: [], messages: [] });
+test("parses flags with values and defaults the base to main", () => {
+  expect(parseArgs([])).toEqual({ base: "main", commit: false, allow: [], messages: [] });
   expect(parseArgs(["--verify", "bun run preflight"])).toEqual({
-    base: "v0",
+    base: "main",
     verify: "bun run preflight",
     commit: false,
     allow: [],
     messages: [],
   });
-  expect(parseArgs(["--title", "Menus", "--body-file", ".scratch/body.md", "--base", "v0"])).toEqual({
-    base: "v0",
+  expect(parseArgs(["--title", "Menus", "--body-file", ".scratch/body.md", "--base", "main"])).toEqual({
+    base: "main",
     title: "Menus",
     bodyFile: ".scratch/body.md",
     commit: false,
@@ -113,7 +113,7 @@ test("builds the PR body from an explicit body file, then the fragment, then the
 test("an explicit body file is used as written and no fragment is even read for it", () => {
   const read: string[] = [];
   const body = landBody({
-    args: { base: "v0", bodyFile: ".scratch/body.md" },
+    args: { base: "main", bodyFile: ".scratch/body.md" },
     branch: "agent/lane-x",
     summary: "the last commit",
     read: (path) => {
@@ -142,7 +142,7 @@ const OWN: FragmentFile = {
 test("a fragment another lane left in changes/ never reaches this PR's body", () => {
   const logged: string[] = [];
   const body = landBody({
-    args: { base: "v0" },
+    args: { base: "main" },
     branch: "agent/lane-x",
     summary: "the last commit",
     files: () => [FOREIGN, OWN],
@@ -158,7 +158,7 @@ test("a fragment another lane left in changes/ never reaches this PR's body", ()
   process.env["JG_VERBOSE"] = "1";
   try {
     landBody({
-      args: { base: "v0" },
+      args: { base: "main" },
       branch: "agent/lane-x",
       summary: "the last commit",
       files: () => [FOREIGN, OWN],
@@ -170,14 +170,14 @@ test("a fragment another lane left in changes/ never reaches this PR's body", ()
     else process.env["JG_VERBOSE"] = before;
   }
   expect(logged).toEqual([
-    "ignoring changes/agent-lane-someone-else.md: this branch's diff against origin/v0 does not add it",
+    "ignoring changes/agent-lane-someone-else.md: this branch's diff against origin/main does not add it",
   ]);
 });
 
 test("with no fragment of its own the body carries the branch's commit messages, bodies included, never a stranger's note", () => {
   const logged: string[] = [];
   const body = landBody({
-    args: { base: "v0" },
+    args: { base: "main" },
     branch: "agent/lane-x",
     summary: "the last commit",
     files: () => [FOREIGN],
@@ -199,13 +199,13 @@ test("a note this run rewrote from -m replaces a reused PR's body; a kept note d
     files: () => [OWN],
     added: () => ["changes/agent-lane-x.md"],
   };
-  expect(landBody({ ...options, args: { base: "v0", messages: ["The fragment."] } }).explicit).toBe(true);
-  expect(landBody({ ...options, args: { base: "v0", messages: [] } }).explicit).toBe(false);
+  expect(landBody({ ...options, args: { base: "main", messages: ["The fragment."] } }).explicit).toBe(true);
+  expect(landBody({ ...options, args: { base: "main", messages: [] } }).explicit).toBe(false);
 });
 
 test("a blank body file falls back to the branch's own fragment and does not claim to be explicit", () => {
   const body = landBody({
-    args: { base: "v0", bodyFile: ".scratch/empty.md" },
+    args: { base: "main", bodyFile: ".scratch/empty.md" },
     branch: "agent/lane-x",
     summary: "the last commit",
     read: () => "  \n",
@@ -217,7 +217,7 @@ test("a blank body file falls back to the branch's own fragment and does not cla
 
 test("with no fragment and no commits the one-line summary is the body", () => {
   const body = landBody({
-    args: { base: "v0" },
+    args: { base: "main" },
     branch: "agent/lane-x",
     summary: " the last commit ",
     files: () => [],
@@ -245,7 +245,7 @@ const noLog = (): void => {};
 test("a reused PR has its stale body and title replaced with the explicit ones", () => {
   const api = prApi([{ number: 12, body: "a stale body", title: "the first run's title" }]);
   const pr = ensurePr({
-    args: { base: "v0", bodyFile: ".scratch/body.md" },
+    args: { base: "main", bodyFile: ".scratch/body.md" },
     branch: "agent/lane-x",
     summary: "the last commit",
     body: { text: "the body I wrote", explicit: true },
@@ -261,7 +261,7 @@ test("a reused PR has its stale body and title replaced with the explicit ones",
 test("a re-close with -m retitles the reused PR from the new note, and a matching title is left alone", () => {
   const stale = prApi([{ number: 16, body: "the note", title: "old subject" }]);
   ensurePr({
-    args: { base: "v0" },
+    args: { base: "main" },
     branch: "agent/lane-x",
     summary: "new subject",
     body: { text: "the note", explicit: true },
@@ -271,12 +271,12 @@ test("a re-close with -m retitles the reused PR from the new note, and a matchin
   expect(edits(stale).map((call) => call.fields)).toEqual([{ title: "new subject" }]);
 
   const same = prApi([{ number: 17, body: "the note", title: "new subject" }]);
-  ensurePr({ args: { base: "v0" }, branch: "agent/lane-x", summary: "new subject", body: { text: "the note", explicit: true }, github: same.github, log: noLog });
+  ensurePr({ args: { base: "main" }, branch: "agent/lane-x", summary: "new subject", body: { text: "the note", explicit: true }, github: same.github, log: noLog });
   expect(edits(same)).toEqual([]);
 
   // A body land was not given leaves the title alone too.
   const kept = prApi([{ number: 18, body: "someone's body", title: "someone's title" }]);
-  ensurePr({ args: { base: "v0" }, branch: "agent/lane-x", summary: "new subject", body: { text: "x", explicit: false, bends: "" }, github: kept.github, log: noLog });
+  ensurePr({ args: { base: "main" }, branch: "agent/lane-x", summary: "new subject", body: { text: "x", explicit: false, bends: "" }, github: kept.github, log: noLog });
   expect(edits(kept).some((call) => call.fields["title"] !== undefined)).toBe(false);
 });
 
@@ -293,7 +293,7 @@ test("fragments are split by what the diff adds, not by which one is newest", ()
 test("a reused PR keeps a body land was not given, and one that already matches is not rewritten", () => {
   const kept = prApi([{ number: 13, body: "a body someone wrote" }]);
   ensurePr({
-    args: { base: "v0" },
+    args: { base: "main" },
     branch: "agent/lane-x",
     summary: "the last commit",
     body: { text: "### Changed\n\n- The fragment.\n", explicit: false },
@@ -304,7 +304,7 @@ test("a reused PR keeps a body land was not given, and one that already matches 
 
   const same = prApi([{ number: 14, body: "the body I wrote\n", title: "the last commit" }]);
   ensurePr({
-    args: { base: "v0", bodyFile: ".scratch/body.md" },
+    args: { base: "main", bodyFile: ".scratch/body.md" },
     branch: "agent/lane-x",
     summary: "the last commit",
     body: { text: "the body I wrote", explicit: true },
@@ -317,7 +317,7 @@ test("a reused PR keeps a body land was not given, and one that already matches 
 test("a body that cannot be written over the reused PR stops the landing", () => {
   const api = prApi([{ number: 15, body: "stale" }], (call) => (call.method === "PATCH" ? "HTTP 422: Validation Failed" : undefined));
   const pr = ensurePr({
-    args: { base: "v0", bodyFile: ".scratch/body.md" },
+    args: { base: "main", bodyFile: ".scratch/body.md" },
     branch: "agent/lane-x",
     summary: "the last commit",
     body: { text: "the body I wrote", explicit: true },
@@ -330,7 +330,7 @@ test("a body that cannot be written over the reused PR stops the landing", () =>
 test("opening a PR sends the explicit body rather than the fragment, over REST", () => {
   const api = prApi([]);
   const pr = ensurePr({
-    args: { base: "v0", title: "Menus", bodyFile: ".scratch/body.md" },
+    args: { base: "main", title: "Menus", bodyFile: ".scratch/body.md" },
     branch: "agent/lane-x",
     summary: "the last commit",
     body: { text: "the body I wrote", explicit: true },
@@ -339,16 +339,16 @@ test("opening a PR sends the explicit body rather than the fragment, over REST",
   });
   expect(pr).toEqual({ number: 1, url: `https://github.com/${LAND_REPO}/pull/1` });
   expect(api.calls.map((call) => `${call.method} ${call.path}`)).toEqual([
-    `GET repos/${LAND_REPO}/pulls?state=open&per_page=30&head=${encodeURIComponent("Noisemaker111:agent/lane-x")}&base=v0`,
+    `GET repos/${LAND_REPO}/pulls?state=open&per_page=30&head=${encodeURIComponent("Noisemaker111:agent/lane-x")}&base=main`,
     `POST repos/${LAND_REPO}/pulls`,
   ]);
-  expect(api.calls[1]?.fields).toEqual({ base: "v0", head: "agent/lane-x", title: "Menus", body: "the body I wrote" });
+  expect(api.calls[1]?.fields).toEqual({ base: "main", head: "agent/lane-x", title: "Menus", body: "the body I wrote" });
 });
 
 test("refuses the base branch and a dirty tree", () => {
-  expect(landRefusal("v0", "", "v0")).toContain("refusing to land v0");
-  expect(landRefusal("agent/x", " M scripts/land.ts\n", "v0")).toContain("dirty tree");
-  expect(landRefusal("agent/x", "  \n", "v0")).toBeNull();
+  expect(landRefusal("main", "", "main")).toContain("refusing to land main");
+  expect(landRefusal("agent/x", " M scripts/land.ts\n", "main")).toContain("dirty tree");
+  expect(landRefusal("agent/x", "  \n", "main")).toBeNull();
 });
 
 const SCRATCH = join(import.meta.dir, "..", ".scratch");
@@ -387,7 +387,7 @@ function commit(cwd: string, file: string, text: string, message: string): void 
 }
 
 /**
- * A bare origin, a work clone on `v0`, a partner clone that moves `v0` forward, and one
+ * A bare origin, a work clone on `main`, a partner clone that moves `main` forward, and one
  * task branch. Everything lives in `.scratch`, so the fixture gate's own rule holds here too.
  */
 function originWithTrunk(): { bare: string; work: string; partner: string; base: string } {
@@ -397,33 +397,33 @@ function originWithTrunk(): { bare: string; work: string; partner: string; base:
   const bare = join(root, "origin.git");
   const work = join(root, "work");
   const partner = join(root, "partner");
-  gitOk(root, ["init", "-q", "--bare", "-b", "v0", bare]);
-  gitOk(root, ["init", "-q", "-b", "v0", work]);
+  gitOk(root, ["init", "-q", "--bare", "-b", "main", bare]);
+  gitOk(root, ["init", "-q", "-b", "main", work]);
   // Git for Windows defaults core.autocrlf to true, and these repos carry no .gitattributes, so a checkout
   // wrote CRLF and every "\n"-anchored lane edit missed. The real repo pins LF (`* text=auto eol=lf`).
   gitOk(work, ["config", "core.autocrlf", "false"]);
   commit(work, "shared.txt", "one\n", "base");
   gitOk(work, ["remote", "add", "origin", bare]);
-  gitOk(work, ["push", "-q", "-u", "origin", "v0"]);
+  gitOk(work, ["push", "-q", "-u", "origin", "main"]);
   gitOk(root, ["clone", "-q", "-c", "core.autocrlf=false", bare, partner]);
   const base = gitOk(work, ["rev-parse", "HEAD"]);
   return { bare, work, partner, base };
 }
 
-test("a task branch behind a v0 that moved without a conflict is pushed as it is: no rebase, the merge brings v0 in", () => {
+test("a task branch behind a main that moved without a conflict is pushed as it is: no rebase, the merge brings main in", () => {
   const { bare, work, partner, base } = originWithTrunk();
 
   gitOk(work, ["checkout", "-q", "-b", "agent/behind"]);
   commit(work, "task.txt", "task\n", "task work");
   gitOk(work, ["push", "-q", "-u", "origin", "agent/behind"]);
 
-  commit(partner, "upstream.txt", "moved\n", "v0 moves on");
-  gitOk(partner, ["push", "-q", "origin", "v0"]);
+  commit(partner, "upstream.txt", "moved\n", "main moves on");
+  gitOk(partner, ["push", "-q", "origin", "main"]);
   const movedTrunk = gitOk(partner, ["rev-parse", "HEAD"]);
   expect(movedTrunk).not.toBe(base);
-  expect(gitOk(work, ["rev-list", "--count", "HEAD..origin/v0"])).toBe("0");
+  expect(gitOk(work, ["rev-list", "--count", "HEAD..origin/main"])).toBe("0");
 
-  const sync = syncOntoBase({ branch: "agent/behind", base: "v0", git: (args) => gitIn(work, args) });
+  const sync = syncOntoBase({ branch: "agent/behind", base: "main", git: (args) => gitIn(work, args) });
   // A git before 2.38 cannot test a merge and rebases as land did before (some Linux machines, 8 Nov).
   if (gitIn(work, ["merge-tree", "--write-tree", "--quiet", "HEAD", "HEAD"]).status !== 0) {
     expect(sync).toEqual({ rebased: true, refusal: null });
@@ -441,8 +441,8 @@ test("a rebase that conflicts only in generated files and the lane's change note
   mkdirSync(join(work, "scripts"), { recursive: true });
   mkdirSync(join(work, "changes"), { recursive: true });
   commit(work, "scripts/export-manifest.json", '{"exports":["a"]}\n', "manifest");
-  gitOk(work, ["push", "-q", "origin", "v0"]);
-  gitOk(partner, ["pull", "-q", "origin", "v0"]);
+  gitOk(work, ["push", "-q", "origin", "main"]);
+  gitOk(partner, ["pull", "-q", "origin", "main"]);
 
   gitOk(work, ["checkout", "-q", "-b", "agent/gen"]);
   writeFileSync(join(work, "lane.ts"), "export const lane = 1;\n");
@@ -459,12 +459,12 @@ test("a rebase that conflicts only in generated files and the lane's change note
   writeFileSync(join(partner, "changes/agent-gen.md"), "### Added\n\n- Someone else's note.\n");
   gitOk(partner, ["add", "-A"]);
   gitOk(partner, ["commit", "-q", "-m", "another PR lands"]);
-  gitOk(partner, ["push", "-q", "origin", "v0"]);
+  gitOk(partner, ["push", "-q", "origin", "main"]);
 
   const ran: string[] = [];
   const sync = syncOntoBase({
     branch: "agent/gen",
-    base: "v0",
+    base: "main",
     git: (args) => gitIn(work, args),
     exec: (command) => {
       ran.push(command.join(" "));
@@ -488,16 +488,16 @@ test("a conflict in source is still the lane's, named, and the branch is left as
   commit(work, "shared.txt", "mine\n", "lane edits shared");
   gitOk(work, ["push", "-q", "-u", "origin", "agent/real"]);
   const before = gitOk(work, ["rev-parse", "HEAD"]);
-  commit(partner, "shared.txt", "theirs\n", "v0 edits shared");
-  gitOk(partner, ["push", "-q", "origin", "v0"]);
+  commit(partner, "shared.txt", "theirs\n", "main edits shared");
+  gitOk(partner, ["push", "-q", "origin", "main"]);
 
-  const sync = syncOntoBase({ branch: "agent/real", base: "v0", git: (args) => gitIn(work, args), exec: () => ({ status: 0, stdout: "", stderr: "" }) });
+  const sync = syncOntoBase({ branch: "agent/real", base: "main", git: (args) => gitIn(work, args), exec: () => ({ status: 0, stdout: "", stderr: "" }) });
   expect(sync.rebased).toBe(false);
   expect(sync.refusal).toContain("conflict in shared.txt");
   expect(gitOk(work, ["rev-parse", "HEAD"])).toBe(before);
 }, 120_000);
 
-test("two Fernwild lanes from one old v0, each adding a proof, a probe field, a PLAN tick and a rescore, land back to back with no hand rebase", () => {
+test("two Fernwild lanes from one old main, each adding a proof, a probe field, a PLAN tick and a rescore, land back to back with no hand rebase", () => {
   const { bare, work, partner } = originWithTrunk();
   const real = (file: string): string => readFileSync(join(import.meta.dir, "..", "games/fernwild", file), "utf8");
   const files = ["proofs/suite-report.json", "PLAN.md", "README.md", "src/game/probe/bags.ts"];
@@ -505,8 +505,8 @@ test("two Fernwild lanes from one old v0, each adding a proof, a probe field, a 
   mkdirSync(join(work, "games/fernwild/src/game/probe"), { recursive: true });
   for (const file of files) writeFileSync(join(work, "games/fernwild", file), real(file));
   gitOk(work, ["add", "-A"]);
-  gitOk(work, ["commit", "-q", "-m", "fernwild as v0 has it"]);
-  gitOk(work, ["push", "-q", "origin", "v0"]);
+  gitOk(work, ["commit", "-q", "-m", "fernwild as main has it"]);
+  gitOk(work, ["push", "-q", "origin", "main"]);
   const oldTrunk = gitOk(work, ["rev-parse", "HEAD"]);
   gitOk(partner, ["fetch", "-q", "origin"]);
 
@@ -530,10 +530,10 @@ test("two Fernwild lanes from one old v0, each adding a proof, a probe field, a 
     gitOk(dir, ["commit", "-q", "-m", `Fernwild: ${name}`]);
   };
   const close = (dir: string, name: string) => {
-    const sync = syncOntoBase({ branch: `agent/${name}`, base: "v0", git: (args) => gitIn(dir, args), exec: () => ({ status: 0, stdout: "", stderr: "" }) });
+    const sync = syncOntoBase({ branch: `agent/${name}`, base: "main", git: (args) => gitIn(dir, args), exec: () => ({ status: 0, stdout: "", stderr: "" }) });
     expect(sync.refusal).toBeNull();
-    // GitHub's merge: the pushed head goes onto v0.
-    gitOk(dir, ["push", "-q", "origin", `agent/${name}:v0`]);
+    // GitHub's merge: the pushed head goes onto main.
+    gitOk(dir, ["push", "-q", "origin", `agent/${name}:main`]);
     return sync;
   };
 
@@ -542,7 +542,7 @@ test("two Fernwild lanes from one old v0, each adding a proof, a probe field, a 
   expect(close(partner, "dossier").rebased).toBe(false);
   expect(close(work, "tranqs").rebased).toBe(true);
 
-  const landed = (file: string) => gitOk(bare, ["show", `v0:games/fernwild/${file}`]);
+  const landed = (file: string) => gitOk(bare, ["show", `main:games/fernwild/${file}`]);
   for (const file of files) expect(landed(file)).not.toMatch(/^(<<<<<<<|>>>>>>>|\|\|\|\|\|\|\|)/m);
   const report = JSON.parse(landed("proofs/suite-report.json")) as { proofs: { file: string }[]; data: { id: string }[] };
   expect(report.proofs.map((proof) => proof.file).slice(-2)).toEqual(["proofs/sim/zz-dossier.proof.ts", "proofs/sim/zz-tranqs.proof.ts"]);
@@ -552,7 +552,7 @@ test("two Fernwild lanes from one old v0, each adding a proof, a probe field, a 
   expect(landed("src/game/probe/bags.ts")).toMatch(/dossier: dossierProbe\(ctx\),\n\s*tranqs: tranqsProbe\(ctx\),/);
 }, 120_000);
 
-test("two lanes from one old v0, each adding a game-flow command and a Fernwild feature through game.config.ts, land back to back with no hand rebase", () => {
+test("two lanes from one old main, each adding a game-flow command and a Fernwild feature through game.config.ts, land back to back with no hand rebase", () => {
   const { bare, work, partner } = originWithTrunk();
   const repo = join(import.meta.dir, "..");
   const files = [
@@ -567,8 +567,8 @@ test("two lanes from one old v0, each adding a game-flow command and a Fernwild 
     writeFileSync(join(work, file), readFileSync(join(repo, file), "utf8"));
   }
   gitOk(work, ["add", "-A"]);
-  gitOk(work, ["commit", "-q", "-m", "game flow and fernwild as v0 has them"]);
-  gitOk(work, ["push", "-q", "origin", "v0"]);
+  gitOk(work, ["commit", "-q", "-m", "game flow and fernwild as main has them"]);
+  gitOk(work, ["push", "-q", "origin", "main"]);
   const oldTrunk = gitOk(work, ["rev-parse", "HEAD"]);
   gitOk(partner, ["fetch", "-q", "origin"]);
 
@@ -607,9 +607,9 @@ test("two lanes from one old v0, each adding a game-flow command and a Fernwild 
     gitOk(dir, ["commit", "-q", "-m", `Feature: ${name}`]);
   };
   const close = (dir: string, name: string) => {
-    const sync = syncOntoBase({ branch: `agent/${name}`, base: "v0", git: (args) => gitIn(dir, args), exec: () => ({ status: 0, stdout: "", stderr: "" }) });
+    const sync = syncOntoBase({ branch: `agent/${name}`, base: "main", git: (args) => gitIn(dir, args), exec: () => ({ status: 0, stdout: "", stderr: "" }) });
     expect(sync.refusal).toBeNull();
-    gitOk(dir, ["push", "-q", "origin", `agent/${name}:v0`]);
+    gitOk(dir, ["push", "-q", "origin", `agent/${name}:main`]);
     return sync;
   };
 
@@ -618,7 +618,7 @@ test("two lanes from one old v0, each adding a game-flow command and a Fernwild 
   expect(close(partner, "rebind").rebased).toBe(false);
   expect(close(work, "resume").rebased).toBe(true);
 
-  const landed = (file: string) => gitOk(bare, ["show", `v0:${file}`]);
+  const landed = (file: string) => gitOk(bare, ["show", `main:${file}`]);
   for (const file of files) {
     expect(landed(file)).not.toMatch(/^(<<<<<<<|>>>>>>>|\|\|\|\|\|\|\||=======$)/m);
     // A union that kept a shared opening or closing line once still contains every added line but no longer parses.
@@ -637,7 +637,7 @@ test("two lanes from one old v0, each adding a game-flow command and a Fernwild 
 test("a branch land did not push is refused, and the remote copy is left alone", () => {
   const { bare, work, partner, base } = originWithTrunk();
 
-  gitOk(partner, ["checkout", "-q", "-b", "agent/foreign", "v0"]);
+  gitOk(partner, ["checkout", "-q", "-b", "agent/foreign", "main"]);
   commit(partner, "theirs.txt", "theirs\n", "someone else's commit");
   gitOk(partner, ["push", "-q", "-u", "origin", "agent/foreign"]);
   const untouched = gitOk(bare, ["rev-parse", "refs/heads/agent/foreign"]);
@@ -645,7 +645,7 @@ test("a branch land did not push is refused, and the remote copy is left alone",
   gitOk(work, ["checkout", "-q", "-b", "agent/foreign", base]);
   commit(work, "mine.txt", "mine\n", "my commit on the same name");
 
-  const sync = syncOntoBase({ branch: "agent/foreign", base: "v0", git: (args) => gitIn(work, args) });
+  const sync = syncOntoBase({ branch: "agent/foreign", base: "main", git: (args) => gitIn(work, args) });
   expect(sync.rebased).toBe(false);
   expect(sync.refusal).toContain("refuses to force-push a branch it did not push");
   expect(gitOk(bare, ["rev-parse", "refs/heads/agent/foreign"])).toBe(untouched);
@@ -655,19 +655,19 @@ test("after land pushed and stopped on a source conflict the lane resolved, the 
   const { bare, work, partner } = originWithTrunk();
   gitOk(work, ["checkout", "-q", "-b", "agent/again"]);
   commit(work, "shared.txt", "mine\n", "lane edits shared");
-  commit(partner, "shared.txt", "theirs\n", "v0 edits shared");
-  gitOk(partner, ["push", "-q", "origin", "v0"]);
+  commit(partner, "shared.txt", "theirs\n", "main edits shared");
+  gitOk(partner, ["push", "-q", "origin", "main"]);
   const git = (args: string[]) => gitIn(work, args);
   const exec = () => ({ status: 0, stdout: "", stderr: "" });
 
-  expect(syncOntoBase({ branch: "agent/again", base: "v0", git, exec }).refusal).toContain("conflict in shared.txt");
+  expect(syncOntoBase({ branch: "agent/again", base: "main", git, exec }).refusal).toContain("conflict in shared.txt");
   // The lane rebases and resolves the conflict itself.
-  gitIn(work, ["rebase", "origin/v0"]);
+  gitIn(work, ["rebase", "origin/main"]);
   writeFileSync(join(work, "shared.txt"), "both\n");
   gitOk(work, ["add", "shared.txt"]);
   gitOk(work, ["-c", "core.editor=true", "rebase", "--continue"]);
 
-  expect(syncOntoBase({ branch: "agent/again", base: "v0", git, exec })).toEqual({ rebased: false, refusal: null });
+  expect(syncOntoBase({ branch: "agent/again", base: "main", git, exec })).toEqual({ rebased: false, refusal: null });
   expect(gitOk(bare, ["rev-parse", "refs/heads/agent/again"])).toBe(gitOk(work, ["rev-parse", "HEAD"]));
 }, 120_000);
 
@@ -882,7 +882,7 @@ const lane = gitAt(cfg.clone);
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const done = { ok: true, value: null };
 const url = "https://example.test/" + cfg.number;
-const pull = { number: cfg.number, url, title: "", body: "", state: "OPEN", isDraft: false, isCrossRepository: false, headRefName: cfg.branch, headRefOid: "head1", baseRefName: "v0", updatedAt: null, mergeStateStatus: "CLEAN", labels: [] };
+const pull = { number: cfg.number, url, title: "", body: "", state: "OPEN", isDraft: false, isCrossRepository: false, headRefName: cfg.branch, headRefOid: "head1", baseRefName: "main", updatedAt: null, mergeStateStatus: "CLEAN", labels: [] };
 let created = false;
 const github = {
   repo: "me/game",
@@ -901,7 +901,7 @@ const github = {
 const waits = [];
 at("START");
 const code = land.landBranch({
-  args: { base: "v0", commit: false, allow: [], messages: [], verify: cfg.verify },
+  args: { base: "main", commit: false, allow: [], messages: [], verify: cfg.verify },
   branch: cfg.branch,
   lock: cfg.lock,
   waits,
@@ -942,7 +942,7 @@ function landingRepo(names: readonly string[]): { lanes: Lane[] } {
   const home = dirname(work);
   const lanes = names.map((name) => {
     const clone = join(home, `lane-${name}`);
-    gitOk(home, ["clone", "-q", "-b", "v0", bare, clone]);
+    gitOk(home, ["clone", "-q", "-b", "main", bare, clone]);
     const branch = `agent/${name}`;
     gitOk(clone, ["checkout", "-q", "-b", branch]);
     commit(clone, `${name}.txt`, `${name}\n`, `${name} work`);
@@ -1145,7 +1145,7 @@ test("land hands the PR over in one pass: the URL and who merges it", () => {
   const api = handOffApi();
   const { io, logs } = handOffIo({ git, github: api });
 
-  const code = landBranch({ args: { base: "v0", commit: false, allow: [], messages: [] }, branch: "agent/lane-x", lock: lockPathForTest(), io });
+  const code = landBranch({ args: { base: "main", commit: false, allow: [], messages: [] }, branch: "agent/lane-x", lock: lockPathForTest(), io });
 
   expect(code).toBe(EXIT_LANDED);
   expect(api.pulls.get(4242)?.labels ?? []).toEqual([]);
@@ -1157,7 +1157,7 @@ test("land hands the PR over in one pass: the URL and who merges it", () => {
 test("a hand-off takes one path: it opens the PR and never reads checks, labels or merges", () => {
   const api = handOffApi();
   const { io } = handOffIo({ git: scriptedGit().git, github: api });
-  landBranch({ args: { base: "v0", commit: false, allow: [], messages: [] }, branch: "agent/lane-x", lock: lockPathForTest(), io });
+  landBranch({ args: { base: "main", commit: false, allow: [], messages: [] }, branch: "agent/lane-x", lock: lockPathForTest(), io });
   expect(api.calls.map((call) => `${call.method} ${call.path.split("?")[0]}`)).toEqual([
     `GET repos/${LAND_REPO}/pulls`,
     `POST repos/${LAND_REPO}/pulls`,
@@ -1169,7 +1169,7 @@ test("a failed verify hands nothing over", () => {
   const second = handOffIo({ git: scriptedGit().git, github: unverified, verifyOk: false });
   expect(
     landBranch({
-      args: { base: "v0", commit: false, allow: [], messages: [], verify: "bun run preflight" },
+      args: { base: "main", commit: false, allow: [], messages: [], verify: "bun run preflight" },
       branch: "agent/lane-x",
       lock: lockPathForTest(),
       io: second.io,
@@ -1222,7 +1222,7 @@ test("a merged lane's head branch is deleted on origin, once its PR has merged a
 });
 
 test("the base, backups, rescues and pr-shots are never deleted, and nothing asks GitHub about them", () => {
-  for (const branch of ["v0", "backup/v0-2026-11-01", "rescue/lost-work", "pr-shots"]) {
+  for (const branch of ["main", "backup/main-2026-11-01", "rescue/lost-work", "pr-shots"]) {
     const api = fakeGitHub({ repo: LAND_REPO, branches: { [branch]: "head1" } });
     const cleanup = deleteLandedBranch(api.github, { branch, landedSha: "head1", pr: 7 });
     expect(cleanup).toEqual({ kind: "kept", line: `kept origin/${branch}: a branch no landing deletes` });
@@ -1297,7 +1297,7 @@ test("an attempt on an older commit contributes nothing to this commit's verdict
 test("a reused PR keeps its body and gets the Bends section the diff now shows", () => {
   const api = prApi([{ number: 12, body: "Context.\n\n## Bends\n\nold" }]);
   const pr = ensurePr({
-    args: { base: "v0" },
+    args: { base: "main" },
     branch: "agent/lane-x",
     summary: "the last commit",
     body: { text: "from the fragment", explicit: false, bends: "## Bends\n\n- test skipped: `a.test.ts` - test.skip" },
@@ -1338,6 +1338,6 @@ test("a branch's own notes are the ones it adds, not other lanes' notes it edits
     asked.push(args);
     return { status: 0, stdout: "changes/mine.md\n", stderr: "" };
   };
-  expect(addedOnBranch("v0", git)).toEqual(["changes/mine.md"]);
-  expect(asked[0]).toEqual(["diff", "--name-only", "--diff-filter=A", "origin/v0...HEAD"]);
+  expect(addedOnBranch("main", git)).toEqual(["changes/mine.md"]);
+  expect(asked[0]).toEqual(["diff", "--name-only", "--diff-filter=A", "origin/main...HEAD"]);
 });

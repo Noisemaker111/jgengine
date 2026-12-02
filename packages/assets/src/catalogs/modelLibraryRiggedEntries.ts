@@ -373,7 +373,7 @@ export const MODEL_LIBRARY_RIGGED_ENTRIES: readonly ModelLibraryEntry[] = [
     origin: { provider: "authored", builder: "server-rack" },
     author: "JGengine",
     license: "MIT",
-    homepage: "https://github.com/Noisemaker111/jgengine/blob/v0/packages/assets/src/modelLibraryAuthored.ts",
+    homepage: "https://github.com/Noisemaker111/jgengine/blob/main/packages/assets/src/modelLibraryAuthored.ts",
   },
   {
     name: "scifi/robot-arm",
@@ -383,7 +383,7 @@ export const MODEL_LIBRARY_RIGGED_ENTRIES: readonly ModelLibraryEntry[] = [
     origin: { provider: "authored", builder: "robot-arm" },
     author: "JGengine",
     license: "MIT",
-    homepage: "https://github.com/Noisemaker111/jgengine/blob/v0/packages/assets/src/modelLibraryAuthored.ts",
+    homepage: "https://github.com/Noisemaker111/jgengine/blob/main/packages/assets/src/modelLibraryAuthored.ts",
   },
   {
     name: "survival/stone-pick",
@@ -393,7 +393,7 @@ export const MODEL_LIBRARY_RIGGED_ENTRIES: readonly ModelLibraryEntry[] = [
     origin: { provider: "authored", builder: "stone-pick" },
     author: "JGengine",
     license: "MIT",
-    homepage: "https://github.com/Noisemaker111/jgengine/blob/v0/packages/assets/src/modelLibraryAuthored.ts",
+    homepage: "https://github.com/Noisemaker111/jgengine/blob/main/packages/assets/src/modelLibraryAuthored.ts",
   },
   {
     name: "survival/stone-hatchet",
@@ -403,7 +403,7 @@ export const MODEL_LIBRARY_RIGGED_ENTRIES: readonly ModelLibraryEntry[] = [
     origin: { provider: "authored", builder: "stone-hatchet" },
     author: "JGengine",
     license: "MIT",
-    homepage: "https://github.com/Noisemaker111/jgengine/blob/v0/packages/assets/src/modelLibraryAuthored.ts",
+    homepage: "https://github.com/Noisemaker111/jgengine/blob/main/packages/assets/src/modelLibraryAuthored.ts",
   },
   {
     name: "survival/wooden-club",
@@ -413,7 +413,7 @@ export const MODEL_LIBRARY_RIGGED_ENTRIES: readonly ModelLibraryEntry[] = [
     origin: { provider: "authored", builder: "wooden-club" },
     author: "JGengine",
     license: "MIT",
-    homepage: "https://github.com/Noisemaker111/jgengine/blob/v0/packages/assets/src/modelLibraryAuthored.ts",
+    homepage: "https://github.com/Noisemaker111/jgengine/blob/main/packages/assets/src/modelLibraryAuthored.ts",
   },
   {
     name: "survival/spear",
@@ -423,7 +423,7 @@ export const MODEL_LIBRARY_RIGGED_ENTRIES: readonly ModelLibraryEntry[] = [
     origin: { provider: "authored", builder: "spear" },
     author: "JGengine",
     license: "MIT",
-    homepage: "https://github.com/Noisemaker111/jgengine/blob/v0/packages/assets/src/modelLibraryAuthored.ts",
+    homepage: "https://github.com/Noisemaker111/jgengine/blob/main/packages/assets/src/modelLibraryAuthored.ts",
   },
   {
     name: "survival/torch",
@@ -433,6 +433,6 @@ export const MODEL_LIBRARY_RIGGED_ENTRIES: readonly ModelLibraryEntry[] = [
     origin: { provider: "authored", builder: "torch" },
     author: "JGengine",
     license: "MIT",
-    homepage: "https://github.com/Noisemaker111/jgengine/blob/v0/packages/assets/src/modelLibraryAuthored.ts",
+    homepage: "https://github.com/Noisemaker111/jgengine/blob/main/packages/assets/src/modelLibraryAuthored.ts",
   },
 ];

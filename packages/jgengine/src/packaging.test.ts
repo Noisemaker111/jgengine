@@ -41,7 +41,7 @@ describe("jgengine CLI packaging", () => {
     const workflow = readFileSync(join(repoRoot, ".github", "workflows", "publish.yml"), "utf8");
     // Full order is gated against package manifests by scripts/check-release-set.ts.
     expect(workflow).toMatch(/for p in core [a-z ]+ jgengine; do/);
-    // A release is a tag on a v0 commit, so every merged package change reaches it.
+    // A release is a tag on a main commit, so every merged package change reaches it.
     expect(workflow).toContain('tags: ["v*"]');
   });
 

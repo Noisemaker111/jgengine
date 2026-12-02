@@ -223,8 +223,8 @@ describe("parseCheckArgs", () => {
   test("several check names run as one plan; one name keeps its own flags", () => {
     const many = parseCheckArgs(["recipes", "hud-tokens"]);
     expect(many.kind === "plan" ? many.stages.map((stage) => stage.name) : many.kind).toEqual(["ensure-ready", "recipes", "hud-tokens"]);
-    const one = parseCheckArgs(["hud-tokens", "--base", "origin/v0"]);
-    expect(one.kind === "single" ? [one.check.name, ...one.args] : one.kind).toEqual(["hud-tokens", "--base", "origin/v0"]);
+    const one = parseCheckArgs(["hud-tokens", "--base", "origin/main"]);
+    expect(one.kind === "single" ? [one.check.name, ...one.args] : one.kind).toEqual(["hud-tokens", "--base", "origin/main"]);
   });
 
   test("an unknown name, or --sdk with anything else, is refused", () => {

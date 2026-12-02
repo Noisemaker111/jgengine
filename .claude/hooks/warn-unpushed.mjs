@@ -62,12 +62,12 @@ const count = Number(git("rev-list", "--count", "HEAD", "--not", "--remotes"));
 if (!Number.isFinite(count) || count <= 0) process.exit(0);
 
 const defaultBranch =
-  (git("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD") ?? "").split("/").pop() || "v0";
+  (git("symbolic-ref", "--quiet", "refs/remotes/origin/HEAD") ?? "").split("/").pop() || "main";
 const remoteMain = `origin/${defaultBranch}`;
 if (git("merge-base", "--is-ancestor", "HEAD", remoteMain) !== null) process.exit(0);
 if (git("diff", "--quiet", `${remoteMain}...HEAD`) !== null) process.exit(0);
-// Lanes land as squash commits, so a landed branch is never an ancestor of v0; it has landed
-// when every file it changed already reads the same on v0.
+// Lanes land as squash commits, so a landed branch is never an ancestor of main; it has landed
+// when every file it changed already reads the same on main.
 const base = git("merge-base", "HEAD", remoteMain);
 const changed = base === null ? null : gitRaw("diff", "--name-only", "-z", base, "HEAD")?.split("\0").filter(Boolean);
 if (changed && changed.length > 0 && git("diff", "--quiet", remoteMain, "HEAD", "--", ...changed) !== null) process.exit(0);

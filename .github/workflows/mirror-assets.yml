@@ -10,7 +10,7 @@ on:
   schedule:
     - cron: "17 6 * * 1"
   push:
-    branches: [v0]
+    branches: [main]
     paths:
       - "packages/assets/src/sources/**"
       - "scripts/mirror-assets.ts"

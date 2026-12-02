@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { decideCiRuns, type CiRun } from "./check-release-ci";
 
 /**
- * A release publishes a commit `v0` already proved: the publish job runs on the release tag and
+ * A release publishes a commit `main` already proved: the publish job runs on the release tag and
  * reads that commit's CI verdict, instead of running the whole suite a second time (#2279).
  * One environment-sensitive test used to block a release the PR had passed. These read the
  * workflow, so the duplicate suite cannot come back and no release-only check can quietly leave.

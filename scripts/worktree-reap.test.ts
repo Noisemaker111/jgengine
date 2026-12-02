@@ -14,7 +14,7 @@ const WORKTREES = join(MAIN, ".claude", "worktrees");
 
 function refs(names: string[], extra: { locked?: string[]; detached?: string[]; outside?: string[] } = {}) {
   return [
-    { path: MAIN, branch: "v0", locked: false },
+    { path: MAIN, branch: "main", locked: false },
     ...names.map((name) => ({
       path: join(WORKTREES, name),
       branch: extra.detached?.includes(name) ? null : `agent/${name}`,
@@ -33,7 +33,7 @@ describe("a merged, clean worktree is taken; everything else stays", () => {
   test("an unmerged branch keeps its worktree", () => {
     const plan = selectReap({ refs: refs(["a", "b"]), mainRoot: MAIN, skip: [], isMerged: (branch) => branch === "agent/a", createdAt: moved, now: NOW });
     expect(plan.reap.map((row) => row.name)).toEqual(["a"]);
-    expect(plan.kept).toContainEqual({ name: "b", reason: "not merged into origin/v0" });
+    expect(plan.kept).toContainEqual({ name: "b", reason: "not merged into origin/main" });
   });
 
   test("a locked worktree is left alone even when merged", () => {
@@ -175,7 +175,7 @@ describe("the line a lane reads", () => {
   });
 
   test("says nothing to do when nothing was merged", () => {
-    expect(summarise({ removed: [], kept: [{ name: "a", reason: "not merged into origin/v0" }] })).toBe(
+    expect(summarise({ removed: [], kept: [{ name: "a", reason: "not merged into origin/main" }] })).toBe(
       "worktree reap: no merged worktree to remove",
     );
   });
@@ -227,7 +227,7 @@ function candidateAt(path: string, name: string): ReapCandidate {
   return { path, name, branch: `agent/${name}`, untouched: false };
 }
 
-describe("a lane created at the v0 tip survives the reap that follows it", () => {
+describe("a lane created at the main tip survives the reap that follows it", () => {
   test("--skip adds the new tree to the caller's own", () => {
     expect(skipPaths(["--skip", "C:/m/.claude/worktrees/new"], "C:/m")).toEqual(["C:/m", "C:/m/.claude/worktrees/new"]);
     const plan = selectReap({

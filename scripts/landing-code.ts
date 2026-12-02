@@ -1,9 +1,9 @@
-// Landing always runs v0's current landing code, not the copy in the lane being landed.
+// Landing always runs main's current landing code, not the copy in the lane being landed.
 //
 // A lane's worktree holds `scripts/` as it was when the lane branched. `bun run lane:close` used to
 // run that copy, so a landing fix (a rebase conflict that now resolves itself, say) reached only
 // lanes made after it landed, and every older lane kept hitting the old bug. Now lane:close fetches
-// v0, unpacks v0's `scripts/` once per version of that folder into `<git common dir>/jg-landing/<tree>/`,
+// main, unpacks main's `scripts/` once per version of that folder into `<git common dir>/jg-landing/<tree>/`,
 // and re-runs itself from there. That copy carries a marker file; code running from it acts on the
 // checkout it was started in (the lane), and starts land and the batch from the same copy.
 //
@@ -12,17 +12,17 @@
 // this file, the GitHub client, the receipt reader) runs its own copy, so a change to how lanes land
 // lands through itself.
 //
-// The seam between the two is the verify:fast receipt: the lane's verify:fast writes it and v0's
-// lane:close reads it to decide what may merge. A lane whose receipt module is not v0's is told to
-// merge v0 before anything runs (`receiptsBehind`).
+// The seam between the two is the verify:fast receipt: the lane's verify:fast writes it and main's
+// lane:close reads it to decide what may merge. A lane whose receipt module is not main's is told to
+// merge main before anything runs (`receiptsBehind`).
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** The file at the top of an unpacked copy of v0's landing code. */
+/** The file at the top of an unpacked copy of main's landing code. */
 const LANDING_MARKER = ".jg-landing-code";
-/** The folder in the git common dir that holds one unpacked copy per v0 commit. */
+/** The folder in the git common dir that holds one unpacked copy per main commit. */
 const LANDING_CACHE = "jg-landing";
 /**
  * An unpacked copy no run has started from for this long is removed. A run loads every module it
@@ -35,7 +35,7 @@ function codeDir(metaUrl: string): string {
   return fileURLToPath(new URL("..", metaUrl));
 }
 
-/** Whether the module at `metaUrl` runs from an unpacked copy of v0's landing code. */
+/** Whether the module at `metaUrl` runs from an unpacked copy of main's landing code. */
 function isLandingCopy(metaUrl: string): boolean {
   return existsSync(join(codeDir(metaUrl), LANDING_MARKER));
 }
@@ -43,7 +43,7 @@ function isLandingCopy(metaUrl: string): boolean {
 let cwdTop: string | undefined;
 
 /**
- * The checkout a landing script acts on: the repo its file sits in, or, for an unpacked copy of v0's
+ * The checkout a landing script acts on: the repo its file sits in, or, for an unpacked copy of main's
  * landing code, the checkout it was started in.
  */
 export function landingRoot(metaUrl: string): string {
@@ -70,21 +70,21 @@ interface GitRun {
 }
 export type LandingGit = (args: string[], env?: Record<string, string>) => GitRun;
 
-/** v0's landing code unpacked, or why it could not be. `note` says what was unusual but not fatal. */
+/** main's landing code unpacked, or why it could not be. `note` says what was unusual but not fatal. */
 type TrunkLanding = { dir: string; sha: string; note?: string } | { problem: string };
 
 /**
- * Fetch v0 and unpack the files at the top of its `scripts/` (every landing module lives there) into
- * the shared cache, once per version of that folder: v0 moves many times a day, its scripts far less.
- * A failed fetch falls back to the last fetched `origin/v0` with a note: that is still v0's code,
+ * Fetch main and unpack the files at the top of its `scripts/` (every landing module lives there) into
+ * the shared cache, once per version of that folder: main moves many times a day, its scripts far less.
+ * A failed fetch falls back to the last fetched `origin/main` with a note: that is still main's code,
  * and a landing that cannot reach GitHub fails at its push anyway.
  */
 function unpackTrunkLanding(checkout: string, git: LandingGit, now = Date.now()): TrunkLanding {
-  const fetched = git(["fetch", "--no-tags", "--quiet", "origin", "v0"]);
-  const note = fetched.status === 0 ? undefined : `could not fetch v0 (${(fetched.stderr || fetched.stdout).trim()}); using the last fetched origin/v0`;
-  const tip = git(["rev-parse", "--verify", "--quiet", "origin/v0:scripts"]);
+  const fetched = git(["fetch", "--no-tags", "--quiet", "origin", "main"]);
+  const note = fetched.status === 0 ? undefined : `could not fetch main (${(fetched.stderr || fetched.stdout).trim()}); using the last fetched origin/main`;
+  const tip = git(["rev-parse", "--verify", "--quiet", "origin/main:scripts"]);
   const sha = tip.stdout.trim();
-  if (tip.status !== 0 || sha.length === 0) return { problem: "this clone has no origin/v0 with a scripts/ folder to take the landing code from" };
+  if (tip.status !== 0 || sha.length === 0) return { problem: "this clone has no origin/main with a scripts/ folder to take the landing code from" };
   const common = git(["rev-parse", "--git-common-dir"]);
   if (common.status !== 0 || common.stdout.trim().length === 0) return { problem: "could not find the git common dir" };
   const commonDir = isAbsolute(common.stdout.trim()) ? common.stdout.trim() : resolve(checkout, common.stdout.trim());
@@ -103,23 +103,23 @@ function unpackTrunkLanding(checkout: string, git: LandingGit, now = Date.now())
   try {
     const listed = git(["ls-tree", "--name-only", sha]);
     const trees = git(["ls-tree", "-d", "--name-only", sha]);
-    if (listed.status !== 0 || trees.status !== 0) return { problem: `could not list v0's scripts/ (${sha}): ${(listed.stderr || trees.stderr).trim()}` };
+    if (listed.status !== 0 || trees.status !== 0) return { problem: `could not list main's scripts/ (${sha}): ${(listed.stderr || trees.stderr).trim()}` };
     const folders = new Set(lines(trees.stdout));
     const files = lines(listed.stdout).filter((name) => !folders.has(name));
     // A private index, so neither the lane's index nor its working tree is touched.
     const env = { GIT_INDEX_FILE: join(staging, ".index") };
     const read = git(["read-tree", sha], env);
-    if (read.status !== 0) return { problem: `could not read v0's scripts/ (${sha}): ${read.stderr.trim()}` };
+    if (read.status !== 0) return { problem: `could not read main's scripts/ (${sha}): ${read.stderr.trim()}` };
     const prefix = `${join(staging, "scripts").split("\\").join("/")}/`;
     const out = git(["checkout-index", "--force", `--prefix=${prefix}`, "--", ...files], env);
-    if (out.status !== 0) return { problem: `could not unpack v0's scripts/ (${sha}): ${out.stderr.trim()}` };
+    if (out.status !== 0) return { problem: `could not unpack main's scripts/ (${sha}): ${out.stderr.trim()}` };
     rmSync(env.GIT_INDEX_FILE, { force: true });
     writeFileSync(join(staging, LANDING_MARKER), `${sha}\n`);
     try {
       renameSync(staging, dir);
     } catch (error) {
       // Another lane unpacked the same version first: its copy is identical.
-      if (!existsSync(join(dir, LANDING_MARKER))) return { problem: `could not place v0's landing code at ${dir}: ${String(error)}` };
+      if (!existsSync(join(dir, LANDING_MARKER))) return { problem: `could not place main's landing code at ${dir}: ${String(error)}` };
     }
   } finally {
     rmSync(staging, { recursive: true, force: true });
@@ -170,10 +170,10 @@ const RECEIPT_MODULE = "scripts/verify-receipt.ts";
 const LANDING_MODULES = ["scripts/lane-close.ts", "scripts/land.ts", "scripts/landing-code.ts", "scripts/github.ts", RECEIPT_MODULE] as const;
 
 /**
- * Why the lane at `laneRoot` cannot merge through the landing code at `metaUrl` yet, or null. Only v0's
+ * Why the lane at `laneRoot` cannot merge through the landing code at `metaUrl` yet, or null. Only main's
  * copy can disagree with the lane: lane:close merges on a receipt it reads with its own
  * `verify-receipt.ts`, while the receipt comes from the lane's verify:fast. When the two files differ,
- * the lane writes receipts in a form v0's copy may not match, and no pass can let it merge. On
+ * the lane writes receipts in a form main's copy may not match, and no pass can let it merge. On
  * 2026-11-08 a lane branched before receipts recorded their tree passed a 40-minute verify:fast and was
  * then refused with "the files changed while verify:fast ran". Line endings are not a difference.
  */
@@ -187,12 +187,12 @@ export function receiptsBehind(metaUrl: string, laneRoot: string): string | null
     }
   };
   if (read(codeDir(metaUrl)) === read(laneRoot)) return null;
-  return `this lane's ${RECEIPT_MODULE} is older than v0's, so v0's landing code cannot read what its verify:fast records`;
+  return `this lane's ${RECEIPT_MODULE} is older than main's, so main's landing code cannot read what its verify:fast records`;
 }
 
 /**
- * Where `lane:close` should run from: null to carry on here (this already is v0's landing code, v0
- * predates running from a copy, or this lane changes the landing code itself), else the copy of v0's
+ * Where `lane:close` should run from: null to carry on here (this already is main's landing code, main
+ * predates running from a copy, or this lane changes the landing code itself), else the copy of main's
  * `lane-close.ts` to hand the run to.
  */
 export function trunkLaneClose(
@@ -205,7 +205,7 @@ export function trunkLaneClose(
   const trunk = unpackTrunkLanding(checkout, git);
   if ("problem" in trunk) return trunk;
   if (trunk.note !== undefined) log(`lane:close: ${trunk.note}`);
-  const base = git(["merge-base", "HEAD", "origin/v0"]);
+  const base = git(["merge-base", "HEAD", "origin/main"]);
   if (base.status === 0 && base.stdout.trim().length > 0) {
     const own = git(["diff", "--name-only", base.stdout.trim(), "--", ...LANDING_MODULES]);
     const changed = lines(own.stdout);
@@ -214,7 +214,7 @@ export function trunkLaneClose(
       return null;
     }
   }
-  // v0's code from before this file existed cannot run from a copy (it would act on the copy):
+  // main's code from before this file existed cannot run from a copy (it would act on the copy):
   // this lane's code is then the newer landing code.
   if (!existsSync(join(trunk.dir, "scripts", "landing-code.ts"))) return null;
   return { script: join(trunk.dir, "scripts", "lane-close.ts") };

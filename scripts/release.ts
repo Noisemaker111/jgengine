@@ -1,22 +1,22 @@
-// One command for a whole release. `v0` is the trunk everything lands on and `main` is what was
-// released: the cut is one commit on v0, main fast-forwards to it, and a `v<version>` tag on that
-// commit is what publishes. Only Jon starts a release, and his words go in --go.
-//   bun run release --go "<when>: <his words>"   # 0.17.0 -> 0.18.0: cut, commit to v0, wait for CI, move main, tag, publish, deploy
+// One command for a whole release. `main` is the only branch: the cut is one commit on it, and a
+// `v<version>` tag on that commit is the release point that publishes (tags can't be moved or deleted).
+// Only Jon starts a release, and his words go in --go.
+//   bun run release --go "<when>: <his words>"   # 0.17.0 -> 0.18.0: cut, commit to main, wait for CI, tag, publish, deploy
 //   bun run release --patch --go "..."           # 0.17.0 -> 0.17.1, for a fixes-only release
 //   bun run release --dry-run                    # print the plan, write nothing
-//   bun run release --wait 0.38.4 --go "..."             # finish a release already cut: CI, main, tag, publish, deploy
-//   bun run release --wait 0.38.4 --sha <c> --go "..."   # the same, releasing a later v0 commit (a fix forward)
+//   bun run release --wait 0.38.4 --go "..."             # finish a release already cut: CI, tag, publish, deploy
+//   bun run release --wait 0.38.4 --sha <c> --go "..."   # the same, releasing a later main commit (a fix forward)
 //
 // A release is a milestone, not a step after each change: publish at most about once a day,
 // or when an outside user needs a version. The games in games/ run engine source from the same
 // commit, so nothing here has to run per PR.
 //
-// The cut starts from origin/v0's tip, folds the per-PR notes in changes/*.md into
+// The cut starts from origin/main's tip, folds the per-PR notes in changes/*.md into
 // `## [Unreleased]` and deletes them, runs set-version --release, renames `## [Unreleased]` to the
 // new version, prepends the lockstep Migrate bullet, leaves a fresh empty [Unreleased], and mirrors
 // the same notes into the typed CHANGELOG export in packages/core/src/meta/changelog.ts.
 //
-// The tag is pushed only once v0's CI is green on the commit, so publish.yml (which runs on the
+// The tag is pushed only once main's CI is green on the commit, so publish.yml (which runs on the
 // tag) never starts on an unproved commit. Before this, a release was a release/<version> branch,
 // a PR into beta, a fast-forward of a second branch `main`, a second full CI run there, and a
 // Publish run chained to that CI: 17 release PRs in three weeks, and Publish failed 14 of 40 runs,
@@ -223,7 +223,7 @@ export function checkReleaseAncestor(input: {
   landed?: boolean;
 }): AncestorReport {
   const git = input.git ?? runGit;
-  const ref = input.ref ?? "origin/v0";
+  const ref = input.ref ?? "origin/main";
   const target = input.target ?? "HEAD";
   const resolve = (rev: string): string | null => {
     const out = git(["rev-parse", "--verify", `${rev}^{commit}`], input.cwd);
@@ -250,7 +250,7 @@ export function checkReleaseAncestor(input: {
   return { ...base, ok: false, missing, reason: `${ref} has ${missing.length} commit(s) that ${target} does not contain` };
 }
 
-/** The refusal a commit off v0 prints, one line per fact. */
+/** The refusal a commit off main prints, one line per fact. */
 export function ancestorFailureLines(report: AncestorReport): string[] {
   const lines = [
     `release: refusing to publish ${report.target}: ${report.reason ?? "it is not on the branch everything lands on"}.`,
@@ -259,15 +259,15 @@ export function ancestorFailureLines(report: AncestorReport): string[] {
     lines.push(`release: missing from ${report.target} (${report.ref} ${report.refSha?.slice(0, 8) ?? "?"}):`);
     for (const commit of report.missing) lines.push(`  ${commit}`);
   }
-  lines.push("release: a release tags a commit on v0; run `bun run release` from v0's tip.");
+  lines.push("release: a release tags a commit on main; run `bun run release` from main's tip.");
   return lines;
 }
 
 export type ReleaseStart = { ok: true; from: string } | { ok: false; reason: string };
 
 /**
- * The cut starts on origin/v0's tip, detached, whichever checkout runs the command, and is pushed
- * from there straight to v0. `from` is where the checkout was, so the release can switch back.
+ * The cut starts on origin/main's tip, detached, whichever checkout runs the command, and is pushed
+ * from there straight to main. `from` is where the checkout was, so the release can switch back.
  */
 export function startReleaseCut(input: { cwd: string; git?: GitRunner }): ReleaseStart {
   const git = input.git ?? runGit;
@@ -279,15 +279,15 @@ export function startReleaseCut(input: { cwd: string; git?: GitRunner }): Releas
   }
   const named = run(["rev-parse", "--abbrev-ref", "HEAD"]).stdout.trim();
   const from = named === "HEAD" ? run(["rev-parse", "HEAD"]).stdout.trim() : named;
-  const switched = run(["switch", "--detach", "origin/v0"]);
-  if (switched.status !== 0) return { ok: false, reason: `cannot start the cut at origin/v0: ${switched.stderr.trim()}` };
+  const switched = run(["switch", "--detach", "origin/main"]);
+  if (switched.status !== 0) return { ok: false, reason: `cannot start the cut at origin/main: ${switched.stderr.trim()}` };
   return { ok: true, from };
 }
 
 const KNOWN_FLAGS = ["--dry-run", "--no-gen", "--patch", "--no-fetch", "--wait", "--sha", "--go"];
 
 /**
- * Why `--go` does not start a release, or null. A release moves `main` and publishes, so it needs Jon's
+ * Why `--go` does not start a release, or null. A release tags a release point and publishes, so it needs Jon's
  * own words for this one release; a go never carries over and is never inferred.
  */
 export function goRefusal(go: string | undefined): string | null {
@@ -354,7 +354,7 @@ function main(): void {
     process.exit(1);
   }
 
-  if (!args.includes("--no-fetch")) spawnSync("git", ["fetch", "--quiet", "origin", "v0"], { cwd: root, stdio: "ignore", timeout: 20_000 });
+  if (!args.includes("--no-fetch")) spawnSync("git", ["fetch", "--quiet", "origin", "main"], { cwd: root, stdio: "ignore", timeout: 20_000 });
   let cutFrom: string | null = null;
   if (!dryRun) {
     const start = startReleaseCut({ cwd: root });
@@ -363,7 +363,7 @@ function main(): void {
       process.exit(1);
     }
     cutFrom = start.from;
-    console.log("release: cutting on origin/v0's tip");
+    console.log("release: cutting on origin/main's tip");
   }
 
   // Build and check the site before cutting anything. Publishing first and building the site after once
@@ -431,7 +431,7 @@ function main(): void {
 export interface WaitRequest {
   /** The version already cut; absent when `--wait` names none. */
   version?: string | undefined;
-  /** A later v0 commit to tag instead of the cut, for a release whose own commit CI failed. */
+  /** A later main commit to tag instead of the cut, for a release whose own commit CI failed. */
   sha?: string | undefined;
 }
 
@@ -460,7 +460,7 @@ function switchBack(root: string, from: string | null): void {
 }
 
 /**
- * Commit the cut and push it straight to v0. The push is a fast-forward or nothing: a v0 that
+ * Commit the cut and push it straight to main. The push is a fast-forward or nothing: a main that
  * moved during the cut refuses it, and the release is run again from the new tip.
  */
 async function commitAndRelease(root: string, version: string, from: string | null, go: string): Promise<never> {
@@ -473,35 +473,35 @@ async function commitAndRelease(root: string, version: string, from: string | nu
   const made = git(["commit", "--quiet", "-m", `Release ${version}`]);
   if (made.status !== 0) fail(`release: committing the cut failed: ${made.stderr.trim()}`);
   const sha = git(["rev-parse", "HEAD"]).stdout.trim();
-  const pushed = git(["push", "origin", `${sha}:refs/heads/v0`]);
+  const pushed = git(["push", "origin", `${sha}:refs/heads/main`]);
   if (pushed.status !== 0) {
     switchBack(root, from);
-    fail(`release: v0 refused the cut (${pushed.stderr.trim()}); nothing was tagged or published. Run \`bun run release\` again from v0's new tip.`);
+    fail(`release: main refused the cut (${pushed.stderr.trim()}); nothing was tagged or published. Run \`bun run release\` again from main's new tip.`);
   }
-  console.log(`release: Release ${version} is on v0 as ${sha.slice(0, 8)}`);
+  console.log(`release: Release ${version} is on main as ${sha.slice(0, 8)}`);
   switchBack(root, from);
   process.exit(await finishRelease(root, version, sha, go));
 }
 
 /**
- * `--wait <version>`: finish a release whose cut is already on v0. The commit is `--sha`, else the
- * commit its tag names, else v0's `Release <version>` commit.
+ * `--wait <version>`: finish a release whose cut is already on main. The commit is `--sha`, else the
+ * commit its tag names, else main's `Release <version>` commit.
  */
 async function resumeRelease(root: string, version: string, sha: string | undefined, go: string): Promise<never> {
   const git = gitIn(root);
-  spawnSync("git", ["fetch", "--quiet", "--tags", "origin", "v0", "main"], { cwd: root, stdio: "ignore", timeout: 30_000 });
+  spawnSync("git", ["fetch", "--quiet", "--tags", "origin", "main"], { cwd: root, stdio: "ignore", timeout: 30_000 });
   const tagged = git(["rev-parse", "--verify", "--quiet", `refs/tags/v${version}^{commit}`]).stdout.trim();
-  const cut = git(["log", "origin/v0", "--format=%H", "--extended-regexp", `--grep=^Release ${version.replaceAll(".", "\\.")}$`, "-1"]).stdout.trim();
+  const cut = git(["log", "origin/main", "--format=%H", "--extended-regexp", `--grep=^Release ${version.replaceAll(".", "\\.")}$`, "-1"]).stdout.trim();
   const target = sha === undefined ? tagged || cut : git(["rev-parse", "--verify", "--quiet", `${sha}^{commit}`]).stdout.trim();
   if (target === "") {
-    console.error(`release: no commit to release ${version} from: no v${version} tag and no "Release ${version}" commit on origin/v0`);
+    console.error(`release: no commit to release ${version} from: no v${version} tag and no "Release ${version}" commit on origin/main`);
     process.exit(1);
   }
   process.exit(await finishRelease(root, version, target, go));
 }
 
 /**
- * Wait for v0's CI on `sha`, fast-forward `main` to it, tag it `v<version>` with Jon's go (the tag
+ * Wait for main's CI on `sha`, tag it `v<version>` with Jon's go (the tag
  * starts publish.yml), wait for npm to serve the release, then deploy jgengine.com from the same commit. The site deploy runs here, not in CI,
  * because its build needs game models.
  */
@@ -510,9 +510,9 @@ async function finishRelease(root: string, version: string, sha: string, go: str
   const gh = ghIn(root);
   const log = (line: string) => console.log(line);
   const tag = `v${version}`;
-  git(["fetch", "--quiet", "origin", "v0", "main"]);
-  if (git(["merge-base", "--is-ancestor", sha, "origin/v0"]).status !== 0) {
-    console.error(`release: ${sha.slice(0, 8)} is not on origin/v0; a release is a v0 commit. Nothing was pushed.`);
+  git(["fetch", "--quiet", "origin", "main"]);
+  if (git(["merge-base", "--is-ancestor", sha, "origin/main"]).status !== 0) {
+    console.error(`release: ${sha.slice(0, 8)} is not on origin/main; a release is a main commit. Nothing was pushed.`);
     return 1;
   }
   const cutVersion = git(["show", `${sha}:packages/core/package.json`]).stdout;
@@ -535,13 +535,12 @@ async function finishRelease(root: string, version: string, sha: string, go: str
       return 1;
     }
   }
-  // One atomic push: main fast-forwards (a plain push never moves it back) and the tag lands, or neither does.
-  const pushed = git(["push", "--atomic", "origin", `${sha}:refs/heads/main`, `refs/tags/${tag}`]);
+  const pushed = git(["push", "origin", `refs/tags/${tag}`]);
   if (pushed.status !== 0) {
-    console.error(`release: main and ${tag} were not pushed (${pushed.stderr.trim()}); nothing was published. The local tag stays; run --wait ${version} again.`);
+    console.error(`release: ${tag} was not pushed (${pushed.stderr.trim()}); nothing was published. The local tag stays; run --wait ${version} again.`);
     return 1;
   }
-  console.log(`release: main is on ${sha.slice(0, 8)} and ${tag} is pushed; publish.yml runs on it`);
+  console.log(`release: pushed ${tag} on ${sha.slice(0, 8)}; publish.yml runs on it`);
   return publishThenDeploy(
     () => awaitPublish({ version, sha, gh, log }),
     () => deploySite(root, runStep, sha),

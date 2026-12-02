@@ -41,7 +41,7 @@ function memoryLock(files: Map<string, { text: string; mtimeMs: number }>, now: 
 interface Script {
   /** The open PR is a draft. */
   draft?: boolean;
-  /** The open PR's base branch (default v0). */
+  /** The open PR's base branch (default main). */
   base?: string;
   preflight?: number;
   /** verify:fast's exit, per run in order; the last one repeats. */
@@ -107,7 +107,7 @@ function io(script: Script = {}): Fake {
   const pr = script.pr === undefined ? 2278 : script.pr;
   const api = fakeGitHub({
     repo: REPO,
-    pulls: pr === null ? [] : [{ number: pr, head: script.branch ?? "agent/x", sha: script.remoteHead ?? "head1", draft: script.draft === true, base: script.base ?? "v0" }],
+    pulls: pr === null ? [] : [{ number: pr, head: script.branch ?? "agent/x", sha: script.remoteHead ?? "head1", draft: script.draft === true, base: script.base ?? "main" }],
     fail: (call) => (call.method === "DELETE" ? script.deleteRefusal : undefined),
   });
   let mergeAttempt = 0;
@@ -215,7 +215,7 @@ describe("lane:close end to end", () => {
     expect(printed).toContain(`- PR: #2278 merged https://github.com/${REPO}/pull/2278`);
     expect(printed).toContain("- merge commit: merge-2278");
     expect(printed).toContain("- files changed: 3 files changed, 120 insertions(+), 4 deletions(-)");
-    expect(fake.lines.out.at(-1)).toBe("lane:close: merged #2278 into v0 as merge-2278");
+    expect(fake.lines.out.at(-1)).toBe("lane:close: merged #2278 into main as merge-2278");
     expect(fake.lines.err).toEqual([]);
     expect(fake.calls).toContain("run scripts/land.ts --commit");
     expect(merges(fake).map((call) => call.fields)).toEqual([{ merge_method: "squash", sha: "head1" }]);
@@ -278,14 +278,14 @@ describe("lane:close end to end", () => {
     expect(fake.lines.err.join("\n")).toContain("the files changed while verify:fast ran");
   });
 
-  test("a lane whose verify:fast writes receipts this landing code cannot read stops before anything runs and says to merge v0", () => {
-    const fake = io({ receiptsBehind: "this lane's scripts/verify-receipt.ts is older than v0's" });
+  test("a lane whose verify:fast writes receipts this landing code cannot read stops before anything runs and says to merge main", () => {
+    const fake = io({ receiptsBehind: "this lane's scripts/verify-receipt.ts is older than main's" });
     expect(closeLane({}, fake)).toBe(EXIT_VERIFY_FAILED);
     expect(fake.calls).not.toContain("run preflight --no-verify");
     expect(fake.calls).not.toContain("run verify:fast --landing");
     expect(fake.calls.some((call) => call.includes("land.ts"))).toBe(false);
     expect(merges(fake)).toEqual([]);
-    expect(fake.lines.err.join("\n")).toContain("this lane's scripts/verify-receipt.ts is older than v0's; nothing ran and nothing landed. Merge v0 into this branch (git merge origin/v0) and close again.");
+    expect(fake.lines.err.join("\n")).toContain("this lane's scripts/verify-receipt.ts is older than main's; nothing ran and nothing landed. Merge main into this branch (git merge origin/main) and close again.");
   });
 
   test("a machine with no git identity stops before the gate, not at the commit after it", () => {
@@ -312,9 +312,9 @@ describe("lane:close end to end", () => {
     expect(closeLane({}, fake)).toBe(EXIT_CLOSED);
     expect(fake.calls).toContain("run scripts/land.ts");
     expect(fake.calls.filter((call) => call === "run verify:fast --landing")).toHaveLength(2);
-    expect(fake.lines.out.join("\n")).toContain("conflicts with v0 now; rebasing");
+    expect(fake.lines.out.join("\n")).toContain("conflicts with main now; rebasing");
     expect(merges(fake).at(-1)?.fields).toEqual({ merge_method: "squash", sha: "head2" });
-    expect(fake.lines.out.at(-1)).toBe("lane:close: merged #2278 into v0 as merge-2278");
+    expect(fake.lines.out.at(-1)).toBe("lane:close: merged #2278 into main as merge-2278");
   });
 
   test("a merge GitHub refuses for another reason leaves the PR open and says why", () => {
@@ -329,7 +329,7 @@ describe("lane:close end to end", () => {
     expect(fake.api.deleted).toEqual(["agent/x"]);
     const calls = fake.api.calls.map((call) => `${call.method} ${call.path}`);
     expect(calls.findIndex((call) => call.startsWith("DELETE"))).toBeGreaterThan(calls.findIndex((call) => call.endsWith("/merge")));
-    expect(fake.lines.out.slice(-2)).toEqual(["lane:close: deleted origin/agent/x", "lane:close: merged #2278 into v0 as merge-2278"]);
+    expect(fake.lines.out.slice(-2)).toEqual(["lane:close: deleted origin/agent/x", "lane:close: merged #2278 into main as merge-2278"]);
   });
 
   test("a delete GitHub refuses is a degraded line: the lane is still closed", () => {
@@ -337,7 +337,7 @@ describe("lane:close end to end", () => {
     expect(closeLane({}, fake)).toBe(EXIT_CLOSED);
     expect(fake.api.deleted).toEqual([]);
     expect(fake.lines.err).toEqual(["lane:close: degraded: could not delete origin/agent/x: gh: Resource not accessible by integration (HTTP 403)"]);
-    expect(fake.lines.out.at(-1)).toBe("lane:close: merged #2278 into v0 as merge-2278");
+    expect(fake.lines.out.at(-1)).toBe("lane:close: merged #2278 into main as merge-2278");
   });
 
   test("nothing is deleted when the merge is refused", () => {
@@ -365,11 +365,11 @@ describe("lane:close end to end", () => {
   });
 
   test("a PR into another base is refused before the gate, not after it", () => {
-    const fake = io({ base: "main" });
+    const fake = io({ base: "release/x" });
     expect(closeLane({}, fake)).toBe(EXIT_CANNOT_ANSWER);
     expect(fake.calls).not.toContain("run verify:fast --landing");
     expect(fake.calls).not.toContain("run preflight --no-verify");
-    expect(fake.lines.err.join("\n")).toContain("#2278 merges into main, and lane:close merges into v0");
+    expect(fake.lines.err.join("\n")).toContain("#2278 merges into release/x, and lane:close merges into main");
   });
 
   test("a landing with no PR to name cannot answer", () => {
@@ -435,9 +435,9 @@ describe("lane:close end to end", () => {
   });
 
   test("the base branch is refused before anything runs", () => {
-    const fake = io({ branch: "v0" });
+    const fake = io({ branch: "main" });
     expect(closeLane({}, fake)).toBe(EXIT_CANNOT_ANSWER);
-    expect(fake.lines.err.join("\n")).toContain("refusing to close v0");
+    expect(fake.lines.err.join("\n")).toContain("refusing to close main");
   });
 });
 

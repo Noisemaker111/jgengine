@@ -82,10 +82,10 @@ test("affectedGames: the engine changes every game, a game folder only that game
 });
 
 test("parseAbArgs reads every flag and refuses bad values", () => {
-  const parsed = parseAbArgs(["--games", "deepward,harbor-heat", "--base", "origin/v0", "--window", "1.5", "--blocks", "3,9", "--margin", "2.5", "--path", "still", "--plant-ms", "1.2", "--markdown"]);
+  const parsed = parseAbArgs(["--games", "deepward,harbor-heat", "--base", "origin/main", "--window", "1.5", "--blocks", "3,9", "--margin", "2.5", "--path", "still", "--plant-ms", "1.2", "--markdown"]);
   if (parsed === "help") throw new Error("parsed as help");
   expect(parsed.games).toEqual(["deepward", "harbor-heat"]);
-  expect(parsed.base).toBe("origin/v0");
+  expect(parsed.base).toBe("origin/main");
   expect(parsed.windowSeconds).toBe(1.5);
   expect([parsed.minBlocks, parsed.maxBlocks]).toEqual([3, 9]);
   expect(parsed.marginPct).toBe(2.5);

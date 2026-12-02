@@ -56,7 +56,7 @@ const LAND_USAGE = {
     { flag: "--title <title>", detail: "PR title when land opens a PR" },
     { flag: "--body-file <path>", detail: "PR body from this file; wins over a changes/ fragment" },
     { flag: "--verify <command>", detail: "command to run before the hand-off, e.g. \"bun run verify:fast\"" },
-    { flag: "--base <branch>", detail: "branch to land into (default: v0)" },
+    { flag: "--base <branch>", detail: "branch to land into (default: main)" },
     { flag: "--commit", detail: "stage and commit this worktree's changes first, with the changes/ fragment as the message" },
     { flag: "--allow <path>", detail: "commit a path the --commit guards refuse; repeatable" },
   ],
@@ -88,9 +88,9 @@ export interface LandArgs {
   messages: string[];
 }
 
-/** `-m`, `--title`, `--body-file`, `--verify`, `--base v0`, `--commit` and `--allow <path>`; anything else is a typo. */
+/** `-m`, `--title`, `--body-file`, `--verify`, `--base main`, `--commit` and `--allow <path>`; anything else is a typo. */
 export function parseArgs(argv: readonly string[]): LandArgs {
-  const args: LandArgs = { base: "v0", commit: false, allow: [], messages: [] };
+  const args: LandArgs = { base: "main", commit: false, allow: [], messages: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--title") args.title = value(argv, (i += 1), arg);
@@ -102,7 +102,6 @@ export function parseArgs(argv: readonly string[]): LandArgs {
     else if (arg === "-m" || arg === "--message") args.messages.push(value(argv, (i += 1), arg));
     else throw new Error(`unknown argument ${arg}`);
   }
-  if (args.base === "main") throw new Error("--base main: main is the released line and moves only through bun run release");
   return args;
 }
 
@@ -321,7 +320,7 @@ const API_SURFACE = /^\.claude\/skills\/[^/]+\/api\.md$/;
 /**
  * Changelog bullets for the exports this diff added and removed, read from the generated api.md files.
  * "Before" is the branch point, not the base's tip: against the tip, every export another PR added
- * to v0 since read as removed here, and every one it dropped as added (#2708).
+ * to main since read as removed here, and every one it dropped as added (#2708).
  */
 function apiChangesIn(
   changed: readonly string[],
@@ -906,7 +905,7 @@ export function syncOntoBase(options: {
     return { rebased: false, refusal: `could not count commits behind origin/${base}: ${details(behind)}` };
   }
   if (count === 0) return { rebased: false, refusal: null };
-  // Behind but mergeable: the merge commit GitHub makes is what v0's own CI then checks.
+  // Behind but mergeable: the merge commit GitHub makes is what main's own CI then checks.
   // `merge-tree --write-tree` answers 0 for a clean merge and 1 for a conflict; any other answer is a
   // git older than 2.38, which cannot tell, so the branch is rebased as it was before this check.
   const merge = runGit(["merge-tree", "--write-tree", "--quiet", "HEAD", `origin/${base}`]);
@@ -1086,7 +1085,7 @@ export function mergeVerified(
  * Branches no landing deletes, whatever merged from them: the bases, releases, the backup and rescue
  * copies people keep on purpose, and the branch the PR screenshots live on.
  */
-const KEPT_BRANCH = /^(?:v\d+|main|pr-shots|(?:backup|rescue)\/.+)$/;
+const KEPT_BRANCH = /^(?:main|pr-shots|(?:backup|rescue)\/.+)$/;
 
 /**
  * Why a landed branch stays on origin, or null when it may go: a {@link KEPT_BRANCH}, or a branch an

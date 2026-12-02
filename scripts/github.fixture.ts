@@ -99,7 +99,7 @@ export function fakeGitHub(seed: {
     merged_at: pull.merged === true ? "2026-11-02T00:00:00Z" : null,
     draft: pull.draft === true,
     head: { ref: pull.head, sha: pull.sha ?? `sha-${pull.number}`, repo: { full_name: pull.crossRepo === true ? "fork/game" : repo } },
-    base: { ref: pull.base ?? "v0", repo: { full_name: repo } },
+    base: { ref: pull.base ?? "main", repo: { full_name: repo } },
     updated_at: pull.updatedAt ?? "2026-11-02T00:00:00Z",
     ...(listed ? {} : { mergeable_state: pull.mergeableState ?? "unknown" }),
     labels: (pull.labels ?? []).map((name) => ({ name })),
@@ -144,7 +144,7 @@ export function fakeGitHub(seed: {
       const rows = [...pulls.values()]
         .filter((row) => state === "all" || (row.state ?? "open") === state)
         .filter((row) => head === null || `${owner}:${row.head}` === head)
-        .filter((row) => base === null || (row.base ?? "v0") === base)
+        .filter((row) => base === null || (row.base ?? "main") === base)
         .sort((a, b) => b.number - a.number)
         .slice(0, limit)
         .map((row) => rest(row, true));
@@ -154,7 +154,7 @@ export function fakeGitHub(seed: {
       const created: FakePull = {
         number: Math.max(seed.nextNumber ?? 1, ...[...pulls.keys()].map((key) => key + 1)),
         head: call.fields["head"] ?? "",
-        base: call.fields["base"] ?? "v0",
+        base: call.fields["base"] ?? "main",
         title: call.fields["title"] ?? "",
         body: call.fields["body"] ?? "",
       };
