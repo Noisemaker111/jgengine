@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import type { HeadlessRunner } from "@jgengine/core/runtime/headlessRunner";
 
 import { campaign, freshCampaign, setDifficulty, setRunModeChoice, type CampaignState, type DifficultyId } from "./campaign";
-import { nextDistrict, seasonProgress } from "./season";
+import { districtOpen, nextDistrict, seasonProgress } from "./season";
 import { buyUnion, isHired, type TownUpgradeId } from "./union";
 import { actionCost, gearCost, lotCost, nextLot, openPlots } from "./sinks";
 import { FLANK_POINT_KEY, SPAWN_POINT_KEY } from "./world/path";
@@ -347,6 +349,18 @@ function shopHall(career: CampaignState): CampaignState {
   return campaign.read(runner.ctx);
 }
 
+/** What the hall and the season opened between two points of a career, as runway unlock ids. */
+function opened(before: CampaignState, after: CampaignState): string[] {
+  const ids: string[] = [];
+  for (const kind of after.union.hired) if (!before.union.hired.includes(kind)) ids.push(`hall:hire:${kind}`);
+  for (const [kind, rank] of Object.entries(after.union.training)) for (let r = (before.union.training[kind] ?? 0) + 1; r <= rank; r += 1) ids.push(`hall:train:${kind}:${r}`);
+  for (const [id, rank] of Object.entries(after.union.town)) for (let r = (before.union.town[id] ?? 0) + 1; r <= rank; r += 1) ids.push(`hall:town:${id}:${r}`);
+  for (const id of MAP_IDS) if (districtOpen(after, id) && !districtOpen(before, id)) ids.push(`district:${id}`);
+  return ids;
+}
+
+const RUNWAY_FIXTURE = join(import.meta.dir, "../../proofs/career-runway.json");
+
 /** The day's crew: the mixed crew, each trade the union lacks swapped for a starter that covers its job. */
 function careerPlan(career: CampaignState, map: MapId): Plan {
   const stand: Record<string, string> = { worker_electrician: "worker_plumber", worker_construction: "worker_barista", worker_librarian: "worker_teacher", worker_lawyer: "worker_farmer", worker_firefighter: "worker_plumber" };
@@ -359,12 +373,15 @@ describe("the campaign curve", () => {
     let career = freshCampaign();
     let map: MapId = "main-street";
     const log: string[] = [];
+    const unlocks: { id: string; at: number }[] = [];
     let firstDay: Outcome | null = null;
     for (let day = 1; day <= 14 && seasonProgress(career).held < MAP_IDS.length; day += 1) {
       const plan = careerPlan(career, map);
       const outcome = await onMap(map, () => playDefense(plan, "fulltime", "day", career));
       firstDay ??= outcome;
+      const before = career;
       career = shopHall(lastCareer!);
+      for (const id of opened(before, career)) unlocks.push({ id, at: day });
       log.push(`d${day}:${map}:${outcome.held ? "held" : "lost"}@${outcome.wave}:L${outcome.lives}:hired${MAP_IDS.length > 0 ? career.union.hired.length : 0}:dues${career.union.dues}`);
       map = nextDistrict(career, map) ?? map;
     }
@@ -374,5 +391,9 @@ describe("the campaign curve", () => {
     expect(seasonProgress(career).held).toBe(MAP_IDS.length);
     expect(log.length).toBeLessThanOrEqual(14);
     expect(log.length).toBeGreaterThanOrEqual(4);
+    // The content sheet's runway is this career: what opened on which day. BEACON_RECORD_RUNWAY=1 rewrites it.
+    const runway = { cap: log.length, unlocks };
+    if (process.env.BEACON_RECORD_RUNWAY) writeFileSync(RUNWAY_FIXTURE, `${JSON.stringify(runway, null, 2)}\n`);
+    expect(runway).toEqual(JSON.parse(readFileSync(RUNWAY_FIXTURE, "utf8")));
   }, 900_000);
 });

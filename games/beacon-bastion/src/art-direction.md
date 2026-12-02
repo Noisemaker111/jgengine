@@ -7,11 +7,17 @@ fridges, graphics cards, a humming data center — marches down Main Street from
 Everything reads at the tower-defense zoom: from 40 m up you see who a worker is, what a gadget is,
 and whether a worker is looking at their phone.
 
-## Reference images
-- *Two Point Hospital* / *Two Point Campus*: cartoon working people with readable jobs and comedic tone.
-- *Plants vs. Zombies*: goofy enemies with faces, a clear small-to-massive ramp, a lawn as the battlefield.
-- *Kingdom Rush*: chunky, bright units readable at a high camera.
-- Saturday-morning cartoons: flat saturated colour, big shapes, nothing grim.
+## Readability rules
+- Silhouette first: a worker's trade reads from body and prop alone at 40 m (apron and cup, hard hat,
+  pitchfork, cardigan and needles, hose), before any colour or label.
+- Tech reads as a face on a gadget: every kind is one simple primitive shape with a glowing screen or
+  LED face, and size tracks threat, from earbuds at ankle height up to the Data Center towering over the
+  town hall.
+- Only technology glows. Workers, houses and lawns stay matte and saturated, so anything that emits
+  light is something to deal with.
+- One status, one mark: a floating phone means distracted, a red ring means spotted, a coloured disc
+  means an aura. No mark is reused for anything else.
+- Big flat colour and nothing grim: no blood, no wreckage; a beaten gadget sparks and pops.
 
 ## World palette
 - `#5a9a3e` / `#8cc254` lawn greens: terrain and grass.

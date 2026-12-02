@@ -135,6 +135,8 @@ export interface SessionState {
   voiceSeq: number;
   /** Onboarding tips already shown this day. */
   tipsShown: Set<string>;
+  /** Workers a Teacher has snapped off their phones this day. */
+  snappedOut: number;
   /** Speech bubbles up over the street, oldest first. */
   bubbles: SpeechBubble[];
   /** Blackout and Do Not Disturb. */
@@ -174,6 +176,7 @@ function freshState(): SessionState {
     waveClock: 0,
     voiceSeq: 0,
     tipsShown: new Set(),
+    snappedOut: 0,
     bubbles: [],
     abilities: createAbilityKit(ABILITIES.map((ability) => ({ id: ability.id, cooldownMs: ability.cooldownMs, castType: ability.castType }))),
     armedAbility: null,

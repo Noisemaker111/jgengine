@@ -112,12 +112,15 @@ describe("--scene: a game's other scene documents", () => {
     expect(saveSceneDocument("demo", document, root, "../escape.scene.json").ok).toBe(false);
   });
 
-  test("a map keeps its own catalogs unless the batch edited the seeded ones", () => {
+  test("a map keeps its own catalogs, and a batch that edited the game's catalogs is refused for a map", () => {
     const seeded = [{ id: "towers", entries: [{ id: "a", meta: { cost: 5 } }] }] as unknown as ReturnType<typeof createEmptyEditorDocument>["catalogs"];
     const document = { ...createEmptyEditorDocument(), catalogs: seeded };
-    expect(keepSceneCatalogs(document, seeded, []).catalogs).toEqual([]);
+    const kept = keepSceneCatalogs(document, seeded, []);
+    expect(kept.ok && kept.document.catalogs).toEqual([]);
     const edited = { ...document, catalogs: [{ id: "towers", entries: [{ id: "a", meta: { cost: 9 } }] }] } as typeof document;
-    expect(keepSceneCatalogs(edited, seeded, []).catalogs).toBe(edited.catalogs);
+    const refused = keepSceneCatalogs(edited, seeded, []);
+    expect(refused.ok).toBe(false);
+    expect(!refused.ok && refused.error).toContain("editor.scene.json");
   });
 });
 

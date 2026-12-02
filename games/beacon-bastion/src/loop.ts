@@ -1,14 +1,22 @@
 import type { GameContext, GameLoop } from "@jgengine/core/shell/gameKit.draw";
 
 import { openKeepTitle } from "./game/menu";
-import { beaconSave, newestKeep, saveToSlot } from "./game/save";
-import { rebindAction } from "@jgengine/core/game/controlGate";
-import type { ActionCodes } from "@jgengine/core/input/actionBindings";
+import { beaconSave, keepForNewRun, newestKeep, saveToSlot } from "./game/save";
+import { DIFFICULTY_IDS, type DifficultyId } from "./game/campaign";
+import { gamePhase } from "@jgengine/core/game/gamePhase";
+import { defineRebindCommand } from "@jgengine/core/game/gameFlow";
 
 import { focusMenu } from "./game/ui/menu/menuFocus";
 import { keepProfile } from "./game/thumbs";
-import { arrive, openKeep } from "./game/travel";
+import { arrive, openKeep, startNewDay } from "./game/travel";
 import { setupWorld } from "./game/world/setup";
+
+interface NewDayInput {
+  slot?: string;
+  difficulty?: string;
+  mode?: string;
+  commander?: string | null;
+}
 
 export const loop: GameLoop<GameContext> = {
   onInit(ctx) {
@@ -53,10 +61,18 @@ export const loop: GameLoop<GameContext> = {
         return state;
       },
     });
-    // The Controls settings: bind an action to new keys (null restores the game's own).
-    ctx.game.commands.define<{ action: string; codes: ActionCodes | null }>("settings.rebind", {
+    // The Controls settings' rebind, the engine's own command.
+    defineRebindCommand(ctx);
+    // The title's New Day: the Commission screen's Open button and an empty street's card start a career here.
+    ctx.game.commands.define<NewDayInput | undefined>("menu.start", {
+      validate: (state, input) => {
+        if (gamePhase(state) !== "menu") return { reason: "no-menu" };
+        return (input?.slot ?? keepForNewRun()) === null ? { reason: "no-street", message: "No street free" } : null;
+      },
       apply: (state, input) => {
-        rebindAction(state, input.action, input.codes);
+        const difficulty = DIFFICULTY_IDS.includes(input?.difficulty as DifficultyId) ? (input!.difficulty as DifficultyId) : "fulltime";
+        const commander = typeof input?.commander === "string" && input.commander.trim() !== "" ? input.commander.trim() : null;
+        void startNewDay(state, input?.slot ?? keepForNewRun()!, { difficulty, mode: input?.mode === "overtime" ? "overtime" : "day", commander });
         return state;
       },
     });

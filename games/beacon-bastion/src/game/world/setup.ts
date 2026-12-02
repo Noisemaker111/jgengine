@@ -145,12 +145,13 @@ export function setupWorld(ctx: GameContext): void {
     pauseRun(state);
     return state;
   } });
-  // The title's and the pause's Settings and Credits verbs: the open menu shows that screen.
+  // The title's and the pause's Settings and Credits verbs, and the title's New Day: the open menu shows that screen.
   ctx.game.commands.define<{ pane?: string | null } | undefined>("menu.pane", {
     validate: (state, input) => {
       const phase = gamePhase(state);
       if (phase !== "menu" && phase !== "paused") return { reason: "no-menu" };
       const pane = input?.pane ?? null;
+      if (pane === "new") return phase === "menu" ? null : { reason: "unknown-pane" };
       return pane === null || pane === "settings" || pane === "credits" ? null : { reason: "unknown-pane" };
     },
     apply: (state, input) => {

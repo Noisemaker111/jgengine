@@ -1,0 +1,77 @@
+{
+  "cap": 8,
+  "unlocks": [
+    {
+      "id": "hall:hire:worker_grandma",
+      "at": 1
+    },
+    {
+      "id": "hall:hire:worker_electrician",
+      "at": 1
+    },
+    {
+      "id": "hall:train:worker_farmer:1",
+      "at": 1
+    },
+    {
+      "id": "hall:hire:worker_librarian",
+      "at": 2
+    },
+    {
+      "id": "hall:hire:worker_construction",
+      "at": 2
+    },
+    {
+      "id": "hall:hire:worker_firefighter",
+      "at": 3
+    },
+    {
+      "id": "hall:town:landlines:1",
+      "at": 3
+    },
+    {
+      "id": "district:downtown",
+      "at": 3
+    },
+    {
+      "id": "hall:hire:worker_lawyer",
+      "at": 4
+    },
+    {
+      "id": "hall:train:worker_barista:1",
+      "at": 4
+    },
+    {
+      "id": "hall:train:worker_farmer:2",
+      "at": 5
+    },
+    {
+      "id": "hall:train:worker_electrician:1",
+      "at": 5
+    },
+    {
+      "id": "hall:train:worker_farmer:3",
+      "at": 6
+    },
+    {
+      "id": "hall:train:worker_barista:2",
+      "at": 7
+    },
+    {
+      "id": "hall:town:block_party:1",
+      "at": 7
+    },
+    {
+      "id": "district:school",
+      "at": 7
+    },
+    {
+      "id": "hall:train:worker_barista:3",
+      "at": 8
+    },
+    {
+      "id": "hall:town:block_party:2",
+      "at": 8
+    }
+  ]
+}

@@ -93,8 +93,13 @@ export function createSceneSet<Id extends string, TDocument = unknown>(options: 
 /** A playable that can rebuild itself for each scene of a set: what the shell switches between. */
 export interface PlayableSceneSwitch<TPlayable> {
   set: SceneSet;
-  /** Build the playable for one scene. Called when the scene becomes live; the shell remounts on it. */
+  /** Build the playable for one scene. Building binds the game to that scene, so it runs on every switch. */
   build(id: string): TPlayable;
+  /**
+   * The playable for `id`: the last one built when it was built for `id`, else a fresh `build(id)`. A
+   * return to an earlier scene builds again, because building another scene rebound the game since.
+   */
+  playable(id: string): TPlayable;
 }
 
 /**
@@ -103,5 +108,14 @@ export interface PlayableSceneSwitch<TPlayable> {
  * the switch under `scenes`.
  */
 export function withSceneSet<TPlayable extends object>(set: SceneSet, build: (id: string) => TPlayable): TPlayable & { scenes: PlayableSceneSwitch<TPlayable> } {
-  return Object.assign(build(set.active()), { scenes: { set, build } });
+  let builtFor = set.active();
+  let current: TPlayable = build(builtFor);
+  const rebuild = (id: string): TPlayable => {
+    builtFor = id;
+    current = build(id);
+    return current;
+  };
+  const scenes: PlayableSceneSwitch<TPlayable> = { set, build: rebuild, playable: (id) => (id === builtFor ? current : rebuild(id)) };
+  current = Object.assign(current, { scenes });
+  return current as TPlayable & { scenes: PlayableSceneSwitch<TPlayable> };
 }

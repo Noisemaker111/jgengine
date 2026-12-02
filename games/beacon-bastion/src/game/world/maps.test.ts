@@ -77,6 +77,27 @@ describe("every map is a complete, playable street", () => {
     expect([path.SPAWN_POINT[0], path.SPAWN_POINT[2]]).toEqual([mainSpawn[0], mainSpawn[2]]);
   });
 
+  test("a same-page round trip, Main Street to Downtown and back, rebinds Main Street's plots and roads", async () => {
+    const { game } = await import("../../game.config");
+    const { sceneSet } = await import("../../maps");
+    const path = await import("./path");
+    const start = sceneSet.active();
+    const mainPlots = path.BUILD_PLOTS.map((plot) => plot.id).join(",");
+    const mainSpawn = [...path.SPAWN_POINT];
+    try {
+      sceneSet.select("downtown");
+      game.scenes.playable("downtown");
+      expect(path.BUILD_PLOTS.map((plot) => plot.id).join(",")).not.toBe(mainPlots);
+      sceneSet.select("main-street");
+      game.scenes.playable("main-street");
+      expect(path.BUILD_PLOTS.map((plot) => plot.id).join(",")).toBe(mainPlots);
+      expect([...path.SPAWN_POINT]).toEqual(mainSpawn);
+    } finally {
+      sceneSet.select(start);
+      game.scenes.playable(start);
+    }
+  });
+
   test("the downtown grid is a different street: its roads run square and enter from two sides", () => {
     const main = road(DOCS.downtown!, "creep-path"), flank = road(DOCS.downtown!, "creep-path-flank");
     for (const points of [main, flank]) {

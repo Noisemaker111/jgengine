@@ -8,7 +8,7 @@ import { STARTING_LIVES } from "./entities/base/catalog";
 import { keep, towerLevel } from "./keep";
 import { resetSession, session } from "./session";
 import { advanceKeep, beaconRunner } from "./testing";
-import { beaconSave, captureDefense, checkpointKeep, defenseSystem, keepIsUnsaved, legacySystem, loadSlot, prepareKeep, validDefenseSave, worldSystem } from "./save";
+import { beaconSave, beaconSlots, captureDefense, checkpointKeep, defenseSystem, keepForNewRun, keepIsUnsaved, keepOpens, legacySystem, loadSlot, newestKeep, prepareKeep, refreshBeaconSlots, validDefenseSave, worldSystem } from "./save";
 import { drawRelics, freshLegacy, legacy, openingGold, upgradeLegacy, writeLegacy } from "./waves/legacy";
 import { MINIBOSS_ID, bossProfile } from "./waves/manifest";
 import { beginRun } from "./menu";
@@ -144,6 +144,47 @@ describe("the keep's save document", () => {
       else Reflect.deleteProperty(globalThis, "localStorage");
     }
   });
+  test("a street an older build kept is listed as such, never resumed or picked for a new day, and its bytes stay", async () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    const data = new Map<string, string>();
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => { data.set(key, value); },
+      removeItem: (key: string) => { data.delete(key); },
+      get length() { return data.size; },
+      key: (index: number) => [...data.keys()][index] ?? null,
+    } });
+    try {
+      const save = beaconSave(runner.ctx);
+      await save.switchSlot("ward", { flush: false });
+      await save.save();
+      // The newest keep on the shelf is Beacon Bastion's: an archer tower on a plot and a raider on the road.
+      const wardBytes = data.get("game-save:beacon-bastion:ward")!;
+      const old = JSON.parse(wardBytes);
+      old.value.savedAt = (old.value.savedAt ?? 0) + 1;
+      const plot = Object.keys(keep.def.slots?.["plot"] ?? {})[0]!;
+      old.value.systems.world.instances = { t1: { kind: "tower_archer", slot: plot, ready: true, facts: {} } };
+      const oldBytes = JSON.stringify(old);
+      data.set("game-save:beacon-bastion:keep", oldBytes);
+      await refreshBeaconSlots(runner.ctx);
+      const listed = beaconSlots.get("keep")!;
+      expect(listed.empty).toBe(false);
+      expect(keepOpens(listed)).toBe(false);
+      expect(listed.name).toContain("older build");
+      expect(keepOpens(beaconSlots.get("ward")!)).toBe(true);
+      expect(beaconSlots.mostRecent()?.id).toBe("keep");
+      expect(newestKeep()).toBe("ward");
+      expect(keepForNewRun()).toBe("beacon");
+      const raiders = JSON.parse(wardBytes);
+      raiders.value.systems.defense.creeps = [{ instanceId: "r1", catalogId: "raider_scout", path: { position: [0, 0, 0], target: 1, heading: 0, done: false, distanceTravelled: 0 } }];
+      expect(validDefenseSave(raiders.value.systems.defense)).toBe(false);
+      expect(data.get("game-save:beacon-bastion:keep")).toBe(oldBytes);
+    } finally {
+      if (original) Object.defineProperty(globalThis, "localStorage", original);
+      else Reflect.deleteProperty(globalThis, "localStorage");
+    }
+  });
+
   test("the world section brings back purse, walls, towers with their levels and a build mid-rise", async () => {
     playedIntoWave();
     const facts = { ...world().facts() };

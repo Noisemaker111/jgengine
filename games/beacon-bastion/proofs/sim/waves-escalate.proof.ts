@@ -16,6 +16,7 @@ export default defineProof(game, {
     await p.act("wave.send");
     const first = await p.waitFor((r) => r.wave === 1 && r.toughest > 0, { timeoutMs: 30_000, note: "wave 1's tech is on the street" });
     const third = await p.waitFor((r) => r.wave >= 3 && r.toughest > first.toughest, { timeoutMs: 600_000, note: "a later wave fields sturdier tech than wave 1" });
-    await p.waitFor((r) => r.wave >= 6 && r.toughest > third.toughest, { timeoutMs: 900_000, note: "by wave 6 the server rack outweighs everything before it" });
+    const rack = await p.waitFor((r) => r.servers > 0, { timeoutMs: 900_000, note: "the server rack rolls onto the street" });
+    await p.expect((r) => rack.wave === 6 && r.toughest > third.toughest, "it arrives on wave 6 and outweighs everything before it");
   },
 });

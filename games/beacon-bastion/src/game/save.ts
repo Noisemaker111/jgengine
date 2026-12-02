@@ -1,6 +1,6 @@
 import { createGameSave, GAME_SAVE_VERSION, type GameSave, type GameSaveSystem } from "@jgengine/core/save/saveDocument";
 import { localSaveBackend } from "@jgengine/core/save/saveStore";
-import { createSaveSlots, type SaveSlots } from "@jgengine/core/save/saveSlots";
+import { createSaveSlots, slotNumber, type SaveSlotMeta, type SaveSlots } from "@jgengine/core/save/saveSlots";
 import { gameSaveSlotSource, refreshSaveSlots, type SaveSlotsRefresh } from "@jgengine/core/save/saveSlotIndex";
 import type { PathFollowState } from "@jgengine/core/nav/pathFollow";
 import { perContext } from "@jgengine/core/runtime/perContext";
@@ -204,7 +204,7 @@ export function validDefenseSave(value: unknown): value is DefenseSave {
     typeof save.pressure === "object" && save.pressure !== null && Number.isSafeInteger(save.pressure.tier) &&
     Array.isArray(save.openingComposition) && Number.isSafeInteger(save.creepSeq) &&
     Array.isArray(save.creeps) && save.creeps.every((creep) =>
-      typeof creep?.instanceId === "string" && typeof creep.catalogId === "string" &&
+      typeof creep?.instanceId === "string" && typeof creep.catalogId === "string" && CREEP_CATALOG[creep.catalogId] !== undefined &&
       typeof creep.path === "object" && creep.path !== null && waypoint(creep.path.position) && number(creep.path.target) &&
       number(creep.path.heading) && typeof creep.path.done === "boolean" && number(creep.path.distanceTravelled))
   );
@@ -223,6 +223,22 @@ export function validWorldSave(value: unknown): value is WorldModelState {
   return Object.values(state.instances ?? {}).every((tower) =>
     typeof tower === "object" && tower !== null && keep.def.kinds?.[tower.kind] !== undefined &&
     typeof tower.slot === "string" && plots.has(tower.slot) && typeof tower.ready === "boolean");
+}
+
+/**
+ * Whether this build can run a stored keep: every worker in its world a trade this build hires, and every
+ * piece of tech in its day one this build fields. A keep from before the town was Do Not Disturb (towers
+ * `tower_*`, raiders `raider_*`) fails: it is listed as an older build's, never resumed or picked for a new
+ * day while another street is free, and its bytes stay where they are.
+ */
+export function keepThisBuildRuns(systems: Readonly<Record<string, unknown>>): boolean {
+  if (systems["world"] !== undefined && !validWorldSave(systems["world"])) return false;
+  return systems["defense"] === undefined || validDefenseSave(systems["defense"]);
+}
+
+/** Whether a listed keep is one this build can open (see {@link keepThisBuildRuns}). */
+export function keepOpens(slot: SaveSlotMeta): boolean {
+  return !slot.empty && slotNumber(slot, "olderBuild") !== 1;
 }
 
 const boundSave = perContext(() => ({ save: null as GameSave | null }));
@@ -433,6 +449,7 @@ export const beaconSlots: SaveSlots = createSaveSlots({
 export function refreshBeaconSlots(ctx: GameContext): Promise<SaveSlotsRefresh> {
   return refreshSaveSlots(gameSaveSlotSource(beaconSave(ctx)), beaconSlots, {
     nameOf: (slot, document) => {
+      if (!keepThisBuildRuns(document.systems)) return `${KEEP_LABEL[slot] ?? slot} · kept by an older build`;
       const commander = profileText(document.systems["profile"], "commander");
       if (commander !== null) return commander;
       const defense = document.systems["defense"];
@@ -440,6 +457,7 @@ export function refreshBeaconSlots(ctx: GameContext): Promise<SaveSlotsRefresh> 
       return `${KEEP_LABEL[slot] ?? slot} · wave ${wave}`;
     },
     metaOf: (_slot, document): Record<string, string | number> => {
+      if (!keepThisBuildRuns(document.systems)) return { olderBuild: 1 };
       const defense = document.systems["defense"];
       if (!validDefenseSave(defense)) return {};
       const profile = document.systems["profile"];
@@ -499,19 +517,26 @@ export function firstEmptyKeep(): string | null {
   return empty?.id ?? null;
 }
 
-/** Where a new defense goes: an empty keep, or the oldest one when every keep is already held. */
+const byAge = (a: SaveSlotMeta, b: SaveSlotMeta) => (a.savedAt ?? 0) - (b.savedAt ?? 0);
+
+/**
+ * Where a new defense goes: an empty keep, else the oldest one this build opens, and an older build's keep
+ * only when every street holds one.
+ */
 export function keepForNewRun(): string | null {
   const empty = firstEmptyKeep();
   if (empty !== null) return empty;
-  const held = beaconSlots.list()
-    .filter((slot) => !slot.empty)
-    .sort((a, b) => (a.savedAt ?? 0) - (b.savedAt ?? 0));
-  return held[0]?.id ?? null;
+  const held = beaconSlots.list().filter((slot) => !slot.empty).sort(byAge);
+  return (held.find(keepOpens) ?? held[0])?.id ?? null;
 }
 
-/** The keep `Continue` resumes — the newest document, not a remembered flag. */
+/** The keep `Continue` resumes: the newest document this build opens, not a remembered flag. */
+export function newestKeepSlot(): SaveSlotMeta | null {
+  return beaconSlots.list().filter(keepOpens).sort(byAge).at(-1) ?? null;
+}
+
 export function newestKeep(): string | null {
-  return beaconSlots.mostRecent()?.id ?? null;
+  return newestKeepSlot()?.id ?? null;
 }
 
 /** Draft a fresh run into a keep: the run that follows is saved under that keep. */

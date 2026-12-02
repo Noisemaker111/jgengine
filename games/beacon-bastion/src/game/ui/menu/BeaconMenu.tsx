@@ -9,18 +9,18 @@ import { useOptionalGamePhase } from "@jgengine/core/ui/hooks.view";
 import { useGameContext } from "@jgengine/core/ui/provider.view";
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
 
-import { DIFFICULTIES, DIFFICULTY_IDS, setDifficulty, setRunModeChoice, type DifficultyId } from "../../campaign";
+import { DIFFICULTIES, DIFFICULTY_IDS, type DifficultyId } from "../../campaign";
 import { BEACON_CREDITS } from "../../credits";
-import { beginRun, resumeRun, withdrawToTitle } from "../../menu";
-import { KEEP_LABEL, beaconSave, beaconSlots, keepCanCheckpoint, keepForNewRun, prepareKeep, refreshBeaconSlots, saveToSlot } from "../../save";
+import { resumeRun, withdrawToTitle } from "../../menu";
+import { KEEP_LABEL, beaconSave, beaconSlots, keepCanCheckpoint, keepForNewRun, keepOpens, newestKeepSlot, refreshBeaconSlots, saveToSlot } from "../../save";
 import { currentWaveNumber, session } from "../../session";
 import { keepProfile } from "../../thumbs";
 import { waveTotal } from "../../waves/mode";
 import type { RunMode } from "../../waves/mode";
 import { BLOOD, AttentionMug, DIM, FIRE, GOLD, Glyph, Heading, INK, Plank, Row, Tag, Text, usePhone } from "../look";
 import { StoneSettings } from "./StoneSettings";
-import { activeMap, MAP_IDS, MAPS, type MapId } from "../../../maps";
-import { newCareerOnMap, openKeep } from "../../travel";
+import { MAP_IDS, MAPS, type MapId } from "../../../maps";
+import { newDayStarting, openKeep } from "../../travel";
 import { menuFocus, onMenuFocus } from "./menuFocus";
 
 
@@ -89,22 +89,16 @@ function Screen({ children, back, width = 760 }: { children: ReactNode; back?: (
 
 function TitleMenu({ run }: { run: Busy }) {
   const ctx = useGameContext(), phone = usePhone(), { height } = useRuneViewport();
-  const keeps = useSaveSlots(beaconSlots), recent = beaconSlots.mostRecent(), newKeep = keepForNewRun();
+  const keeps = useSaveSlots(beaconSlots), recent = newestKeepSlot(), newKeep = keepForNewRun();
   const [commander, setCommander] = useState(keepProfile.commander ?? ""), [difficulty, setDifficultyChoice] = useState<DifficultyId>("fulltime");
   const [mode, setMode] = useState<RunMode>("day");
   const flow = useFlow(["main", "new", "keeps", "board", "settings", "credits"], (f) => { if (menuFocus.id !== null && f.routes[menuFocus.id] !== undefined) f.push(menuFocus.id); });
   useEffect(() => { void refreshBeaconSlots(ctx); }, [ctx]);
   const back = () => { if (flow.read().length > 1) { flow.pop(); menuFocus.id = null; } };
   const open = (slot: string) => void run("Opening the street", () => openKeep(ctx, slot));
-  const raise = (slot: string) => run("Unlocking the shops", async () => {
-    keepProfile.commander = commander.trim() === "" ? null : commander.trim();
-    // A new career opens on the season's first district (Overtime too: the town hall is on Main Street).
-    if (activeMap() !== MAP_IDS[0] && newCareerOnMap(MAP_IDS[0]!, slot, difficulty, keepProfile.commander, mode)) return;
-    await prepareKeep(ctx, slot);
-    // A fresh street's campaign starts Full-Time; the shift picked here sets it before the doors open.
-    setDifficulty(ctx, difficulty);
-    setRunModeChoice(ctx, mode);
-    beginRun(ctx);
+  const raise = (slot: string) => run("Unlocking the shops", () => {
+    ctx.game.commands.run("menu.start", { slot, difficulty, mode, commander });
+    return newDayStarting();
   });
   const held = keeps.filter((slot) => !slot.empty).length;
   return <RuneLayers flow={flow}>{(entry) => {
@@ -119,7 +113,7 @@ function TitleMenu({ run }: { run: Busy }) {
       </RuneView>
       <RuneView items="center" width={{ fraction: 1 }}><RuneView gap={8} width={phone ? { fraction: 1 } : 380} maxHeight={height - (phone ? 300 : 360)} scroll>
         <Verb label="Continue" hint={recent === null ? "No street kept yet" : `${recent.name ?? KEEP_LABEL[recent.id] ?? recent.id}`} disabled={recent === null} run={() => { if (recent !== null) void open(recent.id); }} />
-        <Verb label="New Day" hint={newKeep === null ? "No street free" : `Open ${KEEP_LABEL[newKeep] ?? newKeep}`} disabled={newKeep === null} run={() => flow.push("new")} />
+        <Verb label="New Day" hint={newKeep === null ? "No street free" : `Open ${KEEP_LABEL[newKeep] ?? newKeep}`} disabled={newKeep === null} run={() => ctx.game.commands.run("menu.pane", { pane: "new" })} />
         <Verb label="Streets" hint={`${held} of ${keeps.length} kept`} run={() => { flow.push("keeps"); void refreshBeaconSlots(ctx); }} />
         <Verb label="Overtime Board" hint={overtimeHint(keeps)} run={() => { flow.push("board"); void refreshBeaconSlots(ctx); }} />
         <Verb label="Settings" run={() => ctx.game.commands.run("menu.pane", { pane: "settings" })} />
@@ -240,10 +234,11 @@ function KeepNiche({ slot, recent, onTake }: { slot: SaveSlotMeta; recent: boole
       {gold === null ? null : <Row gap={3}><Text size={13} color={GOLD}>{`$${gold}`}</Text></Row>}
       {lives === null ? null : <Row gap={3}><Glyph name="coffee" size={13} color={BLOOD} /><Text size={13}>{String(lives)}</Text></Row>}
     </Row>}
-    {slot.empty ? null : <Text size={12} color={DIM}>{`${MAPS[(slotText(slot, "map") as MapId | null) ?? "main-street"]?.label ?? "Main Street"} · season ${slotNumber(slot, "season") ?? 0}/${MAP_IDS.length}`}</Text>}
-    {slot.empty || (slotNumber(slot, "overtime") ?? 0) === 0 ? null : <Text size={12} color={DIM}>{`Overtime best: wave ${slotNumber(slot, "overtime")}`}</Text>}
+    {slot.empty || keepOpens(slot) ? null : <Text size={12} color={DIM}>An older build kept this street: it can't open here</Text>}
+    {!keepOpens(slot) ? null : <Text size={12} color={DIM}>{`${MAPS[(slotText(slot, "map") as MapId | null) ?? "main-street"]?.label ?? "Main Street"} · season ${slotNumber(slot, "season") ?? 0}/${MAP_IDS.length}`}</Text>}
+    {!keepOpens(slot) || (slotNumber(slot, "overtime") ?? 0) === 0 ? null : <Text size={12} color={DIM}>{`Overtime best: wave ${slotNumber(slot, "overtime")}`}</Text>}
     {slot.empty || slot.savedAt === undefined ? null : <Text size={12} color={DIM}>{`Kept ${relativeSavedAt(slot.savedAt)}`}</Text>}
-    <Plank tone={slot.empty ? "plank" : "enamel"} width={{ fraction: 1 }} label={slot.empty ? `Open ${label}` : `Return to ${label}`} run={onTake}>{slot.empty ? "Open" : "Return"}</Plank>
+    <Plank tone={slot.empty ? "plank" : "enamel"} width={{ fraction: 1 }} label={slot.empty ? `Open ${label}` : `Return to ${label}`} disabled={!slot.empty && !keepOpens(slot)} run={onTake}>{slot.empty ? "Open" : "Return"}</Plank>
   </RuneView>;
 }
 

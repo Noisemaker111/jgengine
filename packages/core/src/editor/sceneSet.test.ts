@@ -48,4 +48,20 @@ describe("scene sets", () => {
     expect(playable.scenes.build("street").name).toBe("street");
     expect(built).toEqual(["grid", "street"]);
   });
+
+  test("a round trip back to the first scene builds it again, so its bindings come back", () => {
+    const set = createSceneSet({ scenes, defaultId: "street" });
+    let bound = "";
+    const built: string[] = [];
+    const playable = withSceneSet(set, (id) => { bound = id; built.push(id); return { name: id }; });
+    expect(playable.scenes.playable("street")).toBe(playable);
+    set.select("grid");
+    expect(playable.scenes.playable("grid").name).toBe("grid");
+    expect(playable.scenes.playable("grid")).toBe(playable.scenes.playable("grid"));
+    set.select("street");
+    const back = playable.scenes.playable("street");
+    expect(back.name).toBe("street");
+    expect(bound).toBe("street");
+    expect(built).toEqual(["street", "grid", "street"]);
+  });
 });

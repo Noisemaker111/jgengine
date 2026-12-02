@@ -64,6 +64,37 @@ export async function openKeep(ctx: GameContext, slot: string): Promise<void> {
   enterRun(ctx);
 }
 
+/** What the title's New Day screen chose for a new career. */
+export interface NewDayChoice {
+  difficulty: DifficultyId;
+  mode: RunMode;
+  commander: string | null;
+}
+
+let starting: Promise<void> = Promise.resolve();
+
+/** The new day `startNewDay` is opening, for the title's busy overlay to wait on. */
+export function newDayStarting(): Promise<void> {
+  return starting;
+}
+
+/**
+ * The title's New Day (`menu.start`): a new career on a free street. It always opens on the season's
+ * first district (Overtime too: the town hall is on Main Street), travelling there first when needed;
+ * the shift and mode picked set the career before the doors open.
+ */
+export function startNewDay(ctx: GameContext, slot: string, choice: NewDayChoice): Promise<void> {
+  keepProfile.commander = choice.commander;
+  if (activeMap() !== MAP_IDS[0] && newCareerOnMap(MAP_IDS[0]!, slot, choice.difficulty, choice.commander, choice.mode)) return (starting = Promise.resolve());
+  starting = (async () => {
+    await prepareKeep(ctx, slot);
+    setDifficulty(ctx, choice.difficulty);
+    setRunModeChoice(ctx, choice.mode);
+    beginRun(ctx);
+  })();
+  return starting;
+}
+
 /** Open a new career, which always starts on the first district. */
 export function newCareerOnMap(map: MapId, slot: string, difficulty: DifficultyId, commander: string | null, mode: RunMode = "day"): boolean {
   return go(map, { kind: "new", slot, difficulty, commander, mode });
@@ -76,11 +107,7 @@ export async function arrive(ctx: GameContext): Promise<boolean> {
   arrival = null;
   await refreshBeaconSlots(ctx);
   if (next.kind === "new") {
-    keepProfile.commander = next.commander;
-    await prepareKeep(ctx, next.slot);
-    setDifficulty(ctx, next.difficulty);
-    setRunModeChoice(ctx, next.mode);
-    beginRun(ctx);
+    await startNewDay(ctx, next.slot, next);
     return true;
   }
   await loadSlot(ctx, next.slot);

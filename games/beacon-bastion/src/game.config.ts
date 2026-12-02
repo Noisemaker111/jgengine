@@ -5,16 +5,18 @@ import { withSceneSet } from "@jgengine/core/editor/sceneSet";
 
 import { bindScene, editorLayers } from "./editorLayers";
 import { activeMap, MAP_IDS, sceneSet, type MapId } from "./maps";
-import { rebindPath } from "./game/world/path";
+import { BUILD_PLOTS, rebindPath } from "./game/world/path";
 import { assets } from "./game/assets";
 import { BEACON_SOUNDS } from "./game/audio";
 import { content } from "./game/content";
 import { keep, runEnded, towerLevel, towersStanding } from "./game/keep";
 import { distractedCount } from "./game/combat/distraction";
 import { canSendWave } from "./game/waves/director";
+import { MINIBOSS_ID } from "./game/waves/manifest";
+import { openingStep, TIPS } from "./game/tips";
 import { menuFocus } from "./game/ui/menu/menuFocus";
 import { gamePhase, type GamePhase } from "@jgengine/core/game/gamePhase";
-import { campaign } from "./game/campaign";
+import { campaign, DIFFICULTY_IDS } from "./game/campaign";
 import { hiredTrades } from "./game/union";
 import { seasonProgress } from "./game/season";
 import { currentWaveNumber, session } from "./game/session";
@@ -29,7 +31,7 @@ import { loop } from "./loop";
 import { physics, rebindWorld, world } from "./world";
 
 const PHASES: readonly GamePhase[] = ["menu", "playing", "paused", "ended"];
-const MENU_PANES = ["settings", "credits"];
+const MENU_PANES = ["settings", "credits", "new"];
 
 /** The hiring board's first ten workers take the number keys; the rest are a click away. */
 const HOTKEYED = Math.min(10, TOWER_IDS.length);
@@ -134,11 +136,13 @@ function createGame() {
       pause: { description: "Pause menu over live play", state: "pause", settleMs: 900 },
     },
     probe: (ctx) => ({
-      // Screen: 0 title, 1 on the street, 2 paused, 3 day over; and the menu screen a verb opened (1 settings, 2 credits).
+      // Screen: 0 title, 1 on the street, 2 paused, 3 day over; and the menu screen a verb opened (1 settings, 2 credits, 3 new day).
       phase: PHASES.indexOf(gamePhase(ctx)),
       menu: gamePhase(ctx) === "menu" || gamePhase(ctx) === "paused" ? MENU_PANES.indexOf(menuFocus.id ?? "") + 1 : 0,
       // The opening goal on the wave card ("Hire workers on the open plots, then open for business") is up.
       opening: canSendWave(ctx) && keep.of(ctx).fact("keep.wave_started") !== true ? 1 : 0,
+      // Which step of that goal the card shows: 1 hire a worker, 2 open for business, 0 once the street is open.
+      goal: openingStep(ctx),
       started: keep.of(ctx).fact("keep.wave_started") === true ? 1 : 0,
       bounty: keep.of(ctx).num("keep.bounty_earned"),
       // The worker card that is open, and the most promoted worker on the street.
@@ -146,17 +150,26 @@ function createGame() {
       topLevel: Math.max(0, ...keep.of(ctx).instances().map((tower) => towerLevel(keep.of(ctx), tower.id))),
       teachers: keep.of(ctx).instances().filter((tower) => tower.kind === "worker_teacher").length,
       distracted: distractedCount(ctx),
+      // The phone tip (it names Teachers) is on screen, and how many workers a Teacher has snapped back to work.
+      phoneTip: ctx.game.notices.list().some((notice) => notice.text === TIPS.distracted) ? 1 : 0,
+      snapped: session.snappedOut,
       // Town buttons cooling down after use.
       cooling: session.abilities.snapshot().filter((slot) => slot.cooldownRemainingMs > 0).length,
       // Tech on the street: how many are hurt, and the sturdiest one's full health.
       hurt: [...session.creeps.keys()].filter((id) => { const health = ctx.scene.entity.stats.get(id, "health"); return health !== null && health.current < health.max; }).length,
       toughest: Math.max(0, ...[...session.creeps.keys()].map((id) => ctx.scene.entity.stats.get(id, "health")?.max ?? 0)),
+      // Server racks (the day's miniboss) on the street.
+      servers: [...session.creeps.values()].filter((creep) => creep.catalogId === MINIBOSS_ID).length,
       gold: keep.of(ctx).num("keep.gold"),
+      // The last wave the town paid its workers for holding: cash that is not kill pay.
+      wavePay: keep.of(ctx).num("keep.paid_wave"),
       towers: towersStanding(keep.of(ctx)),
       creeps: session.creeps.size,
       wave: currentWaveNumber(),
       hired: hiredTrades(campaign.read(ctx)).length,
       dues: campaign.read(ctx).union.dues,
+      // The career's shift: 0 Part-Time, 1 Full-Time, 2 Overtime.
+      difficulty: DIFFICULTY_IDS.indexOf(campaign.read(ctx).difficulty),
       districts: seasonProgress(campaign.read(ctx)).held,
       ended: runEnded(keep.of(ctx)) ? 1 : 0,
       held: keep.of(ctx).fact("keep.held") === true ? 1 : 0,
@@ -164,6 +177,8 @@ function createGame() {
       lives: keep.of(ctx).num("keep.lives"),
       waveReady: keep.of(ctx).fact("keep.wave_ready") === true ? 1 : 0,
       map: MAP_IDS.indexOf(activeMap()),
+      // How many plots the live street binds: each district authors its own.
+      plots: BUILD_PLOTS.length,
       selected: session.selectedTowerId === null ? 0 : 1,
     }),
   },

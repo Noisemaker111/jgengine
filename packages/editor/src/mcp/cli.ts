@@ -131,13 +131,20 @@ export function saveSceneDocument(gameId: string, document: EditorDocument, game
 }
 
 /**
- * The game's catalogs seed every editor session, but a non-default scene (a map) reads them from the
- * default document at runtime. Unless the batch edited them, keep the scene file's own catalogs so a
- * `--scene` save does not copy the game's tables into the map. @internal
+ * The game's catalogs seed every editor session, but a non-default scene (a map) never owns them: the
+ * game reads every table from `editor.scene.json`. A `--scene` save keeps the map file's own catalogs,
+ * and refuses a batch that edited the seeded tables, since that edit would land where nothing reads it.
+ * @internal
  */
-export function keepSceneCatalogs(document: EditorDocument, seeded: EditorDocument["catalogs"], own: EditorDocument["catalogs"]): EditorDocument {
-  return JSON.stringify(document.catalogs) === JSON.stringify(seeded) ? { ...document, catalogs: own } : document;
+export function keepSceneCatalogs(document: EditorDocument, seeded: EditorDocument["catalogs"], own: EditorDocument["catalogs"]): SceneCatalogsResult {
+  if (JSON.stringify(document.catalogs) !== JSON.stringify(seeded)) {
+    return { ok: false, error: `--save: catalogs live in ${DEFAULT_SCENE_FILE}; edit them there, not in another scene` };
+  }
+  return { ok: true, document: { ...document, catalogs: own } };
 }
+
+/** What {@link keepSceneCatalogs} hands `--save`: the map document to write, or why nothing is written. */
+export type SceneCatalogsResult = { ok: true; document: EditorDocument } | { ok: false; error: string };
 
 async function main(argv: string[]): Promise<number> {
   if (argv.includes("--help") || argv.includes("-h")) {
@@ -218,8 +225,8 @@ async function main(argv: string[]): Promise<number> {
     }
     if (save) {
       const edited = session.getState().document;
-      const document = sceneFile === DEFAULT_SCENE_FILE ? edited : keepSceneCatalogs(edited, seededCatalogs, layers.document.catalogs);
-      const result = saveSceneDocument(gameId, document, undefined, sceneFile);
+      const kept = sceneFile === DEFAULT_SCENE_FILE ? { ok: true as const, document: edited } : keepSceneCatalogs(edited, seededCatalogs, layers.document.catalogs);
+      const result = kept.ok ? saveSceneDocument(gameId, kept.document, undefined, sceneFile) : kept;
       console.log(JSON.stringify(result, null, 2));
       if (!result.ok) {
         dispose();

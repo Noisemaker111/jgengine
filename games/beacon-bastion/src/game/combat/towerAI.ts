@@ -271,6 +271,7 @@ function snapOut(ctx: GameContext, snapperId: string, at: EntityPosition, range:
     const pose = ctx.scene.entity.get(worker.id)?.position;
     if (pose === undefined || vec3.distance(at, pose) > range) continue;
     session.workers.clear(worker.id);
+    session.snappedOut += 1;
     ctx.scene.entity.floatText({ instanceId: worker.id, text: "Back to work!", element: "poison", scale: 0.85 });
   }
 }

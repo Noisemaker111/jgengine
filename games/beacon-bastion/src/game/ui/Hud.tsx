@@ -27,6 +27,7 @@ import { eraOf } from "../waves/endless";
 import { isOvertime, waveTotal } from "../waves/mode";
 import { bossLine, tierLabel, wavePreviewLine, waveStatusLine } from "../waves/status";
 import { FLANK_POINT_KEY } from "../world/path";
+import { OPENING_GOAL, openingStep } from "../tips";
 import { AttentionMug, BLOOD, Caption, DIM, FIRE, GOLD, Glyph, INK, Plank, Row, Tag, Text, usePhone } from "./look";
 import type { GlyphName } from "./glyphs";
 
@@ -148,7 +149,7 @@ export function ReleaseHorn() {
         {traits.map((trait) => { const mark = TRAIT_MARK[trait]!; return <RuneView key={trait} tooltip={mark.label} label={mark.label}><Glyph name={mark.glyph} size={15} color="#7a2a12" /></RuneView>; })}
         {flank ? <Row gap={3} tooltip="Some come down the side street"><Glyph name="arrowLeft" size={13} color="#7a2a12" /><Text size={12} color="#7a2a12">Side street</Text></Row> : null}
       </Row>}
-      <Text size={12} color="#6a4a2a" text={started ? bind(() => `Director ${tierLabel(session.pressure.tier)}`) : "Hire workers on the open plots, then open for business"} />
+      <Text size={12} color="#6a4a2a" text={bind(() => { const step = openingStep(ctx); return step === 0 ? `Director ${tierLabel(session.pressure.tier)}` : OPENING_GOAL[step - 1]!; })} />
     </RuneView>
     <Row gap={8}>
       <Plank tone="enamel" layout="row" command={{ name: "wave.send" }} label={started ? `Send wave ${nextIndex + 1}` : "Open for business"} grow={1}>

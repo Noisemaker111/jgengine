@@ -4,7 +4,7 @@ import { game } from "../../src/game.config";
 import { at, BEND, richTill, staff } from "./scenarios";
 
 // A barista stands at the bend and the till is full. The player pauses, opens Settings and moves Promote from U
-// to J. Back at work with her card open, J promotes her, and U no longer does anything.
+// to J (the Controls row runs `settings.rebind`, as this proof does). Back at work with her card open, J promotes her, and U no longer does anything.
 export default defineProof(game, {
   proves: ["settings.controls"],
   setup(s) {

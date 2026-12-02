@@ -131,12 +131,9 @@ const NO_SCENE_SUBSCRIBE = () => () => {};
  */
 export function GamePlayerShell(props: GamePlayerShellProps) {
   const switcher = (props.playable as { scenes?: PlayableSceneSwitch<PlayableGame> }).scenes;
-  const first = useRef(switcher?.set.active() ?? "");
-  const active = useSyncExternalStore(switcher?.set.subscribe ?? NO_SCENE_SUBSCRIBE, () => switcher?.set.active() ?? "", () => first.current);
-  const playable = useMemo(
-    () => (switcher === undefined || active === first.current ? props.playable : switcher.build(active)),
-    [switcher, active, props.playable],
-  );
+  const snapshot = () => switcher?.set.active() ?? "";
+  const active = useSyncExternalStore(switcher?.set.subscribe ?? NO_SCENE_SUBSCRIBE, snapshot, snapshot);
+  const playable = useMemo(() => (switcher === undefined ? props.playable : switcher.playable(active)), [switcher, active, props.playable]);
   return <ScenePlayerShell key={active} {...props} playable={playable} />;
 }
 
@@ -225,20 +222,19 @@ function ScenePlayerShell({
     () => applyBindingOverrides(playable.game.input ?? {}, bindingOverrides),
     [playable, bindingOverrides],
   );
-  // The game holds the live rebinds (its `settings.rebind` command and this shell's Controls settings both change
-  // them there); the shell seeds them from storage when a game boots and stores them whenever they change.
-  const rebindAction = useCallback(
-    (action: string, code: string) => {
-      if (ctx !== null) rebindGameAction(ctx, action, [code]);
+  // The game holds the live rebinds; the shell seeds them from storage when a game boots and stores them whenever
+  // they change. A game that defines `settings.rebind` gets its Controls settings through that command, so the
+  // screen and a proof that runs the command take one path.
+  const rebind = useCallback(
+    (action: string, codes: string[] | null) => {
+      if (ctx === null) return;
+      if (ctx.game.commands.has("settings.rebind")) ctx.game.commands.run("settings.rebind", { action, codes });
+      else rebindGameAction(ctx, action, codes);
     },
     [ctx],
   );
-  const resetActionBinding = useCallback(
-    (action: string) => {
-      if (ctx !== null) rebindGameAction(ctx, action, null);
-    },
-    [ctx],
-  );
+  const rebindAction = useCallback((action: string, code: string) => rebind(action, [code]), [rebind]);
+  const resetActionBinding = useCallback((action: string) => rebind(action, null), [rebind]);
   useLayoutEffect(() => {
     if (ctx !== null) seedGameBindingOverrides(ctx, loadBindingOverrides(playable.game.name));
   }, [ctx, playable]);
