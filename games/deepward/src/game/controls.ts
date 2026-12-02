@@ -134,7 +134,7 @@ function disarm(ctx: GameContext): void {
 }
 /** The scanner's codex as the record holds it; rebuilt from the snapshot at each scan. */
 function knows(deep: Deep, id: string): boolean { return Object.hasOwn(deep.codex.discovered, id); }
-/** Tell Marrow's world what it cannot read for itself: a learned growbed, and whether you are home. */
+/** Tell Marrow's world what it cannot read for itself: a learned seedbed, and whether you are home. */
 function liveMarrow(ctx: GameContext): void {
   const v = viewStore.read(ctx);
   setMarrowLive(ctx, { growbedKnown: knows(v.deep, "growbed"), home: v.mode !== "dive" });
@@ -285,7 +285,7 @@ export type Act =
   | { type: "scan"; fragment: (typeof FRAGMENTS)[number] }
   | { type: "zero" };
 export interface Target { label: string; id: string; kind?: ItemKind; at: Point; act: Act }
-const TOOL_NAME = { cutter: "plasma cutter", drill: "seam drill" } as const;
+const TOOL_NAME = { cutter: "kerf torch", drill: "seam drill" } as const;
 export const CHANNEL_SECONDS: Record<NonNullable<NonNullable<Dive["channel"]>["kind"]>, number> = { search: 1.4, harvest: 2, scan: 1.6, supply: 0.8, creature: 1, zero: 4 };
 export function nearby(ctx: GameContext): Target | null {
   const v = viewStore.read(ctx), at = playerAt(ctx);

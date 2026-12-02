@@ -202,6 +202,10 @@ export function trunkLaneClose(
   log: (line: string) => void,
 ): { script: string } | { problem: string } | null {
   if (isLandingCopy(metaUrl)) return null;
+  // Set only by scripts/checkout-ready.test.ts: on a PR run's depth-1 merge checkout the fetch
+  // below pulls main's whole history (33 s measured), past that test's 20 s budget. Setting it
+  // makes lane:close run this checkout's own landing code.
+  if (process.env["JG_LANDING_LOCAL"] === "1") return null;
   const trunk = unpackTrunkLanding(checkout, git);
   if ("problem" in trunk) return trunk;
   if (trunk.note !== undefined) log(`lane:close: ${trunk.note}`);

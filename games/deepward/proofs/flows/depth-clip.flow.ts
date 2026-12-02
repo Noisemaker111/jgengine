@@ -9,7 +9,7 @@ export default defineFlow(game, {
     await f.command("deepward.dev.stand", {"x":-5.2,"z":15.1});
     await f.press("KeyE");
     await f.see(/Marrow's fabricator/, { timeoutMs: 8000 });
-    await f.click("Print Plasma cutter");
+    await f.click("Print Kerf torch");
     await f.click("Print Blood lure");
     await f.click("Back to Marrow");
     await f.expect((p) => p.lures === 1 && p.gear === 1, "__jg.probe().lures === 1 && __jg.probe().gear === 1");
