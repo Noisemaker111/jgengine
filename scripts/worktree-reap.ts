@@ -2,7 +2,7 @@
 // will ever open again. Nothing removed those, so `.claude/worktrees` grew by
 // about a gigabyte per lane until the disk filled, and a full disk is what leaves
 // the next install half-linked. This reaps a worktree when its branch has reached
-// `origin/beta` and its tree has nothing uncommitted; a lane that never committed
+// `origin/main` and its tree has nothing uncommitted; a lane that never committed
 // goes once it has sat untouched past its grace, with no new files either.
 // Committed work is never at risk: removing a worktree deletes files, not branches.
 import { existsSync, readdirSync, realpathSync, renameSync } from "node:fs";
@@ -13,11 +13,11 @@ import { printHelpIfAsked } from "./script-help";
 import { parseWorktreeList, type WorktreeRef } from "./worktree-doctor";
 
 const WORKTREE_REAP_USAGE = {
-  summary: "remove worktrees whose branch merged into origin/beta and whose tree is clean",
+  summary: "remove worktrees whose branch merged into origin/main and whose tree is clean",
   usage: "bun run worktree reap [--dry-run] [--fetch]",
   flags: [
     { flag: "--dry-run", detail: "print what would go, remove nothing" },
-    { flag: "--fetch", detail: "fetch origin/beta first, so a merge that just landed counts" },
+    { flag: "--fetch", detail: "fetch origin/main first, so a merge that just landed counts" },
     { flag: "--skip <path>", detail: "never remove this worktree (repeatable); the caller's own directory is always skipped" },
   ],
   example: "bun run worktree reap --dry-run",
@@ -36,7 +36,7 @@ export interface ReapCandidate {
 
 /**
  * How long a lane with nothing committed is left for its session to start work. A lane created at the
- * beta tip reads as merged, so without a grace a second lane starting up deleted the first; without an
+ * main tip reads as merged, so without a grace a second lane starting up deleted the first; without an
  * end to it, a lane abandoned before its first commit stayed forever.
  */
 export const NEW_LANE_GRACE_MS = 60 * 60 * 1000;
@@ -81,7 +81,7 @@ export function selectReap(args: {
     else if (ref.locked) kept.push({ name, reason: "locked" });
     else if (ref.branch === null) kept.push({ name, reason: "detached" });
     else if (skip.has(safeRealpath(ref.path))) kept.push({ name, reason: "this session" });
-    else if (!args.isMerged(ref.branch)) kept.push({ name, reason: "not merged into origin/beta" });
+    else if (!args.isMerged(ref.branch)) kept.push({ name, reason: "not merged into origin/main" });
     else {
       const created = args.createdAt(ref.branch);
       if (created !== null && args.now - created < NEW_LANE_GRACE_MS) kept.push({ name, reason: "new lane, nothing committed yet" });
@@ -170,7 +170,7 @@ export function removeTree(path: string, io: TreeRemoval = fsRemoval): boolean {
 /** One line per reap run: what went, what stayed, and the reason for each rerun. */
 export function summarise(result: { removed: ReapCandidate[]; kept: { name: string; reason: string }[] }): string {
   if (result.removed.length === 0) {
-    const merged = result.kept.filter((row) => row.reason !== "not merged into origin/beta");
+    const merged = result.kept.filter((row) => row.reason !== "not merged into origin/main");
     return merged.length === 0
       ? "worktree reap: no merged worktree to remove"
       : `worktree reap: nothing removed - ${merged.map((row) => `${row.name} (${row.reason})`).join(", ")}`;
@@ -192,7 +192,7 @@ function git(cwd: string, args: string[]): { ok: boolean; stdout: string } {
   }
 }
 
-/** The caller's directory plus every `--skip <path>`: a lane that was just created sits at `origin/beta` and would otherwise count as merged. */
+/** The caller's directory plus every `--skip <path>`: a lane that was just created sits at `origin/main` and would otherwise count as merged. */
 export function skipPaths(argv: readonly string[], cwd: string): string[] {
   const paths = [cwd];
   argv.forEach((arg, index) => {
@@ -213,7 +213,7 @@ function main(argv: readonly string[]): void {
     process.exit(1);
   }
   const mainRoot = dirname(common.stdout.trim());
-  if (fetch) git(mainRoot, ["fetch", "origin", "beta", "--prune"]);
+  if (fetch) git(mainRoot, ["fetch", "origin", "main", "--prune"]);
 
   const listed = git(mainRoot, ["worktree", "list", "--porcelain"]);
   if (!listed.ok) {
@@ -224,7 +224,7 @@ function main(argv: readonly string[]): void {
     refs: parseWorktreeList(listed.stdout),
     mainRoot,
     skip: skipPaths(argv, process.cwd()),
-    isMerged: (branch) => git(mainRoot, ["merge-base", "--is-ancestor", branch, "origin/beta"]).ok,
+    isMerged: (branch) => git(mainRoot, ["merge-base", "--is-ancestor", branch, "origin/main"]).ok,
     createdAt: (branch) => {
       const log = git(mainRoot, ["reflog", "show", "--format=%ct", `refs/heads/${branch}`]);
       const entries = log.stdout.trim().split("\n");
@@ -245,7 +245,7 @@ function main(argv: readonly string[]): void {
   });
   if (dryRun) {
     for (const candidate of result.removed) console.log(`would remove ${candidate.name} (${candidate.branch})`);
-    for (const row of result.kept) if (row.reason !== "not merged into origin/beta") console.log(`keeps ${row.name} - ${row.reason}`);
+    for (const row of result.kept) if (row.reason !== "not merged into origin/main") console.log(`keeps ${row.name} - ${row.reason}`);
     return;
   }
   git(mainRoot, ["worktree", "prune"]);
