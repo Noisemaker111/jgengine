@@ -26,8 +26,8 @@ function useWorldMultiplayer(userId: string): ShellMultiplayer {
   );
 }
 
-export function GameSession({ user, convexUser, gameId }: LlmvilleSessionIdentity) {
-  const identity = useMemo(() => ({ user, convexUser, gameId }), [user.id, user.name, convexUser, gameId]);
+export function GameSession({ user, gameId }: LlmvilleSessionIdentity) {
+  const identity = useMemo(() => ({ user, gameId }), [user.id, user.name, gameId]);
   const { nav: tabletNav, containerRef } = useTabletNav({ gameId: identity.gameId });
   const multiplayer = useWorldMultiplayer(identity.user.id);
 

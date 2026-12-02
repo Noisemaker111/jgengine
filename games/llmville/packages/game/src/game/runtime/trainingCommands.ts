@@ -30,7 +30,6 @@ export interface StartTrainingCommandInput {
   baseModelId: string;
   overtrainBracket: number | null;
   isUnlocked: boolean;
-  trainingPowerFp16Multiplier: number;
   trainingDurationMultiplier: number;
   powerCapacityKw: number;
   liveModelIds: string[];
@@ -41,14 +40,12 @@ function parseStartTrainingInput(input: unknown): StartTrainingCommandInput | nu
   if (!isRecord(input)) return null;
   const { isUnlocked, overtrainBracket: rawBracket } = input;
   const baseModelId = readString(input["baseModelId"]);
-  const trainingPowerFp16Multiplier = readFiniteNumber(input["trainingPowerFp16Multiplier"]);
   const trainingDurationMultiplier = readFiniteNumber(input["trainingDurationMultiplier"]);
   const powerCapacityKw = readFiniteNumber(input["powerCapacityKw"]);
   const liveModelIds = readStringArray(input["liveModelIds"]);
   const now = readFiniteNumber(input["now"]);
   if (
     baseModelId === null
-    || trainingPowerFp16Multiplier === null
     || trainingDurationMultiplier === null
     || powerCapacityKw === null
     || liveModelIds === null
@@ -64,7 +61,6 @@ function parseStartTrainingInput(input: unknown): StartTrainingCommandInput | nu
     baseModelId,
     overtrainBracket,
     isUnlocked,
-    trainingPowerFp16Multiplier,
     trainingDurationMultiplier,
     powerCapacityKw,
     liveModelIds,
@@ -92,14 +88,6 @@ function decide(
     hasActiveTraining: readTrainingState(snapshot, actorUserId, input.now).queue.jobs.length > 0,
     racks: placedRackSnapshots(racks),
     computeAssignments: placedRackAssignmentMap(racks, new Set(input.liveModelIds)),
-    founder: {
-      servingMoneyIncomeMultiplier: 1,
-      servingDataTokensIncomeMultiplier: 1,
-      servingThroughputMultiplier: 1,
-      shopPriceMultiplier: 1,
-      electricityBillMultiplier: 1,
-      trainingPowerFp16Multiplier: input.trainingPowerFp16Multiplier,
-    },
     trainingDurationMultiplier: input.trainingDurationMultiplier,
     powerCapacityKw: input.powerCapacityKw,
     startedBy: actorUserId,

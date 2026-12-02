@@ -9,7 +9,6 @@ import { SCRAPE_TIER_VALUES } from "@llmville/game/models/scrapingTiers";
 import { TRAINING_TYPE_VALUES } from "@llmville/game/models/trainingEconomy";
 import { BILL_CATEGORY_VALUES, BILL_TYPE_VALUES } from "@llmville/game/economy/events";
 import { TUTORIAL_STAGE_VALUES } from "@llmville/game/tutorial/tutorialStages";
-import { CANONICAL_AVATAR_IDS } from "@llmville/game/user/founder";
 import { COMPUTE_PRECISION_VALUES, HARDWARE_MODEL_ID_VALUES } from "@llmville/game/infrastructure/catalog";
 import { RACK_COOLING_UNIT_ID_VALUES } from "@llmville/game/infrastructure/catalog";
 
@@ -37,7 +36,6 @@ export const buildLiteralUnion = <const T extends readonly [string, ...string[]]
 const buildOptionalNumberFields = <const T extends readonly string[]>(keys: T) =>
   Object.fromEntries(keys.map((key) => [key, v.optional(v.number())])) as OptionalNumberFieldMap<T>;
 
-export const hardwareModelIdValidator = buildLiteralUnion(HARDWARE_MODEL_ID_VALUES);
 
 export const hardwareInventoryValidator = v.object(buildOptionalNumberFields(HARDWARE_MODEL_ID_VALUES));
 
@@ -61,7 +59,8 @@ export default defineSchema({
     externalId: v.string(),
     displayName: v.string(),
     username: v.optional(v.string()),
-    avatarId: buildLiteralUnion(CANONICAL_AVATAR_IDS),
+    /** Retired field: old user rows still carry a character id; it is never read or written. */
+    avatarId: v.optional(v.string()),
     ownedUpgrades: v.optional(v.record(v.string(), v.number())),
     /** Set when a world is liquidated for unpaid bills; cleared when a new world starts. */
     bankruptAt: v.optional(v.number()),

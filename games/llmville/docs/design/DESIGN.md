@@ -202,7 +202,6 @@ Gentle and bouncy, never frantic. Buttons use a flat fill with a simple hover da
   in a cozy room," not a centered splash.
 - **Auth** (`LoginScreen`, `SignupScreen`): centered `game-panel-overlay` card, stacked
   `BrandLogo` above it, teal-focus inputs, one coral submit, Google below a divider.
-- **Founder select**: glass cards, teal selection ring + status dot, coral confirm.
 
 ## 8. Implementation status
 
@@ -210,7 +209,7 @@ Done:
 - Palette, fonts and role radii are UI-kit tokens (`src/kit/llmvilleKit.tsx`), set on `:root` at boot.
 - Panels, the themed card shells, buttons, chips, meters and toasts are the kit's parts; `components/ui/` is gone.
 - The play HUD sits in the engine's `HudSlots`; settings are the engine's settings blocks plus LLMville's keybinds and credits.
-- Main menu, login, signup, founder-select restyled to cozy palette.
+- Main menu, login and signup restyled to cozy palette.
 - `MascotBot` + `BrandLogo`; `index.html` fonts + metadata.
 
 Not done:

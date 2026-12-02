@@ -208,7 +208,7 @@ export const WORLD_MODEL_CATALOG = {
   garage_bookshelf: createAsset(
     "Garage Bookshelf",
     "furniture/bookshelf",
-    "Garage storage bookshelf with boxes and clutter for a scrappy AI founder space, wood shelves, readable silhouette, fully textured PBR, game-ready topology, isolated asset, no background",
+    "Garage storage bookshelf with boxes and clutter for a scrappy AI lab space, wood shelves, readable silhouette, fully textured PBR, game-ready topology, isolated asset, no background",
     {
       modelPath: "/models/furniture/bookshelf.glb",
       category: WORLD_MODEL_CATEGORY.furniture,
@@ -219,30 +219,30 @@ export const WORLD_MODEL_CATALOG = {
       },
     },
   ),
-  gpu_1: createGpuAsset("gpu_1", "GTX 1060"),
-  gpu_2: createGpuAsset("gpu_2", "GTX 1070"),
-  gpu_3: createGpuAsset("gpu_3", "GTX 1080"),
-  gpu_4: createGpuAsset("gpu_4", "GTX 1080 Ti"),
-  gpu_5: createGpuAsset("gpu_5", "RTX 2060"),
-  gpu_6: createGpuAsset("gpu_6", "RTX 2070"),
-  gpu_7: createGpuAsset("gpu_7", "RTX 2080"),
-  gpu_8: createGpuAsset("gpu_8", "RTX 2080 Ti"),
-  gpu_9: createGpuAsset("gpu_9", "RTX 3060"),
-  gpu_10: createGpuAsset("gpu_10", "RTX 3070"),
-  gpu_11: createGpuAsset("gpu_11", "RTX 3080"),
-  gpu_12: createGpuAsset("gpu_12", "RTX 3090"),
-  gpu_13: createGpuAsset("gpu_13", "RTX 4060 Ti"),
-  gpu_14: createGpuAsset("gpu_14", "RTX 4070 Ti"),
-  gpu_15: createGpuAsset("gpu_15", "RTX 4080"),
-  gpu_16: createGpuAsset("gpu_16", "RTX 4090"),
-  gpu_17: createGpuAsset("gpu_17", "RTX A4000"),
-  gpu_18: createGpuAsset("gpu_18", "RTX A5000"),
-  gpu_19: createGpuAsset("gpu_19", "RTX A6000"),
-  gpu_20: createGpuAsset("gpu_20", "A100 40GB"),
-  gpu_21: createGpuAsset("gpu_21", "A100 80GB"),
-  gpu_22: createGpuAsset("gpu_22", "H100"),
-  gpu_23: createGpuAsset("gpu_23", "H200"),
-  gpu_24: createGpuAsset("gpu_24", "B200"),
+  gpu_1: createGpuAsset("gpu_1", "Sprout 60"),
+  gpu_2: createGpuAsset("gpu_2", "Sprout 70"),
+  gpu_3: createGpuAsset("gpu_3", "Sprout 80"),
+  gpu_4: createGpuAsset("gpu_4", "Sprout 80 Ti"),
+  gpu_5: createGpuAsset("gpu_5", "Fern 60"),
+  gpu_6: createGpuAsset("gpu_6", "Fern 70"),
+  gpu_7: createGpuAsset("gpu_7", "Fern 80"),
+  gpu_8: createGpuAsset("gpu_8", "Fern 80 Ti"),
+  gpu_9: createGpuAsset("gpu_9", "Moss 60"),
+  gpu_10: createGpuAsset("gpu_10", "Moss 70"),
+  gpu_11: createGpuAsset("gpu_11", "Moss 80"),
+  gpu_12: createGpuAsset("gpu_12", "Moss 90"),
+  gpu_13: createGpuAsset("gpu_13", "Bramble 60 Ti"),
+  gpu_14: createGpuAsset("gpu_14", "Bramble 70 Ti"),
+  gpu_15: createGpuAsset("gpu_15", "Bramble 80"),
+  gpu_16: createGpuAsset("gpu_16", "Bramble 90"),
+  gpu_17: createGpuAsset("gpu_17", "Grove 4000"),
+  gpu_18: createGpuAsset("gpu_18", "Grove 5000"),
+  gpu_19: createGpuAsset("gpu_19", "Grove 6000"),
+  gpu_20: createGpuAsset("gpu_20", "Cairn A1 40GB"),
+  gpu_21: createGpuAsset("gpu_21", "Cairn A1 80GB"),
+  gpu_22: createGpuAsset("gpu_22", "Cairn B1"),
+  gpu_23: createGpuAsset("gpu_23", "Cairn B2"),
+  gpu_24: createGpuAsset("gpu_24", "Cairn C1"),
 } as const satisfies Record<string, WorldModelAsset>;
 
 export type WorldModelId = keyof typeof WORLD_MODEL_CATALOG;
@@ -264,52 +264,3 @@ function buildWorldModelAssetCatalog(): AssetCatalog<WorldModelAssetRef> {
 }
 
 export const worldModelAssetCatalog: AssetCatalog<WorldModelAssetRef> = buildWorldModelAssetCatalog();
-
-const GPU_IMAGE_MAP: Record<string, string> = {
-  // Spliced from user-provided sheet (25 individual GPUs)
-  "gpu_1": "/images/gpus/gtx-1060.png",
-  "gpu_2": "/images/gpus/gtx-1070.png",
-  "gpu_3": "/images/gpus/gtx-1080.png",
-  "gpu_4": "/images/gpus/gtx-1080-ti.png",
-  "gpu_5": "/images/gpus/rtx-2060.png",
-  "gpu_6": "/images/gpus/rtx-2070.png",
-  "gpu_7": "/images/gpus/rtx-2080.png",
-  "gpu_8": "/images/gpus/rtx-2080-ti.png",
-  "gpu_9": "/images/gpus/rtx-3060.png",
-  "gpu_10": "/images/gpus/rtx-3070.png",
-  "gpu_11": "/images/gpus/rtx-3080.png",
-  "gpu_12": "/images/gpus/rtx-3090.png",
-  "gpu_13": "/images/gpus/rtx-4060-ti.png",
-  "gpu_14": "/images/gpus/rtx-4070-ti.png",
-  "gpu_15": "/images/gpus/rtx-4080.png",
-  "gpu_16": "/images/gpus/rtx-4090.png",
-  "gpu_25": "/images/gpus/rtx-5090.png",
-
-  // Additional / fallbacks for datacenter and others (can be improved later)
-  "gpu_17": "/images/gpus/rtx-4080.png",
-  "gpu_18": "/images/gpus/rtx-4090.png",
-  "gpu_19": "/images/gpus/rtx-5090.png",
-  "gpu_20": "/images/gpus/rtx-5090.png",
-  "gpu_21": "/images/gpus/rtx-5090.png",
-  "gpu_22": "/images/gpus/rtx-5090.png",
-  "gpu_23": "/images/gpus/rtx-5090.png",
-  "gpu_24": "/images/gpus/rtx-5090.png",
-  "gpu_26": "/images/gpus/rtx-5090.png",
-  "gpu_27": "/images/gpus/rtx-5090.png",
-  "gpu_28": "/images/gpus/rtx-4080.png",
-  "gpu_29": "/images/gpus/rtx-4090.png",
-  "gpu_30": "/images/gpus/rtx-5090.png",
-  "gpu_31": "/images/gpus/rtx-5090.png",
-  "gpu_32": "/images/gpus/rtx-5090.png",
-  "gpu_33": "/images/gpus/rtx-5090.png",
-  "gpu_34": "/images/gpus/rtx-5090.png",
-  "gpu_35": "/images/gpus/rtx-5090.png",
-
-  // Legacy low/med fallbacks if needed
-  "gpu_0": "/images/gpus/gtx-750-ti.png",
-};
-
-export function getHardwareImagePath(hardwareId: string | null | undefined): string {
-  if (!hardwareId) return "/images/gpus/gtx-1060.png";
-  return GPU_IMAGE_MAP[hardwareId] || "/images/gpus/gtx-1060.png";
-}

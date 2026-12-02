@@ -3,9 +3,9 @@ import { RuneView } from "@jgengine/core/ui/rune/primitives.view";
 import { getHardwareDefinition } from "@llmville/game/infrastructure/catalog";
 import type { HardwareModelId } from "@llmville/game/infrastructure/catalog";
 import { rackHeatBand, type RackHeatBand } from "@llmville/game/infrastructure/infrastructure";
-import { getHardwareImagePath } from "@llmville/game/world/worldModelCatalog";
 
-import { C, FULL, Row, Text } from "../../ui/kit";
+import { C, FULL, Icon, Row, Text } from "../../ui/kit";
+import { hardwareTint } from "../hardwareTint";
 
 const HEAT_BADGE: Record<RackHeatBand, [string, string]> = {
   cool: ["#5fc2a8cc", "#0e231e"],
@@ -32,7 +32,7 @@ export default function RackSlot({ hardwareModelId, count, temperatureC, slotNum
   const face = hardware === null || hardwareModelId == null
     ? <RuneView height={96} grow={1} radius={12} fill="#0000001a" border={{ width: 2, color: C.line }} justify="center" items="center"><Text size={10} color="#ffffff4d">Empty</Text></RuneView>
     : <RuneView height={96} grow={1} radius={12} fill="#00000059" border={{ width: 1, color: C.line }} clip>
-      <RuneView anchor="fill" image={getHardwareImagePath(hardwareModelId)} fit="contain" />
+      <RuneView anchor="fill" justify="center" items="center"><Icon name="cpu" size={48} color={hardwareTint(hardwareModelId)} /></RuneView>
       <Row anchor="top" justify="between" items="start" padding={4} width={FULL}>
         <Text size={13} weight={800} color={C.teal} shrink>{hardware.name}</Text>
         <RuneView items="end">

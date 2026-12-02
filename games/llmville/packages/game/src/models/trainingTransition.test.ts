@@ -19,16 +19,6 @@ import {
 } from "@llmville/game/models/trainingTransition";
 import { getBaseModelDefinition } from "@llmville/game/models/baseModels";
 import { estimateModelIncomePerSecond } from "@llmville/game/economy/servingEconomy";
-import type { FounderMultipliers } from "@llmville/game/user/founder";
-
-const NEUTRAL_FOUNDER: FounderMultipliers = {
-  servingMoneyIncomeMultiplier: 1,
-  servingDataTokensIncomeMultiplier: 1,
-  servingThroughputMultiplier: 1,
-  shopPriceMultiplier: 1,
-  electricityBillMultiplier: 1,
-  trainingPowerFp16Multiplier: 1,
-};
 
 describe("unitFromUint32", () => {
   test("maps 0 to 0", () => {
@@ -146,7 +136,6 @@ describe("rollTrainedModel", () => {
     trainingEfficiencyBoost: 1,
     unresolvedEventPenaltyReduction: 0,
     overtrainBracket: 1,
-    founder: NEUTRAL_FOUNDER,
     frontierBenchmark: 62,
     rngUnits: [0, 0, 0, 0, 0, 0, 0],
     now: 1_700_000_000_000,
@@ -161,9 +150,9 @@ describe("rollTrainedModel", () => {
   test("rolls a deterministic common-tier model from all-zero rng draws", () => {
     const roll = rollTrainedModel(baseInputs);
     expect(roll.model.qualityTier).toBe("common");
-    expect(roll.model.moneyPerToken).toBeCloseTo(0.06, 6);
-    expect(roll.model.tokensPerSecond).toBeCloseTo(6, 6);
-    expect(roll.model.tokensPerToken).toBeCloseTo(0.012, 6);
+    expect(roll.model.moneyPerToken).toBeCloseTo(0.063, 6);
+    expect(roll.model.tokensPerSecond).toBeCloseTo(6.3, 6);
+    expect(roll.model.tokensPerToken).toBeCloseTo(0.0126, 6);
     expect(roll.model.paramsB).toBe(2);
     expect(roll.model.precision).toBe("fp16");
     expect(roll.model.launchState).toBe("owned");
@@ -262,9 +251,8 @@ describe("previewAvailableTrainingPowerFp16", () => {
       trainingLaneTflops: 100,
       thermalThrottle: 0.5,
       powerThrottle: 0.8,
-      founderTrainingPowerFp16Multiplier: 1.25,
     });
-    expect(power).toBeCloseTo(100 * 0.5 * 0.8 * 1.25, 5);
+    expect(power).toBeCloseTo(100 * 0.5 * 0.8, 5);
   });
 
   test("reports zero power when no GPUs are assigned", () => {
@@ -272,7 +260,6 @@ describe("previewAvailableTrainingPowerFp16", () => {
       trainingLaneTflops: 0,
       thermalThrottle: 1,
       powerThrottle: 1,
-      founderTrainingPowerFp16Multiplier: 1,
     });
     expect(power).toBe(0);
   });
@@ -316,7 +303,6 @@ describe("decideTrainingStart", () => {
     racks: [],
     computeAssignments: undefined,
     tier: "garage",
-    founder: NEUTRAL_FOUNDER,
     trainingDurationMultiplier: 1,
     powerCapacityKw: 600,
     startedBy: "player-1",

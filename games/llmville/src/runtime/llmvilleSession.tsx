@@ -8,7 +8,6 @@ import type { WorldSceneProps } from "../scene/components/GameScene";
 /** Who is playing which world: what the route knows before the shell mounts. */
 export interface LlmvilleSessionIdentity {
   user: { id: string; name: string | null };
-  convexUser: { displayName: string; avatarId?: string | null } | null;
   gameId: Id<"games">;
 }
 

@@ -23,7 +23,7 @@ export function GameScreen({ params }: ScreenProps) {
   const gameId = (params["gameId"] ?? "") as Id<"games">;
   // Identity comes from Convex auth (the optimistic token), so a hard refresh
   // into the game boots without waiting on the better-auth session round-trip.
-  const { isConvexAuthenticated, isConvexAuthLoading, convexUser } = useAuth();
+  const { isConvexAuthenticated, isConvexAuthLoading } = useAuth();
   const { playerId, playerName } = usePlayerIdentity();
   const routeAccessPhase = useGameRouteAccess(gameId);
 
@@ -52,7 +52,7 @@ export function GameScreen({ params }: ScreenProps) {
   return (
     <GameRouteErrorBoundary>
       <Suspense fallback={<LlmRoot><RouteLoadingScreen label="Loading world" /></LlmRoot>}>
-        <GameSession user={{ id: playerId, name: playerName }} convexUser={convexUser} gameId={gameId} />
+        <GameSession user={{ id: playerId, name: playerName }} gameId={gameId} />
       </Suspense>
     </GameRouteErrorBoundary>
   );

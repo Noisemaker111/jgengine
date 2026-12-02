@@ -8,7 +8,7 @@ export const WORLD_CHAT_PREVIEW_MESSAGES: readonly ChatMessage[] = [
     channelId: "global",
     fromUserId: "neighbor-1",
     fromLabel: "raye",
-    body: "anyone selling a spare H100? my rack is half empty",
+    body: "anyone selling a spare Cairn B1? my rack is half empty",
     at: PREVIEW_BASE_TIME,
   },
   {

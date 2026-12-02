@@ -2,7 +2,7 @@ import { accrueSince } from "@jgengine/core/time/accrueSince";
 import type { DailyMarketModifier } from "@llmville/game/economy/dailyMarket";
 import { applyReputationToDailyModifier } from "@llmville/game/economy/reputation";
 import { getHostedVendorModelDefinition } from "@llmville/game/economy/marketplace";
-import { computeModelServingContribution } from "@llmville/game/economy/servingEconomy";
+import { BASELINE_SERVING_BONUS, computeModelServingContribution } from "@llmville/game/economy/servingEconomy";
 import {
   computeAssignmentStats,
   type ComputeAssignmentMap,
@@ -30,7 +30,6 @@ import {
 } from "@llmville/game/models/scrapingTiers";
 import { getServingModeProfile, type ServingModeId } from "@llmville/game/models/servingMode";
 import { effectiveModelServingStats } from "@llmville/game/models/servingStats";
-import type { FounderMultipliers } from "@llmville/game/user/founder";
 
 export const MAX_SERVING_TICK_ELAPSED_SECONDS = 60;
 const MS_PER_SECOND = 1000;
@@ -120,7 +119,7 @@ export function summarizeServingModels(
   servingModels: readonly ServingModelSnapshot[],
   hostedModels: readonly HostedModelSnapshot[],
   assignmentStats: ComputeAssignmentStats,
-  /** founder compute buff × site energy throttle applied to each card's TFLOPs. */
+  /** Site energy throttle applied to each card's TFLOPs. */
   computeScale: number,
   frontierBenchmark: number,
   modifier: DailyMarketModifier,
@@ -216,7 +215,6 @@ export interface ServingSnapshotInputs {
   computeAssignments: ComputeAssignmentMap | null | undefined;
   reputation: number;
   servingStabilityBonus: number;
-  founderMultipliers: FounderMultipliers;
   frontierBenchmark: number;
   dailyModifier: DailyMarketModifier;
   powerCapacityKw: number;
@@ -241,18 +239,11 @@ export function computeServingSnapshot(inputs: ServingSnapshotInputs): ServingSn
     racks,
     servingModels,
     hostedModels,
-    founderMultipliers,
     frontierBenchmark,
     dailyModifier,
   } = inputs;
   const reputationAdjusted = applyReputationToDailyModifier(dailyModifier, inputs.reputation);
-  const rawHardware = computeRackHardwareStats(racks);
-  const hardwareStats = {
-    ...rawHardware,
-    totalTrainingPowerFp16:
-      rawHardware.totalTrainingPowerFp16
-      * founderMultipliers.trainingPowerFp16Multiplier,
-  };
+  const hardwareStats = computeRackHardwareStats(racks);
   const assignmentStats = computeAssignmentStats(rackAssignmentInputs(racks), inputs.computeAssignments);
   const isComputeActive =
     inputs.hasRunningTrainingJobs || servingModels.length > 0 || hostedModels.length > 0;
@@ -282,14 +273,13 @@ export function computeServingSnapshot(inputs: ServingSnapshotInputs): ServingSn
       ? siteThermal.heatLoadKw / siteThermal.coolingCapacityKw
       : 0,
   };
-  // Each serving card contributes its own TFLOPs (scaled by founder buff × site throttle); a per-model
+  // Each serving card contributes its own TFLOPs (scaled by the site throttle); a per-model
   // VRAM gate inside summarizeServingModels drops any model its cards can't hold.
-  const servingComputeScale = founderMultipliers.trainingPowerFp16Multiplier * energyThrottle;
   const summary = summarizeServingModels(
     servingModels,
     hostedModels,
     assignmentStats,
-    servingComputeScale,
+    energyThrottle,
     frontierBenchmark,
     dailyModifier,
     reputationAdjusted,
@@ -300,10 +290,10 @@ export function computeServingSnapshot(inputs: ServingSnapshotInputs): ServingSn
     summary.moneyPerSecond
     * mode.throughputMult
     * mode.revenueMult
-    * founderMultipliers.servingMoneyIncomeMultiplier;
+    * BASELINE_SERVING_BONUS;
   const effectiveTps = Math.max(
     0,
-    summary.totalEffectiveTps * mode.throughputMult * founderMultipliers.servingThroughputMultiplier,
+    summary.totalEffectiveTps * mode.throughputMult * BASELINE_SERVING_BONUS,
   );
   const capacityTps = effectiveTps;
   const stabilityFactor = computeServingStabilityFactor(
@@ -347,10 +337,9 @@ export function scrapingTickCanBeSkipped(args: {
 export function scrapeLaneTflops(args: {
   racks: readonly RackSnapshot[];
   computeAssignments: ComputeAssignmentMap | null | undefined;
-  trainingPowerFp16Multiplier: number;
 }): number {
   const assignmentStats = computeAssignmentStats(rackAssignmentInputs(args.racks), args.computeAssignments);
-  return assignmentStats.scraping.tflops * args.trainingPowerFp16Multiplier;
+  return assignmentStats.scraping.tflops;
 }
 
 export function decideScrapingTick(args: {
@@ -359,7 +348,6 @@ export function decideScrapingTick(args: {
   activeScrapeTier: ScrapeTierId | undefined;
   sourceTokensPerToken: number;
   lastScrapingTickAt: number | undefined;
-  trainingPowerFp16Multiplier: number;
   now: number;
 }): ScrapingTickDecision {
   const scrapeTflops = scrapeLaneTflops(args);
