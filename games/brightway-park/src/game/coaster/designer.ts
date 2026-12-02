@@ -283,7 +283,7 @@ export function testRun(station: CoasterStation, types: readonly PieceType[], st
     0.12 * turns;
   const rawIntensity = 0.16 * topSpeed + 0.9 * lateralG + 0.75 * (verticalG - 1) + 0.9 * loops + 0.12 * maxDrop;
   const rawNausea = 0.55 * loops + 0.06 * turns + 0.55 * lateralG + 0.3 * (verticalG - 1);
-  // A ride too intense to enjoy loses its thrill (RCT's sweet spot).
+  // A ride too intense to enjoy loses its thrill (a ride has a sweet spot).
   const tooIntense = Math.max(0, rawIntensity * style.intensity - 8.5);
   const excitement = ok ? round1(Math.min(10, Math.max(0, rawExcitement * style.excitement - tooIntense * 0.8))) : 0;
   return {
