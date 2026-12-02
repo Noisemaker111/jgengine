@@ -69,6 +69,14 @@ export interface HostedGameRunner {
   snapshot(viewer?: SnapshotViewer): WorldSnapshot;
   /** Complete detached authoritative state for persistence, including save-only modules. */
   state(): WorldSnapshot;
+  /**
+   * Adopt a saved world into this live runner: replaces the world with `snapshot`, moves the replication cursor to `revision`
+   * (the next commit reports the whole world above it; pass at least the highest revision already issued if clients hold
+   * cursors), drops input and admission state for anyone not currently a member, and re-seats the current members on
+   * `ctx.game.players`. Membership is the host's connection state and is kept, so a member who joined after the snapshot
+   * has no seat in it: `leave` and `join` them again.
+   */
+  restore(snapshot: WorldSnapshot, revision: number): void;
   /** Commit replication without advancing simulation or running game ticks. */
   commit(): number;
   /** True when {@link snapshot} is viewer-dependent (a replication policy projects private/AOI state); a host must then serve each viewer its own frame. */
@@ -313,6 +321,19 @@ export function createHostedGameRunner<TAssetRef extends ModelAssetRef, TMultipl
     revision: () => replicator.revision(),
     snapshot: (viewer) => ctx.snapshot(viewer === undefined ? undefined : { ...viewer, tick: hostTick }),
     state: ctx.state,
+    restore(snapshot, revision) {
+      inputs.clear(); latestInputs.clear(); inputSeq.clear(); inputPressSeq.clear(); departed.clear();
+      ctx.restore(snapshot);
+      replicator.reset(revision);
+      for (const userId of [...inputs.keys(), ...latestInputs.keys(), ...inputSeq.keys(), ...inputPressSeq.keys()]) {
+        if (members.has(userId)) continue;
+        inputs.delete(userId); latestInputs.delete(userId); inputSeq.delete(userId); inputPressSeq.delete(userId);
+      }
+      for (const userId of members.keys()) {
+        ctx.player.possession.own(userId, userId);
+        ctx.game.players?.join(userId, false);
+      }
+    },
     commit: () => replicator.commit(),
     projectsViewers: () => ctx.replicatesPerViewer(),
     viewerDiffs: () => !ctx.throttlesModules(),

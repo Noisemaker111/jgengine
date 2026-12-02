@@ -60,6 +60,30 @@ function runner(restore?: WorldSnapshot, simulation?: SimulationConfig): HostedG
   });
 }
 
+describe("a live runner adopts a saved world", () => {
+  test("restore replaces the world, moves the cursor and keeps members seated", () => {
+    const r = runner();
+    r.join("alice", true);
+    r.tick(1);
+    const saved = r.state();
+    const revision = r.revision();
+    r.input("alice", { held: [], pointer: null, seq: 5 } as InputFrame);
+    r.tick(2);
+    r.join("bob", true);
+    expect(r.revision()).toBeGreaterThan(revision);
+
+    r.restore(saved, revision);
+    expect(r.revision()).toBe(revision);
+    expect(r.members()).toEqual(["alice", "bob"]);
+    expect(r.context().game.players?.has("bob")).toBe(true);
+    expect(r.context().scene.entity.get("mover")?.position[0]).toBeCloseTo(1);
+    expect(r.inputStats().latestInputs).toBe(0);
+    r.input("alice", { held: [], pointer: null, seq: 3 } as InputFrame);
+    expect(r.heldInput("alice")).not.toBeNull();
+    expect(r.tick(1)).toBe(revision + 1);
+  });
+});
+
 describe("hosted game runner", () => {
   test("authority freezes player motion at pause and zero timescale and retains pending impulses", () => {
     const host = runner();
