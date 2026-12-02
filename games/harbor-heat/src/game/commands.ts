@@ -20,7 +20,7 @@ export const slotStore = defineStore<number | undefined>("harbor.slot", undefine
 /** True once a whole-world save was restored this boot — title shows Continue and start skips the intro. */
 export const continueStore = defineStore<boolean | undefined>("harbor.continue", undefined);
 /** Palmview Bungalow ownership — persisted with the world save. */
-/** Ammu-Isle's hours, sim clock. */
+/** Brine Arms's hours, sim clock. */
 export const SHOP_OPENS = 8;
 export const SHOP_CLOSES = 22;
 export const safehouseStore = defineStore<boolean | undefined>("harbor.safehouse", undefined);
@@ -156,10 +156,10 @@ export function registerCommands(ctx: GameContext): void {
   ctx.game.commands.define("shop.open", {
     validate(state) {
       const hour = state.time.calendar().hour;
-      return hour >= SHOP_OPENS && hour < SHOP_CLOSES ? null : { reason: "closed", message: `Ammu-Isle is shut. Open ${SHOP_OPENS}:00 to ${SHOP_CLOSES}:00; the night market runs after dark.` };
+      return hour >= SHOP_OPENS && hour < SHOP_CLOSES ? null : { reason: "closed", message: `Brine Arms is shut. Open ${SHOP_OPENS}:00 to ${SHOP_CLOSES}:00; the night market runs after dark.` };
     },
     apply(state) {
-      shopStore.write(state, "shop_ammunation");
+      shopStore.write(state, "shop_brine_arms");
     },
   });
 
@@ -186,7 +186,7 @@ export function registerCommands(ctx: GameContext): void {
       }
       const isWeapon = itemId.startsWith("pistol") || itemId.startsWith("smg") || itemId.startsWith("shotgun");
       const result = buyFromShop(state, itemId, {
-        shop: "shop_ammunation",
+        shop: "shop_brine_arms",
         inventoryId: isWeapon ? "hotbar" : "backpack",
       });
       if (result !== null) {

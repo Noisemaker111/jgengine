@@ -201,7 +201,7 @@ function registerCityDev(ctx: GameContext): void {
       state.scene.entity.stats.delta(me.id, "ammo_9mm", 1);
       const health = state.scene.entity.stats.get(me.id, "health");
       if (health !== null && health.current > 0) state.scene.entity.stats.set(me.id, "health", { current: health.max });
-      state.item.use.use({ from: me.id, itemId: input.itemId ?? "pistol_vice", aim: { yaw, pitch } });
+      state.item.use.use({ from: me.id, itemId: input.itemId ?? "pistol_harbor", aim: { yaw, pitch } });
     },
   });
   ctx.game.commands.define<{ key: string; value: string | number | boolean }>("city.dev.set", {
@@ -305,7 +305,7 @@ function stageJob(ctx: GameContext, dt: number): void {
   // Rising Tide's boat crew and Corvo's Canal Row crew are four soldiers each, put down once per stage.
   if (view.missionId === "riptide_intro" && view.objectiveId === "drop") stageCrew(ctx, "riptide_boat", "riptide_soldier", "strand", 4);
   if (view.missionId === "corvo_offer" && view.objectiveId === "clear") stageCrew(ctx, "corvo_target", "ganger_dock", "canal", 4);
-  if (view.missionId === "hot_wheels" && view.objectiveId !== "deliver" && ctx.scene.entity.get(CICADA_STAGE_ID) === null) {
+  if (view.missionId === "borrowed_wheels" && view.objectiveId !== "deliver" && ctx.scene.entity.get(CICADA_STAGE_ID) === null) {
     const [x, , z] = CICADA_STAGE_POS;
     ctx.scene.entity.spawn("car_sport", { id: CICADA_STAGE_ID, position: [x, ctx.world.groundHeightAt(x, z), z], role: "prop" });
   }
@@ -366,7 +366,7 @@ export function tickCity(ctx: GameContext, dt: number): void {
       const cred = CRED_BY_JOB[event.jobId];
       if (cred !== undefined) grantCred(ctx, cred);
       ctx.game.notices.push({ text: `${city.jobs?.[event.jobId]?.title ?? event.jobId} complete.`, tone: "success" });
-      if (event.jobId === "hot_wheels" && streetPlayOf(ctx).drivingVehicleId() !== null) streetPlayOf(ctx).exitVehicle(ctx);
+      if (event.jobId === "borrowed_wheels" && streetPlayOf(ctx).drivingVehicleId() !== null) streetPlayOf(ctx).exitVehicle(ctx);
       void ctx.game.save?.checkpoint();
     } else if (event.kind === "job-failed") {
       ctx.game.notices.push({ text: `Job failed: ${event.reason} See the giver to retry.`, tone: "warn" });

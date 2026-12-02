@@ -6,10 +6,11 @@ import { createGameContext, type GameContext } from "@jgengine/core/runtime/game
 import { createAssetCatalog } from "@jgengine/core/scene/assetCatalog";
 import { bestRaceStore, continueStore, registerCommands, safehouseStore, startedStore } from "./commands";
 import { content } from "./content";
+import { game } from "../game.config";
 import { normalizeAfterRestore } from "../loop";
 import { grantCred } from "./progression/cred";
 import { cityOf } from "./cityRuntime";
-import { loadSavedProgress } from "./saveCompatibility";
+import { HARBOR_WORLD_SAVE, loadSavedProgress, migrateIds, migrateJournal, migrateText } from "./saveCompatibility";
 
 function bootContext(backend: SaveBackend, key = "jgengine:save:harbor-heat"): GameContext {
   return createGameContext({
@@ -21,7 +22,7 @@ function bootContext(backend: SaveBackend, key = "jgengine:save:harbor-heat"): G
     }),
     content,
     player: { userId: "p1", isNew: true },
-    save: { backend, key, mode: "manual" },
+    save: { backend, key, mode: "manual", ...HARBOR_WORLD_SAVE },
   });
 }
 
@@ -58,6 +59,92 @@ describe("harbor-heat whole-world save", () => {
     expect(await loadSavedProgress(nextBoot, backend)).toBe(true);
     expect(nextBoot.game.economy.balance("p1", "cash")).toBe(1334);
     expect(await backend.read("jgengine:save:vice-isle:default")).toBe(original);
+  });
+
+  test("legacy content ids import under their renamed ids", async () => {
+    const backend = memorySaveBackend();
+    const legacy = bootContext(backend, "jgengine:save:vice-isle");
+    legacy.game.store.set("vice.stashes", ["vice_stash", "pistol_vice", "shop_ammunation"]);
+    await legacy.game.save!.save();
+    const reboot = bootContext(backend);
+    expect(await loadSavedProgress(reboot, backend)).toBe(true);
+    expect(reboot.game.store.get("harbor.stashes")).toEqual(["harbor_stash", "pistol_harbor", "shop_brine_arms"]);
+  });
+
+  function persistedBoot(backend: SaveBackend): GameContext {
+    const persist = game.game.persist as { version?: number };
+    expect(persist.version).toBe(2);
+    return createGameContext({
+      definition: { ...game.game, persist: { ...(game.game.persist as object), storage: backend, mode: "manual" } } as typeof game.game,
+      content,
+      player: { userId: "p1", isNew: true },
+    });
+  }
+
+  const SLOT = "jgengine:save:harbor-heat:default";
+
+  /** A real saved game, then rewritten into the shape the previous build wrote: old ids, old titles, a legacy row after the modern one. */
+  async function writeOldBuildSave(backend: SaveBackend, version: number): Promise<void> {
+    const ctx = persistedBoot(backend);
+    ctx.scene.entity.spawn("street_runner", { id: "p1", position: [0, 0, 0], role: "player" });
+    expect(cityOf(ctx).startJob("welcome")?.kind).toBe("job-started");
+    ctx.game.store.set("harbor.stashes", ["modern_row"]);
+    await ctx.game.save!.save();
+    const stored = JSON.parse((await backend.read(SLOT))!);
+    stored.version = version;
+    const rows = stored.value.store as [string, any][];
+    const world = rows.find(([key]) => key === "harbor.world")![1];
+    world.facts["jobs.hot_wheels"] = "done";
+    world.facts["Hot Wheelsmith.mood"] = 3;
+    world.log.push({ at: 1, kind: "cop_down", place: "downtown", text: "Officer down in Downtown Vice." });
+    world.log.push({ at: 2, kind: "job-done", place: null, text: "Hot Wheels" });
+    world.log.push({ at: 3, kind: "note", place: null, text: "Hot Wheelsmith waved." });
+    rows.push(["vice.stashes", ["legacy_row"]]);
+    rows.push(["harbor.shop", "shop_ammunation"]);
+    await backend.write(SLOT, JSON.stringify(stored));
+  }
+
+  test("a version-1 current-key slot loads translated through the production wiring", async () => {
+    const backend = memorySaveBackend();
+    await writeOldBuildSave(backend, 1);
+    const reboot = persistedBoot(backend);
+    expect(await loadSavedProgress(reboot, backend)).toBe(true);
+    expect(reboot.game.store.get("harbor.stashes")).toEqual(["modern_row"]);
+    expect(reboot.game.store.get("harbor.shop")).toBe("shop_brine_arms");
+    const world = cityOf(reboot);
+    const texts = world.log().map((entry) => entry.text);
+    expect(texts).toContain("Officer down in Downtown Lantern.");
+    expect(texts).toContain("Borrowed Wheels");
+    expect(texts).toContain("Hot Wheelsmith waved.");
+    expect(world.fact("jobs.borrowed_wheels")).toBe("done");
+    expect(world.fact("Hot Wheelsmith.mood")).toBe(3);
+  });
+
+  test("a version-2 slot is left untouched", async () => {
+    const backend = memorySaveBackend();
+    await writeOldBuildSave(backend, 2);
+    const reboot = persistedBoot(backend);
+    expect(await loadSavedProgress(reboot, backend)).toBe(true);
+    expect(reboot.game.store.get("harbor.shop")).toBe("shop_ammunation");
+    expect(cityOf(reboot).log().map((entry) => entry.text)).toContain("Hot Wheels");
+  });
+
+  test("the cash journal's refs translate and its owners and reasons do not", () => {
+    const journal = { accounts: { "Hot Wheels fan": { cash: 5 } }, entries: [{ owner: "Hot Wheels fan", reason: "job-reward", ref: "hot_wheels" }, { owner: "p1", reason: "shop-purchase", ref: "vest_kevlar" }] };
+    const next = migrateJournal(journal) as typeof journal;
+    expect(next.entries.map((entry) => entry.ref)).toEqual(["borrowed_wheels", "vest_ballistic"]);
+    expect(next.entries[0]!.owner).toBe("Hot Wheels fan");
+    expect(next.accounts).toEqual(journal.accounts);
+  });
+
+  test("migration reads own properties only and keeps a __proto__ key as data", () => {
+    const hostile = JSON.parse('{"constructor":"hot_wheels","__proto__":{"x":1},"ok":["vice_stash"]}');
+    const out = migrateIds(hostile) as Record<string, unknown>;
+    expect(out["constructor"]).toBe("borrowed_wheels");
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+    expect(Object.hasOwn(out, "__proto__")).toBe(true);
+    expect(out["ok"]).toEqual(["harbor_stash"]);
+    expect(migrateText("Hot Wheelsmith and Hot Wheels")).toBe("Hot Wheelsmith and Borrowed Wheels");
   });
 
   test("cash, cred, story jobs, safehouse, and best lap survive a reboot", async () => {

@@ -46,7 +46,7 @@ const catalog: LootCatalog = {
   pools,
   rarities,
   manufacturers: [
-    { id: "Vice", name: "Vice", scale: { damage: 1.1, fireIntervalMs: 0.95 }, favoredPools: ["street"] },
+    { id: "Harborline", name: "Harborline", scale: { damage: 1.1, fireIntervalMs: 0.95 }, favoredPools: ["street"] },
     { id: "Dockside", name: "Dockside", scale: { damage: 0.92, magSize: 1.25 }, favoredPools: ["street"] },
   ],
   levelScale: [[1, 1], [10, 1.7], [20, 2.4]],

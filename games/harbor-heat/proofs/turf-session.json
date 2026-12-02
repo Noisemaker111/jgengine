@@ -5,7 +5,7 @@
       "note": "the city is live"
     },
     {
-      "assert": "(window.__hd = (n, i) => window.__jg?.agent.handle({ method: 'run_command', name: n, input: i || {} }), __hd('city.dev.abandon'), ['jobs.welcome', 'jobs.dock_sweep', 'jobs.front_money', 'jobs.shake_heat', 'jobs.hot_wheels'].forEach((k) => __hd('city.dev.set', { key: k, value: 'done' })), __hd('city.dev.set', { key: 'port.owner', value: 'player' }), __hd('city.dev.set', { key: 'dee.known', value: true }), __hd('city.dev.cash', { amount: 8000 }), true)",
+      "assert": "(window.__hd = (n, i) => window.__jg?.agent.handle({ method: 'run_command', name: n, input: i || {} }), __hd('city.dev.abandon'), ['jobs.welcome', 'jobs.dock_sweep', 'jobs.front_money', 'jobs.shake_heat', 'jobs.borrowed_wheels'].forEach((k) => __hd('city.dev.set', { key: k, value: 'done' })), __hd('city.dev.set', { key: 'port.owner', value: 'player' }), __hd('city.dev.set', { key: 'dee.known', value: true }), __hd('city.dev.cash', { amount: 8000 }), true)",
       "note": "skip to act 2: docks taken, Dee met"
     },
     {

@@ -1,6 +1,6 @@
 /**
  * Who races each circuit. A circuit's crew is its own: the Harbor Circuit's dock drivers bring a
- * heavy Vagabond that is slow through the cranes, the Palm Heights Climb belongs to a Cicada GT that
+ * heavy Ridgeback that is slow through the cranes, the Palm Heights Climb belongs to a Cicada GT that
  * flies up the hill. `pace` is the speed a rival holds along the route, in m/s; the first rival is
  * the one a start-line race lines up, a street-race job runs them all.
  */

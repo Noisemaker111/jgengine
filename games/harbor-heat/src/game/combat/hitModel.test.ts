@@ -30,7 +30,7 @@ function healthOf(ctx: GameContext, id: string): number {
 
 /** Three pairs the game actually fields: a street pistol, the SMG, and the boardwalk shotgun. */
 const PAIRS = [
-  { name: "Harbor 9 vs dock ganger", weaponId: "pistol_vice", target: "ganger_dock" },
+  { name: "Harbor 9 vs dock ganger", weaponId: "pistol_harbor", target: "ganger_dock" },
   { name: "Carmine SMG vs patrol cop", weaponId: "smg_carmine", target: "cop_patrol" },
   { name: "Boardwalk 12g vs kingpin", weaponId: "shotgun_boardwalk", target: "kingpin_sal" },
 ] as const;
@@ -105,15 +105,15 @@ describe("harbor-heat damage table", () => {
     ctx.scene.entity.spawn("ganger_dock", { id: "ganger_target", position: [0, 0, 0], role: "npc" });
     expect(healthOf(ctx, "ganger_target")).toBe(45);
 
-    const first = landWeaponHit(ctx, { from: HERO, to: "ganger_target", weaponId: "pistol_vice" });
+    const first = landWeaponHit(ctx, { from: HERO, to: "ganger_target", weaponId: "pistol_harbor" });
     expect(first?.damage).toBe(14);
     expect(healthOf(ctx, "ganger_target")).toBe(31);
 
-    landWeaponHit(ctx, { from: HERO, to: "ganger_target", weaponId: "pistol_vice" });
-    landWeaponHit(ctx, { from: HERO, to: "ganger_target", weaponId: "pistol_vice" });
+    landWeaponHit(ctx, { from: HERO, to: "ganger_target", weaponId: "pistol_harbor" });
+    landWeaponHit(ctx, { from: HERO, to: "ganger_target", weaponId: "pistol_harbor" });
     expect(healthOf(ctx, "ganger_target")).toBe(3);
     // Four shots at 14 is the kill the old per-hit subtraction produced, never a fifth.
-    const kill = landWeaponHit(ctx, { from: HERO, to: "ganger_target", weaponId: "pistol_vice" });
+    const kill = landWeaponHit(ctx, { from: HERO, to: "ganger_target", weaponId: "pistol_harbor" });
     expect(kill?.damage).toBe(14);
     expect(ctx.scene.entity.get("ganger_target")).toBeNull();
   });
@@ -132,9 +132,9 @@ describe("harbor-heat damage table", () => {
     ctx.scene.entity.spawn("ganger_dock", { id: "marked", position: [0, 0, 0], role: "npc" });
     const seen: { target: string; lethal: boolean }[] = [];
     ctx.game.events.on("combat.damage", (event) => seen.push(event));
-    landWeaponHit(ctx, { from: HERO, to: "marked", weaponId: "pistol_vice" });
+    landWeaponHit(ctx, { from: HERO, to: "marked", weaponId: "pistol_harbor" });
     expect(seen).toHaveLength(1);
-    for (let shot = 0; shot < 3; shot += 1) landWeaponHit(ctx, { from: HERO, to: "marked", weaponId: "pistol_vice" });
+    for (let shot = 0; shot < 3; shot += 1) landWeaponHit(ctx, { from: HERO, to: "marked", weaponId: "pistol_harbor" });
     expect(seen).toHaveLength(4);
     expect(seen.map((event) => event.lethal)).toEqual([false, false, false, true]);
   });

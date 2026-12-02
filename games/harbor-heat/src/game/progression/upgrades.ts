@@ -4,7 +4,7 @@ import { createUpgradeTree, type UpgradeBuy, type UpgradeNodeDef, type UpgradeSt
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import { defineStore } from "@jgengine/core/store/defineStore";
 
-/** Where an upgrade is sold: Rita's bay, the Ammu-Isle counter, or the bungalow itself. */
+/** Where an upgrade is sold: Rita's bay, the Brine Arms counter, or the bungalow itself. */
 export type UpgradeShop = "garage" | "guns" | "house";
 
 export interface HarborUpgrade extends UpgradeNodeDef {

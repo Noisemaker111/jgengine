@@ -16,8 +16,8 @@ import { CRED_GATES } from "../progression/cred";
 import { FaceToFace, type Reply, type Speaker } from "./FaceToFace";
 import { PriceBoard, type BoardRow, type BoardSection } from "./PriceBoard";
 
-const GUNS = WEAPONS.filter((item) => item.trade?.buy !== undefined && item.trade.shops?.includes("shop_ammunation"));
-const KIT = GEAR.filter((item) => item.trade?.buy !== undefined && item.trade.shops?.includes("shop_ammunation"));
+const GUNS = WEAPONS.filter((item) => item.trade?.buy !== undefined && item.trade.shops?.includes("shop_brine_arms"));
+const KIT = GEAR.filter((item) => item.trade?.buy !== undefined && item.trade.shops?.includes("shop_brine_arms"));
 const CARS = VEHICLES.filter((car) => car.price > 0);
 
 /**
@@ -112,7 +112,7 @@ function countIn(slots: readonly ({ itemId: string; count?: number } | null | un
   return total;
 }
 
-/** The Ammu-Isle gun counter: tonight's night-market pieces, the rack, the shelf, and the bribe. */
+/** The Brine Arms gun counter: tonight's night-market pieces, the rack, the shelf, and the bribe. */
 function GunCounter() {
   const { commands } = useGame();
   const cash = useCurrency("cash");
@@ -152,7 +152,7 @@ function GunCounter() {
       rows: stars === 0 ? [] : [{ id: "bribe", name: "Make HHPD forget you", line: `Clears all ${stars} star${stars === 1 ? "" : "s"} of heat`, price: stars * 250, pick: () => commands.run("shop.bribe", {}) }],
     },
   ];
-  return <PriceBoard look="pawn" kicker="Mainsail · guns · ammo · armor" title="Ammu-Isle" sub="Cash only. No names, no questions." sections={sections} cash={cash} cred={cred} onLeave={() => commands.run("shop.close", {})} />;
+  return <PriceBoard look="pawn" kicker="Mainsail · guns · ammo · armor" title="Brine Arms" sub="Cash only. No names, no questions." sections={sections} cash={cash} cred={cred} onLeave={() => commands.run("shop.close", {})} />;
 }
 
 /** Sunset Motors: Rita's lot, each car with its price on the windscreen. */

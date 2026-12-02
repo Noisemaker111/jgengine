@@ -4,7 +4,7 @@ export const loadouts: Record<string, LoadoutDef> = {
   starterKit: {
     inventories: {
       hotbar: [
-        { item: "pistol_vice", count: 1, slot: 0 },
+        { item: "pistol_harbor", count: 1, slot: 0 },
         { item: "grenade_pineapple", count: 1, slot: 3 },
       ],
       backpack: [

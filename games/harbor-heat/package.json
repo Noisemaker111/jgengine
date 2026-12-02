@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "build": "vite build",
     "check-types": "tsgo --noEmit -p tsconfig.json",
     "test": "bun test --preload ../../scripts/test-globals-preload.ts src",
     "drive": "jgengine drive",

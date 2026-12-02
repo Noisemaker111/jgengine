@@ -13,7 +13,7 @@ import { GARAGE_POS, GUNSHOP_POS, RACE_ROUTES, SAFEHOUSE_POS } from "./world/dis
 
 const staticPrompts: readonly PositionedPrompt[] = [
   {
-    id: "shop:ammunation",
+    id: "shop:brine_arms",
     position: { x: GUNSHOP_POS[0], z: GUNSHOP_POS[2] },
     prompt: {
       radius: 4,
@@ -128,9 +128,9 @@ export function prompts(ctx: GameContext): readonly PositionedPrompt[] {
 
 /** Label for a prompt this module's systems own, or null for the HUD's own table. */
 export function systemPromptLabel(ctx: GameContext, id: string): string | null {
-  if (id === "shop:ammunation") {
+  if (id === "shop:brine_arms") {
     const hour = ctx.time.calendar().hour;
-    return hour >= SHOP_OPENS && hour < SHOP_CLOSES ? null : `Ammu-Isle · shut until ${SHOP_OPENS}:00`;
+    return hour >= SHOP_OPENS && hour < SHOP_CLOSES ? null : `Brine Arms · shut until ${SHOP_OPENS}:00`;
   }
   return gigPromptLabel(id) ?? frontPromptLabel(ctx, id) ?? streetPromptLabel(ctx, id) ?? garagePromptLabel(ctx, id);
 }

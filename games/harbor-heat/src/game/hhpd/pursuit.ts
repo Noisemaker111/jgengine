@@ -34,7 +34,7 @@ export const PURSUIT_STARS = 3;
 export const wantedStore = defineStore<WantedSnapshot | undefined>("harbor.wanted", undefined);
 import { defineStore } from "@jgengine/core/store/defineStore";
 
-/** Cruiser driving skill by wanted stars: 3★ rookies drive sloppy, 5★ interceptors drive sharp. */
+/** Cruiser driving skill by heat stars: 3★ rookies drive sloppy, 5★ interceptors drive sharp. */
 const CRUISER_SKILL: readonly DifficultyProfile[] = [
   {
     reactionSeconds: 0.9,
@@ -247,7 +247,7 @@ export function createPursuit(driving: Driving): Pursuit {
   const copPursuit = new Map<string, PursuitState>();
   /** Per-cop search beat: the little arc it walks inside the search area while the trail is cold. */
   const copSearchAngle = new Map<string, SearchBeatState>();
-  /** Per-cruiser AI-driver state — steering quality scales with the wanted level. */
+  /** Per-cruiser AI-driver state — steering quality scales with the heat tier. */
   const cruiserDrivers = new Map<string, DriverState>();
 
   /** Police and perception share one millisecond clock, derived from the world's seconds. */
