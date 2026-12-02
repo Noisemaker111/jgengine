@@ -43,18 +43,22 @@ function region(id: string): StartRegion {
 }
 const metresFrom = (game: HeadlessRunner, at: readonly [number, number, number]) => Math.hypot(me(game).position[0] - at[0], me(game).position[2] - at[2]);
 
-test("the spawn screen lists seven regions, easy in the south and hard in the north", () => {
-  expect(START_REGIONS.map((region) => region.label)).toEqual(["South Landing 2", "South Landing 1", "South Landing 3", "East Landing 1", "East Landing 2", "North Landing 1", "North Landing 2"]);
-  for (const region of START_REGIONS) {
-    const expected = region.label.startsWith("South") ? "Easy" : region.label.startsWith("East") ? "Medium" : "Hard";
-    expect(`${region.label}: ${region.difficulty}`).toBe(`${region.label}: ${expected}`);
-  }
+test("the spawn screen lists seven regions, easy round the start beach and hard in the far north and east", () => {
+  expect(START_REGIONS.map((region) => `${region.label}: ${region.difficulty}`)).toEqual([
+    "Driftwire Beach: Easy",
+    "Wreck Point Cove: Easy",
+    "Baywater Shingle: Easy",
+    "Cinderside Strand: Medium",
+    "Marsh Mouth: Medium",
+    "Fjord Head: Hard",
+    "Frostwater Landing: Hard",
+  ]);
 });
 
 test("a made technician wears the chosen chassis and height, boots in the chosen region, and the path teaches there", () => {
   const game = runner();
   tick(game, 0.1);
-  const north = region("spawn_north_1");
+  const north = region("spawn_frostwater");
   expect(metresFrom(game, north.position)).toBeGreaterThan(1000);
 
   game.ui.tryInvoke("createTechnician", { name: "  Ada Lovelace ", body: "woman-1", height: 1.06, region: north.id });
@@ -77,7 +81,7 @@ test("a made technician wears the chosen chassis and height, boots in the chosen
 test("after it is wrecked the technician is rebuilt in the region it chose", () => {
   const game = runner();
   tick(game, 0.1);
-  const east = region("spawn_east_1");
+  const east = region("spawn_fjord_head");
   game.ui.tryInvoke("createTechnician", { region: east.id });
   tick(game, 0.1);
   game.ui.tryInvoke("cheat", { goto: { cave: "cave_breathing_hollow", back: 30 } });
@@ -92,16 +96,16 @@ test("after it is wrecked the technician is rebuilt in the region it chose", () 
 test("the save keeps who the technician is and where it is rebuilt", () => {
   const first = runner();
   tick(first, 0.1);
-  first.ui.tryInvoke("createTechnician", { name: "Rook Ironside", body: "man-2", height: 0.93, region: "spawn_south_3" });
+  first.ui.tryInvoke("createTechnician", { name: "Rook Ironside", body: "man-2", height: 0.93, region: "spawn_baywater" });
   const saved = characterSave(first.ctx).snapshot();
 
   const second = runner();
   tick(second, 0.1);
   characterSave(second.ctx).hydrate(saved);
-  expect(technicianLook(second.ctx)).toEqual({ name: "Rook Ironside", body: "man-2", height: 0.93, region: "spawn_south_3" });
+  expect(technicianLook(second.ctx)).toEqual({ name: "Rook Ironside", body: "man-2", height: 0.93, region: "spawn_baywater" });
   expect(me(second).look).toBe("man-2");
   second.ctx.scene.entity.resetToSpawn(second.userId);
-  expect(metresFrom(second, region("spawn_south_3").position)).toBeLessThan(3);
+  expect(metresFrom(second, region("spawn_baywater").position)).toBeLessThan(3);
 });
 
 test("a creator choice is made safe: unknown chassis or region fall back, height stays on the slider, an empty name is Technician", () => {

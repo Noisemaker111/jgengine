@@ -8,19 +8,20 @@ import { HIVE_LAIR } from "./game/data/bosses";
 
 /** Sea level; the survey's shores ease the land down to the sand just above it. */
 export const SEA_LEVEL = 0;
-/** The map square: the island at 30 m a grid unit, with sea all round. */
+/** The map square: the island and its islets, with sea all round. */
 const SIZE = 3300;
 
 /**
- * The island lives in editor.scene.json: shores, summits, mountain chains, hills, cliffs, rivers, biome outlines,
- * spawn zones and foliage (F2+E). This file only says how the plains roll and how ground, sea and
- * sky are drawn.
+ * The island lives in editor.scene.json: an original layout, snow along the northern spine and the
+ * Cinderforge volcano on the south-east peninsula, with shores, summits, mountain chains, hills, cliffs,
+ * rivers, biome outlines, spawn zones and foliage (F2+E). This file only says how the plains roll and
+ * how ground, sea and sky are drawn.
  */
 const survey = surveyFromDocument(editorLayers);
 const authored = environmentContentFromDocument(editorLayers, { minBounds: { w: SIZE, d: SIZE } });
 const shaped = surveyTerrain(survey, {
-  plains: { height: 7, roll: 5, frequency: 0.0045, seed: "the-island" },
-  shore: { falloff: 70, shoreHeight: 0.8, seaFloor: -28, shelf: 140, wobble: 0.35, seed: "the-island" },
+  plains: { height: 7, roll: 5, frequency: 0.0045, seed: "wildwire" },
+  shore: { falloff: 70, shoreHeight: 0.8, seaFloor: -28, shelf: 140, wobble: 0.35, seed: "wildwire" },
 });
 
 export const world = environment({
@@ -28,7 +29,7 @@ export const world = environment({
     bounds: authored.bounds,
     cellSize: 8,
     ...shaped,
-    // The Hivemind's lair: a flat islet out in the far corner's sea, ringed by its wall (game/hivemind.ts).
+    // The Hivemind's lair: a flat islet in the sea off the west coast, ringed by its wall.
     flatten: [{ center: HIVE_LAIR.center, radius: HIVE_LAIR.radius + 8, height: HIVE_LAIR.floor, falloff: 30 }],
     material: "grass",
     colors: { low: "#4f7f35", high: "#7d9a4a" },

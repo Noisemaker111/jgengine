@@ -11,7 +11,7 @@ export default defineFlow(game, {
     await f.waitFor((p) => p.carrying === 3, { timeoutMs: 3000 });
     // teleport to the hillside below the Breathing Hollow, far from the beach
     await f.command("cheat", {"goto":{"cave":"cave_breathing_hollow","back":30}});
-    // the teleport has landed, a quarter kilometre north of the beach
+    // the teleport has landed, a third of a kilometre north of the beach
     await f.waitFor((p) => p.z < 1050, { timeoutMs: 3000 });
     // a level 30 wild lodestone five metres ahead
     await f.command("cheat", {"summon":{"species":"lodestone","level":30,"distance":5}});

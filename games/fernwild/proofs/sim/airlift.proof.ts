@@ -3,8 +3,8 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 import { game } from "../../src/game.config";
 
 /** The foot of a steep rise inland of the south beach, as the flying ride's proof takes off from. */
-const FOOT = [12, 275] as const;
-const UPHILL = 3.93;
+const FOOT = [-710, 916] as const;
+const UPHILL = Math.PI;
 
 // A flying tame lifts a smaller bot and carries it. Setup puts a tamed Watchwing and its saddle beside
 // the technician at the foot of the rise and a wild mowbot a few metres on. Play saddles and mounts it, walks it up

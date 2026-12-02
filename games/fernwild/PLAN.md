@@ -115,7 +115,7 @@ maintenance android, a lone technician with a multitool and a pocket of fuses.
 - Core loop: hit a cable tree, a rock or a coil shrub, see "+3 Foil", fill the bag, craft the next tool that gathers faster.
 - Session loop: reach the next upload or build: a Mowbot by minute 5, a campfire and a gel ration by 10, a foil shack by 15, a rigged Craneback by 20.
 - Long loop: levels and schematic points open the recipes; uploaded bots level 88 times; forging stacks stats and rolls glitches over generations; caves give the data shards; the Hivemind at the Green Spire is the gate; Signal Storms (from night 6) push you to roof your base.
-- Second 0: you boot on the south beach with nothing but the Stone Pick and Torch schematics loaded.
+- Second 0: you boot on Driftwire Beach, the south-west coast, with nothing but the Stone Pick and Torch schematics loaded.
 - Onboarding: the Technician's path, top left, one step at a time with a star on the map at its target.
 - Pace: something new every 5 minutes.
 - Longest cycle: 60 minutes, a day and night; a storm night every few nights.
@@ -307,7 +307,6 @@ ineffectiveness; affinity full raises `tamed` (uploaded).
 - metal tier — metal tools and structures, smelter: only part ships (mood); extend that owner or confirm it covers the feature.
 - lost pages — pages across the island and the experience they give: only part ships (editor-material-controls); extend that owner or confirm it covers the feature.
 - more bosses — the Root Server and later guardians: only part ships (summoned-encounter); extend that owner or confirm it covers the feature.
-- the island's layout — the coastline, peaks, caves and spire positions in `editor.scene.json` were traced from another game's map in an earlier version and still need replacing with an original layout (see Handoff).
 - machine flora art — cable trees, coil shrubs and wire grass are still drawn with the Quaternius nature models; the names and fiction are machine, the meshes are not yet.
 
 ## Milestones
@@ -330,12 +329,12 @@ One PR each, in order; the gaps go first that later milestones need. Tick a mile
 - [x] 14. Rock: rounded boulders with cracks and stacked ledges instead of flat low-poly facets (#2687)
 - [x] 15. Gear drawn on the technician's chassis (#2811)
 - [x] 16. Technician creation and the landing screen: name, four chassis, height, and seven landings graded Easy to Hard on the island map; a wrecked unit is rebuilt at the landing you chose
-- [ ] 17. An original island layout replacing the traced coastline, peaks, caves and spire positions
+- [x] 17. An original island layout: a new coastline and islets, peaks, ridges, rivers, hills, cliffs and biome outlines, with every landing, spawn zone, supply drop, cave, spire, fabricator and note re-placed on it
 - [ ] 18. Machine flora meshes: cable trees, coil shrubs, wire grass and circuit-bed crops
 
 ## Handoff
 
-Branch `fernwild-robot-world-2` (on `fernwild-robot-world`). All game tests pass, including the 67/67 suite.
+Branch `wildwire-original-map` (on `fernwild-robot-world`). All game tests pass, including the 67/67 suite.
 
 Done on this branch: everything alive is a machine. The technician is a salvaged android: charge, coolant
 and seal replace food, water and breath; a wrecked unit is rebuilt at a Recharge Cradle. Flora and items
@@ -345,12 +344,18 @@ schematics, spires, the Logbook, the Technician's path, original cave, peak and 
 
 Ids kept on purpose: vital ids `food`, `water`, `oxygen` and `torpor` (engine meters, shown as charge,
 coolant, seal and discharge), breeding internals named `egg`/`baby` where they ride core breeding APIs, the
-scatter palette ids (`palm`, `pine`, `berrybush`...) that pick the nature meshes, and the terrain seed.
+scatter palette ids (`palm`, `pine`, `berrybush`...) that pick the nature meshes.
 
-The map: `src/editor.scene.json`'s 11 `coast` outlines (808 points), 10 `peak` markers, the 3 `spire` and 8 `cave`
-positions, ridges, rivers and biome outlines were traced from another game's published map (commit
-d6eeb90f0), and 150 entries still carry that map's `lat`/`lon` in `meta`. Labels are renamed; the geometry
-is not. Milestone 17 replaces it.
+The map is original (milestone 17). `src/editor.scene.json` holds one main island and six islets in the
+3300 m square: a broad body with a western hook, a southern bay holding Mower Key, a fjord cut into the
+east coast and the Cinderforge volcano on the south-east peninsula, snow along the northern spine and
+Hush Isle off the north-west. The Hivemind's arena sits off the west coast. Danger rises with
+distance from Driftwire Beach on the south-west coast:
+three Easy landings round it, Cinderside Strand and Marsh Mouth Medium, Fjord Head and Frostwater Landing
+Hard. Its biome outlines are cells of one partition, each with its biome's scatter layers; the start
+beach has a mast palm and loose stones at the landing, and low-level herds just inland. Nothing in it
+comes from another game's map: the earlier layout (commit d6eeb90f0) and its `lat`/`lon` meta are
+gone.
 
 Engine parts and review flows from the Wildwire port are unchanged: `bun run drive fernwild --flow wildwire-machines`,
 `wildwire-upload`, `wildwire-storm`, `wildwire-water`. Base building is still game-local

@@ -9,7 +9,7 @@ export default defineProof(game, {
   proves: ["building.shelter"],
   setup(s) {
     s.waitFor((p) => p.creatures > 0, { timeoutMs: 60_000 });
-    s.command("cheat", { clock: 3600, teleport: [-980.8, -1146.7] });
+    s.command("cheat", { clock: 3600, teleport: [163.7, -1293.1] });
     s.command("cheat", { hut: "foil" });
     s.waitFor((p) => p.structures === 7, { timeoutMs: 3000 });
   },

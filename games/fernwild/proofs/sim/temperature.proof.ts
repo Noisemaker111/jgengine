@@ -9,7 +9,7 @@ export default defineProof(game, {
   proves: ["survival.temperature"],
   setup(s) {
     s.waitFor((p) => p.creatures > 0, { timeoutMs: 60_000 });
-    s.command("cheat", { clock: 3600, teleport: [-980.8, -1146.7], give: { campfire: 1, timber: 10 }, toHotbar: ["campfire"] });
+    s.command("cheat", { clock: 3600, teleport: [163.7, -1293.1], give: { campfire: 1, timber: 10 }, toHotbar: ["campfire"] });
   },
   async play(p) {
     await p.wait(500);

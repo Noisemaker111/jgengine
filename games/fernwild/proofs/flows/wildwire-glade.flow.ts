@@ -9,8 +9,8 @@ export default defineFlow(game, {
     await f.waitForPage("(window.__jg?.nativeUi?.stats().frames ?? 0) > 0", { note: "native Rune submitted a frame" });
     await f.command("cheat", { clock: 1800 });
     // A jungle herd's zone, from the edge of its glade.
-    await f.command("cheat", { teleport: [-105, -118, 0] });
-    await f.waitFor((p) => Math.abs(p.x + 105) < 2 && Math.abs(p.z + 118) < 2, { timeoutMs: 5000 });
+    await f.command("cheat", { teleport: [-139, 690, Math.PI] });
+    await f.waitFor((p) => Math.abs(p.x + 139) < 2 && Math.abs(p.z - 690) < 2, { timeoutMs: 5000 });
     await f.wait(40000);
     await f.shot("wildwire-jungle-glade");
   },

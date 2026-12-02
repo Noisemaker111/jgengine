@@ -3,7 +3,7 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 import { game } from "../../src/game.config";
 
 /** At the Green Spire's terminal, as the boss phases proof stands. */
-const SPIRE = [669, 258, 0] as const;
+const SPIRE = [430, 251, 0] as const;
 
 // Summon the Hivemind, beat her, and make what only her trophy makes. Setup brings a level-100 technician, their
 // points in health and melee (her bite takes 180), to the Green Spire with the Gamma tribute (the Clever, Hunter and

@@ -53,13 +53,13 @@ test("New game opens the creator; a name, a chassis and a region chosen there st
       expect(ui.text()).toContain("Choose where you wake");
       await ui.press("Next name");
       await ui.press("Chassis 3");
-      await ui.press("Wake at North Landing 1");
+      await ui.press("Wake at Frostwater Landing");
       expect(ui.text()).toContain("Ada");
       await ui.press("Wake up");
       ui.tick(0.5);
       await ui.settle();
       expect(gamePhase(ui.ctx), `run starts at ${width}`).toBe("playing");
-      expect(technicianLook(ui.ctx)).toMatchObject({ name: "Ada", body: "woman-1", region: "spawn_north_1" });
+      expect(technicianLook(ui.ctx)).toMatchObject({ name: "Ada", body: "woman-1", region: "spawn_frostwater" });
     } finally {
       ui.unmount();
     }

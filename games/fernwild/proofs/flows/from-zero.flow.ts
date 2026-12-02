@@ -12,7 +12,7 @@ const DIGITS = ["Digit0", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Dig
 const digit = (n: number): (typeof DIGITS)[number] => DIGITS[n % 10] ?? "Digit0";
 
 /** Where the hut goes: flat beach sand a few metres from the spawn, x and z. */
-const HUT_SITE: [number, number] = [238, 1333];
+const HUT_SITE: [number, number] = [-528.1, 1185.9];
 
 /** Metres a walking technician covers in a second. */
 const WALK = 4.9;
@@ -353,6 +353,8 @@ export async function firstLoop(f: Flow<Probe>): Promise<Bearing> {
     await f.waitFor((p) => p.taught >= 1, { timeoutMs: 2000, note: "punching a cable tree is the first step done" });
     // stones next: walk to the pointer and press E
     await walkTo(f, 1.5);
+    await f.heading((await f.probe()).pointYaw);
+    await f.hold("KeyW", { ms: 80 });
     await f.press("KeyE");
     await f.waitFor((p) => p.stone >= 1, { timeoutMs: 2000 });
     // the inventory's craft button: a Stone Pick from 1 stone, 1 timber and 10 foil

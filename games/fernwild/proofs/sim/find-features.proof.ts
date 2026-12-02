@@ -18,7 +18,10 @@ async function followPointer(p: Play, near: number, maxMs = 120_000): Promise<vo
   let detours = 0;
   for (let spent = 0; spent < maxMs; ) {
     const r = await p.probe();
-    if (r.pointDist >= 0 && r.pointDist <= near) return;
+    if (r.pointDist >= 0 && r.pointDist <= near) {
+      await p.heading(r.pointYaw);
+      return;
+    }
     if (r.pointDist >= 0 && r.pointDist < best - 0.3) {
       best = r.pointDist;
       stalled = 0;
@@ -79,6 +82,7 @@ export default defineProof(game, {
     await p.expect((r) => r.taught >= 1, "gathered by hand: the first step done");
     // "Gather stone"
     await followPointer(p, 1.5);
+    await p.hold("KeyW", { ms: 80 });
     await p.press("KeyE");
     await p.waitFor((r) => r.stone >= 1, { timeoutMs: 2000, note: "a stone picked up" });
     // "Craft a Stone Pick"

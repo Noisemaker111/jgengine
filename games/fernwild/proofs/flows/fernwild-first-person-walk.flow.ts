@@ -7,7 +7,7 @@ export default defineFlow(game, {
   async run(f) {
     await f.waitFor((p) => p.creatures > 0, { timeoutMs: 60000 });
     await f.press("KeyV");
-    await f.command("cheat", { clock: 1800, teleport: [229.5, 1352, Math.PI] });
+    await f.command("cheat", { clock: 1800, teleport: [-536.6, 1204.9, Math.PI] });
     await f.wait(1500);
     await f.shot("fernwild-fp-idle");
     await f.hold("KeyW", { ms: 700 });

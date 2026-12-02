@@ -29,10 +29,10 @@ export function lodestoneTamed(s: ProofSetup<Probe>, give: Record<string, number
   s.waitFor((p) => p.tamed === 1, { timeoutMs: 45_000 });
 }
 
-/** An uploaded cathode and anode lodestone beside the technician, pairing on, at night on the cold south coast. */
+/** An uploaded cathode and anode lodestone beside the technician, pairing on, at night on the plains behind the start beach. */
 export function lodestonePair(s: ProofSetup<Probe>): void {
   s.waitFor((p) => p.creatures > 0, { timeoutMs: 60_000 });
-  s.command("cheat", { clock: 3500, teleport: [-1005, 566, 0] });
+  s.command("cheat", { clock: 3500, teleport: [-340, 520, 0] });
   s.wait(1000);
   s.command("cheat", { summon: { species: "lodestone", level: 20, distance: 6, side: -3.5, sex: "female", tamed: true, mating: true } });
   s.command("cheat", { summon: { species: "lodestone", level: 20, distance: 6, side: -1, sex: "male", tamed: true, mating: true } });

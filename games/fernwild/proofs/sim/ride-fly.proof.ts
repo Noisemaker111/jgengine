@@ -2,9 +2,9 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 
 import { game } from "../../src/game.config";
 
-/** The foot of a steep rise inland of the south beach: 26 m higher 35 m on along this heading. */
-const FOOT = [12, 275] as const;
-const UPHILL = 3.93;
+/** The foot of the south bluffs behind the start beach: 25 m higher 35 m on along this heading. */
+const FOOT = [-710, 916] as const;
+const UPHILL = Math.PI;
 
 // Saddle a tamed Watchwing at the foot of the slope, take off, climb well clear of the ground, fly over
 // the rise and land on top: higher ground than a walk would reach in the time.

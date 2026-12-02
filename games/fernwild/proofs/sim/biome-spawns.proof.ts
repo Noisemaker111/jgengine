@@ -8,7 +8,7 @@ export default defineProof(game, {
   proves: ["spawns.biome-weighted"],
   setup(s) {
     s.waitFor((p) => p.nearCoastKinds >= 2 && p.nearSnowKinds === 0, { timeoutMs: 20_000 });
-    s.command("cheat", { teleport: [-980.8, -1146.7] });
+    s.command("cheat", { teleport: [163.7, -1293.1] });
   },
   async play(p) {
     await p.waitFor((r) => r.nearSnowKinds >= 2, { timeoutMs: 20_000, note: "snow bots fill the snow" });

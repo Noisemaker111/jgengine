@@ -5,8 +5,8 @@ export default defineFlow(game, {
   async run(f) {
     // arrival on the beach
     await f.waitFor((p) => p.creatures > 0, { timeoutMs: 60000 });
-    // night on the open south coast, facing north: too cold for a lodestone core
-    await f.command("cheat", {"clock":3500,"teleport":[-1005,566,0]});
+    // night on the open plains behind the start beach, facing south: too cold for a lodestone core
+    await f.command("cheat", {"clock":3500,"teleport":[-340,520,0]});
     await f.wait(1000);
     // an uploaded cathode lodestone, set to pair
     await f.command("cheat", {"summon":{"species":"lodestone","level":20,"distance":6,"side":-3.5,"sex":"female","tamed":true,"mating":true}});

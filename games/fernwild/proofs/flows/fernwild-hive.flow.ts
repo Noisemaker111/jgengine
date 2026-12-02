@@ -6,13 +6,13 @@ export default defineFlow(game, {
     // arrival on the beach
     await f.waitFor((p) => p.creatures > 0, { timeoutMs: 60000 });
     // noon; a level-30 technician, every point in health to take her bites, 20 m south of the Green Spire, facing it
-    await f.command("cheat", {"clock":1800,"xp":5000,"spend":{"health":30},"teleport":[669,247,0]});
+    await f.command("cheat", {"clock":1800,"xp":5000,"spend":{"health":30},"teleport":[430,240,0]});
     // an uploaded Scrapper Tyrant beside the technician
     await f.command("cheat", {"summon":{"species":"scrapper","level":30,"distance":9,"side":-7,"tamed":true}});
     // and a tamed Lodestone
     await f.command("cheat", {"summon":{"species":"lodestone","level":20,"distance":6,"side":5,"tamed":true}});
     // step up to the spire's foot
-    await f.command("cheat", {"teleport":[669,258,0]});
+    await f.command("cheat", {"teleport":[430,251,0]});
     // E would open its terminal
     await f.waitFor((p) => p.atSpire === 1, { timeoutMs: 5000 });
     // E: the terminal
@@ -30,7 +30,7 @@ export default defineFlow(game, {
     // the portal counts down; the artifacts are gone
     await f.waitFor((p) => p.hive === 1 && p.artifacts === 0, { timeoutMs: 3000 });
     // back off to see the spire, still inside the portal's 30 m
-    await f.command("cheat", {"teleport":[669,241,0]});
+    await f.command("cheat", {"teleport":[430,234,0]});
     await f.wait(1500);
     // the portal: a green beam and a ring at the spire's foot, the countdown across the top
     await f.shot("fernwild-hive-portal");

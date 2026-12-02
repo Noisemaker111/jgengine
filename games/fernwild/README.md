@@ -69,14 +69,15 @@ markers, `ridge` and `river` paths and `biome` outlines (engine `terrain/surveyT
 only says how the plains roll and the ground, sea and sky are drawn. `PLAN.md` has the design brief,
 the suite score and the roadmap.
 
-- **Core loop.** Boot on the south beach with nothing. Punch cable trees for foil and a little scrap
-  timber, pick coil shrubs for filament and charge pods, pick up stones and flint. Craft a Stone Pick
-  and a Stone Hatchet and gather faster, while charge and coolant run down.
+- **Core loop.** Boot on Driftwire Beach, on the south-west coast, with nothing. Punch cable trees
+  for foil and a little scrap timber, pick coil shrubs for filament and charge pods, pick up stones
+  and flint. Craft a Stone Pick and a Stone Hatchet and gather faster, while charge and coolant run
+  down.
 - **The Technician's path.** Top left, one step at a time, with a star on the map at its target, from
   the first tree to the Hivemind. `Skip tutorial` hides it.
 - **Progression.** Levels give stat points and schematic points; schematics open by level. Tools bias
   the yield: the pick takes foil and flint, the hatchet timber and stone. Danger rises with distance:
-  zones near the south beach roll wild levels up to 5, a level more every 50 m out.
+  zones near Driftwire Beach roll wild levels up to 5, a level more every 50 m out.
 - **Farming.** Coil shrubs now and then give a Glowpod Seed Chip; planted in a Circuit Bed it grows only
   while the bed has water (rain, or a Coolant Flask poured in) and slag fertilizer.
 - **Firmware.** Wild bots shed spare cores; a Flash Pot flashes five tiers of firmware from them. Each
@@ -95,8 +96,7 @@ the suite score and the roadmap.
 - **Failure.** Charge or coolant empty costs health; heat and cold hurt past the comfort band; at 0
   health the unit is wrecked and rebuilt at its cradle or chosen landing, its bag left at the wreck.
 - **Gap to target.** Machines are procedural bodies; the flora still uses the Quaternius nature models
-  under machine names; the island's coastline and landmark positions are due to be replaced with an
-  original layout (PLAN.md, milestone 17).
+  under machine names.
 
 Loop proofs: `fernwild-loop`, `fernwild-tame`, `fernwild-build`; `from-zero` plays a new game with keys
 and mouse only, no cheats, from the first tree to a ridden craneback.

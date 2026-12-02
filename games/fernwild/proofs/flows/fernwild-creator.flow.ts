@@ -6,7 +6,7 @@ export default defineFlow(game, {
   browser: true,
   async run(f) {
     await f.waitFor((p) => p.creatures > 0, { timeoutMs: 60000 });
-    await f.command("createTechnician", { name: "Ada", body: "woman-1", height: 1.08, region: "spawn_north_1" });
+    await f.command("createTechnician", { name: "Ada", body: "woman-1", height: 1.08, region: "spawn_frostwater" });
     await f.waitFor((p) => p.z < -1000, { timeoutMs: 5000 });
     await f.wait(2500);
     await f.shot("creator-north-back");
@@ -17,7 +17,7 @@ export default defineFlow(game, {
     await f.wait(1500);
     await f.shot("creator-pane");
     await f.press("KeyI");
-    await f.command("cheat", { teleport: [223, 1300] });
+    await f.command("cheat", { teleport: [-543.1, 1152.9] });
     await f.waitFor((p) => p.z > 1000, { timeoutMs: 5000 });
     await f.command("cheat", { give: { stone: 3 }, kill: true });
     await f.waitFor((p) => p.z < -1000, { timeoutMs: 5000 });

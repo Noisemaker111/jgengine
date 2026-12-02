@@ -1,6 +1,7 @@
 import { defineProof } from "@jgengine/core/suite/suiteProof";
 
 import { game } from "../../src/game.config";
+import { HIVE_LAIR } from "../../src/game/data/bosses";
 
 // The Hivemind fights harder as she is hurt. Setup summons the Gamma Hivemind and brings her just
 // above two thirds of her health, with a spear in the technician's hand a few steps from her. Play wounds her
@@ -9,13 +10,13 @@ export default defineProof(game, {
   proves: ["boss.phases"],
   setup(s) {
     s.waitFor((p) => p.creatures > 0, { timeoutMs: 60_000 });
-    s.command("cheat", { clock: 1800, xp: 5000, spend: { health: 30 }, teleport: [669, 258, 0] });
+    s.command("cheat", { clock: 1800, xp: 5000, spend: { health: 30 }, teleport: [430, 251, 0] });
     s.command("cheat", { give: { shard_logic: 1, shard_tracker: 1, shard_bulk: 1, spear: 1 }, toHotbar: ["spear"] });
     s.command("summonBoss", { tier: "gamma" });
     s.waitFor((p) => p.hive === 1, { timeoutMs: 3000 });
     s.command("cheat", { clock: 1830 });
     s.waitFor((p) => p.hive === 2 && p.inLair === 1 && p.hivedrone >= 4, { timeoutMs: 5000 });
-    s.command("cheat", { hiveHealth: 0.6602, teleport: [1494, 1500] });
+    s.command("cheat", { hiveHealth: 0.6602, teleport: [HIVE_LAIR.center[0] - 6, HIVE_LAIR.center[1]] });
     s.press("Digit1");
   },
   async play(p) {

@@ -7,10 +7,10 @@ export default defineFlow(game, {
   async run(f) {
     await f.waitFor((p) => p.phase === 1 && p.health > 0, { timeoutMs: 120000 });
     // A level-30 technician at the Green Spire with two uploaded bots and Gamma's tribute.
-    await f.command("cheat", { clock: 1800, xp: 5000, spend: { health: 30 }, teleport: [669, 247, 0] });
+    await f.command("cheat", { clock: 1800, xp: 5000, spend: { health: 30 }, teleport: [430, 240, 0] });
     await f.command("cheat", { summon: { species: "scrapper", level: 30, distance: 9, side: -7, tamed: true } });
     await f.command("cheat", { summon: { species: "lodestone", level: 20, distance: 6, side: 5, tamed: true } });
-    await f.command("cheat", { teleport: [669, 258, 0], give: { shard_logic: 1, shard_tracker: 1, shard_bulk: 1 } });
+    await f.command("cheat", { teleport: [430, 251, 0], give: { shard_logic: 1, shard_tracker: 1, shard_bulk: 1 } });
     await f.waitFor((p) => p.atSpire === 1, { timeoutMs: 5000 });
     await f.command("summonBoss", { tier: "gamma" });
     await f.waitFor((p) => p.hive === 1, { timeoutMs: 3000 });

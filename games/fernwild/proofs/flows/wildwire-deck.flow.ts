@@ -21,8 +21,8 @@ export default defineFlow(game, {
     await f.shot("wildwire-deck-hut");
     // Whistled to follow, then the technician steps back along the sand: it walks after them, hut and all.
     await f.command("whistleFollow", {});
-    await f.command("cheat", { teleport: [244, 1338, -Math.PI / 2] });
-    await f.waitFor((p) => Math.abs(p.x - 244) < 2, { timeoutMs: 5000 });
+    await f.command("cheat", { teleport: [-522.1, 1190.9, -Math.PI / 2] });
+    await f.waitFor((p) => Math.abs(p.x + 522.1) < 2, { timeoutMs: 5000 });
     await f.wait(5000);
     await f.shot("wildwire-deck-walking");
   },

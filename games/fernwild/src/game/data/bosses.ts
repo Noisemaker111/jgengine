@@ -1,5 +1,8 @@
 import type { PhaseLike } from "@jgengine/core/ai/phaseLadder";
 import type { Predicate } from "@jgengine/core/rules/predicate";
+import { markersOfKind } from "@jgengine/core/world/authoredSpawn";
+
+import { editorLayers } from "../../editorLayers";
 import type { SummonTier } from "../../engine-local/summonedEncounter/summonedEncounter";
 
 /** One of the Hivemind's difficulties: what summoning her costs, what she is, and what beating her gives. */
@@ -37,16 +40,16 @@ export function hiveTier(id: string): HiveTier | null {
   return HIVE_TIERS.find((tier) => tier.id === id) ?? null;
 }
 
-/**
- * Her lair: a walled islet raised from the sea in the
- * map's far south-east corner, out of sight of the island, where only the spire's portal leads. Approximate size.
- */
+const lair = markersOfKind(editorLayers, "hive_lair")[0];
+if (lair === undefined) throw new Error("editor.scene.json has no Hivemind lair");
+
+/** Her lair: the walled islet off the west coast where the Green Spire's portal leads. */
 export const HIVE_LAIR = {
-  center: [1500, 1500] as const,
+  center: [lair.position.x, lair.position.z] as const,
   /** Open floor inside the wall, metres. */
   radius: 40,
   /** Floor height above the sea. */
-  floor: 4,
+  floor: lair.position.y,
   wallHeight: 28,
 };
 

@@ -40,7 +40,7 @@ export default defineFlow(game, {
     await f.press("KeyV");
     await f.press("Digit1");
     // out into the sea: treading water, then swimming
-    await f.command("cheat", { teleport: [229.5, 1400, 0] });
+    await f.command("cheat", { teleport: [-536.6, 1252.9, 0] });
     await f.wait(2500);
     await f.shot("fernwild-body-tread");
     await f.hold("KeyW", { ms: 1500 });
