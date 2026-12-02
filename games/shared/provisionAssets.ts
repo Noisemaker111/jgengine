@@ -102,7 +102,7 @@ export function drawsPavedRoad(sourceText: string, sceneText: string): boolean {
  * other pulls.
  */
 export function gameAssetText(gameDir: string): string {
-  const text = filesText(join(gameDir, "src"), (name) => /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name));
+  const text = filesText(join(gameDir, "src"), (name) => /\.(ts|tsx)$/.test(name) && !/\.(test\.tsx?|d\.ts)$/.test(name));
   const sceneText = filesText(join(gameDir, "src"), (name) => name.endsWith(".scene.json"));
   const road = drawsPavedRoad(text, sceneText) ? `\n"${DEFAULT_ROAD_SCAN_SOURCE}"` : "";
   return `${text}${road}\n${sceneText}`;
@@ -283,10 +283,10 @@ export function textureVariantMiddleware(publicDir: string, variantDir: string) 
   };
 }
 
-/** Run `games:provision` for one game, or `runner`, in Bun (Vite runs under Node, which cannot load the catalogs' TypeScript). */
-function provisionInBun(dir: string, target = basename(dir)): Promise<boolean> {
+/** Run `games:provision` for one game, or for every game and the runner with no target, in Bun (Vite runs under Node, which cannot load the catalogs' TypeScript). */
+function provisionInBun(dir: string, target: string | null = basename(dir)): Promise<boolean> {
   return new Promise<boolean>((resolve) => {
-    const child = spawn(bunExecutable(), [provisionScript, target], { cwd: dir, stdio: "inherit", windowsHide: true });
+    const child = spawn(bunExecutable(), target === null ? [provisionScript] : [provisionScript, target], { cwd: dir, stdio: "inherit", windowsHide: true });
     child.once("error", () => resolve(false));
     child.once("exit", (code) => resolve(code === 0));
   });
@@ -334,15 +334,16 @@ export function viteProvisionAssets(): {
 }
 
 /**
- * Vite plugin for the runner (`apps/dev`): its own demos load packs from `apps/dev/public/` that live
- * in the `packs` release mirror, not in git, so its dev server and its build provision them first,
- * as {@link viteProvisionAssets} does for a game. Skipped in CI and with `JG_DEV_PROVISION=0`.
+ * Vite plugin for the runner (`apps/dev`): the games it hosts and its own demos load packs that live
+ * in the `packs` release mirror, not in git, so it runs `games:provision` for every game and itself.
+ * A build waits for it and fails when something could not be provisioned; the dev server starts at
+ * once and each pack joins its game on the next page load. Skipped in CI and with `JG_DEV_PROVISION=0`.
  */
 export function viteProvisionRunner(): {
   name: string;
   configResolved(config: { command: "build" | "serve"; root: string }): void;
   buildStart(): Promise<void>;
-  configureServer(server: { config: { root: string } }): Promise<void>;
+  configureServer(server: { config: { root: string } }): void;
 } {
   let build: { root: string } | null = null;
   return {
@@ -352,11 +353,13 @@ export function viteProvisionRunner(): {
     },
     async buildStart() {
       if (build === null || !shouldProvision(process.env)) return;
-      if (!(await provisionInBun(build.root, "runner"))) throw new Error("build: some of the runner's models or textures could not be provisioned, so the build would ship placeholders; run: bun run games:provision runner");
+      if (!(await provisionInBun(build.root, null))) throw new Error("build: some games' or the runner's models or textures could not be provisioned, so the build would ship placeholders; run: bun run games:provision");
     },
-    async configureServer(server) {
+    configureServer(server) {
       if (!shouldProvision(process.env)) return;
-      if (!(await provisionInBun(server.config.root, "runner"))) console.error("dev: some of the runner's models are not on disk and will show as named MISSING boxes; run: bun run games:provision runner");
+      void provisionInBun(server.config.root, null).then((ok) => {
+        if (!ok) console.error("dev: some models are not on disk and will show as named MISSING boxes; run: bun run games:provision");
+      });
     },
   };
 }

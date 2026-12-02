@@ -1,6 +1,7 @@
 // Two checks on the built /play runner.
 // Assets (default): every file and pack a game names must be in the runner, in the game's own folder or
-// the shared one, so a game never reaches jgengine.com drawing placeholder boxes. The release runs it.
+// the shared one, so a game never reaches jgengine.com drawing placeholder boxes; the runner's own demos
+// are held to the same check against the shared folder. The release runs it.
 // Bundles (--bundles): the engine every game downloads is measured once against apps/dev/bundle-budget.json,
 // and each game's own part against bundleKb in its perf-budget.json. CI's web-build job runs it before merge.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -177,6 +178,8 @@ async function checkSiteAssets(playDir: string, gamesDir: string): Promise<Map<s
     const missing = missingGameAssets(game, gameAssetText(join(gamesDir, game)), playDir, catalogs);
     if (missing.length > 0) failures.set(game, missing);
   }
+  const runner = missingGameAssets("runner", gameAssetText(join(repoRoot, "apps", "dev")), playDir, catalogs);
+  if (runner.length > 0) failures.set("runner", runner);
   return failures;
 }
 
