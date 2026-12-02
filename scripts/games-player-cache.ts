@@ -12,6 +12,7 @@ const outputDir = join(root, "apps", "web", "public", "play");
 export const HASH_ROOTS = [
   "games",
   "apps/dev/src",
+  "apps/dev/public",
   "apps/dev/index.html",
   "apps/dev/vite.config.ts",
   "apps/dev/package.json",
