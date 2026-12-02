@@ -71,8 +71,10 @@ export interface HostedGameRunner {
   state(): WorldSnapshot;
   /**
    * Adopt a saved world into this live runner: replaces the world with `snapshot`, moves the replication cursor to `revision`
-   * (the next commit reports the whole world above it), drops per-player input and admission state not in the snapshot, and
-   * re-seats the current members on `ctx.game.players`. Membership itself is the host's connection state and is kept.
+   * (the next commit reports the whole world above it; pass at least the highest revision already issued if clients hold
+   * cursors), drops input and admission state for anyone not currently a member, and re-seats the current members on
+   * `ctx.game.players`. Membership is the host's connection state and is kept, so a member who joined after the snapshot
+   * has no seat in it: `leave` and `join` them again.
    */
   restore(snapshot: WorldSnapshot, revision: number): void;
   /** Commit replication without advancing simulation or running game ticks. */
@@ -323,6 +325,10 @@ export function createHostedGameRunner<TAssetRef extends ModelAssetRef, TMultipl
       inputs.clear(); latestInputs.clear(); inputSeq.clear(); inputPressSeq.clear(); departed.clear();
       ctx.restore(snapshot);
       replicator.reset(revision);
+      for (const userId of [...inputs.keys(), ...latestInputs.keys(), ...inputSeq.keys(), ...inputPressSeq.keys()]) {
+        if (members.has(userId)) continue;
+        inputs.delete(userId); latestInputs.delete(userId); inputSeq.delete(userId); inputPressSeq.delete(userId);
+      }
       for (const userId of members.keys()) {
         ctx.player.possession.own(userId, userId);
         ctx.game.players?.join(userId, false);

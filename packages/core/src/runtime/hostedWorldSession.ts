@@ -91,8 +91,8 @@ export interface HostedWorldSession {
   state(): HostedWorldRecord;
   /**
    * Adopt a saved record into this live session: the world, retry receipts and known players come from the record, the
-   * replication cursor moves to its revision (clients behind or ahead of it get a baseline), and a write still pending is
-   * dropped. A record whose session state is malformed throws and leaves the session unchanged.
+   * replication continues above the highest revision issued so far (never reusing one, so every client cursor from before
+   * the restore gets a baseline), and a write still queued is dropped; one already running finishes before the next starts. A record whose session state is malformed throws and leaves the session unchanged.
    */
   restore(record: HostedWorldRecord): void;
   /** Force-persist the current world to the store. */
@@ -294,11 +294,13 @@ export function createHostedWorldSession<TAssetRef extends ModelAssetRef, TMulti
       }
       knownPlayers.clear();
       operations.clear();
-      runner.restore(record.snapshot, record.revision);
+      // Revisions are never reused: the world continues above the highest one a client may already hold,
+      // so a cursor from before the restore always falls at or under the floor and gets a baseline.
+      const continueAt = Math.max(record.revision, runner.revision(), floor);
+      runner.restore(record.snapshot, continueAt);
       generation += 1;
-      writing = null;
       saveFailure = null;
-      floor = record.revision;
+      floor = continueAt;
       savedRevision = -1;
     },
     save: persist,

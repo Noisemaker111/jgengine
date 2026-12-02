@@ -57,25 +57,57 @@ describe("hosted world session", () => {
     const record = s.state();
     const revision = s.revision();
     expect(record.revision).toBe(revision);
+    expect(s.members()).toEqual(["alice"]);
 
     expect(s.command("alice", "bump", { by: 5 }, "op-2").status).toBe("applied");
     s.tick(2);
     s.join("bob", true);
     expect(s.revision()).toBeGreaterThan(revision);
 
+    const highest = s.revision();
     s.restore(record);
-    expect(s.revision()).toBe(revision);
+    expect(s.revision()).toBe(highest);
     expect(s.runner().context().game.store.get("bumped")).toBe(2);
     expect(s.hasPlayer("alice")).toBe(true);
     expect(s.hasPlayer("bob")).toBe(false);
+    expect(s.members()).toEqual(["alice", "bob"]);
     expect(s.sync(revision).kind).toBe("baseline");
+    expect(s.sync(highest).kind).toBe("baseline");
 
     expect(s.command("alice", "bump", { by: 2 }, "op-1").status).toBe("applied");
     expect(s.runner().context().game.store.get("bumped")).toBe(2);
     s.tick(1);
-    expect(s.revision()).toBe(revision + 1);
-    const next = s.sync(revision + 1);
-    expect(next.kind).toBe("diff");
+    expect(s.revision()).toBe(highest + 1);
+    expect(s.sync(revision + 1).kind).toBe("baseline");
+    expect(s.sync(highest).kind).toBe("baseline");
+    s.tick(1);
+    expect(s.sync(highest + 1).kind).toBe("diff");
+  });
+
+  test("a write started before a restore finishes before the next one starts, so the newer record is the one that reloads", async () => {
+    const landed: number[] = [];
+    const releases: (() => void)[] = [];
+    const store: SyncHostedWorldStore = {
+      load: () => null,
+      save: (record) => new Promise<void>((resolve) => { releases.push(() => { landed.push(record.revision); resolve(); }); }) as never,
+    };
+    const s = session({ store });
+    s.join("alice", true);
+    const earlier = s.state();
+    s.tick(1);
+    const old = s.save();
+    s.restore(earlier);
+    s.runner().context().game.store.set("after", true);
+    const newer = s.save();
+    expect(releases.length).toBe(1);
+    releases[0]!();
+    await old;
+    await Promise.resolve();
+    expect(releases.length).toBe(2);
+    releases[1]!();
+    await newer;
+    expect(landed.length).toBe(2);
+    expect(landed[1]).toBe(s.revision());
   });
 
   test("restoring drops a write still in flight and refuses a malformed record untouched", async () => {
