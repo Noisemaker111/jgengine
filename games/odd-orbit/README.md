@@ -50,7 +50,7 @@ Read from `src/game/{needs,objects,sim,session}`. Numbers are what the build doe
     two of three passes; each goal met pays a 60-credit grant and a star; a term with fewer is a strike,
     and two strikes evict. Rent rises every term. The Authority's letter reads the term out. Twenty days
     end with the charter kept and graded by stars (Cherished 10+, Welcome 7+, Tolerated).
-  - Transmissions. A storyteller (engine `createStoryteller`, RimWorld-style threat points) paces
+  - Transmissions. A storyteller (engine `createStoryteller`, pacing by threat points) paces
     fourteen incidents by elapsed time, household wealth and term, with rests after big beats and less
     repetition. Four land on their own (a comet show, a supply cache, a stray signal, an inspection);
     ten wait 45 seconds on an answer with costs and trade-offs — a trader, overtime, a dust storm, a
@@ -97,15 +97,15 @@ Read from `src/game/{needs,objects,sim,session}`. Numbers are what the build doe
   has been worked and flex scheduling is still two shifts away. Hour five is roughly day 17 at 1× speed
   — the charter is in its last term, rent is 260 a night, a dozen transmissions have been answered, and
   the household is chasing a bonded pair and a Master to finish Cherished rather than Tolerated.
-- **References it is chasing.**
-  - *The Sims 2* — feel: mood legible from one portrait; density: one household, four bodies, no crowd;
-    UI: needs bars beside a direct action queue.
-  - *RimWorld* — feel: a schedule that explains itself before you read it; density: a small roster where
-    each person is a plan; UI: priorities, bills and the day's work on one screen.
-  - *This War of Mine* — feel: scarcity with a tone, not a score; density: few rooms visited repeatedly;
-    UI: the nightly summary as the consequence readout.
+- **Design targets.**
+  - Feel: mood legible from one portrait; a schedule that explains itself before you read it; scarcity
+    with a tone, not a score.
+  - Density: one household, four bodies, no crowd; a small roster where each person is a plan; few
+    rooms visited repeatedly.
+  - UI: needs bars beside a direct action queue; priorities, bills and the day's work on one screen;
+    the nightly summary as the consequence readout.
 - **Gap to target.** Broken furnishings have no visual mark in the room yet (the slip and the repairs list
-  name them). Beings have traits but no Sims-style wants or lifetime aspirations. Money alone barely
+  name them). Beings have traits but no personal wants or lifetime aspirations. Money alone barely
   pressures an idle household — eviction comes from missed goals, not the ledger. After the charter is
   kept, play continues without a next chapter.
 
