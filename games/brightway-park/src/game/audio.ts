@@ -146,7 +146,7 @@ const seaGains = new ContextMap<number>();
 /**
  * Keep the sea bed in step with the park: it starts with the first run, and is muted while the
  * game is paused, bankrupt, or showing the blue-ribbon screen. Cheap to call every tick; it only
- * touches the audio loop when the wanted level changes.
+ * touches the audio loop when the target gain changes.
  */
 export function syncAmbience(ctx: GameContext): void {
   if (!sessionOf(ctx).started) return;

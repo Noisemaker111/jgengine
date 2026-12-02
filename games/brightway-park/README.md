@@ -57,7 +57,7 @@ Read from `src/game/{park,catalog,objects,sim,scenarios,milestones,rides}`; the 
   - Staff with patrol areas. Handymen sweep, mechanics inspect and service worn rides, entertainers
     cheer guests and ease long queues, security guards stop unhappy guests making a mess; each works
     a ring the player widens or narrows.
-  - Building like a park sim. Height levels with land raise and lower (drag an area, $25 a cell);
+  - Building by hand. Height levels with land raise and lower (drag an area, $25 a cell);
     rides need flat ground. Paths and queue lines drag out as a line. A ride opens only with an
     entrance and an exit against it joined to the paths from the gate, and a shop only with a path
     beside it; a shut one says why and offers "Connect it". Guests queue on the queue line, which
@@ -86,13 +86,10 @@ Read from `src/game/{park,catalog,objects,sim,scenarios,milestones,rides}`; the 
   near 23, so the first month closes in the red and the second closes the park. That is the gap to
   fix: a steady player should grow the park, and today they cannot. Hour five is meant to be the
   top of the lab and the 700-950 star awards.
-- **References it is chasing.**
-  - *RollerCoaster Tycoon 2* — feel: guests as individuals with opinions you can click; density: a park
-    full of walkers at every zoom; UI: build palette beside a guest window, price control in the stall.
-  - *Parkitect* — feel: upkeep and restocking that actually bite; density: a compact grid where every
-    square is accounted for; UI: rating and finance panels that explain the number rather than show it.
-  - *Planet Coaster* — feel: milestone celebration worth pausing for; density: crowd scale at the gate;
-    UI: dashboard-first management with the park still visible behind it.
+- **What it is chasing.**
+  - Feel: guests as individuals with opinions you can click; upkeep and restocking that actually bite; a milestone worth pausing for.
+  - Density: a park full of walkers at every zoom; a compact grid where every square is accounted for; crowd scale at the gate.
+  - UI: a build palette beside a guest window, price control in the stall, rating and finance panels that explain the number, and a dashboard with the park still visible behind it.
 - **Gap to target.** First: the economy, so a steady player's park pays for its next ride and the
   first scenario can be won (the balance bot above is the measure). Then: a piece-by-piece coaster builder (slopes, turns, loops, lifts) with a
   test run, scenario goals like 800 guests and a 600 rating by year 2, and guests that walk the

@@ -1,6 +1,6 @@
 # brightway-park plan
 
-Brief: a seaside theme-park tycoon with the loop of RollerCoaster Tycoon: start on an empty lot, build a park guests want to visit, and keep it running for hours.
+Brief: a seaside theme-park tycoon with a classic park-tycoon loop: start on an empty lot, build a park guests want to visit, and keep it running for hours.
 
 <!-- suite-score: written by `bun run gen` from proofs/suite-report.json -->
 ## Suite score
@@ -49,7 +49,7 @@ Genres: tycoon. 14/18 proven · 1 not simulatable · 3 missing.
 
 ## Direction
 
-- Genre and references: a park tycoon after RollerCoaster Tycoon 2 (guests with opinions, scenarios with deadlines), Parkitect (upkeep and restocking that bite) and Planet Coaster (awards worth pausing for). Inspired by, not a 1:1 remake: own numbers, own rides.
+- Genre and references: a park tycoon built on guests with opinions, scenarios with deadlines, upkeep and restocking that bite, and awards worth pausing for. Own numbers, own rides.
 - Breadth: building (paths, rides, shops, scenery, land), guests with needs and thoughts, ride wear and repairs, four staff roles, a research lab, monthly books with a loan and marketing, rating awards, three chained scenarios. Out: a piece-by-piece coaster editor, guest pathfinding along every path, multiplayer.
 - Look and camera: stylized low-poly seaside lot, an RTS camera over a grid, mouse and keyboard first, touch through the build palette.
 - Length: 4 to 9 hours at 1x to win the three scenarios, then free play. A sitting is one park month (20 minutes at 1x).
