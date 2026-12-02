@@ -18,7 +18,7 @@ export default defineFlow(game, {
     await f.click("Build Cell generator");
     await f.click("Build Water still");
     await f.click("Build Radio mast");
-    await f.click("Print Plasma cutter");
+    await f.click("Print Kerf torch");
     await f.click("Print Seal Mk II");
     await f.click("Print Blood lure");
     await f.click("Print Blood lure");
@@ -52,7 +52,7 @@ export default defineFlow(game, {
     await f.hold("KeyS", { ms: 2500 });
     // a tray of seedlings, frozen in the aisle
     await f.command("deepward.dev.stand", {"x":-3,"z":10.5});
-    // scan it: the growbed blueprint
+    // scan it: the seedbed blueprint
     await f.press("KeyE");
     await f.waitFor((p) => p.scans >= 1, { timeoutMs: 8000 });
     // step back into the aisle
@@ -61,7 +61,7 @@ export default defineFlow(game, {
     await f.shot("run-06-cold-scan");
     // a sealed cable run
     await f.command("deepward.dev.stand", {"x":7.4,"z":0.2});
-    // cut it with the printed plasma cutter: loud
+    // cut it with the printed kerf torch: loud
     await f.press("KeyE");
     await f.wait(1200);
     await f.shot("run-07-cutting");
@@ -108,16 +108,16 @@ export default defineFlow(game, {
     const water = (await f.probe()).galleyWater;
     await f.waitFor((p) => p.galleyWater >= water + 1, { timeoutMs: 120000 });
     await f.command("deepward.dev.stand", {"x":-5.2,"z":15.1});
-    // the seed tray scan taught the growbed; the cut cable paid for it
+    // the seed tray scan taught the seedbed; the cut cable paid for it
     await f.press("KeyE");
     await f.see(/Marrow's fabricator/, { timeoutMs: 8000 });
-    await f.click("Build Growbed");
+    await f.click("Build Seedbed");
     await f.expect((p) => p.modules === 4, "__jg.probe().modules === 4");
     await f.wait(600);
-    await f.shot("run-11-growbed");
+    await f.shot("run-11-seedbed");
     await f.click("Back to Marrow");
     await f.command("deepward.dev.stand", {"x":2.6,"z":15.2});
-    // the growbed goes up in the next bay
+    // the seedbed goes up in the next bay
     await f.wait(12000);
     await f.shot("run-12-four-bays");
     // dive two: the garage
@@ -176,7 +176,7 @@ export default defineFlow(game, {
     await f.command("deepward.dev.stand", {"x":-5.2,"z":15.1});
     await f.wait(1200);
     await f.shot("run-17-home");
-    // the growbed grows a ration while you rest: survival eases as Marrow grows
+    // the seedbed grows a ration while you rest: survival eases as Marrow grows
     const food = (await f.probe()).galleyFood;
     await f.waitFor((p) => p.galleyFood >= food + 1, { timeoutMs: 150000 });
     await f.wait(600);

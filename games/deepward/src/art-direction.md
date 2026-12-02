@@ -3,10 +3,10 @@
 A municipal salvage shift inside a sealed industrial vault. Marrow's receiving rail is the safe, legible home; Bellwether's corridors feel worked, patched and abandoned. The Fitter is recognizable machinery, never a fantasy monster. Dark corridors, pools of lamp light, cyan rail gear and amber warnings.
 
 ## Reference images
-- Alien: Isolation for worn, chunky, analogue industrial interiors lit by practical lamps.
-- Prey (2017) Talos I engineering decks for patched municipal machinery and signage.
-- Hunt: Showdown's grade for heavy shadow and warm lamp pools.
-- Film: *Alien* (1979) Nostromo corridors: steam, grilles, colour-coded service markings.
+- Worn, chunky, analogue industrial interiors lit by practical lamps.
+- Patched municipal machinery and signage on engineering decks.
+- Heavy shadow and warm lamp pools.
+- Steam, grilles and colour-coded service markings along working corridors.
 
 ## World palette
 - `#0b171b` vault black: unlit space, fog, the edge of the lamp pool.
