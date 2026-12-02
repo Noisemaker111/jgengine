@@ -29,7 +29,7 @@ Harbor Heat's building block, Islander bus and cruiser light bar are original ge
 
 ## Games first generated from ideas
 
-Hold the Line, Fernwild and Apex Nights were first generated from one-sentence ideas by a since-retired generator. Their names, story text and settings are original. The generator copied the pack models each game uses from the engine's `apps/dev/public/models/` into `<game>/public/models/imported/`. Textures over 1 MB are scaled down to 1024 px. Library models (`city/...`, `vehicle/...`) come from `bun run games:provision <game>`, as with Harbor Heat above. Every copied file is CC0 1.0 and keeps its source name. Each game's Credits screen lists them.
+Hold the Line, Wildwire (`fernwild`) and Apex Nights were first generated from one-sentence ideas by a since-retired generator. Their names, story text and settings are original. The generator copied the pack models each game uses from the engine's `apps/dev/public/models/` into `<game>/public/models/imported/`. Textures over 1 MB are scaled down to 1024 px. Library models (`city/...`, `vehicle/...`) come from `bun run games:provision <game>`, as with Harbor Heat above. Every copied file is CC0 1.0 and keeps its source name. Each game's Credits screen lists them.
 
 | Game | Pack (folder under `public/models/imported/`) | Author | License |
 | --- | --- | --- | --- |

@@ -4,201 +4,105 @@
 Game suite: **67/67 proven** · `jgengine suite fernwild`
 <!-- /suite-score -->
 
-Robot-taming survival on a feral machine island, built on JGengine (folder and package id `fernwild`).
-A century ago an automated colony was abandoned with its fabricators running. The robots kept
-printing, repairing and rewriting each other until the island became a wild machine ecosystem with
-evolved instincts. You wash up as a lone technician with a multitool and a pocket of fuses. Start it
-with `bun --cwd=games/fernwild run dev` from the repository root.
+Machine-taming survival on a feral machine island, built on JGengine (folder and package id `fernwild`).
+A century ago an automated colony was abandoned with its fabricators running. They kept printing,
+repairing and rewriting machines until the island grew a wild machine ecosystem: cable trees, coil
+shrubs, wire grass and robots with evolved instincts. You boot on the beach as a salvaged maintenance
+android, a lone technician with a multitool and a pocket of fuses. Start it with
+`bun --cwd=games/fernwild run dev` from the repository root.
 
-The human layer is a full survival game: hunger, thirst, stamina, temperature, oxygen, spoilage,
-weight, gathering by tool, schematics and crafting stations, foil-to-stone building, farming,
-storage, death and respawn. Every animal is gone: the island's 231 spawn zones hold machines.
+Everything alive is a machine, you included. The technician runs on charge (slot charge pods, biogel
+and gel rations), keeps its coolant topped up at any water, holds its hull seal under water, overheats
+in hard sun and freezes in the snow, carries a weight limit and spends stamina. A wrecked unit is rebuilt
+at its Recharge Cradle. Around that: gathering by tool, schematics and crafting stations, foil, timber
+and stone building, circuit-bed farming, storage, spoilage, and 231 spawn zones of machines.
 
 ## Machines
 
 - **Discharge, then upload.** A Grounding Club, slingshot stones, EMP arrows or a Mag Bola drain a
-  bot's battery (discharge). Once it shuts down you jack in and hold the upload: feed it firmware
-  cores or biogel while its firewall resists, topping its discharge up with drain spikes. If it
-  recharges it reboots wild and the upload is lost. Better feed is a faster, cleaner upload; a
-  sloppy one (integrity under 80%) leaves a permanent **quirk** (Stutter Drive, Glass Jaw, Power
-  Hog, Loose Wiring, Hoarder, Hothead, Devoted).
+  bot's battery. Once it shuts down you jack in and hold the upload: feed it firmware, biogel or
+  charge pods while its firewall resists, topping its discharge up with drain spikes. If it recharges
+  it reboots wild and the upload is lost. Better feed is a faster, cleaner upload; a sloppy one
+  (integrity under 80%) leaves a permanent **quirk** (Stutter Drive, Glass Jaw, Power Hog, Loose
+  Wiring, Hoarder, Hothead, Devoted).
 - **Seven temperaments**, readable from eye glow: Passive (green), Skittish (yellow), Territorial
   (orange), Aggressive (red), Pack (magenta, hits harder with packmates near), Ambush (violet,
   holds still until you are on top of it), Retaliator (blue, ignores you until hurt).
-- **Targeting rules** per species pick who a bot goes for: the loudest (sprinting, swinging, shots),
-  the brightest (a torch at night), the richest cargo, the most damaged, other machines, the last
-  attacker, the biggest machine (`src/game/data/bots.ts`, scored into the engine creature driver's
-  `focus`).
+- **Targeting rules** per species pick who a bot goes for: the loudest, the brightest (a torch at
+  night), the richest cargo, the most damaged, other machines, the last attacker, the biggest machine
+  (`src/game/data/bots.ts`, scored into the engine creature driver's `focus`).
 - **Tricks**: Ticklet swarms drain stamina, Lodestone bites can yank a metal tool from your hand,
-  a Klepto steals a stack and blinks away (down it to get your things back), Arcwire lightning jumps
-  to everything near and doubles through water, an Echo Mimic copies the last trick used near it,
-  Choir Drones make every other wild bot near them hit harder, Rootkits stand dormant as trees until
-  someone chops near them, and the Scrapper Rex hunts other machines and grows on their parts.
-- **Charge and oil.** A bot's charge runs down; it refuels from biogel or pods in its
-  inventory. Rain and open water rust it, hard sun overheats it (both drain it faster), a roof
-  spares it.
+  a Klepto steals a stack and blinks away, Arcwire lightning jumps to everything near and doubles
+  through water, an Echo Mimic copies the last trick used near it, Choir Drones make every other wild
+  bot near them hit harder, Rootkits stand dormant as cable trees until someone chops near them, and the
+  Scrapper Tyrant hunts other machines and grows on their parts.
+- **Charge and rust.** A bot's charge runs down; it refuels from biogel or pods in its inventory.
+  Rain and open water rust it, hard sun overheats it, a roof spares it.
 - **Signal Storms.** From the sixth night on, some nights the Root Server broadcasts: every wild bot
-  goes Overclocked (all of them hunt, 30% faster and harder) and a bot left out under the open sky
-  may revert to wild. Park them under a roof.
-- **Forging** (breeding): two bots' cores cure at the right temperature in a Fabricator's warmth;
-  the newbuild mixes its parents' stats, and a fresh mutation rolls a **glitch**, good, bad or weird.
-- **Behaviour chips**: Follow, Guard Zone, Passive, Escort and Aggressive. A Watchwing on Guard Zone
-  pings hostiles near its post.
+  goes Overclocked and a bot left out under the open sky may revert to wild. Park them under a roof.
+- **Forging.** Every bot is an anode or a cathode. Set a pair to forge and they print a core; the core
+  cures only inside its kind's temperature band and boots a newbuild that takes each stat from one
+  parent, with a chance of a mutation that rolls a **glitch**. A newbuild refuels from its own inventory,
+  grows to full size, and asks for care now and then; each answered request adds calibration, which
+  raises its stats.
+- **Behaviour chips**: Follow, Guard Zone, Passive, Escort and Aggressive.
 - **Bodies.** Every machine is built in code from the body-plan builder in
-  `src/engine-local/creatureBody/bodyPlan.ts` with its machine style: panelled hulls, pistons, metal,
-  glowing eyes, antennae, rotors, drills, saws and forks (`src/game/data/robotBodies.ts`).
+  `src/engine-local/creatureBody/bodyPlan.ts` with its machine style (`src/game/data/robotBodies.ts`).
 
 The roster: Mowbot, Ticklet, Craneback, Bulldozaur, Lodestone, Mirrorcat, Watchwing, Arcwire,
 Klepto, Rootkit, Thermite Beetle, Homer, Echo Mimic, Choir Drone, Lampjaw, Hoover Leviathan and the
-Scrapper Rex, plus forty more machines of the wider ecosystem and the Hivemind, the queen node
-summoned at the green spire.
+Scrapper Tyrant, plus forty more machines and two guardians: the Hivemind, summoned at the Green Spire,
+and the Root Server at the bottom of the Furnace Shaft.
 
 ## Controls
 
-WASD move, Shift sprint, Space jump, left click punch or swing what is in hand, E harvest a bush or
-stones (or drink in water), I or Tab the inventory, 1-0 use or equip a hotbar slot, Esc pause.
-At a bot: E opens a downed or uploaded bot's inventory (double-click your items to give them), E
-rides a rigged bot and E again gets off. T whistles your bots to follow, U to Guard Zone. Riding,
-WASD steers the mount and left click bites.
+WASD move, Shift sprint, Space jump, left click punch or swing what is in hand, E harvest a shrub or
+stones (or top up coolant in water), I or Tab the inventory, 1-0 use or equip a hotbar slot, Esc pause.
+At a bot: E opens a shut-down or uploaded bot's inventory, E rides a rigged bot and E again gets off.
+T whistles your bots to follow, U to Guard Zone. Riding, WASD steers the mount and left click bites.
 
 ## Design
 
 Numbers live in `src/game/data/` (items, schematics, technician, harvestables, species); places and
-herds (`creature_spawn` markers) live in `src/editor.scene.json`. the island is surveyed there too:
-`coast` outlines, `peak` markers, `ridge` and `river` paths, `biome` outlines (engine
-`terrain/surveyTerrain`); `src/world.ts` only says how the plains roll and the ground, sea and sky
-are drawn.
+herds (`creature_spawn` markers) live in `src/editor.scene.json` with the coast outlines, `peak`
+markers, `ridge` and `river` paths and `biome` outlines (engine `terrain/surveyTerrain`); `src/world.ts`
+only says how the plains roll and the ground, sea and sky are drawn. `PLAN.md` has the design brief,
+the suite score and the roadmap.
 
-- **Core loop.** Wake on the south beach with nothing. Punch trees for foil and a little timber,
-  pick bushes for filament and pods, pick up stones and flint. Open the inventory (I), craft a Stone
-  Pick (1 timber, 1 stone, 10 foil) and a Stone Hatchet, and gather faster. Eat pods and drink at
-  the shore while food and water drain.
-- **The Technician's path.** Top left, one step at a time, with a star on the map at its target: the
-  first tree, stones, the Stone Pick, the hatchet, pods, a drink, a mowbot uploaded, a stat point, a
-  campfire, biogel hunted and cooked, a spear, a foil hut, the Craneback rig, a craneback uploaded and
-  ridden, an explorer note, drain spikes, a club, a lodestone, a cave artifact, the three artifacts, and the
-  Hivemind. `Skip tutorial` hides it.
-- **Progression.**
-  - the genre's XP table to level 30 and its curve to level 105; each level gives one stat point and
-    the genre's schematic points (8 at level 2).
-  - Ten levelable stats with the genre's per-point gains (health +10, stamina +10, oxygen +20, food +10,
-    water +10, weight +10, melee +5%, speed +1.5%, fortitude +2, crafting +10%).
-  - Schematics by ARK level and point cost: Stone Pick and Torch known at level 1, Campfire, Spear and
-    Hatchet at 2, cloth at 3, foil pieces and Storage Box at 4, Craneback rig at 5, Grinder and
-    Pestle at 6, Timber Club at 8.
-  - Tools bias the yield like ARK: the pick takes foil and flint, the hatchet timber and stone.
-  - Farming like the genre's Circuit Bed (level 15): picking pod bushes now and then gives a Glowpod
-    Seed; planted in a plot it grows only while the plot has water (rain, or a coolant_flask poured in) and
-    fertilizer (ground at the grinder from spoiled biogel and foil), ripening in ten minutes; E picks ten
-    glowpods and it grows the next.
-  - Mowbot, Craneback and Lodestone with the genre's base stats, per-level gains, speeds, temperaments
-    (oblivious, skittish, aggressive) and uploading tables. Danger rises with distance: zones near the
-    south beach roll wild levels up to 5, a level more every 50 m out, the full 30 from 1250 m.
-  - Knock-out uploading: fists land 1.75x their damage as discharge, a club 20 a hit (9 hits for a level-1
-    lodestone); discharge drains, food in its inventory is eaten on the genre's meal clock, drain spikes keep it
-    under, upload integrity and bonus levels; it wakes and the bot is lost if discharge runs out.
-  - Bots stay or follow on whistles and fight what you fight; Craneback rig at level 5 and
-    Lodestone rig at 18 (the genre's costs) let you ride them.
-  - Bodies carve into biogel and salvage by tool (pick for biogel, hatchet for salvage), and herds refill
-    out of sight. Raw biogel spoils in 10 minutes and gel rations in 20, into spoiled biogel, which the
-    grinder grinds with drainpods into drain spikes.
-  - Firmware, the genre's uploading food. Wild female core-layers drop an unfertilized core beside them now and
-    then (two at most lying near one; mammals lay none), sized to the body: a mowbot's extra small, a
-    lodestone's small, up to extra large. E picks one up. A Flash Pot (level 10) cooks five tiers of
-    firmware, each from an core of its size plus pods, biogel and filament. Every species prefers one tier,
-    the wiki's where it names one (lodestone Simple, scrapper Exceptional) and by body size otherwise; on that
-    tier or higher it bots about five times faster than on raw biogel or pods and far cleaner, and a
-    lower tier is worse than its plain food. Cores rot in 30 minutes and firmware in two hours.
-  - Foil, timber and stone building tiers with snap sockets.
-- **Explorer notes and the logbook.** 21 notes lie at cave mouths, spire feet and summits; E reads
-  one, opens it on screen and gives XP the first time. The Logbook tab (I) lists every species, "???"
-  until met, which you have uploaded, and the notes you have read. The map in the corner shows the
-  island's ground from above with unread notes, spires, cave mouths and your bots on it.
-- **Weather and climate.** A long blue day and a short dawn and dusk on the genre's hour-long day. Each
-  biome has its own air (the south coast hottest, the redwoods cool, the snow below freezing at
-  night), colder with height and at night. Showers, storms, a heatwave and a cold snap come round on
-  a four-hour schedule; the same storm falls as rain on the lowlands and as snow in the snow biome,
-  greys the sky and dims the sun. Rain soaks and chills you under open sky; a roof keeps it off, and
-  a campfire warms whoever stands by it. The HUD shows the weather and the air above the vitals.
-- **Supply drops.** Crates come down at 38 drop sites across the island, the colour by place as in
-  ARK: white and green on the south beaches, blue in the jungle and redwoods, purple and yellow in the
-  highlands, yellow and red in the snow and on the volcano. Each falls for two minutes under a canopy
-  from 150 m up, with a beam of its colour to find it by, and lasts twenty minutes once down. Only a
-  technician of the colour's level opens it (white 3, green 15, blue 25, purple 35, yellow 45, red 60);
-  inside are resources, gear and rigs that grow with the colour. An emptied site sends the next
-  crate 10 to 30 minutes later (timings approximate).
-- **Forging.** Every bot is born male or female with its levels spread over health, stamina,
-  oxygen, food, weight and melee. Turn mating on in a bot's panel and leave a female and a male of a
-  kind side by side: they mate for about a minute and she lays a fertilized core, or carries her young,
-  on the ARK wiki's times for every species that breeds (the sterile Coilcobra, siphon, Ticklet
-  and Choir Drone do not). An core boots up only inside its kind's temperature (a lodestone 20-28 °C, a scrapper
-  32-34 °C) and loses health outside it, so a campfire or the shade decides it. Babies boot at a
-  quarter size with each stat whole from one parent (55% the higher), a 2.5% chance per roll of a
-  glitch adding two levels, and now and then twins or triplets. A newbuild eats from its own inventory
-  and starves without biogel or pods in it, grows to full size over its maturation time, and every
-  eight hours asks for a cuddle, a walk or food; each answered request adds calibration, which lifts its
-  health, food, weight and melee by up to 20%. The mother waits 18 to 48 hours before mating again.
-  `cheat breedingSpeed` sets the genre's boot, maturation and mating multipliers at once (mating time,
-  core health and newbuild food are approximate).
-- **The Hivemind.** E at the Green Spire's foot opens its terminal: Gamma (level 30, the Clever,
-  Hunter and Massive artifacts), Beta (level 50, plus 5 each of Homer Talon, Arcwire Skin,
-  Sauropod Vertebra and Coilcobra Venom) and Alpha (level 70, 10 of each). The trophies are on the
-  bodies of the bots that carry them: E on a dead Homer, Arcwire, Hoover Leviathan, Pylon Walker or
-  Coilcobra opens it. Paying the tribute opens a portal for 25 seconds; then everyone within 30 m of
-  the spire, up to 10 technicians and 20 bots (riders pulled off), goes to her lair, a walled islet in
-  the far south-east sea. She has the wiki's health (324k, 648k, 972k), melee and discharge, and is never
-  shut down. She opens with a spit of acid and web that burns, drugs and slows, spits again every
-  few seconds, and calls Hive Drone out of the walls at full health, two thirds and one third. Kill her
-  and each technician gets Hive Alloy (20, 56, 148), a Spider Flag and her trophy, then a minute later is
-  sent back to where they stood. If every technician dies the fight is lost and the bots left inside
-  die with it. `cheat hiveHealth` sets her health for proofs. Her spit, hive sizes, speeds and the
-  trophy odds (one per body) are approximate.
-- **Failure states.** Food and water drain; when either empties you lose about 1 HP every 5 seconds
-  and discharge rises. Heat and cold drain them faster and hurt past the comfort band. At 0 health you
-  wake back on the beach with full vitals.
-- **Minute 5 -> hour 5.** At 5:00 you have a pick, a hatchet and a stack of foil, and you are level
-  3 or 4 choosing schematics. Hours in, the bot, building and biome PRs carry it: a foil hut, a
-  uploaded machines and the trek inland.
-- **References it is chasing.**
-  - *ARK: Survival Evolved* - systems 1:1: stats, levelling, schematics, recipes, gathering yields,
-    HUD layout and inventory flow. Not affiliated with Studio Wildcard; no ARK art, audio or text.
-  - *The Forest* - feel: punching and chopping a dense tree line by hand.
-- **Gap to target.** The coastline is fitted to about 230 known wiki map points, so bays and capes are
-  close to the genre's but not exact. Every machine is a procedural body (no artist models yet), so
-  silhouettes are blocky and animation is the shared gait. Building has
-  no metal tier, foundations snap edge to edge but not to cliffs, and the Storage Box and Cold Locker are
-  the only containers (no larger boxes, and the bin burns no fuel); rain drops are thin streaks; shots from the slingshot (stones) and the bow (stone and EMP
-  arrows) hit instantly along the aim, with no arrow flight, drop or pickup, and the bow always reaches for
-  EMP arrows first; no bolas or traps yet; firmware recipes stand pods, biogel and filament in
-for the genre's crops, which do not grow yet, and wild laying times, the pot's schematic and spoil times are
-approximate; a bot's inventory holds slots, not weight; drain and regen rates where
-  ARK publishes none are approximate; trees are stylized stand-ins, not palms. The Hivemind's lair is
-an open-sky walled islet rather than the genre's enclosed jungle cave, she is an enlarged hive-drone body, the portal has no drag-weight limit, and the single-player boss damage cut is not applied.
+- **Core loop.** Boot on the south beach with nothing. Punch cable trees for foil and a little scrap
+  timber, pick coil shrubs for filament and charge pods, pick up stones and flint. Craft a Stone Pick
+  and a Stone Hatchet and gather faster, while charge and coolant run down.
+- **The Technician's path.** Top left, one step at a time, with a star on the map at its target, from
+  the first tree to the Hivemind. `Skip tutorial` hides it.
+- **Progression.** Levels give stat points and schematic points; schematics open by level. Tools bias
+  the yield: the pick takes foil and flint, the hatchet timber and stone. Danger rises with distance:
+  zones near the south beach roll wild levels up to 5, a level more every 50 m out.
+- **Farming.** Coil shrubs now and then give a Glowpod Seed Chip; planted in a Circuit Bed it grows only
+  while the bed has water (rain, or a Coolant Flask poured in) and slag fertilizer.
+- **Firmware.** Wild bots shed spare cores; a Flash Pot flashes five tiers of firmware from them. Each
+  species prefers one tier and uploads about five times faster on it.
+- **Lost pages and the Logbook.** 21 pages lie at cave mouths, spire feet and summits; E reads one
+  for XP. The Logbook tab lists every species met and uploaded and the pages read; the map marks
+  unread pages, spires, cave mouths and your bots.
+- **Weather and climate.** Each biome has its own air; showers, storms, a heatwave and a cold snap come
+  round on a schedule. Rain soaks and chills under open sky; a roof keeps it off; a campfire warms.
+- **Supply drops.** Crates fall at 38 drop sites, coloured by place and level-gated, with a beam to
+  find them by.
+- **The Hivemind.** At the Green Spire's terminal, pay data shards (and, for the harder tiers, trophies
+  from Homers, Arcwires, Hoovers, Pylon Walkers and Coilcobras) to be taken to her lair. She spits,
+  calls Hive Drones at two thirds and one third, and puppets your bots; beat her for Hive Alloy, a Hive
+  Banner and her trophy.
+- **Failure.** Charge or coolant empty costs health; heat and cold hurt past the comfort band; at 0
+  health the unit is wrecked and rebuilt at its cradle or chosen landing, its bag left at the wreck.
+- **Gap to target.** Machines are procedural bodies; the flora still uses the Quaternius nature models
+  under machine names; the island's coastline and landmark positions are due to be replaced with an
+  original layout (PLAN.md, milestone 17).
 
-Loop proof: fernwild-loop, fernwild-tame, fernwild-build
-
-`from-zero` plays a new game with keys and mouse only, no cheats, for about 19 minutes of game
-time: gathers, crafts the pick and hatchet, drinks, bots a mowbot with fists and pods, spends a
-stat point, builds a campfire, hunts and cooks, crafts a spear, builds the foil hut piece by piece,
-bots, rigs and rides a craneback, reads a note, grinds drain spikes and crafts a club.
-
-`fernwild-build` proves building: craft a foil foundation, doorframe, three walls, a door and a
-ceiling at the genre's prices, place them with snapping, walk inside, roof it, hang the door and open it.
-Pieces have the genre's health; timber shrugs off fists and stone tools, stone takes only metal tools and
-explosives, and a piece falls when nothing connects it to the ground.
-
-`fernwild-tame` proves the bot loop: club a lodestone unconscious, feed it, rig it, level it
-and spend a point in its stat sheet, ride it and sprint on its stamina (it uses the admin `cheat`
-command for levels, items, bot XP and a faster uploading speed).
-
-Bots level: up to 88 levels past the bot level, the n-th costing 10 x n XP, from kills
-(the genre's base kill XP, +10% a level) and a passive 0.66 XP a minute. Each level is a point to spend in
-the bot's inventory: health +5.4%, stamina, oxygen and food +10%, weight +4%, melee +1.7%,
-speed +1% of its value when uploaded. Punches deal the genre's 1.75x their damage as discharge.
+Loop proofs: `fernwild-loop`, `fernwild-tame`, `fernwild-build`; `from-zero` plays a new game with keys
+and mouse only, no cheats, from the first tree to a ridden craneback.
 
 ## Credits
 
 Nature models: Quaternius Stylized Nature MegaKit, CC0 1.0. Machines: built in code from the
-body-plan builder, no external models. Technician model: the engine's starter pack. Map
-layout: the island's landmark coordinates, heights and spawn regions as published on the ARK
-community wiki (ark.wiki.gg), rebuilt as our own shapes; no ARK map art. See [content provenance](../CONTENT-PROVENANCE.md).
+body-plan builder, no external models. Technician model: the engine's starter pack. See
+[content provenance](../CONTENT-PROVENANCE.md).
