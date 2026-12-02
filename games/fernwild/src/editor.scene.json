@@ -161,14 +161,14 @@
       }
     },
     {
-      "id": "peak_frozen_fang",
+      "id": "peak_icejack",
       "kind": "peak",
       "position": {
         "x": 102,
         "y": 209.8,
         "z": -843
       },
-      "label": "Frozen Fang",
+      "label": "Icejack Spur",
       "meta": {
         "radius": 210,
         "sharpness": 1.7,
@@ -178,14 +178,14 @@
       }
     },
     {
-      "id": "peak_whitesky",
+      "id": "peak_glare",
       "kind": "peak",
       "position": {
         "x": -759,
         "y": 201.8,
         "z": -729
       },
-      "label": "Whitesky Peak",
+      "label": "Glare Summit",
       "meta": {
         "radius": 225,
         "sharpness": 1.6,
@@ -195,14 +195,14 @@
       }
     },
     {
-      "id": "peak_fars_peak",
+      "id": "peak_relay",
       "kind": "peak",
       "position": {
         "x": 861,
         "y": 150.9,
         "z": -492
       },
-      "label": "Far's Peak",
+      "label": "Relay Peak",
       "meta": {
         "radius": 180,
         "lat": 33.6,
@@ -211,14 +211,14 @@
       }
     },
     {
-      "id": "peak_frozen_tooth",
+      "id": "peak_hoarfrost",
       "kind": "peak",
       "position": {
         "x": 273,
         "y": 148.2,
         "z": -432
       },
-      "label": "The Frozen Tooth",
+      "label": "Hoarfrost Crown",
       "meta": {
         "radius": 180,
         "sharpness": 1.6,
@@ -228,14 +228,14 @@
       }
     },
     {
-      "id": "peak_red_peak",
+      "id": "peak_rustcrown",
       "kind": "peak",
       "position": {
         "x": -63,
         "y": 111.4,
         "z": 198
       },
-      "label": "The Red Peak",
+      "label": "Rustcrown",
       "meta": {
         "radius": 150,
         "lat": 56.6,
@@ -244,14 +244,14 @@
       }
     },
     {
-      "id": "peak_weathertop",
+      "id": "peak_mast_hill",
       "kind": "peak",
       "position": {
         "x": -486,
         "y": 32,
         "z": 720
       },
-      "label": "Weathertop",
+      "label": "Mast Hill",
       "meta": {
         "radius": 90,
         "lat": 74,
@@ -260,14 +260,14 @@
       }
     },
     {
-      "id": "peak_craggs_island",
+      "id": "peak_breaker_isle",
       "kind": "peak",
       "position": {
         "x": -756,
         "y": 35.8,
         "z": 993
       },
-      "label": "Cragg's Island",
+      "label": "Breaker Isle",
       "meta": {
         "radius": 54,
         "lat": 83.1,
@@ -275,14 +275,14 @@
       }
     },
     {
-      "id": "peak_dead_island",
+      "id": "peak_silent_isle",
       "kind": "peak",
       "position": {
         "x": 1217.9,
         "y": 24.1,
         "z": -1157.6
       },
-      "label": "The Dead Island",
+      "label": "Silent Isle",
       "meta": {
         "radius": 90,
         "lat": 16.1,
@@ -290,14 +290,14 @@
       }
     },
     {
-      "id": "peak_south_haven",
+      "id": "peak_landing_point",
       "kind": "peak",
       "position": {
         "x": 1203.9,
         "y": 14.7,
         "z": 1190.6
       },
-      "label": "South Haven",
+      "label": "Landing Point",
       "meta": {
         "radius": 90,
         "lat": 84.7,
@@ -14185,14 +14185,14 @@
       }
     },
     {
-      "id": "obelisk_red",
-      "kind": "obelisk",
+      "id": "spire_red",
+      "kind": "spire",
       "position": {
         "x": -978,
         "y": 2.5,
         "z": 894
       },
-      "label": "Red Obelisk",
+      "label": "Red Spire",
       "meta": {
         "color": "red",
         "lat": 79.8,
@@ -14201,14 +14201,14 @@
       }
     },
     {
-      "id": "obelisk_green",
-      "kind": "obelisk",
+      "id": "spire_green",
+      "kind": "spire",
       "position": {
         "x": 669,
         "y": 4.4,
         "z": 267
       },
-      "label": "Green Obelisk",
+      "label": "Green Spire",
       "meta": {
         "color": "green",
         "lat": 58.9,
@@ -14217,14 +14217,14 @@
       }
     },
     {
-      "id": "obelisk_blue",
-      "kind": "obelisk",
+      "id": "spire_blue",
+      "kind": "spire",
       "position": {
         "x": -732,
         "y": 185.9,
         "z": -738
       },
-      "label": "Blue Obelisk",
+      "label": "Blue Spire",
       "meta": {
         "color": "blue",
         "lat": 25.4,
@@ -14233,14 +14233,14 @@
       }
     },
     {
-      "id": "creature_spawn_cave_central_cave",
+      "id": "creature_spawn_cave_undervault",
       "kind": "creature_spawn",
       "position": {
         "x": -135.9,
         "y": 0,
         "z": -246.5
       },
-      "label": "Central Cave dwellers",
+      "label": "Undervault dwellers",
       "meta": {
         "species": [
           {
@@ -14261,14 +14261,14 @@
       }
     },
     {
-      "id": "creature_spawn_cave_north_west_cave",
+      "id": "creature_spawn_cave_maze_vault",
       "kind": "creature_spawn",
       "position": {
         "x": -972.9,
         "y": 0,
         "z": -932.5
       },
-      "label": "North West Cave dwellers",
+      "label": "Maze Vault dwellers",
       "meta": {
         "species": [
           {
@@ -14289,14 +14289,14 @@
       }
     },
     {
-      "id": "creature_spawn_cave_lower_south_cave",
+      "id": "creature_spawn_cave_breathing_hollow",
       "kind": "creature_spawn",
       "position": {
         "x": 121.7,
         "y": 0,
         "z": 865.6
       },
-      "label": "Lower South Cave dwellers",
+      "label": "Breathing Hollow dwellers",
       "meta": {
         "species": [
           {
@@ -14317,14 +14317,14 @@
       }
     },
     {
-      "id": "creature_spawn_cave_north_east_cave",
+      "id": "creature_spawn_cave_flooded_conduit",
       "kind": "creature_spawn",
       "position": {
         "x": 1104.6,
         "y": 0,
         "z": -1131.5
       },
-      "label": "North East Cave dwellers",
+      "label": "Flooded Conduit dwellers",
       "meta": {
         "species": [
           {
@@ -14345,14 +14345,14 @@
       }
     },
     {
-      "id": "creature_spawn_cave_upper_south_cave",
+      "id": "creature_spawn_cave_lamp_gallery",
       "kind": "creature_spawn",
       "position": {
         "x": 152.1,
         "y": 0,
         "z": 579.9
       },
-      "label": "Upper South Cave dwellers",
+      "label": "Lamp Gallery dwellers",
       "meta": {
         "species": [
           {
@@ -14373,14 +14373,14 @@
       }
     },
     {
-      "id": "creature_spawn_cave_lava_cave",
+      "id": "creature_spawn_cave_furnace_shaft",
       "kind": "creature_spawn",
       "position": {
         "x": 1041.8,
         "y": 0,
         "z": 576.8
       },
-      "label": "Lava Cave dwellers",
+      "label": "Furnace Shaft dwellers",
       "meta": {
         "species": [
           {
@@ -14401,14 +14401,14 @@
       }
     },
     {
-      "id": "creature_spawn_cave_swamp_cave",
+      "id": "creature_spawn_cave_mire_vault",
       "kind": "creature_spawn",
       "position": {
         "x": -353.1,
         "y": 0,
         "z": 408.9
       },
-      "label": "Swamp Cave dwellers",
+      "label": "Mire Vault dwellers",
       "meta": {
         "species": [
           {
@@ -14433,14 +14433,14 @@
       }
     },
     {
-      "id": "creature_spawn_cave_snow_cave",
+      "id": "creature_spawn_cave_frost_vault",
       "kind": "creature_spawn",
       "position": {
         "x": -545.7,
         "y": 0,
         "z": -646.6
       },
-      "label": "Snow Cave dwellers",
+      "label": "Frost Vault dwellers",
       "meta": {
         "species": [
           {
@@ -15413,7 +15413,7 @@
         "z": 1333.9
       },
       "rotationY": -1.571,
-      "label": "South Zone 2",
+      "label": "South Landing 2",
       "meta": {
         "clearance": 1.5
       }
@@ -15459,7 +15459,7 @@
         "z": 849
       },
       "rotationY": 3.071,
-      "label": "South Zone 1",
+      "label": "South Landing 1",
       "meta": {
         "clearance": 1.5
       }
@@ -15473,7 +15473,7 @@
         "z": 962
       },
       "rotationY": -2.354,
-      "label": "South Zone 3",
+      "label": "South Landing 3",
       "meta": {
         "clearance": 1.5
       }
@@ -15487,7 +15487,7 @@
         "z": 358.3
       },
       "rotationY": -1.821,
-      "label": "East Zone 1",
+      "label": "East Landing 1",
       "meta": {
         "clearance": 1.5
       }
@@ -15501,7 +15501,7 @@
         "z": 2.9
       },
       "rotationY": -1.593,
-      "label": "East Zone 2",
+      "label": "East Landing 2",
       "meta": {
         "clearance": 1.5
       }
@@ -15515,7 +15515,7 @@
         "z": -1187.1
       },
       "rotationY": -0.529,
-      "label": "North Zone 1",
+      "label": "North Landing 1",
       "meta": {
         "clearance": 1.5
       }
@@ -15529,7 +15529,7 @@
         "z": -1160
       },
       "rotationY": -0.004,
-      "label": "North Zone 2",
+      "label": "North Landing 2",
       "meta": {
         "clearance": 1.5
       }
@@ -17369,7 +17369,7 @@
       "label": "Southwest Island"
     },
     {
-      "id": "coast_dead_island",
+      "id": "coast_silent_isle",
       "kind": "coast",
       "points": [
         {
@@ -17593,10 +17593,10 @@
           "z": -1289.1
         }
       ],
-      "label": "The Dead Island"
+      "label": "Silent Isle"
     },
     {
-      "id": "coast_grazer_island",
+      "id": "coast_mower_isle",
       "kind": "coast",
       "points": [
         {
@@ -17665,7 +17665,7 @@
           "z": 1157.1
         }
       ],
-      "label": "Grazer Island"
+      "label": "Mower Isle"
     },
     {
       "id": "coast_western_islet",
@@ -37408,7 +37408,7 @@
       }
     },
     {
-      "id": "cave_central_cave",
+      "id": "cave_undervault",
       "kind": "cave",
       "points": [
         {
@@ -37438,11 +37438,11 @@
         }
       ],
       "width": 7,
-      "label": "Central Cave",
+      "label": "Undervault",
       "meta": {
         "lat": 41.5,
         "lon": 46.9,
-        "artifact": "artifact_clever",
+        "artifact": "shard_logic",
         "height": 6,
         "chamber": 12,
         "cover": 6,
@@ -37451,7 +37451,7 @@
       }
     },
     {
-      "id": "cave_north_west_cave",
+      "id": "cave_maze_vault",
       "kind": "cave",
       "points": [
         {
@@ -37481,11 +37481,11 @@
         }
       ],
       "width": 7,
-      "label": "North West Cave",
+      "label": "Maze Vault",
       "meta": {
         "lat": 19.2,
         "lon": 19,
-        "artifact": "artifact_skylord",
+        "artifact": "shard_aerial",
         "height": 6,
         "chamber": 12,
         "cover": 6,
@@ -37494,7 +37494,7 @@
       }
     },
     {
-      "id": "cave_lower_south_cave",
+      "id": "cave_breathing_hollow",
       "kind": "cave",
       "points": [
         {
@@ -37524,11 +37524,11 @@
         }
       ],
       "width": 7,
-      "label": "Lower South Cave",
+      "label": "Breathing Hollow",
       "meta": {
         "lat": 80.2,
         "lon": 53.5,
-        "artifact": "artifact_hunter",
+        "artifact": "shard_tracker",
         "height": 6,
         "chamber": 12,
         "cover": 6,
@@ -37537,7 +37537,7 @@
       }
     },
     {
-      "id": "cave_north_east_cave",
+      "id": "cave_flooded_conduit",
       "kind": "cave",
       "points": [
         {
@@ -37567,11 +37567,11 @@
         }
       ],
       "width": 7,
-      "label": "North East Cave",
+      "label": "Flooded Conduit",
       "meta": {
         "lat": 14.7,
         "lon": 85.4,
-        "artifact": "artifact_devourer",
+        "artifact": "shard_shredder",
         "height": 6,
         "chamber": 12,
         "cover": 6,
@@ -37580,7 +37580,7 @@
       }
     },
     {
-      "id": "cave_upper_south_cave",
+      "id": "cave_lamp_gallery",
       "kind": "cave",
       "points": [
         {
@@ -37610,11 +37610,11 @@
         }
       ],
       "width": 7,
-      "label": "Upper South Cave",
+      "label": "Lamp Gallery",
       "meta": {
         "lat": 68.3,
         "lon": 56.1,
-        "artifact": "artifact_pack",
+        "artifact": "shard_swarm",
         "height": 6,
         "chamber": 12,
         "cover": 6,
@@ -37623,7 +37623,7 @@
       }
     },
     {
-      "id": "cave_lava_cave",
+      "id": "cave_furnace_shaft",
       "kind": "cave",
       "points": [
         {
@@ -37653,11 +37653,11 @@
         }
       ],
       "width": 7,
-      "label": "Lava Cave",
+      "label": "Furnace Shaft",
       "meta": {
         "lat": 70.6,
         "lon": 86.1,
-        "artifact": "artifact_massive",
+        "artifact": "shard_bulk",
         "boss": "root_server",
         "height": 6,
         "chamber": 12,
@@ -37667,7 +37667,7 @@
       }
     },
     {
-      "id": "cave_swamp_cave",
+      "id": "cave_mire_vault",
       "kind": "cave",
       "points": [
         {
@@ -37697,11 +37697,11 @@
         }
       ],
       "width": 7,
-      "label": "Swamp Cave",
+      "label": "Mire Vault",
       "meta": {
         "lat": 62.6,
         "lon": 37.2,
-        "artifact": "artifact_immune",
+        "artifact": "shard_firewall",
         "height": 6,
         "chamber": 12,
         "cover": 6,
@@ -37710,7 +37710,7 @@
       }
     },
     {
-      "id": "cave_snow_cave",
+      "id": "cave_frost_vault",
       "kind": "cave",
       "points": [
         {
@@ -37740,11 +37740,11 @@
         }
       ],
       "width": 7,
-      "label": "Snow Cave",
+      "label": "Frost Vault",
       "meta": {
         "lat": 29.4,
         "lon": 32,
-        "artifact": "artifact_strong",
+        "artifact": "shard_torque",
         "height": 6,
         "chamber": 12,
         "cover": 6,
@@ -40677,7 +40677,7 @@
           "z": -1321.2
         }
       ],
-      "label": "The Island"
+      "label": "Main Island"
     },
     {
       "id": "scatter_south_beach_drift",

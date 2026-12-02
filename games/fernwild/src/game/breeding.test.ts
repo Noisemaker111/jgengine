@@ -5,7 +5,7 @@ import { defineGameDefinition } from "@jgengine/core/game/defineGame";
 import { createHeadlessRunner, type HeadlessRunner } from "@jgengine/core/runtime/headlessRunner";
 
 import { editorLayers } from "../editorLayers";
-import { onNewPlayer, survivorStart, systems } from "../loop";
+import { onNewPlayer, technicianStart, systems } from "../loop";
 import { time, world } from "../world";
 import { BAG, BAG_SLOTS, HOTBAR, HOTBAR_SLOTS } from "./bags";
 import { breedingCard, breedingView, eggs } from "./breeding";
@@ -25,7 +25,7 @@ function runner(): HeadlessRunner {
     authoredDocument: editorLayers,
     inventories: { [BAG]: { slots: BAG_SLOTS, traits: itemTraits }, [HOTBAR]: { slots: HOTBAR_SLOTS, traits: itemTraits } },
     systems,
-    newGame: survivorStart,
+    newGame: technicianStart,
     loop: { onNewPlayer },
   });
   return createHeadlessRunner({ definition, content, loop: definition.loop!, playerMovement: true });
@@ -35,7 +35,7 @@ const tick = (game: HeadlessRunner, seconds: number) => {
   for (let t = 0; t < seconds - 1e-9; t += 0.05) game.step(0.05);
 };
 
-/** A tamed pair of `species` with mating on, side by side in front of the survivor. */
+/** A tamed pair of `species` with mating on, side by side in front of the technician. */
 function pair(game: HeadlessRunner, species: string): { mother: string; father: string } {
   game.ui.tryInvoke("cheat", { summon: { species, level: 20, distance: 5, side: -1, sex: "female", tamed: true, mating: true } });
   game.ui.tryInvoke("cheat", { summon: { species, level: 20, distance: 5, side: 1, sex: "male", tamed: true, mating: true } });
@@ -53,7 +53,7 @@ function build(game: HeadlessRunner, itemId: string): void {
   tick(game, 0.3);
 }
 
-/** Turn the survivor to look at a creature, so E reaches it. */
+/** Turn the technician to look at a creature, so E reaches it. */
 function face(game: HeadlessRunner, id: string): void {
   const me = game.ctx.scene.entity.get(game.userId)!;
   const it = game.ctx.scene.entity.get(id)!;
@@ -148,7 +148,7 @@ test("a lodestone pair left together mates and lays an egg that a campfire keeps
   const healthMax = game.ctx.scene.entity.stats.get(baby.id, "health")!.max;
   const me = game.ctx.scene.entity.get(game.userId)!.position;
   if (wants!.startsWith("A walk")) {
-    // Whistled to follow, it trails the survivor along the beach.
+    // Whistled to follow, it trails the technician along the beach.
     game.ui.tryInvoke("whistleFollow", {});
     for (let step = 0; step < 40 && breedingCard(game.ctx, baby.id)!.baby!.wants !== null; step += 1) {
       const at = game.ctx.scene.entity.get(game.userId)!.position;
@@ -156,7 +156,7 @@ test("a lodestone pair left together mates and lays an egg that a campfire keeps
       tick(game, 0.5);
     }
   } else {
-    // A cuddle, or its favourite food from the survivor's bag: E in front of it.
+    // A cuddle, or its favourite food from the technician's bag: E in front of it.
     game.ctx.player.inventory.put(BAG, "biogel", 5);
     game.ctx.scene.entity.setPose(baby.id, { position: [me[0], egg.at[1], me[2] + 2] });
     face(game, baby.id);

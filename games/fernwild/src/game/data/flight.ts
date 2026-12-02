@@ -1,5 +1,5 @@
 /**
- * ARK's flyers on the Island, ridden: how fast each flies (metres a second, ARK's tamed flying speed over
+ * ARK's flyers on the island, ridden: how fast each flies (metres a second, ARK's tamed flying speed over
  * 100, approximate), the stamina it burns a second while off the ground, and the biggest body it can lift in
  * its talons (a creature's radius, metres: ARK's drag weight, approximate). Out of stamina in the air, it
  * cannot hold itself up and drops.

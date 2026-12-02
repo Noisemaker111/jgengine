@@ -4,10 +4,10 @@ import { game } from "../../src/game.config";
 
 export type Probe = ReturnType<NonNullable<NonNullable<typeof game.capture>["probe"]>>;
 
-/** A levelled survivor with a club in hand, a level-1 lodestone four metres ahead, taming twenty times faster. */
+/** A levelled technician with a club in hand, a level-1 lodestone four metres ahead, taming twenty times faster. */
 export function lodestoneAhead(s: ProofSetup<Probe>, give: Record<string, number> = {}): void {
   s.waitFor((p) => p.creatures > 0, { timeoutMs: 60_000 });
-  s.command("cheat", { xp: 100_000, spend: { health: 45, stamina: 8 }, give: { wooden_club: 1, biogel: 10, ...give }, toHotbar: ["wooden_club"], tamingSpeed: 20 });
+  s.command("cheat", { xp: 100_000, spend: { health: 45, stamina: 8 }, give: { grounding_club: 1, biogel: 10, ...give }, toHotbar: ["grounding_club"], tamingSpeed: 20 });
   s.press("Digit1");
   s.hold("KeyD", { until: (p) => p.acrossSpawn > 3, ms: 200, timeoutMs: 4000 });
   s.hold("KeyW", { ms: 250 });
@@ -29,7 +29,7 @@ export function lodestoneTamed(s: ProofSetup<Probe>, give: Record<string, number
   s.waitFor((p) => p.tamed === 1, { timeoutMs: 45_000 });
 }
 
-/** A tamed female and male lodestone beside the survivor, mating on, at night on the cold south coast. */
+/** A tamed female and male lodestone beside the technician, mating on, at night on the cold south coast. */
 export function lodestonePair(s: ProofSetup<Probe>): void {
   s.waitFor((p) => p.creatures > 0, { timeoutMs: 60_000 });
   s.command("cheat", { clock: 3500, teleport: [-1005, 566, 0] });
@@ -39,7 +39,7 @@ export function lodestonePair(s: ProofSetup<Probe>): void {
 }
 
 /**
- * Two lodestones asleep (level 1 unless `level` says), one three metres ahead of the survivor and one three behind, taming twenty
+ * Two lodestones asleep (level 1 unless `level` says), one three metres ahead of the technician and one three behind, taming twenty
  * times faster, with `give` in the bag: the side-by-side for comparing two foods.
  */
 export function twoRaptorsDown(s: ProofSetup<Probe>, give: Record<string, number>, level = 1): void {
@@ -66,7 +66,7 @@ export async function timeTame(p: ProofPlay<Probe>, slotOf: (r: Probe) => number
   return { seconds: Math.round((done.clock - start.clock) * 10) / 10, effectiveness: done.lastTameEffectiveness, bonus: done.lastTameBonus };
 }
 
-/** Turn round to face the lodestone behind: half a turn from where the survivor faces now. */
+/** Turn round to face the lodestone behind: half a turn from where the technician faces now. */
 export async function turnAround(p: ProofPlay<Probe>): Promise<void> {
   const facing = (await p.probe()).yaw;
   await p.heading(facing + Math.PI);

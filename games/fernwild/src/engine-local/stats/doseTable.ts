@@ -23,7 +23,7 @@ export interface DoseTable {
 }
 
 /**
- * What each source does to each kind of receiver, as {@link VitalDose}s: a raptor's foods and how much
+ * What each source does to each kind of receiver, as {@link VitalDose}s: a ripsaw's foods and how much
  * taming, food and ineffectiveness each gives, a sim's meals and the needs they fill, a shooter's potions and
  * the shield each pours in up to its cap, a dart's torpor by the body it lands in. Sources are listed in the
  * receiver's order of preference, so "eats the first food it likes that it holds" is one `pick`.

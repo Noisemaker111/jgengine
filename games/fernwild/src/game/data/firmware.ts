@@ -4,8 +4,8 @@ import type { VitalDose } from "@jgengine/core/stats/vitals";
 /**
  * ARK's firmware (ark.wiki.gg/wiki/Firmware, since the Homestead update): six tiers, each cooked in a cooking
  * pot from an egg of its size. A creature tames about 5x faster on its preferred tier (or any higher one)
- * than on raw meat or berries, with the best effectiveness; a lower tier is worse than plain food (0.66x).
- * Fernwild has no crops yet, so each recipe's crop inputs are stood in for by berries, meat and fiber
+ * than on raw meat or pods, with the best effectiveness; a lower tier is worse than plain food (0.66x).
+ * Fernwild has no crops yet, so each recipe's crop inputs are stood in for by pods, meat and filament
  * (approximate); the egg sizes and the preferred tiers follow the wiki.
  */
 
@@ -58,7 +58,7 @@ const scaled = (doses: readonly VitalDose[], by: Readonly<Record<string, number>
 /**
  * A species' foods with firmware added in ARK's order: its preferred tier first, then the tiers above it,
  * then its own foods, then the tiers below (which it eats only when nothing better is carried).
- * `baseline` is the plain food the firmware is measured against (raw meat or mejoberries): its tier and up
+ * `baseline` is the plain food the firmware is measured against (raw meat or glowpods): its tier and up
  * give four times the affinity and digest in 80% of the time at a third of the ineffectiveness (about
  * five times the speed); a lower tier gives less affinity than plain food and costs more.
  */
@@ -75,22 +75,22 @@ export function withFirmware(foods: Readonly<Record<string, readonly VitalDose[]
 
 /** Cooking-pot recipes, one per tier. The egg is ARK's; the rest stands in for crops Fernwild does not grow yet (approx). */
 const RECIPE_INPUTS: Readonly<Record<FirmwareTier, Record<string, number>>> = {
-  basic: { mejoberry: 5, amarberry: 10, tintoberry: 10, gel_ration: 1, fiber: 5 },
-  simple: { mejoberry: 5, gel_ration: 1, fiber: 10 },
-  regular: { azulberry: 10, gel_ration: 2, fiber: 10 },
-  superior: { gel_ration: 3, prime_biogel: 1, fiber: 15 },
-  exceptional: { mejoberry: 10, prime_biogel: 2, fiber: 20 },
+  basic: { glowpod: 5, rustpod: 10, amberpod: 10, gel_ration: 1, filament: 5 },
+  simple: { glowpod: 5, gel_ration: 1, filament: 10 },
+  regular: { cobaltpod: 10, gel_ration: 2, filament: 10 },
+  superior: { gel_ration: 3, prime_biogel: 1, filament: 15 },
+  exceptional: { glowpod: 10, prime_biogel: 2, filament: 20 },
 };
 
-/** 30 seconds a firmware in a lit pot, as ARK. Firmware needs no engram: the cooking pot knows every recipe. */
+/** 30 seconds a firmware in a lit pot, as ARK. Firmware needs no schematic: the flash pot knows every recipe. */
 export const FIRMWARE_RECIPES: readonly RecipeDef[] = FIRMWARE_TIERS.map((tier, index) => ({
   id: `cook_${firmwareItem(tier)}`,
   inputs: [{ itemId: eggItem(EGG_SIZES[index]!), count: 1 }, ...Object.entries(RECIPE_INPUTS[tier]).map(([itemId, count]) => ({ itemId, count }))],
   outputs: [{ itemId: firmwareItem(tier), count: 1 }],
   seconds: 30,
-  station: "cooking_pot",
+  station: "flash_pot",
   stationRange: 4,
-  category: "cooking_pot",
+  category: "flash_pot",
 }));
 
 /** A wild female egg-layer drops an unfertilized egg about this often (game seconds; ARK's wild laying is random, approx). */

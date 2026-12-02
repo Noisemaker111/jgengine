@@ -38,10 +38,10 @@ export function creaturesProbe(ctx: GameContext, { me, here, sight }: ProbeFrame
   const creatures = creaturesView(ctx);
   const breeding = breedingView(ctx);
   return {
-    // The dossier: species met, items held and notes read, each of how many the island has; engrams learned of all.
+    // The logbook: species met, items held and notes read, each of how many the island has; schematics learned of all.
     // The highest wild level within 120 m: what the danger-by-distance proof reads.
     wildLevelNear: wildLevelNear(ctx, here, 120),
-    // (passing over prey grazing within 30 m of a hunter, as a survivor with a spear would).
+    // (passing over prey grazing within 30 m of a hunter, as a technician with a spear would).
     ...sight("prey", nearestWild(ctx, PREY, here, 220, (at) => nearestThreat(ctx, at, 30) === null)),
     // The nearest wild Coilsheep within 30 m, a passive tame to follow and hand-feed.
     ...sight("coilsheep", nearestWild(ctx, "coilsheep", here, 30)),
@@ -62,7 +62,7 @@ export function creaturesProbe(ctx: GameContext, { me, here, sight }: ProbeFrame
     creatures: creatures.count,
     aimedDown: creatures.aimed?.taming?.unconscious === true ? 1 : 0,
     aimedTorpor: creatures.aimed?.taming?.torpor ?? 0,
-    // Metres between the survivor's and the aimed creature's centres, to a decimetre; 0 with nothing aimed.
+    // Metres between the technician's and the aimed creature's centres, to a decimetre; 0 with nothing aimed.
     aimedGap: creatures.aimed === null || me === null ? 0 : Math.round((ctx.scene.entity.distance(me.id, creatures.aimed.id) ?? 0) * 10) / 10,
     // 1 while the creature in front is wild (alive or a body to carve), 0 for a tame or nothing.
     aimedWild: creatures.aimed !== null && !creatures.aimed.tamed ? 1 : 0,

@@ -39,8 +39,8 @@ export interface SpeciesDef {
   taming: TamingDef;
   /** Saddle item that makes it rideable; null when it cannot be ridden. */
   saddle: string | null;
-  /** The saddle's engram: level it opens at, engram points and what it costs. Null when it has no saddle. */
-  saddleEngram: { level: number; points: number; cost: Record<string, number> } | null;
+  /** The saddle's schematic: level it opens at, schematic points and what it costs. Null when it has no saddle. */
+  saddleSchematic: { level: number; points: number; cost: Record<string, number> } | null;
   /** Where the rider sits: right, up, forward in metres. */
   seat: readonly [number, number, number];
   /** Its body when harvested: hits it lasts and what each hit gives before the tool's bias. */
@@ -57,7 +57,7 @@ export interface SpeciesDef {
 export const WILD_LEVELS = { min: 1, max: 30 } as const;
 
 /**
- * Danger rises with distance: a zone by the survivor's beach rolls levels up to 5, and the cap climbs a
+ * Danger rises with distance: a zone by the technician's beach rolls levels up to 5, and the cap climbs a
  * level every 50 m out, so only zones 1250 m away or more roll the full 30.
  */
 export function wildLevelCap(metresFromStart: number): number {
@@ -82,10 +82,10 @@ const DETAILED: Readonly<Record<string, Omit<SpeciesDef, "firmware">>> = {
     sprintStamina: 0,
     killXp: 2,
     attack: null,
-    // Wiki: 4 mejoberries in 0:49 at level 1, 10 at level 30; 6 of the other berries in 0:48.
-    taming: tamingTable({ base: 30, perLevel: 1.8 }, [4, 10], { mejoberry: food(1, 12.3), amarberry: food(0.67, 8), azulberry: food(0.67, 8), tintoberry: food(0.67, 8) }),
+    // Wiki: 4 glowpods in 0:49 at level 1, 10 at level 30; 6 of the other pods in 0:48.
+    taming: tamingTable({ base: 30, perLevel: 1.8 }, [4, 10], { glowpod: food(1, 12.3), rustpod: food(0.67, 8), cobaltpod: food(0.67, 8), amberpod: food(0.67, 8) }),
     saddle: null,
-    saddleEngram: null,
+    saddleSchematic: null,
     seat: [0, 0.6, 0],
     carcass: { hits: 4, meat: 1, salvage: 0.6 },
     radius: 0.45,
@@ -106,10 +106,10 @@ const DETAILED: Readonly<Record<string, Omit<SpeciesDef, "firmware">>> = {
     sprintStamina: 20,
     killXp: 4,
     attack: { damage: 10, interval: 1.2, reach: 2.2 },
-    // Wiki: 27 mejoberries in 2:42 at level 1, 63 at level 30; 41 of the other berries in 2:44.
-    taming: tamingTable({ base: 240, perLevel: 14.4 }, [27, 63], { mejoberry: food(1, 6), amarberry: food(0.66, 4), azulberry: food(0.66, 4), tintoberry: food(0.66, 4) }),
+    // Wiki: 27 glowpods in 2:42 at level 1, 63 at level 30; 41 of the other pods in 2:44.
+    taming: tamingTable({ base: 240, perLevel: 14.4 }, [27, 63], { glowpod: food(1, 6), rustpod: food(0.66, 4), cobaltpod: food(0.66, 4), amberpod: food(0.66, 4) }),
     saddle: "craneback_rig",
-    saddleEngram: { level: 5, points: 6, cost: { salvage: 20, fiber: 15, wood: 5 } },
+    saddleSchematic: { level: 5, points: 6, cost: { salvage: 20, filament: 15, timber: 5 } },
     seat: [0, 1.55, -0.1],
     carcass: { hits: 14, meat: 2, salvage: 1.6 },
     radius: 1,
@@ -134,7 +134,7 @@ const DETAILED: Readonly<Record<string, Omit<SpeciesDef, "firmware">>> = {
     // Wiki: 7 raw meat in 5:51 at level 1, 15 at level 30; 3 prime in 2:31; 13 cooked in 5:26.
     taming: tamingTable({ base: 180, perLevel: 10.8 }, [7, 15], { prime_biogel: food(2.33, 50, 0.02), biogel: food(1, 50), gel_ration: food(0.54, 25) }),
     saddle: "lodestone_rig",
-    saddleEngram: { level: 18, points: 9, cost: { salvage: 110, fiber: 65, wood: 20 } },
+    saddleSchematic: { level: 18, points: 9, cost: { salvage: 110, filament: 65, timber: 20 } },
     seat: [0, 1.25, -0.25],
     carcass: { hits: 10, meat: 2, salvage: 2 },
     radius: 0.8,
@@ -142,10 +142,10 @@ const DETAILED: Readonly<Record<string, Omit<SpeciesDef, "firmware">>> = {
 };
 
 /**
- * The rest of the Island's bestiary, one row each: ARK's temperament and diet, then health and its
+ * The rest of the island's bestiary, one row each: ARK's temperament and diet, then health and its
  * per-level gain, stamina, torpor and its per-level gain, weight and melee from the wiki's base
  * creature statistics table; walk and sprint in metres per second, body radius, and the saddle
- * engram's level (null: no saddle). Where the table had no clean row (rootkit, fangsaw, arcwire,
+ * schematic's level (null: no saddle). Where the table had no clean row (rootkit, fangsaw, arcwire,
  * tuxbot, snapjaw, siphon, choir, lampjaw, pylon, heatsink, springtoad, riptide,
  * railcrawler, stingvolt) and for every speed, the numbers approximate the wiki's.
  * Per-level stamina, weight and melee, food, kill XP, bite timing, taming foods, carcass and saddle
@@ -228,13 +228,13 @@ const round = (value: number, step = 1) => Math.round(value / step) * step;
 function fromRow(id: string, row: Row): Omit<SpeciesDef, "firmware"> {
   const [label, diet, health, healthPerLevel, stamina, torpor, torporPerLevel, weight, melee, walk, sprint, radius, saddleLevel] = row;
   // Meals scale with the torpor a body carries, as ARK's do: a lodestone (180 torpor) eats 7 raw meat at level 1.
-  // Scavengers count in raw meat, grazers in mejoberries (three to a meat); a meal digests in 50 s.
+  // Scavengers count in raw meat, grazers in glowpods (three to a meat); a meal digests in 50 s.
   const meals = Math.max(2, round(torpor / 26));
   const need: readonly [number, number] = diet === "scavenger" ? [meals, meals * 2] : [meals * 3, meals * 7];
   const foods: Record<string, readonly VitalDose[]> =
     diet === "scavenger"
       ? { prime_biogel: food(2.5, 50, 0.02), biogel: food(1, 50), gel_ration: food(0.5, 50) }
-      : { mejoberry: food(1, 16.7), amarberry: food(0.75, 12.5), azulberry: food(0.75, 12.5), tintoberry: food(0.75, 12.5) };
+      : { glowpod: food(1, 16.7), rustpod: food(0.75, 12.5), cobaltpod: food(0.75, 12.5), amberpod: food(0.75, 12.5) };
   const big = radius >= 2;
   return {
     id,
@@ -254,10 +254,10 @@ function fromRow(id: string, row: Row): Omit<SpeciesDef, "firmware"> {
     attack: { damage: melee, interval: big ? 1.4 : 1, reach: round(1.4 + radius * 0.6, 0.1) },
     taming: { ...tamingTable({ base: torpor, perLevel: torporPerLevel }, need, foods), awake: AWAKE_TAMES.has(id) },
     saddle: saddleLevel === null ? null : `${id}_rig`,
-    saddleEngram:
+    saddleSchematic:
       saddleLevel === null
         ? null
-        : { level: saddleLevel, points: Math.min(40, 6 + round(saddleLevel / 3)), cost: { salvage: round(20 + weight * 0.4, 5), fiber: round(15 + weight * 0.2, 5), wood: round(5 + weight * 0.05) } },
+        : { level: saddleLevel, points: Math.min(40, 6 + round(saddleLevel / 3)), cost: { salvage: round(20 + weight * 0.4, 5), filament: round(15 + weight * 0.2, 5), timber: round(5 + weight * 0.05) } },
     seat: [0, round(radius * 1.2 + 0.4, 0.05), -round(radius * 0.15, 0.05)],
     carcass: { hits: Math.max(3, round(health / 30)), meat: Math.max(1, round(weight / 120)), salvage: Math.max(0.5, round(weight / 150, 0.5)) },
     radius,
@@ -289,7 +289,7 @@ function hivemind(tier: "gamma" | "beta" | "alpha", health: number, healthPerLev
     attack: { damage: melee, interval: 2, reach: 3 },
     taming: tamingTable({ base: 100000, perLevel: 6000 }, [1, 1], {}),
     saddle: null,
-    saddleEngram: null,
+    saddleSchematic: null,
     seat: [0, 0, 0],
     carcass: { hits: 60, meat: 8, salvage: 6 },
     radius: 7,
@@ -321,7 +321,7 @@ function rootServer(): SpeciesDef {
     attack: { damage: 45, interval: 2.5, reach: 5 },
     taming: tamingTable({ base: 100000, perLevel: 0 }, [1, 1], {}),
     saddle: null,
-    saddleEngram: null,
+    saddleSchematic: null,
     seat: [0, 0, 0],
     carcass: { hits: 40, meat: 2, salvage: 12 },
     radius: 3,
@@ -330,11 +330,11 @@ function rootServer(): SpeciesDef {
   };
 }
 
-/** Every species on the Island: the detailed three, the table's rest, and the Hivemind. */
+/** Every species on the island: the detailed three, the table's rest, and the Hivemind. */
 /** A tameable species with ARK's firmware in its foods: its tier and up first, the tiers below last. */
 function withBait(def: Omit<SpeciesDef, "firmware">): SpeciesDef {
   const tier = preferredFirmware(def.id, def.taming.torpor.kind === "piecewise" ? (def.taming.torpor.points[0]?.[1] ?? 0) : 0);
-  const baseline = def.diet === "scavenger" ? "biogel" : "mejoberry";
+  const baseline = def.diet === "scavenger" ? "biogel" : "glowpod";
   return { ...def, firmware: tier, taming: { ...def.taming, foods: withFirmware(def.taming.foods, baseline, tier) } };
 }
 
@@ -355,7 +355,7 @@ export const WILD_STATS = ["health", "stamina", "oxygen", "food", "weight", "mel
 export type WildStat = (typeof WILD_STATS)[number];
 
 /**
- * ARK's tamed level-ups (wiki, the same for the Island's common species): each point scales the stat
+ * ARK's tamed level-ups (wiki, the same for the island's common species): each point scales the stat
  * by a fraction of its value when tamed. Melee and speed are percentages, so they start at 100%.
  */
 export const TAME_STATS: readonly { id: TameStat; label: string; perPoint: number; unit: "" | "%" }[] = [

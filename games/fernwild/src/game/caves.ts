@@ -9,7 +9,7 @@ import { perContext } from "@jgengine/core/runtime/perContext";
 import { editorLayers } from "../editorLayers";
 import { CAVE_HAZARDS, type CaveHazard } from "./data/caveHazards";
 import { itemLabel } from "./data/items";
-import { give, grantXp } from "./survivor";
+import { give, grantXp } from "./technician";
 
 /** The layer the caves' rock occupies in the world's collision. */
 const SOLIDS_LAYER = "fernwild:caves";
@@ -20,7 +20,7 @@ const ARTIFACT_RESPAWN = 1800;
 /** XP for bringing one out. */
 const ARTIFACT_XP = 200;
 
-/** One of the Island's caves: where it runs, what it guards, and when its artifact is back. */
+/** One of the island's caves: where it runs, what it guards, and when its artifact is back. */
 export interface IslandCave {
   id: string;
   label: string;
@@ -116,7 +116,7 @@ export function artifactHere(ctx: GameContext, cave: IslandCave): boolean {
   return (caveStateOf(ctx).takenUntil.get(cave.id) ?? -Infinity) <= ctx.time.now();
 }
 
-/** The cave the survivor stands in, and how far in (metres from the mouth); null outside every cave. */
+/** The cave the technician stands in, and how far in (metres from the mouth); null outside every cave. */
 export function caveAt(ctx: GameContext, x: number, z: number): { cave: IslandCave; depth: number } | null {
   for (const cave of cavesOf(ctx)) {
     const depth = cave.layout.depth(x, z);
@@ -151,7 +151,7 @@ export function cavePrompts(ctx: GameContext): PositionedPrompt[] {
   return [{ id: `artifact:${cave.id}`, position: { x, z }, priority: 3, prompt: proximityPrompt({ radius: TAKE_REACH + 1, display: keybind("interact", `Take ${itemLabel(cave.artifact)}`), invoke: command("takeArtifact") }) }];
 }
 
-/** What the world draws and the HUD reads: each cave, whether its artifact is in place, and the cave the survivor is in. */
+/** What the world draws and the HUD reads: each cave, whether its artifact is in place, and the cave the technician is in. */
 export function cavesView(ctx: GameContext) {
   const me = ctx.scene.entity.get(ctx.player.userId);
   const here = me === null ? null : caveAt(ctx, me.position[0], me.position[2]);

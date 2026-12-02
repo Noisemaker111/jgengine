@@ -20,7 +20,7 @@ function deepWaterNear(ground: (x: number, z: number) => number, from: readonly 
 let seaward = 0;
 
 // A swimming tame carries its rider through water. Setup finds the beach between the spawn and the nearest deep
-// sea and puts the survivor on it, facing the sea, with a tamed Arcwire and its saddle. Play saddles and mounts it,
+// sea and puts the technician on it, facing the sea, with a tamed Arcwire and its saddle. Play saddles and mounts it,
 // rides into the sea, and keeps riding: afloat, it swims well over 25 m in four seconds, where a mount that is no
 // swimmer only wades at a share of its walk.
 export default defineProof(game, {

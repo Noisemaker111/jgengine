@@ -14,11 +14,11 @@ import { creatureAlive, creatureHealth, moveCreature, puppetTames, removeCreatur
 import { HIVE_CAPS, HIVE_CLOCK, HIVE_LAIR, HIVE_PHASES, HIVE_TIERS, hiveTier, PORTAL_RANGE, SPIT } from "./data/bosses";
 import { itemLabel } from "./data/items";
 import { setScreen } from "./screens";
-import { drugSurvivor, give, survivorLevel, takeAnywhere, webSurvivor } from "./survivor";
+import { drugTechnician, give, technicianLevel, takeAnywhere, webTechnician } from "./technician";
 
 /** The layer the lair's wall occupies in the world's collision. */
 const SOLIDS_LAYER = "fernwild:hiveLair";
-/** How near the obelisk's foot E reaches its terminal, metres. */
+/** How near the spire's foot E reaches its terminal, metres. */
 const TERMINAL_REACH = 12;
 /** Seconds the acid takes to fly, for the drawing. */
 export const SPIT_FLIGHT = 0.6;
@@ -33,7 +33,7 @@ interface Hive {
   /** The Hive Drone she has called. */
   hive: string[];
   nextSpit: number;
-  /** Her last spit, for the drawing: from her to where the survivor stood. */
+  /** Her last spit, for the drawing: from her to where the technician stood. */
   spit: { at: number; from: readonly [number, number, number]; to: readonly [number, number, number] } | null;
   /** The phase tell on screen and until when. */
   tell: { text: string; until: number } | null;
@@ -46,13 +46,13 @@ const hiveOf = perContext((ctx: GameContext): Hive => {
   return { arena: lairEncounter(), boss: null, phase: null, hive: [], nextSpit: 0, spit: null, tell: null, strength: 1 };
 });
 
-/** Her lair's fight: a survivor level the summon asks, the artifact cost, the portal, and the trip home. */
+/** Her lair's fight: a technician level the summon asks, the artifact cost, the portal, and the trip home. */
 function lairEncounter(): SummonedEncounter<SummonCandidate> {
   return createSummonedEncounter<SummonCandidate>({
     tiers: HIVE_TIERS,
     portalSeconds: HIVE_CLOCK.portalSeconds,
     partyCaps: HIVE_CAPS,
-    lead: "survivor",
+    lead: "technician",
     victorySeconds: HIVE_CLOCK.victorySeconds,
   });
 }
@@ -62,10 +62,10 @@ export function lairWall(ctx: GameContext) {
   return ringWallSolids({ center: HIVE_LAIR.center, radius: HIVE_LAIR.radius, height: HIVE_LAIR.wallHeight, thickness: 5, sides: 36, groundHeight: ctx.world.groundHeightAt });
 }
 
-/** The Green Obelisk: where the terminal stands, on the ground under the floating spire. */
-export function greenObelisk(ctx: GameContext): readonly [number, number, number] {
-  const marker = markersOfKind(editorLayers, "obelisk").find((entry) => entry.meta?.["color"] === "green");
-  if (marker === undefined) throw new Error("editor.scene.json has no green obelisk");
+/** The Green Spire: where the terminal stands, on the ground under the floating spire. */
+export function greenSpire(ctx: GameContext): readonly [number, number, number] {
+  const marker = markersOfKind(editorLayers, "spire").find((entry) => entry.meta?.["color"] === "green");
+  if (marker === undefined) throw new Error("editor.scene.json has no green spire");
   const { x, z } = marker.position;
   return [x, ctx.world.groundHeightAt(x, z), z];
 }
@@ -87,29 +87,29 @@ function lairSpot(along: number, angle: number): [number, number] {
 
 function nearTerminal(ctx: GameContext): boolean {
   const me = ctx.scene.entity.get(ctx.player.userId);
-  return me !== null && flat(me.position, greenObelisk(ctx)) <= TERMINAL_REACH;
+  return me !== null && flat(me.position, greenSpire(ctx)) <= TERMINAL_REACH;
 }
 
 function carried(ctx: GameContext, item: string): number {
   return ctx.player.inventory.count(BAG, item) + ctx.player.inventory.count(HOTBAR, item);
 }
 
-/** E at the Green Obelisk's foot: its terminal, listing each difficulty's tribute. */
-export function obeliskPrompts(ctx: GameContext): PositionedPrompt[] {
+/** E at the Green Spire's foot: its terminal, listing each difficulty's tribute. */
+export function spirePrompts(ctx: GameContext): PositionedPrompt[] {
   if (!nearTerminal(ctx) || hiveOf(ctx).arena.state().phase !== "idle") return [];
-  const [x, , z] = greenObelisk(ctx);
-  return [{ id: "obelisk:green", position: { x, z }, priority: 3, prompt: proximityPrompt({ radius: TERMINAL_REACH + 1, display: keybind("interact", "Green Obelisk · Summon the Hivemind"), invoke: command("obeliskUse") }) }];
+  const [x, , z] = greenSpire(ctx);
+  return [{ id: "spire:green", position: { x, z }, priority: 3, prompt: proximityPrompt({ radius: TERMINAL_REACH + 1, display: keybind("interact", "Green Spire · Summon the Hivemind"), invoke: command("spireUse") }) }];
 }
 
-export function useObelisk(ctx: GameContext): void {
-  if (nearTerminal(ctx)) setScreen(ctx, "obelisk");
+export function useSpire(ctx: GameContext): void {
+  if (nearTerminal(ctx)) setScreen(ctx, "spire");
 }
 
 /** Pay a difficulty's tribute and open the portal. */
 export function summonHivemind(ctx: GameContext, tierId: string): void {
   const tier = hiveTier(tierId);
   if (tier === null || !nearTerminal(ctx)) return;
-  const result = hiveOf(ctx).arena.summon(tier.id, { count: (item) => carried(ctx, item), take: (item, count) => void takeAnywhere(ctx, item, count) }, { level: survivorLevel(ctx) }, ctx.time.now());
+  const result = hiveOf(ctx).arena.summon(tier.id, { count: (item) => carried(ctx, item), take: (item, count) => void takeAnywhere(ctx, item, count) }, { level: technicianLevel(ctx) }, ctx.time.now());
   if (!result.ok) {
     const check = result.check;
     const why = result.reason === "busy" ? "The Hivemind is already summoned" : check !== undefined && !check.requirementMet ? `Requires level ${tier.minLevel}` : `Missing ${check?.missing.map((entry) => `${entry.need - entry.have} ${itemLabel(entry.item)}`).join(", ") ?? "tribute"}`;
@@ -117,12 +117,12 @@ export function summonHivemind(ctx: GameContext, tierId: string): void {
     return;
   }
   setScreen(ctx, null);
-  ctx.game.notices.push({ text: `${tier.label} Hivemind summoned. The portal opens in ${Math.round(hiveOf(ctx).arena.secondsLeft(ctx.time.now()) ?? 0)} seconds: stay near the obelisk with your bots.`, tone: "success" });
+  ctx.game.notices.push({ text: `${tier.label} Hivemind summoned. The portal opens in ${Math.round(hiveOf(ctx).arena.secondsLeft(ctx.time.now()) ?? 0)} seconds: stay near the spire with your bots.`, tone: "success" });
 }
 
-/** What the terminal screen lists: each difficulty, its level and tribute against what the survivor carries. */
-export function obeliskView(ctx: GameContext) {
-  const level = survivorLevel(ctx);
+/** What the terminal screen lists: each difficulty, its level and tribute against what the technician carries. */
+export function spireView(ctx: GameContext) {
+  const level = technicianLevel(ctx);
   const arena = hiveOf(ctx).arena;
   return {
     busy: arena.state().phase !== "idle",
@@ -143,13 +143,13 @@ export function obeliskView(ctx: GameContext) {
 
 // --- the fight -------------------------------------------------------------------------------------
 
-/** Everyone the portal can take: the survivor and each living tame of theirs within range of the obelisk. */
+/** Everyone the portal can take: the technician and each living tame of theirs within range of the spire. */
 function gather(ctx: GameContext): SummonCandidate[] {
-  const obelisk = greenObelisk(ctx);
+  const spire = greenSpire(ctx);
   const me = ctx.scene.entity.get(ctx.player.userId);
-  if (me === null || flat(me.position, obelisk) > PORTAL_RANGE) return [];
-  const out: SummonCandidate[] = [{ id: ctx.player.userId, kind: "survivor", at: [me.position[0], me.position[1], me.position[2]] }];
-  for (const tame of tames(ctx)) if (flat(tame.at, obelisk) <= PORTAL_RANGE) out.push({ id: tame.id, kind: "companion", at: [tame.at[0], tame.at[1], tame.at[2]] });
+  if (me === null || flat(me.position, spire) > PORTAL_RANGE) return [];
+  const out: SummonCandidate[] = [{ id: ctx.player.userId, kind: "technician", at: [me.position[0], me.position[1], me.position[2]] }];
+  for (const tame of tames(ctx)) if (flat(tame.at, spire) <= PORTAL_RANGE) out.push({ id: tame.id, kind: "companion", at: [tame.at[0], tame.at[1], tame.at[2]] });
   return out;
 }
 
@@ -176,7 +176,7 @@ function enter(ctx: GameContext, hive: Hive, tierId: string, admitted: readonly 
   ridingOf(ctx).dismount(ctx.player.userId);
   const start = lairSpot(0.75, Math.PI);
   teleportPlayer(ctx, ctx.player.userId, { x: start[0], z: start[1], yaw: Math.PI / 2 });
-  // The tames stand either side of the survivor, not between them and her.
+  // The tames stand either side of the technician, not between them and her.
   admitted
     .filter((entry) => entry.kind === "companion")
     .forEach((entry, index) => moveCreature(ctx, entry.id, lairSpot(0.8, Math.PI + (index % 2 === 0 ? 1 : -1) * (0.3 + Math.floor(index / 2) * 0.15))));
@@ -196,7 +196,7 @@ function fight(ctx: GameContext, hive: Hive, dt: number): void {
   const now = ctx.time.now();
   const arena = hive.arena;
   const me = ctx.scene.entity.get(ctx.player.userId);
-  // A survivor no longer in the lair (dead, back on the beach) has left the fight; so has a tame that died.
+  // A technician no longer in the lair (dead, back on the beach) has left the fight; so has a tame that died.
   if (arena.inside(ctx.player.userId) && (me === null || !inLair(me.position))) arena.leave(ctx.player.userId);
   for (const id of arena.state().party["companion"] ?? []) if (!creatureAlive(ctx, id)) arena.leave(id);
   const health = hive.boss === null ? null : creatureHealth(ctx, hive.boss);
@@ -220,14 +220,14 @@ function fight(ctx: GameContext, hive: Hive, dt: number): void {
     if (flat(boss.position, me.position) <= SPIT.range) {
       hive.spit = { at: now, from: [boss.position[0], boss.position[1] + 3, boss.position[2]], to: [me.position[0], me.position[1] + 1, me.position[2]] };
       ctx.scene.entity.effect({ from: boss.id, to: me.id, effect: "damage", via: { amount: SPIT.damage } });
-      drugSurvivor(ctx, SPIT.torpor);
-      webSurvivor(ctx, SPIT.webSlow, SPIT.webSeconds);
+      drugTechnician(ctx, SPIT.torpor);
+      webTechnician(ctx, SPIT.webSlow, SPIT.webSeconds);
       ctx.scene.entity.floatText({ instanceId: me.id, text: "Webbed!", kind: "damage" });
     }
   }
 }
 
-/** The obelisk's clock: the portal, the fight, the win and the trip home. */
+/** The spire's clock: the portal, the fight, the win and the trip home. */
 export function tickHivemind(ctx: GameContext, dt: number): void {
   const hive = hiveOf(ctx);
   const now = ctx.time.now();
@@ -237,26 +237,26 @@ export function tickHivemind(ctx: GameContext, dt: number): void {
   for (const event of events) {
     const tier = hiveTier(event.tier)!;
     if (event.type === "entered") enter(ctx, hive, event.tier, event.admitted, event.refused.length);
-    else if (event.type === "closed") ctx.game.notices.push({ text: "The portal closed with nobody near the obelisk. The tribute is spent.", tone: "deny" });
+    else if (event.type === "closed") ctx.game.notices.push({ text: "The portal closed with nobody near the spire. The tribute is spent.", tone: "deny" });
     else if (event.type === "won") {
-      if ((event.party["survivor"] ?? []).includes(ctx.player.userId)) for (const [item, count] of Object.entries(tier.rewards)) give(ctx, item, count);
+      if ((event.party["technician"] ?? []).includes(ctx.player.userId)) for (const [item, count] of Object.entries(tier.rewards)) give(ctx, item, count);
       // Her hive dies with her.
       for (const id of hive.hive) slayCreature(ctx, id);
-      ctx.game.notices.push({ text: `The ${tier.label} Hivemind is dead! ${Object.entries(tier.rewards).map(([item, count]) => `${count} ${itemLabel(item)}`).join(", ")}. Back to the obelisk in a minute.`, tone: "success" });
+      ctx.game.notices.push({ text: `The ${tier.label} Hivemind is dead! ${Object.entries(tier.rewards).map(([item, count]) => `${count} ${itemLabel(item)}`).join(", ")}. Back to the spire in a minute.`, tone: "success" });
     } else if (event.type === "lost") {
       const companions = event.party["companion"] ?? [];
       for (const id of companions) slayCreature(ctx, id);
       clearLair(ctx, hive);
       ctx.game.notices.push({ text: companions.length > 0 ? `The Hivemind won. ${companions.length} bots left in her lair are lost.` : "The Hivemind won.", tone: "deny" });
     } else if (event.type === "returned") {
-      const obelisk = greenObelisk(ctx);
+      const spire = greenSpire(ctx);
       for (const entry of event.returns) {
-        // Home where they stood, looking at the obelisk.
-        if (entry.kind === "survivor") teleportPlayer(ctx, entry.id, { x: entry.to[0], z: entry.to[2], yaw: Math.atan2(obelisk[0] - entry.to[0], obelisk[2] - entry.to[2]) });
+        // Home where they stood, looking at the spire.
+        if (entry.kind === "technician") teleportPlayer(ctx, entry.id, { x: entry.to[0], z: entry.to[2], yaw: Math.atan2(spire[0] - entry.to[0], spire[2] - entry.to[2]) });
         else moveCreature(ctx, entry.id, [entry.to[0], entry.to[2]]);
       }
       clearLair(ctx, hive);
-      ctx.game.notices.push({ text: "Back at the Green Obelisk", tone: "success" });
+      ctx.game.notices.push({ text: "Back at the Green Spire", tone: "success" });
     }
   }
 }
@@ -275,7 +275,7 @@ export function hiveView(ctx: GameContext) {
     boss: hive.boss === null ? null : { id: hive.boss, health: creatureHealth(ctx, hive.boss) ?? 0, phase: hive.phase?.phaseId ?? null, at: ctx.scene.entity.get(hive.boss)?.position ?? null },
     hive: hive.hive.filter((id) => creatureAlive(ctx, id)).length,
     tell: hive.tell?.text ?? null,
-    survivors: state.party["survivor"]?.length ?? 0,
+    technicians: state.party["technician"]?.length ?? 0,
     companions: state.party["companion"]?.length ?? 0,
   };
 }

@@ -10,11 +10,11 @@ const EXPECT: Partial<Record<(typeof FIXTURES)[number], string>> = {
   creator: "Choose where you wake",
   hud: "Island",
   inventory: "Crafting",
-  engrams: "schematic points",
-  dossier: "Explorer notes",
+  schematics: "schematic points",
+  logbook: "Explorer notes",
   creature: "· Uploaded",
   storage: " slots",
-  obelisk: "Green Obelisk",
+  spire: "Green Spire",
   paused: "Quit to title",
 };
 

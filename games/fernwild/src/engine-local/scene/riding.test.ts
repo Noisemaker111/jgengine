@@ -9,7 +9,7 @@ function world() {
   const definition = defineGameDefinition({ name: "Riding", multiplayer: "off" });
   const ctx = createGameContext({ definition, content: {}, player: { userId: "p1", isNew: true } });
   ctx.scene.entity.spawn("player", { id: "p1", position: [0, 0, 0], role: "player" });
-  ctx.scene.entity.spawn("raptor", { id: "r1", position: [2, 0, 0], role: "npc" });
+  ctx.scene.entity.spawn("ripsaw", { id: "r1", position: [2, 0, 0], role: "npc" });
   return ctx;
 }
 

@@ -25,11 +25,11 @@ export const CONTROLS: readonly (readonly [string, string])[] = [
   ["Esc", "Pause"],
 ];
 
-/** The title screen's briefing, in the order a fresh survivor meets it. */
+/** The title screen's briefing, in the order a fresh technician meets it. */
 export const BRIEFING: readonly string[] = [
   "A century ago the colony was abandoned with its fabricators running. The machines kept printing, repairing and rewriting each other.",
   "You wash up on the south beach, a lone technician with a multitool and a pocket of fuses.",
-  "Punch trees for thatch and wood, pick bushes for fiber and berries, gather stones; craft tools and spend schematic points.",
+  "Punch trees for foil and timber, pick bushes for filament and pods, gather stones; craft tools and spend schematic points.",
   "Drain a bot with a club or EMP arrows until it shuts down, then jack in: feed it firmware or biogel while the upload holds. Rig it to ride.",
   "Eat and drink before hunger and thirst take your health, and park your bots under a roof on Signal Storm nights.",
 ];

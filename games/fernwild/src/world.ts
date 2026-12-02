@@ -12,7 +12,7 @@ export const SEA_LEVEL = 0;
 const SIZE = 3300;
 
 /**
- * The Island lives in editor.scene.json: shores, summits, mountain chains, hills, cliffs, rivers, biome outlines,
+ * the island lives in editor.scene.json: shores, summits, mountain chains, hills, cliffs, rivers, biome outlines,
  * spawn zones and foliage (F2+E). This file only says how the plains roll and how ground, sea and
  * sky are drawn.
  */
@@ -78,5 +78,5 @@ export const world = environment({
   clearings: authored.clearings,
 });
 
-/** ARK's default day is about an hour of play; the survivor wakes late morning. */
+/** ARK's default day is about an hour of play; the technician wakes late morning. */
 export const time = { dayLength: 3600, start: (11 / 24) * 3600 };

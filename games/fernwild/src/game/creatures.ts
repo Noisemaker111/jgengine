@@ -31,7 +31,7 @@ import { killXp, SPECIES, speciesDef, statAt, TAME_LEVELS, TAME_STATS, temperame
 import { bonusLevels, NARCOTICS } from "./data/taming";
 import { createKnockoutTaming, type KnockoutTaming, type TamingRead, type TamingSave } from "./knockoutTaming";
 import { setScreen } from "./screens";
-import { drainSurvivorStamina, heldItem, nearestHarvestable, patchSurvivor, strikeHarvestable } from "./survivor";
+import { drainTechnicianStamina, heldItem, nearestHarvestable, patchTechnician, strikeHarvestable } from "./technician";
 import { depositInto, homeBox, powerStations } from "./base";
 import { climateAt } from "./climate";
 import { biteProfile, loadShare, TAME_GATHER } from "./data/tameWork";
@@ -56,7 +56,7 @@ const USE_REACH = 3;
 const BOLA_MAX_RADIUS = 1.6;
 /** Sea and shallows creatures will not walk into. */
 const SHORE = 0.4;
-/** A tame's carrying bands, as the survivor's: slowed from 85% of its weight stat, stuck at the limit. */
+/** A tame's carrying bands, as the technician's: slowed from 85% of its weight stat, stuck at the limit. */
 const TAME_ENCUMBRANCE = { soft: 0.85, floor: 0.5 } as const;
 
 /** A creature as the world remembers it. */
@@ -115,7 +115,7 @@ const TAME_TRACK = leveling({ xpForLevel: { kind: "linear", base: 0, per: TAME_L
 /** Stamina a creature gets back each second, as a share of its max (approx). */
 const STAMINA_REGEN = 0.05;
 
-/** Things that happened this tick that the survivor's side reacts to (XP, notices). */
+/** Things that happened this tick that the technician's side reacts to (XP, notices). */
 export type CreatureEvent =
   | { type: "tamed"; id: string; label: string; level: number; effectiveness: number }
   | { type: "knockedOut"; id: string; label: string }
@@ -140,13 +140,13 @@ interface World {
   populated: boolean;
   /** Seconds since herds were last put to sleep or refilled; they are checked every {@link HERD_CHECK}. */
   sinceHerdCheck: number;
-  /** Where the survivor stood at that check: moving far from it (a teleport, a fast mount) checks at once. */
+  /** Where the technician stood at that check: moving far from it (a teleport, a fast mount) checks at once. */
   herdCheckedAt: readonly [number, number, number] | null;
-  /** The creature in front of the survivor (or their mount), within reach. */
+  /** The creature in front of the technician (or their mount), within reach. */
   aimed: string | null;
   /** The creature whose inventory screen is open. */
   viewing: string | null;
-  /** What the survivor last hit, so a following tame joins the fight. */
+  /** What the technician last hit, so a following tame joins the fight. */
   lastTarget: { id: string; until: number } | null;
   /** ARK's TamingSpeedMultiplier: meals come this much sooner. */
   tamingSpeed: number;
@@ -188,20 +188,20 @@ interface World {
 
 const TAMING = Object.fromEntries(Object.values(SPECIES).map((def) => [def.id, def.taming]));
 
-/** Wild creatures farther than this from the survivor think in coarse steps of {@link FAR_STEP} seconds. */
+/** Wild creatures farther than this from the technician think in coarse steps of {@link FAR_STEP} seconds. */
 const NEAR_RANGE = 60;
 const FAR_STEP = 0.25;
-/** Herds wake when the survivor comes this close to their zone and sleep (wild ones vanish) past it. */
+/** Herds wake when the technician comes this close to their zone and sleep (wild ones vanish) past it. */
 const AWAKE_RANGE = 220;
-/** A herd never refills in plain view: only once the survivor is this many metres from the spawn point. */
+/** A herd never refills in plain view: only once the technician is this many metres from the spawn point. */
 const REFILL_UNSEEN = 60;
-/** Seconds before a refill held back because the survivor was watching tries again. */
+/** Seconds before a refill held back because the technician was watching tries again. */
 const REFILL_RETRY_SEEN = 20;
 /** Seconds before a refill whose spot had no room for the body tries another spot. */
 const REFILL_RETRY_BLOCKED = 5;
 /** Herds wake, sleep and refill on this beat (seconds), not every frame: a big island queues hundreds of refills. */
 const HERD_CHECK = 0.5;
-/** ...or as soon as the survivor is this far (m) from where herds were last checked. */
+/** ...or as soon as the technician is this far (m) from where herds were last checked. */
 const HERD_CHECK_MOVE = 10;
 
 /** One species in a spawn zone: ARK's relative weight there. */
@@ -429,9 +429,9 @@ function notices(ctx: GameContext, selfId: string, candidateId: string): boolean
 function lootValue(itemId: string): number {
   const def = itemDef(itemId);
   if (def === null) return 0;
-  if (itemId.startsWith("artifact_") || itemId === "element" || itemId.includes("trophy")) return 10;
+  if (itemId.startsWith("shard_") || itemId === "alloy" || itemId.includes("trophy")) return 10;
   if (def.kind === "tool" || def.kind === "armor" || def.kind === "saddle") return 5;
-  return ["metal_ingot", "crystal", "obsidian", "oil", "metal", "sparkpowder"].includes(itemId) ? 0.2 : 0;
+  return ["metal_ingot", "crystal", "obsidian", "oil", "metal", "spark_grit"].includes(itemId) ? 0.2 : 0;
 }
 
 /** What a candidate looks like to a wild bot choosing whom to go for. */
@@ -590,7 +590,7 @@ export function spawnCreature(
   return id;
 }
 
-/** Whether a herd's zone is near enough to the survivor to be awake. */
+/** Whether a herd's zone is near enough to the technician to be awake. */
 function awake(world: World, region: string, at: readonly [number, number, number] | null): boolean {
   const zone = world.regions.get(region);
   if (zone === undefined || at === null) return false;
@@ -607,9 +607,9 @@ function tickHerds(ctx: GameContext, world: World, here: readonly [number, numbe
     const region = world.regions.get(request.region);
     const point = request.point ?? (region === undefined ? null : ([region.center[0], region.center[2]] as const));
     if (point === null) continue;
-    // The very first fill aside, wait until the survivor has wandered off.
+    // The very first fill aside, wait until the technician has wandered off.
     const near = world.populated && here !== null && Math.hypot(here[0] - point[0], here[2] - point[1]) < REFILL_UNSEEN;
-    // In plain view it waits for the survivor to look away; a spot with no room for the body (a trunk, the
+    // In plain view it waits for the technician to look away; a spot with no room for the body (a trunk, the
     // sea) tries again in a few seconds rather than a whole respawn later.
     if (near) world.director.notifyRemoved(request.region, request.species, undefined, { delay: REFILL_RETRY_SEEN });
     else if (spawnCreature(ctx, request.species, point, { region: request.region }) === null) world.director.notifyRemoved(request.region, request.species, undefined, { delay: REFILL_RETRY_BLOCKED });
@@ -656,7 +656,7 @@ export function wildCountNear(ctx: GameContext, from: readonly [number, number, 
 
 // --- aiming, striking -----------------------------------------------------------------------
 
-/** The live entity that acts for the survivor: their mount when riding, else themselves. */
+/** The live entity that acts for the technician: their mount when riding, else themselves. */
 function actor(ctx: GameContext): string {
   return ridingOf(ctx).mountOf(ctx.player.userId) ?? ctx.player.userId;
 }
@@ -794,7 +794,7 @@ function landHit(ctx: GameContext, attackerId: string, target: Creature, dealt: 
 }
 
 /**
- * Left click on a mount: it turns to where the camera aims (`yaw`), as the survivor's swing does, and bites
+ * Left click on a mount: it turns to where the camera aims (`yaw`), as the technician's swing does, and bites
  * what is in front: a creature, a body (meat for its rider), or a tree, rock or bush (into its own inventory).
  */
 export function mountBite(ctx: GameContext, yaw?: number): CreatureStrike | "riding" | null {
@@ -924,27 +924,27 @@ function tickTame(ctx: GameContext, creature: Creature, ridden: boolean, dt: num
   const swimming = ridden && swimmer !== undefined && inDeepWater(ctx, creature.id);
   // Loaded past its weight the mount slows, and at the limit it cannot move. In the air a flyer flies at its flying speed.
   const walk = (flying ? flyer.speed : swimming ? swimmer.speed / SWIM_SLOW : def.walk * statOf(creature, "speed")) * loadOf(creature).moveMultiplier;
-  // Ridden, the mount sprints at its own ARK ratio (a tamed lodestone 11.04 / 4.8 m/s), not the survivor's.
+  // Ridden, the mount sprints at its own ARK ratio (a tamed lodestone 11.04 / 4.8 m/s), not the technician's.
   const run = (def.tamedSprint ?? def.sprint) / def.walk;
   const moved = entity === null ? null : entity.movement;
   if (ridden && moved !== null && (Math.abs((moved.walkSpeed ?? 0) - walk) > 0.01 || moved.runMultiplier !== run)) ctx.scene.entity.update(creature.id, { movement: { ...moved, walkSpeed: walk, runMultiplier: run } });
 }
 
-/** Whether the survivor rides a flyer with the stamina to hold itself up: false drops it out of the sky. */
+/** Whether the technician rides a flyer with the stamina to hold itself up: false drops it out of the sky. */
 export function mountCanFly(ctx: GameContext): boolean {
   const mountId = ridingOf(ctx).mountOf(ctx.player.userId);
   const mount = mountId === null ? undefined : worldOf(ctx).creatures.get(mountId);
   return mount !== undefined && FLYERS[mount.species] !== undefined && mount.stamina > 1 && !loadOf(mount).immobile;
 }
 
-/** Whether the survivor rides through deep water, and whether their mount is one of the swimmers. */
+/** Whether the technician rides through deep water, and whether their mount is one of the swimmers. */
 export function mountSwim(ctx: GameContext): { swimming: boolean; swimmer: boolean } {
   const mountId = ridingOf(ctx).mountOf(ctx.player.userId);
   const mount = mountId === null ? undefined : worldOf(ctx).creatures.get(mountId);
   return { swimming: mount !== undefined && inDeepWater(ctx, mount.id), swimmer: mount !== undefined && SWIMMERS[mount.species] !== undefined };
 }
 
-/** Whether the mount under the survivor has the stamina to sprint; null on foot. */
+/** Whether the mount under the technician has the stamina to sprint; null on foot. */
 export function mountCanSprint(ctx: GameContext): boolean | null {
   const mountId = ridingOf(ctx).mountOf(ctx.player.userId);
   const mount = mountId === null ? undefined : worldOf(ctx).creatures.get(mountId);
@@ -985,7 +985,7 @@ function tame(ctx: GameContext, creature: Creature, effectiveness: number, bonus
   }
 }
 
-/** A creature becomes the survivor's: its tame levels start, full health, and it waits where it stands. */
+/** A creature becomes the technician's: its tame levels start, full health, and it waits where it stands. */
 function makeTame(ctx: GameContext, creature: Creature): void {
   const world = worldOf(ctx);
   creature.tamed = true;
@@ -1089,14 +1089,14 @@ export function aboard(ctx: GameContext): string | null {
   return null;
 }
 
-/** A bred baby: hatched or born beside `at`, the survivor's from the first moment. Returns its id. */
+/** A bred baby: hatched or born beside `at`, the technician's from the first moment. Returns its id. */
 export function spawnBaby(ctx: GameContext, species: string, at: readonly [number, number], genes: CreatureGenes, size: number, traits: readonly string[] = []): string | null {
   const id = spawnCreature(ctx, species, at, { genes, size, traits });
   if (id !== null) tameSummoned(ctx, id, false);
   return id;
 }
 
-/** ARK's GMSummon: the creature just spawned is the survivor's at once, mating on or off. */
+/** ARK's GMSummon: the creature just spawned is the technician's at once, mating on or off. */
 export function tameSummoned(ctx: GameContext, id: string, mating: boolean): void {
   const creature = worldOf(ctx).creatures.get(id);
   if (creature === undefined) return;
@@ -1105,7 +1105,7 @@ export function tameSummoned(ctx: GameContext, id: string, mating: boolean): voi
   creature.mating = mating;
 }
 
-/** Every living tame of the survivor's, for breeding: where it stands, its kind, sex and whether it may mate. */
+/** Every living tame of the technician's, for breeding: where it stands, its kind, sex and whether it may mate. */
 export function tames(ctx: GameContext): { id: string; species: string; sex: "female" | "male"; mating: boolean; at: readonly [number, number, number]; radius: number; following: boolean }[] {
   const world = worldOf(ctx);
   const out = [];
@@ -1234,7 +1234,7 @@ export function creatureHealth(ctx: GameContext, id: string): number | null {
   return health === null || health.max <= 0 ? null : Math.max(0, health.current / health.max);
 }
 
-/** The creature the survivor is aimed at, or null. */
+/** The creature the technician is aimed at, or null. */
 export function aimedCreature(ctx: GameContext): string | null {
   return worldOf(ctx).aimed;
 }
@@ -1348,7 +1348,7 @@ export function tickCreatures(ctx: GameContext, dt: number): CreatureEvent[] {
     // Out cold, or tangled in a bola: it stays where it is.
     const down = taming !== null && (taming.subdued || taming.held > 0);
     const ridden = riding.riderOf(creature.id) !== null || lifted.has(creature.id);
-    // Out past the survivor's notice a wild creature only grazes, so it can think a few times a second.
+    // Out past the technician's notice a wild creature only grazes, so it can think a few times a second.
     const self = ctx.scene.entity.get(creature.id);
     const far = !creature.tamed && owner !== null && self !== null && Math.hypot(self.position[0] - owner.position[0], self.position[2] - owner.position[2]) > NEAR_RANGE;
     let stepDt = dt;
@@ -1411,7 +1411,7 @@ export function tickCreatures(ctx: GameContext, dt: number): CreatureEvent[] {
 
   world.carcasses.tick(dt);
   const me = ctx.scene.entity.get(actor(ctx));
-  // On foot the aim is where the camera looks, as for building: a survivor too loaded to walk can still turn to a tame.
+  // On foot the aim is where the camera looks, as for building: a technician too loaded to walk can still turn to a tame.
   const aim = me === null ? 0 : me.id === ctx.player.userId ? playerMovementHeading(ctx, me.id) || me.rotationY : me.rotationY;
   world.aimed = me === null ? null : (creatureInFront(ctx, me.id, aim, USE_REACH, (creature) => riding.riderOf(creature.id) === null)?.id ?? null);
   return events;
@@ -1536,11 +1536,11 @@ function applyTrick(ctx: GameContext, world: World, creature: Creature, trick: S
   switch (trick.kind) {
     case "drainStamina":
       if (!me) return null;
-      drainSurvivorStamina(ctx, trick.amount);
+      drainTechnicianStamina(ctx, trick.amount);
       return `latched on and drained ${trick.amount} stamina`;
     case "disarm": {
       const held = me ? heldItem(ctx) : null;
-      if (held === null || !/^(metal_|element_)/.test(held) || ctx.rng() >= trick.chance) return null;
+      if (held === null || !/^(metal_|alloy_)/.test(held) || ctx.rng() >= trick.chance) return null;
       if (ctx.player.inventory.take(HOTBAR, held, 1).status !== "ok") return null;
       const put = putItem(creature.inventory, { slots: CREATURE_SLOTS }, itemTraits, held, 1);
       if (put.status === "ok") creature.inventory = put.state;
@@ -1675,7 +1675,7 @@ function tickHelpers(ctx: GameContext, world: World): void {
     const record = world.roster.get(creature.id);
     const at = ctx.scene.entity.get(creature.id)?.position;
     if (record === null || at === undefined) continue;
-    if (profile.patches !== undefined && record.command === "follow" && me !== undefined && Math.hypot(at[0] - me[0], at[2] - me[2]) <= 6) patchSurvivor(ctx, profile.patches);
+    if (profile.patches !== undefined && record.command === "follow" && me !== undefined && Math.hypot(at[0] - me[0], at[2] - me[2]) <= 6) patchTechnician(ctx, profile.patches);
     if (profile.powers !== undefined && record.command === "stay") powerStations(ctx, at, profile.powers.radius, SWEEP);
   }
 }
@@ -1916,8 +1916,8 @@ export function useCreature(ctx: GameContext): void {
   if (world.taming.state(creature.id)?.awakeTame === true) handFeed(ctx, creature);
 }
 
-/** The survivor's bag, then hotbar, as something to take food from. */
-function survivorSupply(ctx: GameContext): DoseSupply {
+/** The technician's bag, then hotbar, as something to take food from. */
+function technicianSupply(ctx: GameContext): DoseSupply {
   const inv = ctx.player.inventory;
   return {
     count: (itemId) => inv.count(BAG, itemId) + inv.count(HOTBAR, itemId),
@@ -1929,7 +1929,7 @@ function survivorSupply(ctx: GameContext): DoseSupply {
 function handFeed(ctx: GameContext, creature: Creature): void {
   const world = worldOf(ctx);
   const def = defOf(creature);
-  const result = world.taming.offer(creature.id, survivorSupply(ctx));
+  const result = world.taming.offer(creature.id, technicianSupply(ctx));
   if (result.type === "ate") {
     ctx.scene.entity.floatText({ instanceId: creature.id, text: `Ate ${itemLabel(result.itemId)}`, kind: "pickup" });
   } else if (result.type === "full") {
@@ -1968,7 +1968,7 @@ export function whistle(ctx: GameContext, order: CompanionCommand | CompanionSta
 }
 
 /** The E prompt for creatures, outranking a bush behind them. */
-/** Whether the survivor is in a saddle. */
+/** Whether the technician is in a saddle. */
 export function isMounted(ctx: GameContext): boolean {
   return ridingOf(ctx).mountOf(ctx.player.userId) !== null;
 }
@@ -2001,7 +2001,7 @@ export function creaturePrompts(ctx: GameContext): PositionedPrompt[] {
   const taming = world.taming.state(creature.id);
   if (taming?.subdued === true) return prompt(creature.id, "Access inventory");
   if (taming?.awakeTame === true) {
-    const food = world.taming.nextFood(creature.species, survivorSupply(ctx));
+    const food = world.taming.nextFood(creature.species, technicianSupply(ctx));
     const label = taming.belly > 0 ? `Not hungry (${Math.ceil(taming.belly / world.tamingSpeed)} s)` : food === null ? `Wants ${itemLabel(world.taming.foods(creature.species)[0] ?? "food")}` : `Feed ${itemLabel(food)}`;
     return prompt(creature.id, `${label} · uploaded ${Math.round(taming.progress * 100)}%`);
   }
@@ -2098,7 +2098,7 @@ function holdLifted(ctx: GameContext): void {
   }
 }
 
-/** The creature the survivor's flyer holds, its height above the ground, and how far the last lifted creature now is from where it was lifted. */
+/** The creature the technician's flyer holds, its height above the ground, and how far the last lifted creature now is from where it was lifted. */
 export function airliftView(ctx: GameContext): { holding: string | null; heldAlt: number; liftMoved: number } {
   const world = worldOf(ctx);
   const flyerId = ridingOf(ctx).mountOf(ctx.player.userId);
@@ -2125,7 +2125,7 @@ function viewed(ctx: GameContext): Creature | null {
   return creature === undefined || (creature.dead && !holdsItems(creature)) ? null : creature;
 }
 
-/** Move a stack from the survivor's bag or hotbar into the creature; a matching saddle goes on its back. */
+/** Move a stack from the technician's bag or hotbar into the creature; a matching saddle goes on its back. */
 export function giveToCreature(ctx: GameContext, from: string, slot: number): void {
   const creature = viewed(ctx);
   const stack = ctx.player.inventory.state(from).slots[slot] ?? null;
@@ -2151,7 +2151,7 @@ export function giveToCreature(ctx: GameContext, from: string, slot: number): vo
   creature.inventory = put.state;
 }
 
-/** Take a stack back out of the creature into the survivor's bag. */
+/** Take a stack back out of the creature into the technician's bag. */
 export function takeFromCreature(ctx: GameContext, slot: number): void {
   const creature = viewed(ctx);
   const stack = creature?.inventory.slots[slot] ?? null;
@@ -2173,7 +2173,7 @@ export function unsaddle(ctx: GameContext): void {
   creature.saddled = false;
 }
 
-/** Force-feed one narcotic (or stimulant) the creature holds: ARK's "use" on a downed creature. */
+/** Force-feed one narcotic (or jumpstart) the creature holds: ARK's "use" on a downed creature. */
 export function feedNarcotic(ctx: GameContext, itemId: string): void {
   const creature = viewed(ctx);
   const doses = NARCOTICS.of("any", itemId);
@@ -2397,7 +2397,7 @@ export function wildLevelNear(ctx: GameContext, from: readonly [number, number, 
  * Where to find a wild one of `species` (one id or several) from `from`: the nearest live untamed one
  * within `within` metres, else the centre of the nearest spawn zone it lives in that may hold one: an
  * asleep zone fills as you come, but an awake one with none left has shown you all it has until it refills.
- * `keep` passes over ones a survivor would not go for (one grazing beside a lodestone).
+ * `keep` passes over ones a technician would not go for (one grazing beside a lodestone).
  */
 export function nearestWild(
   ctx: GameContext,
@@ -2434,7 +2434,7 @@ export function nearestWild(
   return home === null ? null : [home[0], ctx.world.groundHeightAt(home[0], home[2]), home[2]];
 }
 
-/** The nearest live tame of `species` the survivor owns, or null. */
+/** The nearest live tame of `species` the technician owns, or null. */
 export function nearestTame(ctx: GameContext, from: readonly [number, number, number], species: string): [number, number, number] | null {
   let best: [number, number, number] | null = null;
   let bestDistance = Number.POSITIVE_INFINITY;

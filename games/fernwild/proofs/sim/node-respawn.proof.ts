@@ -2,7 +2,7 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 
 import { game } from "../../src/game.config";
 
-// Picked clean, a berry bush is gone until it grows back. Play walks to the nearest one, picks it until the
+// Picked clean, a pod bush is gone until it grows back. Play walks to the nearest one, picks it until the
 // nearest bush is a different one, then waits out the regrow (five minutes for a bush) and picks the same
 // bush again.
 export default defineProof(game, {

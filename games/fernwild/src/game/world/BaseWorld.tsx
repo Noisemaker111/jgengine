@@ -12,17 +12,17 @@ import { Eggs } from "./Eggs";
 import { KleptoNests } from "./KleptoNests";
 import { WaterLife } from "./WaterLife";
 import { MachineRuins } from "./MachineRuins";
-import { Obelisks } from "./Obelisks";
+import { Spires } from "./Spires";
 import { StormSky } from "./StormSky";
 import { SupplyDrops } from "./SupplyDrops";
 import { WildEggs } from "./WildEggs";
 
-/** What the game draws into the world: the survivor's base (pieces by tier colour, the build ghost), the obelisks, the caves, fallen survivors' bodies, supply crates, fertilized eggs and the Hivemind's lair. */
+/** What the game draws into the world: the technician's base (pieces by tier colour, the build ghost), the spires, the caves, fallen technicians' bodies, supply crates, fertilized eggs and the Hivemind's lair. */
 export function BaseWorld({ ctx }: WorldOverlayProps): ReactNode {
   return (
     <>
       <BaseStructures building={baseBuilding(ctx)} colorOf={structureColor} ghost={() => baseGhost(ctx)} />
-      <Obelisks ctx={ctx} />
+      <Spires ctx={ctx} />
       <MachineRuins ctx={ctx} />
       <KleptoNests ctx={ctx} />
       <WaterLife ctx={ctx} />

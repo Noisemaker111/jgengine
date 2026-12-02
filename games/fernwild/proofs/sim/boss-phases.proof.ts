@@ -3,14 +3,14 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 import { game } from "../../src/game.config";
 
 // The Hivemind fights harder as she is hurt. Setup summons the Gamma Hivemind and brings her just
-// above two thirds of her health, with a spear in the survivor's hand a few steps from her. Play wounds her
+// above two thirds of her health, with a spear in the technician's hand a few steps from her. Play wounds her
 // past two thirds: she cries out and calls six more Hive Drone out of the walls.
 export default defineProof(game, {
   proves: ["boss.phases"],
   setup(s) {
     s.waitFor((p) => p.creatures > 0, { timeoutMs: 60_000 });
     s.command("cheat", { clock: 1800, xp: 5000, spend: { health: 30 }, teleport: [669, 258, 0] });
-    s.command("cheat", { give: { artifact_clever: 1, artifact_hunter: 1, artifact_massive: 1, spear: 1 }, toHotbar: ["spear"] });
+    s.command("cheat", { give: { shard_logic: 1, shard_tracker: 1, shard_bulk: 1, spear: 1 }, toHotbar: ["spear"] });
     s.command("summonBoss", { tier: "gamma" });
     s.waitFor((p) => p.hive === 1, { timeoutMs: 3000 });
     s.command("cheat", { clock: 1830 });

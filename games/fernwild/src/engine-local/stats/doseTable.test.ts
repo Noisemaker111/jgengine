@@ -44,32 +44,32 @@ describe("doses", () => {
 
 describe("dose table", () => {
   const foods = createDoseTable({
-    raptor: {
-      kibble: [{ vital: "affinity", amount: 3.5 }, { vital: "food", amount: 80 }],
-      raw_meat: [{ vital: "affinity", amount: 1 }, { vital: "food", amount: 50 }, { vital: "ineffectiveness", amount: 0.03 }],
+    ripsaw: {
+      firmware_basic: [{ vital: "affinity", amount: 3.5 }, { vital: "food", amount: 80 }],
+      biogel: [{ vital: "affinity", amount: 1 }, { vital: "food", amount: 50 }, { vital: "ineffectiveness", amount: 0.03 }],
     },
-    dodo: { mejoberry: [{ vital: "affinity", amount: 1 }, { vital: "food", amount: 20 }] },
+    mowbot: { glowpod: [{ vital: "affinity", amount: 1 }, { vital: "food", amount: 20 }] },
   });
 
   test("each receiver has its own foods, in its order of preference", () => {
-    expect(foods.sources("raptor")).toEqual(["kibble", "raw_meat"]);
-    expect(foods.of("dodo", "raw_meat")).toBeNull();
-    const held = new Set(["raw_meat", "kibble"]);
-    expect(foods.pick("raptor", (food) => held.has(food))).toBe("kibble");
-    held.delete("kibble");
-    expect(foods.pick("raptor", (food) => held.has(food))).toBe("raw_meat");
-    expect(foods.pick("dodo", (food) => held.has(food))).toBeNull();
+    expect(foods.sources("ripsaw")).toEqual(["firmware_basic", "biogel"]);
+    expect(foods.of("mowbot", "biogel")).toBeNull();
+    const held = new Set(["biogel", "firmware_basic"]);
+    expect(foods.pick("ripsaw", (food) => held.has(food))).toBe("firmware_basic");
+    held.delete("firmware_basic");
+    expect(foods.pick("ripsaw", (food) => held.has(food))).toBe("biogel");
+    expect(foods.pick("mowbot", (food) => held.has(food))).toBeNull();
   });
 
   test("a creature eats once its food meter has room for the meal", () => {
-    const raptor = createVitals([{ id: "food", max: 100, start: 70 }, { id: "affinity", max: 7, start: 0 }, { id: "ineffectiveness", max: 10, start: 0 }]);
-    const fits = (food: string, doses: readonly { vital: string; amount: number }[]) => food === "raw_meat" && hasRoomFor(raptor, doses, "food");
-    expect(foods.pick("raptor", fits)).toBeNull();
-    raptor.change("food", -20);
-    const meal = foods.pick("raptor", fits);
-    expect(meal).toBe("raw_meat");
-    raptor.dose(...(foods.of("raptor", "raw_meat") ?? []));
-    expect([raptor.value("affinity"), raptor.value("food"), raptor.value("ineffectiveness")]).toEqual([1, 100, 0.03]);
+    const ripsaw = createVitals([{ id: "food", max: 100, start: 70 }, { id: "affinity", max: 7, start: 0 }, { id: "ineffectiveness", max: 10, start: 0 }]);
+    const fits = (food: string, doses: readonly { vital: string; amount: number }[]) => food === "biogel" && hasRoomFor(ripsaw, doses, "food");
+    expect(foods.pick("ripsaw", fits)).toBeNull();
+    ripsaw.change("food", -20);
+    const meal = foods.pick("ripsaw", fits);
+    expect(meal).toBe("biogel");
+    ripsaw.dose(...(foods.of("ripsaw", "biogel") ?? []));
+    expect([ripsaw.value("affinity"), ripsaw.value("food"), ripsaw.value("ineffectiveness")]).toEqual([1, 100, 0.03]);
   });
 
   test("a fallback row answers for everyone without one: a sim and its meals", () => {
@@ -82,16 +82,16 @@ describe("dose table", () => {
   });
 
   test("eating from a supply while there is room: a tame's inventory, a sim's fridge", () => {
-    const stock: Record<string, number> = { raw_meat: 5, kibble: 1 };
+    const stock: Record<string, number> = { biogel: 5, firmware_basic: 1 };
     const pantry: DoseSupply = {
       count: (item) => stock[item] ?? 0,
       take: (item) => ((stock[item] ?? 0) > 0 ? ((stock[item] = (stock[item] ?? 0) - 1), true) : false),
     };
-    const raptor = createVitals([{ id: "food", max: 200, start: 10 }, { id: "affinity", max: 99, start: 0 }, { id: "ineffectiveness", max: 99, start: 0 }]);
+    const ripsaw = createVitals([{ id: "food", max: 200, start: 10 }, { id: "affinity", max: 99, start: 0 }, { id: "ineffectiveness", max: 99, start: 0 }]);
     // Kibble first (80), then raw meat (50) twice: 190. A third meat would overfill, so it stops.
-    expect(eatWhileRoom(raptor, foods, "raptor", pantry, "food")).toEqual(["kibble", "raw_meat", "raw_meat"]);
-    expect(raptor.value("food")).toBe(190);
-    expect(stock).toEqual({ raw_meat: 3, kibble: 0 });
-    expect(eatWhileRoom(raptor, foods, "dodo", pantry, "food")).toEqual([]);
+    expect(eatWhileRoom(ripsaw, foods, "ripsaw", pantry, "food")).toEqual(["firmware_basic", "biogel", "biogel"]);
+    expect(ripsaw.value("food")).toBe(190);
+    expect(stock).toEqual({ biogel: 3, firmware_basic: 0 });
+    expect(eatWhileRoom(ripsaw, foods, "mowbot", pantry, "food")).toEqual([]);
   });
 });

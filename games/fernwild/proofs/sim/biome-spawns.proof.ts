@@ -3,7 +3,7 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 import { game } from "../../src/game.config";
 
 // The south-coast beach and the northern snow fill with different animals. Setup notes the beach's mix
-// at the survivor's start, then sets them down in the snow; play waits there for the herds to fill.
+// at the technician's start, then sets them down in the snow; play waits there for the herds to fill.
 export default defineProof(game, {
   proves: ["spawns.biome-weighted"],
   setup(s) {

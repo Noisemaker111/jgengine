@@ -13,7 +13,7 @@ import { game } from "../src/game.config";
 import { GameUI } from "../src/game/rune/GameUI";
 import { titleRoute } from "../src/game/rune/Menu";
 
-export const FIXTURES = ["title", "controls", "settings", "credits", "creator", "hud", "detail", "inventory", "engrams", "dossier", "creature", "storage", "obelisk", "paused"] as const;
+export const FIXTURES = ["title", "controls", "settings", "credits", "creator", "hud", "detail", "inventory", "schematics", "logbook", "creature", "storage", "spire", "paused"] as const;
 export type NativeFixture = (typeof FIXTURES)[number];
 
 /** A headless Fernwild run staged at `state`, as a player would reach it. */
@@ -29,8 +29,8 @@ function stageFixture(state: NativeFixture) {
     session.command("start", {});
     tick(0.5);
     session.command("cheat", {
-      give: { stone_pick: 1, stone_hatchet: 1, spear: 1, thatch: 40, wood: 20, stone: 30, flint: 12, fiber: 50, mejoberry: 15, gel_ration: 3, cloth_shirt: 1, drain_spike: 4 },
-      toHotbar: ["stone_pick", "stone_hatchet", "spear", "mejoberry"],
+      give: { stone_pick: 1, stone_hatchet: 1, spear: 1, foil: 40, timber: 20, stone: 30, flint: 12, filament: 50, glowpod: 15, gel_ration: 3, thermal_vest: 1, drain_spike: 4 },
+      toHotbar: ["stone_pick", "stone_hatchet", "spear", "glowpod"],
       xp: 400,
     });
     tick(0.2);
@@ -38,7 +38,7 @@ function stageFixture(state: NativeFixture) {
   if (state === "controls" || state === "settings" || state === "credits") showMenuPane(ctx, state);
   titleRoute.first = state === "creator" ? "creator" : null;
   if (state === "detail") session.command("hudDetail", {});
-  if (state === "inventory" || state === "engrams" || state === "dossier" || state === "obelisk") session.command("screen", { screen: state });
+  if (state === "inventory" || state === "schematics" || state === "logbook" || state === "spire") session.command("screen", { screen: state });
   if (state === "creature") {
     session.command("cheat", { summon: { species: "mowbot", level: 5, distance: 2.5, tamed: true } });
     tick(0.4);

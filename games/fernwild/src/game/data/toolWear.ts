@@ -1,6 +1,6 @@
 import type { DurabilitySpec } from "@jgengine/core/item/durability";
 
-import { recipeDef } from "./engrams";
+import { recipeDef } from "./schematics";
 import { itemDef } from "./items";
 
 /**

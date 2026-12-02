@@ -3,17 +3,17 @@ import { defineGameDefinition } from "@jgengine/core/game/defineGame";
 import { createHeadlessRunner, type HeadlessRunner } from "@jgengine/core/runtime/headlessRunner";
 
 import { editorLayers } from "../editorLayers";
-import { onNewPlayer, survivorStart, systems } from "../loop";
+import { onNewPlayer, technicianStart, systems } from "../loop";
 import { time, world } from "../world";
 import { BAG, BAG_SLOTS, HOTBAR, HOTBAR_SLOTS } from "./bags";
-import { hiveView, FIRST_SPIT, greenObelisk, obeliskPrompts, obeliskView } from "./hivemind";
-import { SURVIVOR } from "./data/survivor";
+import { hiveView, FIRST_SPIT, greenSpire, spirePrompts, spireView } from "./hivemind";
+import { TECHNICIAN } from "./data/technician";
 import { content } from "./content";
 import { creaturesView, tames } from "./creatures";
 import { HIVE_LAIR, HIVE_PHASES, HIVE_TIERS, TROPHY_DROPS } from "./data/bosses";
 import { itemDef, itemTraits } from "./data/items";
 import { speciesDef } from "./data/species";
-import { survivorLevel, survivorView } from "./survivor";
+import { technicianLevel, technicianView } from "./technician";
 
 function runner(): HeadlessRunner {
   const definition = defineGameDefinition({
@@ -24,7 +24,7 @@ function runner(): HeadlessRunner {
     authoredDocument: editorLayers,
     inventories: { [BAG]: { slots: BAG_SLOTS, traits: itemTraits }, [HOTBAR]: { slots: HOTBAR_SLOTS, traits: itemTraits } },
     systems,
-    newGame: survivorStart,
+    newGame: technicianStart,
     loop: { onNewPlayer },
   });
   return createHeadlessRunner({ definition, content, loop: definition.loop!, playerMovement: true });
@@ -39,12 +39,12 @@ const me = (game: HeadlessRunner) => game.ctx.scene.entity.get(game.userId)!;
 const fromLair = (at: readonly number[]) => Math.hypot(at[0]! - HIVE_LAIR.center[0], at[2]! - HIVE_LAIR.center[1]);
 const carried = (game: HeadlessRunner, item: string) => [BAG, HOTBAR].reduce((sum, id) => sum + game.ctx.player.inventory.count(id, item), 0);
 
-/** A level-30 survivor at the Green Obelisk's foot. */
-function atObelisk(): HeadlessRunner {
+/** A level-30 technician at the Green Spire's foot. */
+function atSpire(): HeadlessRunner {
   const game = runner();
   tick(game, 0.1);
   cheat(game, { xp: 200_000 });
-  const [x, , z] = greenObelisk(game.ctx);
+  const [x, , z] = greenSpire(game.ctx);
   cheat(game, { teleport: [x + 6, z, 0] });
   tick(game, 0.2);
   return game;
@@ -62,46 +62,46 @@ test("every tribute, reward and trophy is a real item, and each trophy comes off
   expect(HIVE_TIERS.map((tier) => [tier.id, tier.minLevel, speciesDef(tier.species)!.health.base])).toEqual([["gamma", 30, 324000], ["beta", 50, 648000], ["alpha", 70, 972000]]);
 });
 
-test("the obelisk refuses a summon without the artifacts and takes nothing", () => {
-  const game = atObelisk();
-  expect(survivorLevel(game.ctx)).toBeGreaterThanOrEqual(30);
-  expect(obeliskPrompts(game.ctx)).toHaveLength(1);
-  cheat(game, { give: { artifact_clever: 1, artifact_hunter: 1 } });
-  game.ui.tryInvoke("obeliskUse", {});
+test("the spire refuses a summon without the artifacts and takes nothing", () => {
+  const game = atSpire();
+  expect(technicianLevel(game.ctx)).toBeGreaterThanOrEqual(30);
+  expect(spirePrompts(game.ctx)).toHaveLength(1);
+  cheat(game, { give: { shard_logic: 1, shard_tracker: 1 } });
+  game.ui.tryInvoke("spireUse", {});
   game.ui.tryInvoke("summonBoss", { tier: "gamma" });
   tick(game, 0.2);
   expect(hiveView(game.ctx).phase).toBe("idle");
-  expect(carried(game, "artifact_clever")).toBe(1);
-  expect(obeliskView(game.ctx).tiers[0]).toMatchObject({ id: "gamma", ok: false, levelOk: true });
+  expect(carried(game, "shard_logic")).toBe(1);
+  expect(spireView(game.ctx).tiers[0]).toMatchObject({ id: "gamma", ok: false, levelOk: true });
 });
 
-test("tribute at the Green Obelisk: the portal takes you and your tames to her lair, her hive comes as she weakens, and a win pays and sends you home", () => {
-  const game = atObelisk();
-  cheat(game, { give: { artifact_clever: 1, artifact_hunter: 1, artifact_massive: 1 } });
+test("tribute at the Green Spire: the portal takes you and your tames to her lair, her hive comes as she weakens, and a win pays and sends you home", () => {
+  const game = atSpire();
+  cheat(game, { give: { shard_logic: 1, shard_tracker: 1, shard_bulk: 1 } });
   cheat(game, { summon: { species: "lodestone", level: 20, distance: 5, tamed: true } });
   // A tame left far away stays behind.
   const stood = me(game).position.slice();
   game.ui.tryInvoke("summonBoss", { tier: "gamma" });
   tick(game, 0.2);
   expect(hiveView(game.ctx).phase).toBe("portal");
-  expect(carried(game, "artifact_clever") + carried(game, "artifact_hunter") + carried(game, "artifact_massive")).toBe(0);
+  expect(carried(game, "shard_logic") + carried(game, "shard_tracker") + carried(game, "shard_bulk")).toBe(0);
   tick(game, 24);
   expect(hiveView(game.ctx).inside).toBe(false);
   tick(game, 1.5);
   const view = hiveView(game.ctx);
-  expect(view).toMatchObject({ phase: "fight", inside: true, survivors: 1, companions: 1, tier: "Gamma", hive: HIVE_PHASES[0]!.hive });
+  expect(view).toMatchObject({ phase: "fight", inside: true, technicians: 1, companions: 1, tier: "Gamma", hive: HIVE_PHASES[0]!.hive });
   expect(fromLair(me(game).position)).toBeLessThan(HIVE_LAIR.radius);
   expect(fromLair(tames(game.ctx)[0]!.at)).toBeLessThan(HIVE_LAIR.radius);
   expect(view.boss?.health).toBe(1);
 
   // She opens with a spit: acid hurts and drugs, and the web slows.
-  expect(survivorView(game.ctx).webbed).toBe(false);
-  const healthBefore = survivorView(game.ctx).health.value;
+  expect(technicianView(game.ctx).webbed).toBe(false);
+  const healthBefore = technicianView(game.ctx).health.value;
   tick(game, FIRST_SPIT + 0.2);
-  expect(survivorView(game.ctx).webbed).toBe(true);
-  expect(survivorView(game.ctx).health.value).toBeLessThan(healthBefore);
-  expect(survivorView(game.ctx).torpor.value).toBeGreaterThan(0);
-  expect(me(game).movement?.walkSpeed).toBeLessThan(SURVIVOR.walkSpeed);
+  expect(technicianView(game.ctx).webbed).toBe(true);
+  expect(technicianView(game.ctx).health.value).toBeLessThan(healthBefore);
+  expect(technicianView(game.ctx).torpor.value).toBeGreaterThan(0);
+  expect(me(game).movement?.walkSpeed).toBeLessThan(TECHNICIAN.walkSpeed);
 
   // Below two thirds she calls more of her hive.
   const before = hiveView(game.ctx).hive;
@@ -113,7 +113,7 @@ test("tribute at the Green Obelisk: the portal takes you and your tames to her l
   cheat(game, { hiveHealth: 0 });
   tick(game, 0.5);
   expect(hiveView(game.ctx).phase).toBe("victory");
-  expect(carried(game, "element")).toBe(20);
+  expect(carried(game, "alloy")).toBe(20);
   expect(carried(game, "hive_flag")).toBe(1);
   expect(carried(game, "hivemind_trophy_gamma")).toBe(1);
   expect(hiveView(game.ctx).hive).toBe(0);
@@ -128,8 +128,8 @@ test("tribute at the Green Obelisk: the portal takes you and your tames to her l
 });
 
 test("die in her lair and the fight is lost: the tames you brought die there", () => {
-  const game = atObelisk();
-  cheat(game, { give: { artifact_clever: 1, artifact_hunter: 1, artifact_massive: 1 } });
+  const game = atSpire();
+  cheat(game, { give: { shard_logic: 1, shard_tracker: 1, shard_bulk: 1 } });
   cheat(game, { summon: { species: "lodestone", level: 20, distance: 5, tamed: true } });
   game.ui.tryInvoke("summonBoss", { tier: "gamma" });
   tick(game, 26);
@@ -141,22 +141,22 @@ test("die in her lair and the fight is lost: the tames you brought die there", (
   expect(fromLair(me(game).position)).toBeGreaterThan(1000);
 });
 
-test("nobody at the obelisk when the portal opens: it closes and the tribute is spent", () => {
-  const game = atObelisk();
-  cheat(game, { give: { artifact_clever: 1, artifact_hunter: 1, artifact_massive: 1 } });
+test("nobody at the spire when the portal opens: it closes and the tribute is spent", () => {
+  const game = atSpire();
+  cheat(game, { give: { shard_logic: 1, shard_tracker: 1, shard_bulk: 1 } });
   game.ui.tryInvoke("summonBoss", { tier: "gamma" });
   tick(game, 0.2);
   cheat(game, { teleport: [0, 0] });
   tick(game, 26);
   expect(hiveView(game.ctx).phase).toBe("idle");
-  expect(carried(game, "artifact_clever")).toBe(0);
+  expect(carried(game, "shard_logic")).toBe(0);
 });
 
 test("the Hivemind is never knocked out: a punch puts no torpor on her, as it does on an Hive Drone", () => {
   const torporAfterPunches = (species: string) => {
     const game = runner();
     tick(game, 0.1);
-    // A survivor with the health to take a bite of hers (180), or she kills them before the punch lands.
+    // A technician with the health to take a bite of hers (180), or she kills them before the punch lands.
     cheat(game, { xp: 200_000, spend: { health: 40 } });
     cheat(game, { teleport: [HIVE_LAIR.center[0] - 20, HIVE_LAIR.center[1], Math.PI / 2] });
     cheat(game, { summon: { species, level: 1, distance: speciesDef(species)!.radius + 0.8 } });

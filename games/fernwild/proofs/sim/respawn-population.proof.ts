@@ -2,7 +2,7 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 
 import { game } from "../../src/game.config";
 
-// Herds come back. Setup waits for the beach herd by the survivor's start, then clears every wild
+// Herds come back. Setup waits for the beach herd by the technician's start, then clears every wild
 // animal (ARK's DestroyWildDinos). Play leaves, stays away out of sight for the four-minute refill, and
 // walks back to find the beach repopulated.
 export default defineProof(game, {

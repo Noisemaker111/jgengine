@@ -3,11 +3,11 @@ import { defineGameDefinition } from "@jgengine/core/game/defineGame";
 import { createHeadlessRunner, type HeadlessRunner } from "@jgengine/core/runtime/headlessRunner";
 
 import { editorLayers } from "../editorLayers";
-import { onNewPlayer, survivorStart, systems } from "../loop";
+import { onNewPlayer, technicianStart, systems } from "../loop";
 import { time, world } from "../world";
 import { BAG, BAG_SLOTS, HOTBAR, HOTBAR_SLOTS } from "./bags";
 import { content } from "./content";
-import { recipeDef } from "./data/engrams";
+import { recipeDef } from "./data/schematics";
 import { itemDef, itemTraits } from "./data/items";
 import { EGG_LAY_SECONDS, EGG_SIZES, eggItem, FIRMWARE_TIERS, firmwareItem } from "./data/firmware";
 import { SPECIES } from "./data/species";
@@ -22,7 +22,7 @@ function runner(): HeadlessRunner {
     authoredDocument: editorLayers,
     inventories: { [BAG]: { slots: BAG_SLOTS, traits: itemTraits }, [HOTBAR]: { slots: HOTBAR_SLOTS, traits: itemTraits } },
     systems,
-    newGame: survivorStart,
+    newGame: technicianStart,
     loop: { onNewPlayer },
   });
   return createHeadlessRunner({ definition, content, loop: definition.loop!, playerMovement: true });
@@ -63,7 +63,7 @@ test("every tameable species eats its firmware tier and up before anything else,
   // Each tier cooks in the pot from an egg of its size.
   FIRMWARE_TIERS.forEach((tier, index) => {
     const recipe = recipeDef(`cook_${firmwareItem(tier)}`)!;
-    expect(recipe.station).toBe("cooking_pot");
+    expect(recipe.station).toBe("flash_pot");
     expect(recipe.inputs[0]!.itemId).toBe(eggItem(EGG_SIZES[index]!));
   });
 });

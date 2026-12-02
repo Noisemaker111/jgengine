@@ -23,9 +23,9 @@ function run(ctx: ReturnType<typeof world>, seconds: number, tick: (dt: number) 
   }
 }
 
-test("an oblivious grazer ignores a survivor beside it until it is hit, then runs from them", () => {
+test("an oblivious grazer ignores a technician beside it until it is hit, then runs from them", () => {
   const ctx = world();
-  ctx.scene.entity.spawn("dodo", { id: "d1", position: [3, 0, 0], role: "npc" });
+  ctx.scene.entity.spawn("mowbot", { id: "d1", position: [3, 0, 0], role: "npc" });
   const driver = createCreatureDriver({ rng: () => 0.5 });
   driver.add("d1", [3, 0, 0]);
   const oblivious = { kind: "wild" as const, temperament: { kind: "passive" as const, fleeRange: 0 } };
@@ -40,23 +40,23 @@ test("an oblivious grazer ignores a survivor beside it until it is hit, then run
   expect(ctx.scene.entity.distance("d1", "p1")!).toBeGreaterThan(before + 3);
 });
 
-test("an aggressive hunter closes on a survivor it sees and bites on its interval", () => {
+test("an aggressive hunter closes on a technician it sees and bites on its interval", () => {
   const ctx = world();
-  ctx.scene.entity.spawn("raptor", { id: "r1", position: [15, 0, 0], role: "npc" });
+  ctx.scene.entity.spawn("ripsaw", { id: "r1", position: [15, 0, 0], role: "npc" });
   const driver = createCreatureDriver();
   driver.add("r1", [15, 0, 0]);
   const aggressive = { kind: "wild" as const, temperament: { kind: "predator" as const, attackRange: 2, breakAt: 0 } };
   let bites = 0;
   run(ctx, 4, (dt) => (bites += driver.step(ctx, "r1", aggressive, HUNTER, dt).struck ? 1 : 0));
   expect(ctx.scene.entity.distance("r1", "p1")!).toBeLessThanOrEqual(2);
-  // Reaching the survivor takes about 1.4 s at a sprint; the rest of the four seconds is bites every 0.8 s.
+  // Reaching the technician takes about 1.4 s at a sprint; the rest of the four seconds is bites every 0.8 s.
   expect(bites).toBeGreaterThanOrEqual(3);
   expect(bites).toBeLessThanOrEqual(4);
 });
 
 test("a hunter charges to where its body reaches, whatever range its temperament was tuned with", () => {
   const ctx = world();
-  ctx.scene.entity.spawn("raptor", { id: "r1", position: [0, 0, 8], role: "npc" });
+  ctx.scene.entity.spawn("ripsaw", { id: "r1", position: [0, 0, 8], role: "npc" });
   const driver = createCreatureDriver();
   driver.add("r1", [0, 0, 8]);
   // Tuned for a 1 m strike, but this body bites at 2 m: it must not stall in between.
@@ -68,9 +68,9 @@ test("a hunter charges to where its body reaches, whatever range its temperament
 
 test("a hunter blocked head-on by a trunk veers around it instead of standing behind it", () => {
   const ctx = world();
-  // A tree trunk right between the raptor and the survivor, square to its line of approach.
+  // A tree trunk right between the ripsaw and the technician, square to its line of approach.
   ctx.world.solids.set("trees", [{ center: [0, 1, 4], halfExtents: [0.6, 1, 0.6] }]);
-  ctx.scene.entity.spawn("raptor", { id: "r1", position: [0, 0, 12], role: "npc" });
+  ctx.scene.entity.spawn("ripsaw", { id: "r1", position: [0, 0, 12], role: "npc" });
   const driver = createCreatureDriver();
   driver.add("r1", [0, 0, 12]);
   const aggressive = { kind: "wild" as const, temperament: { kind: "predator" as const, attackRange: 2, breakAt: 0 } };
@@ -82,7 +82,7 @@ test("a hunter blocked head-on by a trunk veers around it instead of standing be
 
 test("a tame follows its owner and holds still when told to stay or knocked out", () => {
   const ctx = world();
-  ctx.scene.entity.spawn("raptor", { id: "r1", position: [20, 0, 0], role: "npc" });
+  ctx.scene.entity.spawn("ripsaw", { id: "r1", position: [20, 0, 0], role: "npc" });
   const driver = createCreatureDriver();
   driver.add("r1", [20, 0, 0]);
   const record: CompanionRecord = { id: "r1", ownerId: "p1", sourceId: null, command: "follow", stance: "neutral", home: null, leash: 30, level: 1, unspentPoints: 0, stats: {} };
@@ -99,7 +99,7 @@ test("a tame follows its owner and holds still when told to stay or knocked out"
   expect(ctx.scene.entity.get("r1")!.position[0]).toBe(held);
 });
 
-test("a skittish grazer runs from a survivor who comes close, and its den round-trips", () => {
+test("a skittish grazer runs from a technician who comes close, and its den round-trips", () => {
   const ctx = world();
   ctx.scene.entity.spawn("phiomia", { id: "ph", position: [5, 0, 0], role: "npc" });
   const driver = createCreatureDriver();
@@ -118,7 +118,7 @@ test("a skittish grazer runs from a survivor who comes close, and its den round-
 
 test("a hunter that has just bitten cannot bite again until its interval has run out", () => {
   const ctx = world();
-  ctx.scene.entity.spawn("raptor", { id: "r1", position: [1, 0, 0], role: "npc" });
+  ctx.scene.entity.spawn("ripsaw", { id: "r1", position: [1, 0, 0], role: "npc" });
   const driver = createCreatureDriver();
   driver.add("r1", [1, 0, 0]);
   const aggressive = { kind: "wild" as const, temperament: { kind: "predator" as const, attackRange: 2, breakAt: 0 } };
@@ -134,7 +134,7 @@ test("a hunter that has just bitten cannot bite again until its interval has run
 test("a hunter with a targeting preference goes for the target it prefers, not the nearest", () => {
   const ctx = world();
   ctx.scene.entity.spawn("player", { id: "p2", position: [0, 0, 14], role: "player" });
-  ctx.scene.entity.spawn("raptor", { id: "r1", position: [0, 0, 4], role: "npc" });
+  ctx.scene.entity.spawn("ripsaw", { id: "r1", position: [0, 0, 4], role: "npc" });
   const driver = createCreatureDriver();
   driver.add("r1", [0, 0, 4]);
   const plain = { kind: "wild" as const, temperament: { kind: "predator" as const, attackRange: 2, breakAt: 0 } };
@@ -143,7 +143,7 @@ test("a hunter with a targeting preference goes for the target it prefers, not t
   expect(driver.step(ctx, "r1", prefersP2, HUNTER, 0.1).targetId).toBe("p2");
 });
 
-test("a light-drawn grazer walks toward a lit survivor the driver is told about", () => {
+test("a light-drawn grazer walks toward a lit technician the driver is told about", () => {
   const ctx = world();
   ctx.scene.entity.spawn("moth", { id: "m1", position: [0, 0, 16], role: "npc" });
   const driver = createCreatureDriver({ rng: () => 0.5 });

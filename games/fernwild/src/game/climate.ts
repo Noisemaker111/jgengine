@@ -23,7 +23,7 @@ const CAMPFIRE_RANGE = 8;
  */
 const INDOOR_HOLD = 0.5;
 const INDOOR_C = 20;
-/** Rain this heavy soaks a survivor under open sky. */
+/** Rain this heavy soaks a technician under open sky. */
 const SOAKING_RAIN = 0.2;
 
 const WATER_LEVEL = 0;
@@ -80,7 +80,7 @@ export interface ClimateHere {
 }
 
 /**
- * The air where a survivor stands, ARK-style: the biome's climate, colder with height and at night; the weather's
+ * The air where a technician stands, ARK-style: the biome's climate, colder with height and at night; the weather's
  * cooling (rain 3-5 °C, ARK says) unless something is overhead, which also keeps the rain off; soaked in water or
  * open rain; held toward indoor warmth in a closed room; and warmed by campfires.
  */

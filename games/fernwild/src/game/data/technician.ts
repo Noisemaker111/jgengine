@@ -3,10 +3,10 @@ import type { ComfortConfig } from "@jgengine/core/survival/bodyTemperature";
 import type { VitalDef } from "@jgengine/core/stats/vitals";
 
 /**
- * ARK's human survivor. Base values and per-point gains are ARK's (ark.wiki.gg, Human). Drain and
+ * ARK's human technician. Base values and per-point gains are ARK's (ark.wiki.gg, Human). Drain and
  * regen rates the wiki does not publish are our measurements of the feel and are marked "approx".
  */
-export const SURVIVOR = {
+export const TECHNICIAN = {
   health: 100,
   stamina: 100,
   oxygen: 100,
@@ -17,7 +17,7 @@ export const SURVIVOR = {
   /** m/s walking; ARK runs about 1.8x. */
   walkSpeed: 4.9,
   runMultiplier: 1.8,
-  /** At or under this much health the survivor is injured and slowed. */
+  /** At or under this much health the technician is injured and slowed. */
   injuredAt: 30,
   injuredSpeed: 0.5,
   /** Seconds of breath under water from full (approx), and how far below the surface the head goes under. */
@@ -57,15 +57,15 @@ export const LEVEL_STATS: readonly LevelStat[] = [
 ];
 
 /** The vitals ARK's HUD shows, with ARK's starvation and dehydration (about 1 HP per 5 s, torpor creeping up). */
-export function survivorVitals(): VitalDef[] {
+export function technicianVitals(): VitalDef[] {
   return [
-    { id: "health", max: SURVIVOR.health, rate: 0.35, regenCost: [{ vital: "food", perPoint: 0.25 }] },
-    { id: "stamina", max: SURVIVOR.stamina, rate: 8, regenDelay: 1.2 },
-    // Breath refills at the surface; under water the survivor's tick drains it, and empty, drowning takes health (approx).
-    { id: "oxygen", max: SURVIVOR.oxygen, rate: 10, regenDelay: 1, whenEmpty: [{ vital: "health", rate: -4 }], flags: [{ id: "drowning", when: "atMost", on: 0, off: 0.05 }] },
-    { id: "food", max: SURVIVOR.food, rate: -100 / 3000, whenEmpty: [{ vital: "health", rate: -0.2 }, { vital: "torpor", rate: 0.5 }], flags: [{ id: "hungry", when: "atMost", on: 0.1, off: 0.12 }, { id: "starving", when: "atMost", on: 0 , off: 0.01 }] },
-    { id: "water", max: SURVIVOR.water, rate: -100 / 2400, whenEmpty: [{ vital: "health", rate: -0.2 }, { vital: "torpor", rate: 0.5 }], flags: [{ id: "thirsty", when: "atMost", on: 0.1, off: 0.12 }, { id: "dehydrated", when: "atMost", on: 0, off: 0.01 }] },
-    { id: "torpor", max: SURVIVOR.torpor, start: 0, rate: -2, flags: [{ id: "unconscious", when: "atLeast", on: 1, off: 0.5 }] },
+    { id: "health", max: TECHNICIAN.health, rate: 0.35, regenCost: [{ vital: "food", perPoint: 0.25 }] },
+    { id: "stamina", max: TECHNICIAN.stamina, rate: 8, regenDelay: 1.2 },
+    // Breath refills at the surface; under water the technician's tick drains it, and empty, drowning takes health (approx).
+    { id: "oxygen", max: TECHNICIAN.oxygen, rate: 10, regenDelay: 1, whenEmpty: [{ vital: "health", rate: -4 }], flags: [{ id: "drowning", when: "atMost", on: 0, off: 0.05 }] },
+    { id: "food", max: TECHNICIAN.food, rate: -100 / 3000, whenEmpty: [{ vital: "health", rate: -0.2 }, { vital: "torpor", rate: 0.5 }], flags: [{ id: "hungry", when: "atMost", on: 0.1, off: 0.12 }, { id: "starving", when: "atMost", on: 0 , off: 0.01 }] },
+    { id: "water", max: TECHNICIAN.water, rate: -100 / 2400, whenEmpty: [{ vital: "health", rate: -0.2 }, { vital: "torpor", rate: 0.5 }], flags: [{ id: "thirsty", when: "atMost", on: 0.1, off: 0.12 }, { id: "dehydrated", when: "atMost", on: 0, off: 0.01 }] },
+    { id: "torpor", max: TECHNICIAN.torpor, start: 0, rate: -2, flags: [{ id: "unconscious", when: "atLeast", on: 1, off: 0.5 }] },
   ];
 }
 
@@ -102,8 +102,8 @@ export const XP_TO_LEVEL: Curve = {
 
 export const MAX_LEVEL = 105;
 
-/** Engram points granted on reaching each level (ARK). */
-export function engramPointsFor(level: number): number {
+/** Schematic points granted on reaching each level (ARK). */
+export function schematicPointsFor(level: number): number {
   if (level < 2) return 0;
   if (level < 10) return 8;
   if (level < 20) return 12;
@@ -117,7 +117,7 @@ export function engramPointsFor(level: number): number {
   return 70;
 }
 
-export const ENGRAM_POINTS: Curve = {
+export const SCHEMATIC_POINTS: Curve = {
   kind: "steps",
-  values: Array.from({ length: MAX_LEVEL + 1 }, (_, level) => engramPointsFor(level)),
+  values: Array.from({ length: MAX_LEVEL + 1 }, (_, level) => schematicPointsFor(level)),
 };

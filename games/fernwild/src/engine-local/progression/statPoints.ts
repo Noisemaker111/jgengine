@@ -1,6 +1,6 @@
 /**
  * Stat points: each level earns points the player puts into stats, and each point adds a fixed
- * amount (a survivor's +10 health) or scales the stat by a fraction of itself (a tame's +5.4% health).
+ * amount (a technician's +10 health) or scales the stat by a fraction of itself (a tame's +5.4% health).
  * Sheets are plain `{ stat: points }` records, so they save as they are.
  */
 

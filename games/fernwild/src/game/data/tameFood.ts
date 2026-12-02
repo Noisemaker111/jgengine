@@ -5,11 +5,11 @@ const meal = (food: number): readonly VitalDose[] => [{ vital: "food", amount: f
 
 /**
  * What a tame's food meter gains from each item it eats from its own inventory, by diet, most preferred
- * first (ARK: meat 50, berries 20 to 30; approximate). The same dose table shape as a taming diet.
+ * first (ARK: meat 50, pods 20 to 30; approximate). The same dose table shape as a taming diet.
  */
 export const TAME_DIET = createDoseTable({
   scavenger: { prime_biogel: meal(50), biogel: meal(50), gel_ration: meal(50) },
-  grazer: { mejoberry: meal(30), amarberry: meal(20), azulberry: meal(20), tintoberry: meal(20) },
+  grazer: { glowpod: meal(30), rustpod: meal(20), cobaltpod: meal(20), amberpod: meal(20) },
 });
 
 /** A grown tame empties a full food meter in about three hours (approximate; ARK's rate is per species). */

@@ -19,14 +19,14 @@ export function kleptoNestsDraw(ctx: WorldOverlayProps["ctx"]): EngineDraw {
   const group = new THREE.Group();
   const crate = new THREE.BoxGeometry(0.5, 0.4, 0.4);
   const can = new THREE.CylinderGeometry(0.16, 0.16, 0.45, 10);
-  const wood = new THREE.MeshStandardMaterial({ color: "#7a5a36", roughness: 0.9 });
+  const timber = new THREE.MeshStandardMaterial({ color: "#7a5a36", roughness: 0.9 });
   const metal = new THREE.MeshStandardMaterial({ color: "#8f9aa3", metalness: 0.7, roughness: 0.4 });
   const glow = new THREE.MeshStandardMaterial({ color: "#b06bff", emissive: "#b06bff", emissiveIntensity: 1.8, toneMapped: false });
   const nests: THREE.Group[] = [];
   for (let n = 0; n < MAX_NESTS; n += 1) {
     const nest = new THREE.Group();
     for (let i = 0; i < 6; i += 1) {
-      const piece = new THREE.Mesh(i % 2 === 0 ? crate : can, i % 2 === 0 ? wood : metal);
+      const piece = new THREE.Mesh(i % 2 === 0 ? crate : can, i % 2 === 0 ? timber : metal);
       const angle = i * 2.1;
       piece.position.set(Math.cos(angle) * 0.45, 0.2 + Math.floor(i / 3) * 0.38, Math.sin(angle) * 0.45);
       piece.rotation.y = angle;
@@ -61,7 +61,7 @@ export function kleptoNestsDraw(ctx: WorldOverlayProps["ctx"]): EngineDraw {
     dispose(state: EngineFrameState) {
       state.scene.remove(group);
       for (const geometry of [crate, can]) geometry.dispose();
-      for (const material of [wood, metal, glow]) material.dispose();
+      for (const material of [timber, metal, glow]) material.dispose();
     },
   };
 }

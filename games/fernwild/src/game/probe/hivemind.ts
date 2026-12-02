@@ -1,7 +1,7 @@
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import {
   hiveView,
-  obeliskPrompts,
+  spirePrompts,
 } from "../hivemind";
 import {
   HIVE_PHASES,
@@ -13,8 +13,8 @@ export function hiveProbe(ctx: GameContext, { sight }: ProbeFrame) {
   const hive = hiveView(ctx);
   return {
     // The Hivemind: 0 nothing summoned, 1 the portal counting down, 2 the fight, 3 won and waiting to go back;
-    // 1 while the survivor is in her lair; her health and phase (1-3) and her Hive Drone alive; 1 while webbed;
-    // the tames in the fight with the survivor; 1 at the obelisk's terminal.
+    // 1 while the technician is in her lair; her health and phase (1-3) and her Hive Drone alive; 1 while webbed;
+    // the tames in the fight with the technician; 1 at the spire's terminal.
     hive: ["idle", "portal", "fight", "victory"].indexOf(hive.phase),
     inLair: hive.inside ? 1 : 0,
     hiveHealth: hive.boss === null ? -1 : Math.round(hive.boss.health * 1000) / 10,
@@ -24,6 +24,6 @@ export function hiveProbe(ctx: GameContext, { sight }: ProbeFrame) {
     ...sight("hive", hive.boss?.at ?? null),
     hiveTell: hive.tell === null ? 0 : 1,
     lairTames: hive.companions,
-    atObelisk: obeliskPrompts(ctx).length > 0 ? 1 : 0,
+    atSpire: spirePrompts(ctx).length > 0 ? 1 : 0,
   };
 }

@@ -139,7 +139,7 @@ export interface BotProfile {
   swimDepth?: number;
   /** Where it may go: land (default), amphibious (swims rivers and shallows too) or water only. */
   terrain?: CreatureTerrain;
-  /** What it is, in a line, for the dossier. */
+  /** What it is, in a line, for the logbook. */
   role: string;
 }
 
@@ -148,10 +148,10 @@ const P = (temperament: Temperament, targets: readonly TargetRule[], role: strin
 /** Every machine species: temperament, targeting, tricks. Bosses run on their own encounter. */
 export const BOTS: Readonly<Record<string, BotProfile>> = {
   // The roster: the island's signature machines.
-  mowbot: P("passive", [], "A lawnmower that wandered off. Trims grass into fiber; the first bot most technicians upload."),
+  mowbot: P("passive", [], "A lawnmower that wandered off. Trims grass into filament; the first bot most technicians upload."),
   ticklet: P("pack", ["loudest", "weakest"], "Palm-sized spider drones in swarms. They latch on and drain your stamina; an uploaded one rides on your shoulder and patches you up.", { trick: { kind: "drainStamina", amount: 12 }, pack: { radius: 8, per: 0.15, max: 6 }, patches: 6, shoulder: true }),
   craneback: P("skittish", [], "A long-necked forklift. Spooks easily; rigged, it hauls more than anything its size. Uploaded and near you, its crane lifts your building pieces higher.", { crane: { radius: 10, reach: 2.5, lift: 3 } }),
-  bulldozaur: P("territorial", ["attacker", "loudest"], "A territorial tank that charges intruders. Ridden, its blade bulk-harvests wood and stone."),
+  bulldozaur: P("territorial", ["attacker", "loudest"], "A territorial tank that charges intruders. Ridden, its blade bulk-harvests timber and stone."),
   lodestone: P("pack", ["loudest", "attacker"], "Magnetic wolves. Packmates charge each other's coils, and a bite can yank a metal tool from your hand.", { trick: { kind: "disarm", chance: 0.2 }, pack: { radius: 12, per: 0.2, max: 4 } }),
   mirrorcat: P("ambush", ["weakest"], "Light-bending hunter that waits unseen and strikes whatever is weakest. Rigged, it hides its rider: an invisible scout.", { cloak: true }),
   watchwing: P("skittish", [], "An owl-shaped sentry drone, out at night and perched still by day. Perched at your base on Guard Zone, it pings hostiles.", { sentry: { radius: 40 }, nocturnal: true }),
@@ -180,7 +180,7 @@ export const BOTS: Readonly<Record<string, BotProfile>> = {
   rollgrinder: P("retaliator", ["attacker"], "A rolling stone crusher; uploaded, it grinds rock into stone by the pile."),
   clawmaul: P("aggressive", ["weakest"], "Clawed hunter that picks off the injured."),
   rhinodrill: P("territorial", ["attacker", "loudest"], "Drill-horned charger."),
-  timberjack: P("territorial", ["attacker"], "Logging walker; uploaded, it fells trees for wood."),
+  timberjack: P("territorial", ["attacker"], "Logging walker; uploaded, it fells trees for timber."),
   warhorn: P("aggressive", ["biggest"], "Giant broadcaster that hunts the biggest machine near."),
   fangsaw: P("aggressive", ["weakest"], "Saw-fanged stalker."),
   tuxbot: P("passive", [], "Waddling cold-weather service bot."),
@@ -192,7 +192,7 @@ export const BOTS: Readonly<Record<string, BotProfile>> = {
   highrise: P("retaliator", ["attacker"], "A walking scaffold tower; ridden, it browses treetops."),
   pistonmare: P("skittish", [], "Piston-legged runner, the fastest mount on the plains."),
   zipstrider: P("skittish", [], "Light striding sprinter."),
-  sawbeaver: P("retaliator", ["attacker"], "Buzzsaw-toothed builder bot; uploaded, it cuts wood."),
+  sawbeaver: P("retaliator", ["attacker"], "Buzzsaw-toothed builder bot; uploaded, it cuts timber."),
   hivedrone: P("pack", ["attacker", "brightest"], "The Hivemind's worker drones.", { pack: { radius: 8, per: 0.1, max: 6 } }),
   heatsink: P("territorial", ["attacker"], "Radiator-finned bot that keeps forged cores at temperature."),
   snapjaw: P("aggressive", ["loudest"], "Swamp crusher that waits in the shallows.", { terrain: "amphibious" }),

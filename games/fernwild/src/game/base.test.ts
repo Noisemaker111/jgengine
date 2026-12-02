@@ -2,14 +2,14 @@ import { expect, test } from "bun:test";
 import { defineGameDefinition } from "@jgengine/core/game/defineGame";
 import { createHeadlessRunner, type HeadlessRunner } from "@jgengine/core/runtime/headlessRunner";
 
-import { onNewPlayer, survivorStart, systems } from "../loop";
+import { onNewPlayer, technicianStart, systems } from "../loop";
 import { world } from "../world";
 import { baseBuilding, baseSave, baseView, storeView } from "./base";
 import { BAG, BAG_SLOTS, HOTBAR, HOTBAR_SLOTS } from "./bags";
 import { content } from "./content";
-import { recipeDef } from "./data/engrams";
+import { recipeDef } from "./data/schematics";
 import { itemTraits } from "./data/items";
-import { craftBlock } from "./survivor";
+import { craftBlock } from "./technician";
 import { creatureCard, creaturesView } from "./creatures";
 import { openScreen } from "./screens";
 
@@ -20,7 +20,7 @@ function runner(): HeadlessRunner {
     world,
     inventories: { [BAG]: { slots: BAG_SLOTS, traits: itemTraits }, [HOTBAR]: { slots: HOTBAR_SLOTS, traits: itemTraits } },
     systems,
-    newGame: survivorStart,
+    newGame: technicianStart,
     loop: { onNewPlayer },
   });
   return createHeadlessRunner({ definition, content, loop: definition.loop! });
@@ -42,36 +42,36 @@ function place(game: HeadlessRunner, yaw: number): void {
   tick(game, 0.3);
 }
 
-test("build a thatch hut on the beach: foundation, three walls, a doorframe with a door, a roof", () => {
+test("build a foil hut on the beach: foundation, three walls, a doorframe with a door, a roof", () => {
   const game = runner();
   tick(game, 0.1);
   const me = () => game.ctx.scene.entity.get(game.userId)!;
   const yaw = me().rotationY;
   const pieces = () => baseBuilding(game.ctx).list();
 
-  hold(game, "thatch_foundation");
+  hold(game, "foil_foundation");
   expect(baseView(game.ctx).ghost).toMatchObject({ valid: true, mode: "ground" });
   place(game, yaw);
-  expect(pieces().map((piece) => piece.pieceId)).toEqual(["thatch_foundation"]);
-  expect(game.ctx.player.inventory.count(HOTBAR, "thatch_foundation")).toBe(0);
+  expect(pieces().map((piece) => piece.pieceId)).toEqual(["foil_foundation"]);
+  expect(game.ctx.player.inventory.count(HOTBAR, "foil_foundation")).toBe(0);
   const floor = pieces()[0]!;
 
-  hold(game, "thatch_doorframe");
+  hold(game, "foil_doorframe");
   expect(baseView(game.ctx).ghost).toMatchObject({ valid: true, mode: "snap" });
   place(game, yaw);
-  hold(game, "thatch_wall", 3);
+  hold(game, "foil_wall", 3);
   for (let wall = 0; wall < 3; wall += 1) place(game, yaw);
-  hold(game, "thatch_door");
+  hold(game, "foil_door");
   place(game, yaw);
-  hold(game, "thatch_ceiling");
+  hold(game, "foil_ceiling");
   place(game, yaw);
 
   const built = pieces();
-  expect(built.map((piece) => piece.pieceId).sort()).toEqual(["thatch_ceiling", "thatch_door", "thatch_doorframe", "thatch_foundation", "thatch_wall", "thatch_wall", "thatch_wall"]);
+  expect(built.map((piece) => piece.pieceId).sort()).toEqual(["foil_ceiling", "foil_door", "foil_doorframe", "foil_foundation", "foil_wall", "foil_wall", "foil_wall"]);
   // Four sides on the four edges, the roof over the floor at wall height.
-  const sides = built.filter((piece) => piece.pieceId === "thatch_wall" || piece.pieceId === "thatch_doorframe");
+  const sides = built.filter((piece) => piece.pieceId === "foil_wall" || piece.pieceId === "foil_doorframe");
   expect(new Set(sides.map((piece) => `${Math.round(piece.position[0] - floor.position[0])},${Math.round(piece.position[2] - floor.position[2])}`)).size).toBe(4);
-  const roof = built.find((piece) => piece.pieceId === "thatch_ceiling")!;
+  const roof = built.find((piece) => piece.pieceId === "foil_ceiling")!;
   expect(Math.hypot(roof.position[0] - floor.position[0], roof.position[2] - floor.position[2])).toBeLessThan(0.01);
   expect(roof.position[1] - floor.position[1]).toBeCloseTo(3);
 
@@ -82,7 +82,7 @@ test("build a thatch hut on the beach: foundation, three walls, a doorframe with
   expect(Math.hypot(me().position[0] - floor.position[0], me().position[2] - floor.position[2])).toBeGreaterThan(1.3);
 
   // The door swings open on its hinge, and the solids follow.
-  const door = built.find((piece) => piece.pieceId === "thatch_door")!;
+  const door = built.find((piece) => piece.pieceId === "foil_door")!;
   const shut = baseBuilding(game.ctx).worldBoxes(door)[0]!.center;
   baseBuilding(game.ctx).toggle(door.id);
   tick(game, 0.1);
@@ -90,24 +90,24 @@ test("build a thatch hut on the beach: foundation, three walls, a doorframe with
   expect(swung.some((center) => center.every((value, axis) => value === shut[axis]))).toBe(false);
 });
 
-test("fists chip thatch, and a broken wall takes the roof it held", () => {
+test("fists chip foil, and a broken wall takes the roof it held", () => {
   const game = runner();
   tick(game, 0.1);
   const yaw = game.ctx.scene.entity.get(game.userId)!.rotationY;
-  hold(game, "thatch_foundation");
+  hold(game, "foil_foundation");
   place(game, yaw);
-  hold(game, "thatch_wall");
+  hold(game, "foil_wall");
   place(game, yaw);
   const building = baseBuilding(game.ctx);
-  const wall = building.list().find((piece) => piece.pieceId === "thatch_wall")!;
+  const wall = building.list().find((piece) => piece.pieceId === "foil_wall")!;
   building.damage(wall.id, 1600 - 5, "fist");
-  hold(game, "thatch_ceiling");
+  hold(game, "foil_ceiling");
   place(game, yaw);
   expect(building.list()).toHaveLength(3);
   tick(game, 0.1);
 
   // Stand outside the wall and punch it: the wall goes, the roof falls with it.
-  const floor = building.list().find((piece) => piece.pieceId === "thatch_foundation")!;
+  const floor = building.list().find((piece) => piece.pieceId === "foil_foundation")!;
   const out = [wall.position[0] - floor.position[0], wall.position[2] - floor.position[2]] as const;
   const length = Math.hypot(out[0], out[1]);
   const x = wall.position[0] + (out[0] / length) * 1.2;
@@ -119,10 +119,10 @@ test("fists chip thatch, and a broken wall takes the roof it held", () => {
     tick(game, 0.7);
   }
   expect(building.get(wall.id)).toBeNull();
-  expect(building.list().map((piece) => piece.pieceId)).toEqual(["thatch_foundation"]);
+  expect(building.list().map((piece) => piece.pieceId)).toEqual(["foil_foundation"]);
 });
 
-test("a campfire lets raw meat cook only while it burns: wood on it lights it, and it goes out when the wood is gone", () => {
+test("a campfire lets raw meat cook only while it burns: timber on it lights it, and it goes out when the timber is gone", () => {
   const game = runner();
   tick(game, 0.1);
   const cook = recipeDef("cook_meat")!;
@@ -133,12 +133,12 @@ test("a campfire lets raw meat cook only while it burns: wood on it lights it, a
   expect(baseBuilding(game.ctx).list().map((piece) => piece.pieceId)).toEqual(["campfire"]);
   // Placed cold: nothing to burn yet.
   expect(craftBlock(game.ctx, cook)).toBe("Needs a Campfire");
-  game.ctx.player.inventory.put(BAG, "wood", 1);
+  game.ctx.player.inventory.put(BAG, "timber", 1);
   tick(game, 0.1);
   game.ui.tryInvoke("structureUse", {});
-  expect(game.ctx.player.inventory.count(BAG, "wood")).toBe(0);
+  expect(game.ctx.player.inventory.count(BAG, "timber")).toBe(0);
   expect(craftBlock(game.ctx, cook)).toBeNull();
-  // One wood burns about thirty seconds.
+  // One timber burns about thirty seconds.
   tick(game, 25);
   expect(craftBlock(game.ctx, cook)).toBeNull();
   tick(game, 6);
@@ -164,12 +164,12 @@ test("a storage box holds fifteen stacks: E opens it, items go in and come back 
 
   // A full box refuses more and the stack stays in the bag.
   for (let fill = 1; fill < 15; fill += 1) {
-    game.ctx.player.inventory.put(BAG, "fiber", 300);
-    game.ui.tryInvoke("storePut", { inventoryId: BAG, slot: game.ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot?.itemId === "fiber") });
+    game.ctx.player.inventory.put(BAG, "filament", 300);
+    game.ui.tryInvoke("storePut", { inventoryId: BAG, slot: game.ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot?.itemId === "filament") });
   }
-  game.ctx.player.inventory.put(BAG, "wood", 5);
-  game.ui.tryInvoke("storePut", { inventoryId: BAG, slot: game.ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot?.itemId === "wood") });
-  expect(game.ctx.player.inventory.count(BAG, "wood")).toBe(5);
+  game.ctx.player.inventory.put(BAG, "timber", 5);
+  game.ui.tryInvoke("storePut", { inventoryId: BAG, slot: game.ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot?.itemId === "timber") });
+  expect(game.ctx.player.inventory.count(BAG, "timber")).toBe(5);
 
   game.ui.tryInvoke("storeTake", { slot: 0 });
   expect(game.ctx.player.inventory.count(BAG, "stone")).toBe(60);
@@ -209,14 +209,14 @@ const wait = (game: HeadlessRunner, seconds: number) => {
   for (let t = 0; t < seconds; t += 5) game.step(5, { held: [] });
 };
 
-test("meat goes off in a storage box as fast as carried, and four times slower in a preserving bin, which takes only food", () => {
+test("meat goes off in a storage box as fast as carried, and four times slower in a cold locker, which takes only food", () => {
   const box = stocked("storage_box", 1);
   expect(held(box, "biogel")).toBe(1);
   wait(box, 610);
   expect(held(box, "biogel")).toBe(0);
   expect(held(box, "soured_gel")).toBe(1);
 
-  const bin = stocked("preserving_bin", 1);
+  const bin = stocked("cold_locker", 1);
   expect(storeView(bin.ctx)!.slots).toHaveLength(6);
   expect(held(bin, "biogel")).toBe(1);
   wait(bin, 610);
@@ -231,16 +231,16 @@ test("meat goes off in a storage box as fast as carried, and four times slower i
   expect(held(bin, "stone")).toBe(0);
 }, 60_000);
 
-test("a hide sleeping bag is where the survivor wakes after dying, once: it is used up and the next death wakes on the beach", () => {
+test("a hide sleeping bag is where the technician wakes after dying, once: it is used up and the next death wakes on the beach", () => {
   const game = runner();
   tick(game, 0.1);
   const beach = [...game.ctx.scene.entity.get(game.userId)!.position];
-  hold(game, "bedroll");
+  hold(game, "recharge_cradle");
   game.ui.tryInvoke("cheat", { teleport: [beach[0]! + 40, beach[2]!] });
   tick(game, 0.1);
   place(game, game.ctx.scene.entity.get(game.userId)!.rotationY);
   const [bag] = baseBuilding(game.ctx).list();
-  expect(bag?.pieceId).toBe("bedroll");
+  expect(bag?.pieceId).toBe("recharge_cradle");
   const flat = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[2]! - b[2]!);
 
   game.ui.tryInvoke("cheat", { teleport: [beach[0]! + 80, beach[2]!] });
@@ -268,17 +268,17 @@ test("a Homer flies what it carries home: every stack into the nearest storage b
   const homer = creaturesView(game.ctx).aimed!;
   expect(homer.species).toBe("homer");
   expect(homer.courier).toBe(true);
-  game.ctx.player.inventory.put(BAG, "wood", 40);
+  game.ctx.player.inventory.put(BAG, "timber", 40);
   game.ui.tryInvoke("creatureUse", {});
-  game.ui.tryInvoke("giveCreature", { inventoryId: BAG, slot: game.ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot?.itemId === "wood") });
+  game.ui.tryInvoke("giveCreature", { inventoryId: BAG, slot: game.ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot?.itemId === "timber") });
   game.ui.tryInvoke("sendHome", {});
   tick(game, 0.1);
   expect(creatureCard(game.ctx, homer.id)!.inventory.every((slot) => slot === null)).toBe(true);
   const at = game.ctx.scene.entity.get(homer.id)!.position;
   expect(Math.hypot(at[0] - box.position[0], at[2] - box.position[2])).toBeLessThan(6);
-  // E on the box: the wood is there.
+  // E on the box: the timber is there.
   game.ui.tryInvoke("cheat", { teleport: [box.position[0] - 2, box.position[2], Math.PI / 2] });
   tick(game, 0.1);
   game.ui.tryInvoke("structureUse", {});
-  expect(storeView(game.ctx)?.slots.some((slot) => slot?.itemId === "wood" && slot.count === 40)).toBe(true);
+  expect(storeView(game.ctx)?.slots.some((slot) => slot?.itemId === "timber" && slot.count === 40)).toBe(true);
 });

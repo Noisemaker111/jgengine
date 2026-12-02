@@ -18,7 +18,7 @@ import { baseView } from "../base";
 import { HOTBAR } from "../bags";
 import { hiveView } from "../hivemind";
 import { bodyView } from "../deathBody";
-import { dossierView } from "../dossier";
+import { logbookView } from "../logbook";
 import { itemLabel } from "../data/items";
 import { PORTAL_RANGE } from "../data/bosses";
 import { VITAL_ICON } from "../data/itemIcons";
@@ -28,7 +28,7 @@ import { extendedHud, openScreen } from "../screens";
 import { cardShape, CreatureReadout } from "./Creature";
 import { glyphArtwork, ItemIcon } from "./ItemIcon";
 import { BAD, CYAN, FULL, GOLD, GOOD, GREEN, INK, PURPLE, Panel, Row, Small, Tag, Text } from "./kit";
-import { imageUrl, liveCreatures, liveSurvivor, same } from "./live";
+import { imageUrl, liveCreatures, liveTechnician, same } from "./live";
 
 /** The thermometer's span: empty at -10 °C, full at 45 °C. */
 const COLDEST = -10;
@@ -68,7 +68,7 @@ interface Vital {
   text?: (ctx: GameContext) => string;
   color?: string;
 }
-const s = liveSurvivor;
+const s = liveTechnician;
 const VITALS: Record<VitalId, Vital> = {
   temperature: {
     id: "temperature",
@@ -153,7 +153,7 @@ function Hotbar(): ReactNode {
 
 const NO_MARKS: readonly MarkerView[] = [];
 
-/** A small map of the island round the survivor: the ground from above, the first-day goal starred, unread notes, obelisks, cave mouths and your tames. */
+/** A small map of the island round the technician: the ground from above, the first-day goal starred, unread notes, spires, cave mouths and your tames. */
 function MapCorner(): ReactNode {
   const ctx = useGameContext();
   const { width } = useRuneViewport();
@@ -195,7 +195,7 @@ function MapCorner(): ReactNode {
   );
 }
 
-/** ARK's item lines under the top edge: "ADDED: 3x Thatch" in cyan, "CONSUMED" in yellow, fading out. */
+/** ARK's item lines under the top edge: "ADDED: 3x Foil" in cyan, "CONSUMED" in yellow, fading out. */
 function PickupLines(): ReactNode {
   const ctx = useGameContext();
   const ticker = pickupFeed(ctx);
@@ -262,7 +262,7 @@ function BossBar(): ReactNode {
     return (
       <Panel items="center" gap={4} fill="#0c0f0dcc" padding={[8, 14, 8, 14]}>
         <Text weight={700} color={GREEN} text={`${phase.tier} Hivemind summoned`} />
-        <Small color={INK} text={bind(() => `The portal opens in ${seconds()} s · stand within ${PORTAL_RANGE} m of the Green Obelisk with your bots`)} />
+        <Small color={INK} text={bind(() => `The portal opens in ${seconds()} s · stand within ${PORTAL_RANGE} m of the Green Spire with your bots`)} />
       </Panel>
     );
   }
@@ -274,7 +274,7 @@ function BossBar(): ReactNode {
       <RuneView width={FULL} height={12} fill="#000000aa" radius={3} clip>
         <RuneView height={12} width={bind(() => ({ fraction: health() }))} gradient={{ angle: 180, stops: [[0, "#d84a3a"], [1, "#8a1f18"]] }} />
       </RuneView>
-      <Small color={INK} text={bind(() => (view().phase === "victory" ? `Victory! Back to the obelisk in ${seconds()} s` : `${Math.ceil(health() * 100)}% · ${view().hive} Hive Drone`))} />
+      <Small color={INK} text={bind(() => (view().phase === "victory" ? `Victory! Back to the spire in ${seconds()} s` : `${Math.ceil(health() * 100)}% · ${view().hive} Hive Drone`))} />
       <Text weight={700} size={18} color="#ffb04a" text={bind(() => (view().phase === "fight" ? (view().tell ?? "") : ""))} />
     </Panel>
   );
@@ -289,7 +289,7 @@ export function playFocus(): void {
   queueMicrotask(() => document.querySelector<HTMLElement>("[data-jg-play-surface]")?.focus({ preventScroll: true }));
 }
 
-/** The survivor's path: the current step and the next, Next for a step the player acknowledges, and Skip. */
+/** The technician's path: the current step and the next, Next for a step the player acknowledges, and Skip. */
 function Onboarding(): ReactNode {
   const ctx = useGameContext();
   const runtime = onboardingOf(ctx);
@@ -394,9 +394,9 @@ function Prompt(): ReactNode {
   );
 }
 
-/** A note just read: ARK's explorer note open over the world for a while; the dossier (I) keeps it. */
+/** A note just read: ARK's explorer note open over the world for a while; the logbook (I) keeps it. */
 function NoteReader(): ReactNode {
-  const reading = useGameStore((ctx) => dossierView(ctx).reading, same);
+  const reading = useGameStore((ctx) => logbookView(ctx).reading, same);
   const { width, height } = useRuneViewport();
   if (reading === null) return null;
   return (
@@ -404,7 +404,7 @@ function NoteReader(): ReactNode {
       <RuneView width={Math.min(380, width - 32)} maxHeight={height * 0.5} scroll fill="#f1e6c8f2" radius={4} padding={[14, 18, 14, 18]} gap={6} label="Explorer note">
         <Text size={15} weight={700} color="#3a2c18" text={reading.title} />
         <Text size={13} color="#3a2c18" text={reading.text} />
-        <Text size={11} color="#3a2c18aa" text="Kept in your dossier (I · Dossier)" />
+        <Text size={11} color="#3a2c18aa" text="Kept in your logbook (I · Logbook)" />
       </RuneView>
     </RuneView>
   );

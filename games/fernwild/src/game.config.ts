@@ -43,7 +43,7 @@ import {
   breedingPrompts,
 } from "./game/breeding";
 import {
-  obeliskPrompts,
+  spirePrompts,
 } from "./game/hivemind";
 import {
   creaturePrompts,
@@ -56,8 +56,8 @@ import {
   itemTraits,
 } from "./game/data/items";
 import {
-  SURVIVOR,
-} from "./game/data/survivor";
+  TECHNICIAN,
+} from "./game/data/technician";
 import {
   entityModels,
   objectModels,
@@ -75,8 +75,8 @@ import {
 } from "./game/supplyDrops";
 import {
   canRun,
-  survivorPrompts,
-} from "./game/survivor";
+  technicianPrompts,
+} from "./game/technician";
 import {
   CLIMB_SPEED,
 } from "./game/data/flight";
@@ -88,7 +88,7 @@ import {
 } from "./game/onboarding";
 import {
   notePrompts,
-} from "./game/dossier";
+} from "./game/logbook";
 import {
   GameUI,
 } from "./game/rune/GameUI";
@@ -97,7 +97,7 @@ import {
 } from "./game/world/BaseWorld";
 import {
   onNewPlayer,
-  survivorStart,
+  technicianStart,
   systems,
 } from "./loop";
 import {
@@ -105,9 +105,9 @@ import {
   world,
 } from "./world";
 import { sessionProbe } from "./game/probe/session";
-import { survivorProbe } from "./game/probe/survivor";
+import { technicianProbe } from "./game/probe/technician";
 import { creaturesProbe } from "./game/probe/creatures";
-import { dossierProbe } from "./game/probe/dossier";
+import { logbookProbe } from "./game/probe/logbook";
 import { deathBodyProbe } from "./game/probe/deathBody";
 import { bagsProbe } from "./game/probe/bags";
 import { baseProbe } from "./game/probe/base";
@@ -169,13 +169,13 @@ export const game = defineGame({
     movement: {
       canSprint: canRun,
       swim: { speedMultiplier: SWIM_SLOW, dive: true },
-      feel: { runMultiplier: SURVIVOR.runMultiplier },
+      feel: { runMultiplier: TECHNICIAN.runMultiplier },
       flight: { mode: "hover", verticalSpeed: CLIMB_SPEED, canFly: mountCanFly },
     },
-    // The camera starts behind the survivor on the authored spawn facing, so you wash up looking inland.
+    // The camera starts behind the technician on the authored spawn facing, so you wash up looking inland.
     // One prompt source per line, in the order the prompts show.
     prompts: (ctx) => [
-      ...survivorPrompts(ctx),
+      ...technicianPrompts(ctx),
       ...creaturePrompts(ctx),
       ...basePrompts(ctx),
       ...cavePrompts(ctx),
@@ -183,7 +183,7 @@ export const game = defineGame({
       ...supplyDropPrompts(ctx),
       ...eggPrompts(ctx),
       ...breedingPrompts(ctx),
-      ...obeliskPrompts(ctx),
+      ...spirePrompts(ctx),
       ...notePrompts(ctx),
     ],
   },
@@ -192,7 +192,7 @@ export const game = defineGame({
     ...systems,
     firstDay,
   ],
-  newGame: survivorStart,
+  newGame: technicianStart,
   loop: { onNewPlayer },
   GameUI,
   scene: {
@@ -223,9 +223,9 @@ export const game = defineGame({
       const frame = probeFrame(ctx);
       return {
         ...sessionProbe(ctx, frame),
-        ...survivorProbe(ctx, frame),
+        ...technicianProbe(ctx, frame),
         ...creaturesProbe(ctx, frame),
-        ...dossierProbe(ctx, frame),
+        ...logbookProbe(ctx, frame),
         ...deathBodyProbe(ctx),
         ...bagsProbe(ctx),
         ...baseProbe(ctx, frame),

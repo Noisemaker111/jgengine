@@ -24,17 +24,17 @@ import { speciesDef, WILD_STATS, type WildStat } from "./data/species";
 import { BABY_FOOD_DRAIN_SECONDS, NEWBORN_FOOD, TAME_FOOD_DRAIN_SECONDS } from "./data/tameFood";
 import { setFoodPace, setTameFood } from "./tameHunger";
 
-/** How close the survivor stands to a baby to cuddle or feed it. */
+/** How close the technician stands to a baby to cuddle or feed it. */
 const CARE_REACH = 4;
 
 /** What a hungry baby wants fed by hand: ARK's firmware, here its kind's favourite food. */
 function favouriteFood(species: string): string {
-  return speciesDef(species)?.diet === "scavenger" ? "biogel" : "mejoberry";
+  return speciesDef(species)?.diet === "scavenger" ? "biogel" : "glowpod";
 }
 
 interface Nursery {
   field: BreedingField<CreatureGenes>;
-  /** Metres each baby asking for a walk has followed the survivor, and where it last stood. */
+  /** Metres each baby asking for a walk has followed the technician, and where it last stood. */
   walked: Map<string, { metres: number; x: number; z: number }>;
   /** The chance of each of a baby's mutation rolls: ARK's 2.5%, unless a cheat changed it. */
   mutationChance: number;
@@ -167,7 +167,7 @@ function giveCare(ctx: GameContext, id: string, kind: string): void {
   ctx.scene.entity.floatText({ instanceId: id, text: `Calibrating ${Math.round(isBaby.bond * 100)}%`, kind: "pickup" });
 }
 
-/** The baby in front of the survivor, close enough to cuddle or feed. */
+/** The baby in front of the technician, close enough to cuddle or feed. */
 function babyInReach(ctx: GameContext) {
   const id = aimedCreature(ctx);
   const baby = id === null ? null : nurseryOf(ctx).field.offspringOf(id);
@@ -177,7 +177,7 @@ function babyInReach(ctx: GameContext) {
   return Math.hypot(entity.position[0] - me.position[0], entity.position[2] - me.position[2]) <= CARE_REACH ? { baby, at: entity.position } : null;
 }
 
-/** E on a baby asking for a cuddle, or for food the survivor carries: give it. */
+/** E on a baby asking for a cuddle, or for food the technician carries: give it. */
 export function careForBaby(ctx: GameContext): void {
   const near = babyInReach(ctx);
   if (near === null || near.baby.wants === null) return;

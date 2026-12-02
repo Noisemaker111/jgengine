@@ -3,7 +3,7 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 import { game } from "../../src/game.config";
 import { SEA_LEVEL } from "../../src/world";
 
-/** The nearest sea at least `depth` metres deep, looking out from the survivor in growing rings. */
+/** The nearest sea at least `depth` metres deep, looking out from the technician in growing rings. */
 function deepWaterNear(ground: (x: number, z: number) => number, from: readonly [number, number, number], depth: number): [number, number] | null {
   for (let radius = 10; radius <= 600; radius += 10) {
     for (let step = 0; step < 36; step += 1) {

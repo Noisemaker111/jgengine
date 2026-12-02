@@ -7,13 +7,13 @@ export default defineFlow(game, {
     await f.expect((p) => (p.creatures) === 19, "arrival: the zones within reach of the beach spawn wake all at once with ARK's species and weights (mowbots, cranebacks, dilophosaurs, a bulldozaur, a sirenhorn, a stego, a lystro); far zones sleep");
     // mowbots grazing inland of the spawn
     await f.shot("fernwild-herds");
-    // ARK's admin console: a levelled survivor with a club, raw meat and a lodestone saddle; taming twenty times faster so the proof is short
-    await f.command("cheat", {"xp":100000,"spend":{"health":45,"stamina":8},"give":{"wooden_club":1,"biogel":10,"lodestone_rig":1},"tamingSpeed":20});
+    // ARK's admin console: a levelled technician with a club, raw meat and a lodestone saddle; taming twenty times faster so the proof is short
+    await f.command("cheat", {"xp":100000,"spend":{"health":45,"stamina":8},"give":{"grounding_club":1,"biogel":10,"lodestone_rig":1},"tamingSpeed":20});
     // the club onto the hotbar
     await f.command("shuttle", {"inventoryId":"inventory","slot":0});
     // club in hand: key 1
     await f.press("Digit1");
-    // step right, clear of the tree the survivor woke facing
+    // step right, clear of the tree the technician woke facing
     await f.hold("KeyD", { until: (p) => p.acrossSpawn > 3, ms: 200, timeoutMs: 4000 });
     // face inland again, where the camera looks
     await f.hold("KeyW", { ms: 250 });
@@ -25,7 +25,7 @@ export default defineFlow(game, {
     await f.shot("fernwild-lodestone");
     // club it unconscious: about eighteen hits of torpor
     await f.hold("mouse0", { until: (p) => p.aimedDown === 1, timeoutMs: 30000 });
-    await f.expect((p) => p.aimedGap > 1.5, "it went down where it bit from, a body's length away, never inside the survivor");
+    await f.expect((p) => p.aimedGap > 1.5, "it went down where it bit from, a body's length away, never inside the technician");
     // the lodestone down, torpor and taming bars under the crosshair
     await f.shot("fernwild-knocked-out");
     // access its inventory

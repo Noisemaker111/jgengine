@@ -81,7 +81,7 @@ Genres: creature-survival. 67/67 proven.
 | `creatures.work.gather` | proven | Species have gather roles: a tame gathers its specialty resource far faster than the player's best tool. | proofs/sim/tame-gather.proof.ts |
 | `creatures.work.haul` | proven | A tame carries weight so the player can haul more. | proofs/sim/tame-haul.proof.ts |
 | `creatures.work.lighter-loads` | proven | A specialist tame carries its specialty resource at reduced weight. | proofs/sim/tame-lighter-loads.proof.ts |
-| `creatures.work.airlift` | proven | A flying tame picks up a smaller creature or survivor and carries it. | proofs/sim/airlift.proof.ts |
+| `creatures.work.airlift` | proven | A flying tame picks up a smaller creature or technician and carries it. | proofs/sim/airlift.proof.ts |
 | `creatures.feed-starve` | proven | Tames eat from their own inventory or a shared trough; an unfed tame starves and dies. | proofs/sim/tame-hunger.proof.ts |
 | `creatures.guard-base` | proven | Tames left at the base defend it. | proofs/sim/guard-base.proof.ts |
 | `creatures.behavior-modes` | proven | Set a tame passive, neutral or aggressive, and it fights accordingly. | proofs/sim/behavior-modes.proof.ts |
@@ -111,9 +111,9 @@ Premise: a century ago an automated colony was abandoned with its fabricators ru
 printing, repairing and rewriting each other; the island became a wild machine ecosystem with evolved
 instincts. You wash up as a lone technician with a multitool and a pocket of fuses.
 
-- Core loop: hit a tree, a rock or a bush, see "+3 Thatch", fill the bag, craft the next tool that gathers faster.
-- Session loop: reach the next upload or build: a Mowbot by minute 5, a campfire and a gel ration by 10, a thatch hut by 15, a rigged Craneback by 20.
-- Long loop: levels and schematic points open the recipes; uploaded bots level 88 times; forging stacks stats and rolls glitches over generations; caves give the data shards; the Hivemind at the green obelisk is the gate; Signal Storms (from night 6) push you to roof your base.
+- Core loop: hit a tree, a rock or a bush, see "+3 Foil", fill the bag, craft the next tool that gathers faster.
+- Session loop: reach the next upload or build: a Mowbot by minute 5, a campfire and a gel ration by 10, a foil hut by 15, a rigged Craneback by 20.
+- Long loop: levels and schematic points open the recipes; uploaded bots level 88 times; forging stacks stats and rolls glitches over generations; caves give the data shards; the Hivemind at the green spire is the gate; Signal Storms (from night 6) push you to roof your base.
 - Second 0: you wake on the south beach with nothing but the Stone Pick and Torch schematics known.
 - Onboarding: the Technician's path, top left, one step at a time with a star on the map at its target.
 - Pace: something new every 5 minutes.
@@ -125,7 +125,7 @@ instincts. You wash up as a lone technician with a multitool and a pocket of fus
 | Genre beat | Wildwire | Where |
 | --- | --- | --- |
 | Torpor | Discharge: club hits, slingshot stones, EMP arrows drain a bot's battery; drain spikes keep it flat | `data/taming.ts`, `knockoutTaming.ts` |
-| Taming food | Firmware cores (5 tiers) and biogel/berries; a sloppy upload leaves a quirk | `data/firmware.ts`, `data/bots.ts` `rollQuirk` |
+| Taming food | Firmware cores (5 tiers) and biogel/pods; a sloppy upload leaves a quirk | `data/firmware.ts`, `data/bots.ts` `rollQuirk` |
 | Breeding | Forging: cores cure at temperature, newbuilds mix stats, a fresh mutation rolls a glitch | `breeding.ts`, `data/bots.ts` `GLITCHES` |
 | Creature food | Charge: drains faster in rain (rust) and hard sun (heat), refuels from inventory | `tameHunger.ts`, `data/bots.ts` `chargeDrain` |
 | Night | Signal Storms: wild bots Overclocked, exposed bots may revert | `creatures.ts` `tickStorm`, `data/bots.ts` |
@@ -141,10 +141,10 @@ Proven in play by `src/game/machines.test.ts`, `rootServer.test.ts`, `creatures.
 
 | Bot | Built | Not yet |
 | --- | --- | --- |
-| Mowbot | passive first upload; Harvest chip trims bushes into fiber around its post | |
+| Mowbot | passive first upload; Harvest chip trims bushes into filament around its post | |
 | Ticklet | pack, stamina-drain bite; uploaded and following, rides your shoulder and patches you up | |
 | Craneback | skittish forklift mount with forks, heavy carry; uploaded and near you, its crane lifts the build ghost higher and further | |
-| Bulldozaur | tracked dozer with canopy and hazard bumper; ridden, its blade bulk-harvests wood and stone | |
+| Bulldozaur | tracked dozer with canopy and hazard bumper; ridden, its blade bulk-harvests timber and stone | |
 | Lodestone | pack buff, magnetic disarm into its own inventory | |
 | Mirrorcat | ambush, targets the weakest; ridden, hunters cannot see you | |
 | Watchwing | skittish flyer mount; perches still by day; Guard Zone sentry pings hostiles | |
@@ -158,20 +158,20 @@ Proven in play by `src/game/machines.test.ts`, `rootServer.test.ts`, `creatures.
 | Lampjaw | water-only: spawns and stays in deep water off the beaches; ambush, drawn to light, glowing lure antenna | |
 | Hoover Leviathan | vacuum whale: panelled tank hull on tracks, ribbed hose, slatted nozzle head, tail fluke; uploaded, a walking base you climb aboard and ride | building on its back |
 | Scrapper Rex | hunts other machines first, grows on every wreck | |
-| The Hivemind | boss at the green obelisk; later phases puppet (freeze) your bots in her lair | turning puppets hostile |
-| The Root Server | boots at the bottom of the Lava Cave, shock pulse, Choir firewall by phase; destroying it ends the storms | its own arena dressing |
+| The Hivemind | boss at the green spire; later phases puppet (freeze) your bots in her lair | turning puppets hostile |
+| The Root Server | boots at the bottom of the Furnace Shaft, shock pulse, Choir firewall by phase; destroying it ends the storms | its own arena dressing |
 
 ### First 10 minutes
 
-- 0:00 wake on the beach with nothing; teaches moving, looking and punching a tree for thatch and wood
-- 0:30 teaches E on the ground: stones, then fiber and berries from bushes
-- 1:00 the first level from gathering; unlocks the Stone Pick craft and teaches I, engrams and crafting
-- 2:00 unlocks the Stone Hatchet engram; teaches spending engram points and which tool takes what
-- 3:00 food and water fall; teaches drinking at the shore and eating berries
-- 4:30 a mowbot on the beach; teaches the knock-out tame: punch it out, berries in its inventory, it is yours
-- 5:30 level up; teaches spending a stat point and unlocks the campfire and spear engrams
+- 0:00 wake on the beach with nothing; teaches moving, looking and punching a tree for foil and timber
+- 0:30 teaches E on the ground: stones, then filament and pods from bushes
+- 1:00 the first level from gathering; unlocks the Stone Pick craft and teaches I, schematics and crafting
+- 2:00 unlocks the Stone Hatchet schematic; teaches spending schematic points and which tool takes what
+- 3:00 food and water fall; teaches drinking at the shore and eating pods
+- 4:30 a mowbot on the beach; teaches the knock-out tame: punch it out, pods in its inventory, it is yours
+- 5:30 level up; teaches spending a stat point and unlocks the campfire and spear schematics
 - 7:00 teaches hunting a mowbot or lystro, carving meat by tool and cooking it on the campfire
-- 8:30 unlocks thatch building: a foundation, a doorframe, walls, a ceiling and a door, shelter from rain and cold
+- 8:30 unlocks foil building: a foundation, a doorframe, walls, a ceiling and a door, shelter from rain and cold
 - 9:30 teaches the next goal: the Craneback Saddle at level 5 and a craneback knocked out with fists or a club
 
 ### Start state
@@ -181,7 +181,7 @@ Proven in play by `src/game/machines.test.ts`, `rootServer.test.ts`, `creatures.
 | itemsSeen | 0 |
 | taught | 0 |
 | tamesSeen | 0 |
-| engramsSeen | 2 |
+| schematicsSeen | 2 |
 
 ### Content budget
 
@@ -189,7 +189,7 @@ Proven in play by `src/game/machines.test.ts`, `rootServer.test.ts`, `creatures.
 | --- | --- |
 | items | 116 |
 | species | 58 |
-| engrams | 79 |
+| schematics | 79 |
 | notes | 21 |
 | tames | 55 |
 
@@ -209,17 +209,17 @@ What each of ARK's beats is, what Fernwild did when this plan was written (playe
 
 | ARK beat | Fernwild before | Now |
 | --- | --- | --- |
-| Punch thatch and wood, E for stones, fiber and berries | Same, but "Harvest Stones" showed over trees, so E looked like it would pick up a trunk | E names only what you aim at; a trunk hides the stones only when it is nearer and nearer the middle of your view |
-| XP, engram points, tiers | ARK's XP table and engram levels | Same; the Survivor's path walks you through spending them |
+| Punch foil and timber, E for stones, filament and pods | Same, but "Harvest Stones" showed over trees, so E looked like it would pick up a trunk | E names only what you aim at; a trunk hides the stones only when it is nearer and nearer the middle of your view |
+| XP, schematic points, tiers | ARK's XP table and schematic levels | Same; the Technician's path walks you through spending them |
 | Hunger, thirst, temperature, stamina | All four, plus weight | Raw meat now spoils in 10 minutes, cooked in 20, into spoiled meat (the narcotic's base), as in ARK |
-| Knock-out taming: narcotics, berries, effectiveness, imprinting | Worked only through the `cheat` command in the proofs; a club landed half its torpor, so a lodestone took 18 hits | Taming is played for real from zero: punch a mowbot out, feed it berries; club a craneback, keep it under with narcotics from the mortar. A club hit lands its full torpor (9 hits for a level-1 lodestone) |
-| Survivor and tame stat levelling | Both, with ARK's per-point gains | Same |
+| Knock-out taming: narcotics, pods, effectiveness, imprinting | Worked only through the `cheat` command in the proofs; a club landed half its torpor, so a lodestone took 18 hits | Taming is played for real from zero: punch a mowbot out, feed it pods; club a craneback, keep it under with narcotics from the grinder. A club hit lands its full torpor (9 hits for a level-1 lodestone) |
+| Technician and tame stat levelling | Both, with ARK's per-point gains | Same |
 | Creature roles | 58 species with ARK's temperaments; the beach rolled lodestones, dilophosaurs and bulldozaurs at level 30 beside the spawn | The start beach holds mowbots, craneback, lystros and sirenhorns; wild levels cap at 5 near the start and climb a level every 50 m out, so danger rises with distance |
-| Base building and defense | Thatch, wood and stone tiers with snapping | Same; the first hut is a Survivor's path step |
+| Base building and defense | Foil, timber and stone tiers with snapping | Same; the first hut is a Technician's path step |
 | Biomes and danger by distance | The biomes were there, the danger was not | Level cap by distance (above) |
-| Explorer notes, obelisks, boss gate | Obelisks and the Hivemind; no notes | 21 explorer notes at caves, obelisks and summits, read with E for XP; a Dossier tab lists species met, species tamed and notes read; the map marks unread notes, obelisks, caves and tames |
-| The map | A small map only during the tutorial, with no ground on it | Always on: the island baked from its real ground, your goal starred, notes, obelisks, cave mouths and tames marked |
-| The first hour | No guide past the first craft | The Survivor's path runs 23 steps from the first tree to the Hivemind |
+| Explorer notes, spires, boss gate | Spires and the Hivemind; no notes | 21 explorer notes at caves, spires and summits, read with E for XP; a Logbook tab lists species met, species tamed and notes read; the map marks unread notes, spires, caves and tames |
+| The map | A small map only during the tutorial, with no ground on it | Always on: the island baked from its real ground, your goal starred, notes, spires, cave mouths and tames marked |
+| The first hour | No guide past the first craft | The Technician's path runs 23 steps from the first tree to the Hivemind |
 
 Still short of ARK: no bolas, slingshot or tranq arrows, no firmware, no wild dino raids on the base at night, and no flyers to tame on the path.
 
@@ -245,12 +245,12 @@ taming; gather and lighter loads; flying; fuel, preserve and tool wear; farming;
 | taming.trap | a `held` meter in the creature's body, dosed by a bola, draining a second a second; while it holds the creature stays still. Every weapon hit is now a dose list (club and tranq torpor, bola hold) (done) |
 | creatures.feed-starve | a tame's food vital drains; core `eatWhileRoom` feeds it from its inventory through the `TAME_DIET` dose table; empty food starves it to death; a baby is the same meter at a faster pace (done, `tameHunger.ts`) |
 | survival.oxygen-swim | core swim `dive` (crouch down, jump up, telemetry `diveDepth`); oxygen drained by an `extra` rate while the head is under, `whenEmpty` drowns (done) |
-| cave.hazards | core `areaEffectField`, one source per hostile cave carrying vital rates and a temperature shift; the survivor tick adds them (done: swamp gas, lava heat, snow cold) |
+| cave.hazards | core `areaEffectField`, one source per hostile cave carrying vital rates and a temperature shift; the technician tick adds them (done: swamp gas, lava heat, snow cold) |
 | survival.temperature | `bodyTemperature` gives drain rates into the vitals tick |
 | creatures.work.gather | a species' bite is a tool profile (`TAME_GATHER` in `data/tameWork.ts`); a ridden bite with nothing alive in front works the tree, rock or bush there, into the mount's own inventory, and stops at its weight limit (done) |
 | creatures.work.lighter-loads | `LIGHTER_LOADS`, species x item weight share, read by the tame's `inventory/encumbrance` load: a loaded tame slows and stops at its weight stat (done) |
 | survival.encumbrance | `inventory/encumbrance` over carried weight into a speed modifier |
-| crafting.fuel | a campfire or pot is a fuel vital in a `FUEL` dose table (wood 30 s, thatch 7.5 s, sparkpowder 60 s); E puts one on; empty, the station cooks nothing and warms nobody, and queued work waits where it stopped (done, `base.ts`) |
+| crafting.fuel | a campfire or pot is a fuel vital in a `FUEL` dose table (timber 30 s, foil 7.5 s, spark_grit 60 s); E puts one on; empty, the station cooks nothing and warms nobody, and queued work waits where it stopped (done, `base.ts`) |
 | crafting.refine-tier | the same fuel meter on a forge, ore in, metal out |
 | crafting.preserve | spoilage rate x a container multiplier (Modifiers) |
 | crafting.tool-wear | `item/durability` |
@@ -264,23 +264,23 @@ taming; gather and lighter loads; flying; fuel, preserve and tool wear; farming;
 
 <!-- Every feature the brief implies, one per line, a few words each (the words before ` — ` are looked up). Then check each with `jgengine has "<feature>"`. -->
 
-- island terrain — The Island surveyed 1:1: coast, peaks, ridges, rivers, biomes, obelisks, caves
+- island terrain — the island surveyed 1:1: coast, peaks, ridges, rivers, biomes, spires, caves
 - creature spawns — ARK's spawn zones, species and weights per biome
 - survival stats — food, water, stamina, oxygen, temperature, weight
 - harvesting — trees, bushes, rocks by tool, ARK's yields
-- crafting — engrams, recipes, a crafting queue
-- progression — ARK's XP table, stat points, engram points
+- crafting — schematics, recipes, a crafting queue
+- progression — ARK's XP table, stat points, schematic points
 - taming — knock-out taming, torpor, narcotics, taming effectiveness
 - riding — saddles, mounted steering and attacks
-- base building — thatch, wood and stone tiers with snap sockets
+- base building — foil, timber and stone tiers with snap sockets
 - death — a body and beam to recover your items
 - cave — artifact caves with pedestals
 - weather — biome climate, day and night, rain, snow, storms
 - airdrop — supply drops: coloured crates by place and level
 - breeding — mating, eggs, incubation, imprinting, mutations
-- boss fight — the Hivemind summoned at an obelisk with artifacts, an arena, Hive Drone minions, rewards
+- boss fight — the Hivemind summoned at a spire with artifacts, an arena, Hive Drone minions, rewards
 - metal tier — metal tools and structures, smithy, forge
-- cooking — cooking pot, firmware for taming
+- cooking — flash pot, firmware for taming
 - explorer notes — notes across the island and the experience they give
 - more bosses — Megapithecus and the Dragon, the Overseer in the Tek cave
 
@@ -290,23 +290,23 @@ taming; gather and lighter loads; flying; fuel, preserve and tool wear; farming;
 
 | Feature | Engine | Engine hint |
 | --- | --- | --- |
-| island terrain — The Island surveyed 1:1: coast, peaks, ridges, rivers, biomes, obelisks, caves | `terrain-coast` · `import { withCoast } from "@jgengine/core/terrain/terrain"` | covered |
+| island terrain — the island surveyed 1:1: coast, peaks, ridges, rivers, biomes, spires, caves | `terrain-coast` · `import { withCoast } from "@jgengine/core/terrain/terrain"` | covered |
 | creature spawns — ARK's spawn zones, species and weights per biome | `spawn-instance-restore` · `import { restoreSpawnInstance } from "@jgengine/core/stats/spawnLevelStats"`<br>`spawn-instance-snapshot` · `import { snapshotSpawnInstance } from "@jgengine/core/stats/spawnLevelStats"` | covered |
 | survival stats — food, water, stamina, oxygen, temperature, weight | `decay-meter` · `import { decayMeterMoodles } from "@jgengine/core/gameplay"` | covered |
 | harvesting — trees, bushes, rocks by tool, ARK's yields | `scatter-harvest` · `import { createScatterHarvest } from "@jgengine/core/harvest/scatterHarvest"`<br>`resource-node` · `import { createResourceNodeField } from "@jgengine/core/world/resourceNode"` | covered |
-| crafting — engrams, recipes, a crafting queue | `recipe-catalog-validation` · `import { validateRecipeCatalog } from "@jgengine/core/crafting/recipeCatalog"` | covered |
-| progression — ARK's XP table, stat points, engram points | `content-progression-validation` · `import { validateContentProgression } from "@jgengine/core/game/contentValidation"`<br>`progression-curve` · `import { evalCurve } from "@jgengine/core/gameplay"` | covered |
+| crafting — schematics, recipes, a crafting queue | `recipe-catalog-validation` · `import { validateRecipeCatalog } from "@jgengine/core/crafting/recipeCatalog"` | covered |
+| progression — ARK's XP table, stat points, schematic points | `content-progression-validation` · `import { validateContentProgression } from "@jgengine/core/game/contentValidation"`<br>`progression-curve` · `import { evalCurve } from "@jgengine/core/gameplay"` | covered |
 | taming — knock-out taming, torpor, narcotics, taming effectiveness | `survival-vitals` · `import { createVitals } from "@jgengine/core/stats/vitals"`<br>`dose-table` · `import { createDoseTable } from "@jgengine/core/stats/doseTable"` | covered |
 | riding — saddles, mounted steering and attacks | `riding` · `import { Riding } from "@jgengine/core/scene/riding"`<br>`ride-choice` · `import { createRideChooser } from "@jgengine/core/gameplay"` | covered |
-| base building — thatch, wood and stone tiers with snap sockets | `base-building` · `import { createBaseBuilding } from "./engine-local/basebuilding/baseBuilding"`<br>`base-structures-draw` · `import { BaseStructures } from "./engine-local/basebuilding/BaseStructures.draw"` | covered |
+| base building — foil, timber and stone tiers with snap sockets | `base-building` · `import { createBaseBuilding } from "./engine-local/basebuilding/baseBuilding"`<br>`base-structures-draw` · `import { BaseStructures } from "./engine-local/basebuilding/BaseStructures.draw"` | covered |
 | death — a body and beam to recover your items | `death-system` · `import { createDeathSystem } from "@jgengine/core/combat"`<br>`on-death-drops` · `import { OnDeathSpec } from "@jgengine/core/combat"` | covered |
 | cave — artifact caves with pedestals | `cave-draw` · `import { Cave } from "./engine-local/cave/Cave.draw"`<br>`cave-layout` · `import { caveLayout } from "./engine-local/cave/caveLayout"` | covered |
 | weather — biome climate, day and night, rain, snow, storms | `authored-weather` · `import { createAuthoredWeather } from "@jgengine/core/weather/authoredWeather"`<br>`authored-weather-rendering` · `import { AuthoredWeatherLayer } from "@jgengine/core/weather/AuthoredWeatherLayer.draw"` | covered |
 | airdrop — supply drops: coloured crates by place and level | `paced-schedule` · `import { createPacedSchedule } from "@jgengine/core/time/pacedSchedule"`<br>`motion-track` · `import { createMotionTrack } from "@jgengine/core/movement/motionTrack"`<br>`weighted-pick` · `import { pickWeighted } from "@jgengine/core/random/pick"`<br>`remains-field` · `import { createRemainsField } from "./engine-local/remains/remains"` | covered |
 | breeding — mating, eggs, incubation, imprinting, mutations | `breeding` · `import { createBreedingField } from "@jgengine/core/breeding/breeding"`<br>`value-inheritance` · `import { inheritValues } from "@jgengine/core/inheritance/inheritance"`<br>`resolve` · `import { tierAt } from "@jgengine/core/threshold/thresholds"` | covered |
-| boss fight — the Hivemind summoned at an obelisk with artifacts, an arena, Hive Drone minions, rewards | `summoned-encounter` · `import { createSummonedEncounter } from "./engine-local/summonedEncounter/summonedEncounter"`<br>`phase-ladder` · `import { advancePhase } from "@jgengine/core/ai/phaseLadder"` | covered |
+| boss fight — the Hivemind summoned at a spire with artifacts, an arena, Hive Drone minions, rewards | `summoned-encounter` · `import { createSummonedEncounter } from "./engine-local/summonedEncounter/summonedEncounter"`<br>`phase-ladder` · `import { advancePhase } from "@jgengine/core/ai/phaseLadder"` | covered |
 | metal tier — metal tools and structures, smithy, forge | `mood` · `import { createMoodReader } from "@jgengine/core/agents/mood"`<br>`resolve` · `import { tierAt } from "@jgengine/core/gameplay"` | partial |
-| cooking — cooking pot, firmware for taming | `dose-table` · `import { createDoseTable } from "@jgengine/core/stats/doseTable"`<br>`remains-field` · `import { createRemainsField } from "./engine-local/remains/remains"` | covered |
+| cooking — flash pot, firmware for taming | `dose-table` · `import { createDoseTable } from "@jgengine/core/stats/doseTable"`<br>`remains-field` · `import { createRemainsField } from "./engine-local/remains/remains"` | covered |
 | explorer notes — notes across the island and the experience they give | `editor-material-controls` · `import { materialAuthoringNotes } from "@jgengine/editor/materialControls"`<br>`damage-type-unknown` · `import { UnknownDamageTypeError } from "@jgengine/core/combat"` | partial |
 | more bosses — Megapithecus and the Dragon, the Overseer in the Tek cave | `summoned-encounter` · `import { createSummonedEncounter } from "./engine-local/summonedEncounter/summonedEncounter"`<br>`phase-ladder` · `import { createPhaseClock } from "@jgengine/core/ai/phaseLadder"` | partial |
 
@@ -322,22 +322,22 @@ taming; gather and lighter loads; flying; fuel, preserve and tool wear; farming;
 
 One PR each, in order; the gaps go first that later milestones need. Tick a milestone in the PR that lands it.
 
-- [x] 1. The Island 1:1, spawns, survival, harvesting, crafting, progression (earlier PRs)
+- [x] 1. the island 1:1, spawns, survival, harvesting, crafting, progression (earlier PRs)
 - [x] 2. Taming, riding, building, death, caves (earlier PRs)
 - [x] 3. A model for every species (#2597)
 - [x] 4. Weather and climate (#2598)
 - [x] 5. Supply drops (#2599)
 - [x] 6. Breeding (#2606)
-- [x] 7. Boss arena engine feature and the Hivemind at the green obelisk
+- [x] 7. Boss arena engine feature and the Hivemind at the green spire
 - [ ] 8. Metal tier: metal tools and structures, smithy, forge
-- [x] 9. Cooking pot and firmware for taming (#2972)
-- [x] 10. Explorer notes, the dossier and the island map
+- [x] 9. Flash pot and firmware for taming (#2972)
+- [x] 10. Explorer notes, the logbook and the island map
 - [ ] 11. Megapithecus, the Dragon and the Overseer on the boss arena feature
 - [x] 12. The south beach as ARK draws it: pale sand with pebbles and driftwood, palms near the water, a jungle wall of trees, ferns, bushes and waist-high grass (#2687)
 - [x] 13. The inland as ARK draws it: rolling hills, cliffs and gullied mountains, waist-high grass through the jungle and plains (#2687)
 - [x] 14. Rock as ARK draws it: rounded boulders with cracks and stacked ledges instead of flat low-poly facets (#2687)
-- [x] 15. Clothes drawn on the survivor's body (#2811)
-- [x] 16. Survivor creation and the spawn screen: name, four bodies, height, and seven beaches graded Easy to Hard on the island map; death wakes you on the beach you chose
+- [x] 15. Clothes drawn on the technician's body (#2811)
+- [x] 16. Technician creation and the spawn screen: name, four bodies, height, and seven beaches graded Easy to Hard on the island map; death wakes you on the beach you chose
 
 ## Handoff
 

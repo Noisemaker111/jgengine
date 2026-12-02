@@ -30,18 +30,18 @@ export function bagsProbe(ctx: GameContext) {
   const tamesOn = creatures.viewing?.taming?.foods ?? null;
   const keyOf = (item: string): number => ctx.player.inventory.state(HOTBAR).slots.findIndex((slot) => slot?.itemId === item) + 1;
   return {
-    thatch: ctx.player.inventory.count(BAG, "thatch"),
-    wood: ctx.player.inventory.count(BAG, "wood"),
+    foil: ctx.player.inventory.count(BAG, "foil"),
+    timber: ctx.player.inventory.count(BAG, "timber"),
     stone: ctx.player.inventory.count(BAG, "stone"),
-    fiber: ctx.player.inventory.count(BAG, "fiber"),
+    filament: ctx.player.inventory.count(BAG, "filament"),
     flint: ctx.player.inventory.count(BAG, "flint"),
-    berries: ["mejoberry", "amarberry", "azulberry", "tintoberry"].reduce((sum, item) => sum + ctx.player.inventory.count(BAG, item), 0),
+    pods: ["glowpod", "rustpod", "cobaltpod", "amberpod"].reduce((sum, item) => sum + ctx.player.inventory.count(BAG, item), 0),
     biogel: ctx.player.inventory.count(BAG, "biogel"),
     salvage: ctx.player.inventory.count(BAG, "salvage"),
-    narcoberries: ctx.player.inventory.count(BAG, "narcoberry"),
+    drainpods: ctx.player.inventory.count(BAG, "drainpod"),
     souredGel: ctx.player.inventory.count(BAG, "soured_gel"),
     narcotics: ctx.player.inventory.count(BAG, "drain_spike"),
-    clubs: ctx.player.inventory.count(BAG, "wooden_club") + ctx.player.inventory.count(HOTBAR, "wooden_club"),
+    clubs: ctx.player.inventory.count(BAG, "grounding_club") + ctx.player.inventory.count(HOTBAR, "grounding_club"),
     // The bag slot holding a saddle, to double-click into a tame's inventory; -1 with none.
     saddleSlot: ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot !== null && slot.itemId.endsWith("_rig")),
     gelRation: ctx.player.inventory.count(BAG, "gel_ration"),
@@ -50,7 +50,7 @@ export function bagsProbe(ctx: GameContext) {
     // hotbar key (1-based) holding one (0 with none). Campfires standing.
     pieceSlot: ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot !== null && PIECES.has(slot.itemId)),
     pieceKey: ctx.player.inventory.state(HOTBAR).slots.findIndex((slot) => slot !== null && PIECES.has(slot.itemId)) + 1,
-    mejoberries: ctx.player.inventory.count(BAG, "mejoberry") + ctx.player.inventory.count(HOTBAR, "mejoberry"),
+    glowpods: ctx.player.inventory.count(BAG, "glowpod") + ctx.player.inventory.count(HOTBAR, "glowpod"),
     // The hotbar key (1-based) holding each tool; 0 when it is not on the hotbar.
     pickKey: keyOf("stone_pick"),
     hatchetKey: keyOf("stone_hatchet"),
@@ -71,12 +71,12 @@ export function bagsProbe(ctx: GameContext) {
     primeSlot: ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot?.itemId === "prime_biogel"),
     rawMeatSlot: ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot?.itemId === "biogel"),
     stoneSlot: ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot?.itemId === "stone"),
-    woodSlot: ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot?.itemId === "wood"),
+    timberSlot: ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot?.itemId === "timber"),
     // Artifacts carried in the bag and on the hotbar, and pedestals still holding one.
     artifacts: cavesOf(ctx).reduce((sum, cave) => sum + ctx.player.inventory.count(BAG, cave.artifact) + ctx.player.inventory.count(HOTBAR, cave.artifact), 0),
-    // Stacks the survivor carries in the bag and on the hotbar.
+    // Stacks the technician carries in the bag and on the hotbar.
     carrying: [BAG, HOTBAR].reduce((sum, id) => sum + ctx.player.inventory.state(id).slots.filter((slot) => slot !== null).length, 0),
-    element: ctx.player.inventory.count(BAG, "element"),
+    alloy: ctx.player.inventory.count(BAG, "alloy"),
     // Hivemind trophies carried, and hive gear (made only around one) carried.
     hiveTrophies: HIVE_TIERS.reduce((sum, tier) => sum + ctx.player.inventory.count(BAG, `hivemind_trophy_${tier.id}`), 0),
     hiveGear: ["hive_greaves", "hive_gauntlets", "hive_treads"].reduce((sum, item) => sum + [BAG, HOTBAR].reduce((n, id) => n + ctx.player.inventory.count(id, item), 0), 0),

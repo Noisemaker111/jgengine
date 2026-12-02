@@ -95,8 +95,8 @@ const REACH_SLACK = 4;
  * Turn scatter into resources: every placed tree, rock or bush of a listed species is a depletable,
  * respawning node (backed by {@link createResourceNodeField} resolved on first hit, so ten thousand trees
  * cost nothing until someone swings). A strike picks the nearest standing placement inside reach and a
- * facing cone, applies the tool's biases (a hatchet favours wood, a pick favours stone, a fist gets
- * thatch), and a spent node is hidden through {@link ScatterClearing} until it regrows.
+ * facing cone, applies the tool's biases (a hatchet favours timber, a pick favours stone, a fist gets
+ * foil), and a spent node is hidden through {@link ScatterClearing} until it regrows.
  *
  * @capability scatter-harvest strike scatter trees, rocks and bushes for tool-biased resources; spent ones vanish and regrow
  */

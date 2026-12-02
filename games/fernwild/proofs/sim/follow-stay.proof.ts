@@ -2,7 +2,7 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 
 import { game } from "../../src/game.config";
 
-// A tame follows when whistled and stays when told to. Setup puts a fresh tame Craneback beside the survivor.
+// A tame follows when whistled and stays when told to. Setup puts a fresh tame Craneback beside the technician.
 // Play walks off and it waits where it woke; T calls it after them; U makes it stay as they walk on.
 export default defineProof(game, {
   proves: ["creatures.follow-stay"],
@@ -18,7 +18,7 @@ export default defineProof(game, {
     await p.wait(3000);
     await p.expect((r) => r.cranebackDist > 15, "fresh from taming, it waits where it woke");
     await p.press("KeyT");
-    await p.waitFor((r) => r.cranebackDist < 6, { timeoutMs: 20_000, note: "whistled, it comes after the survivor" });
+    await p.waitFor((r) => r.cranebackDist < 6, { timeoutMs: 20_000, note: "whistled, it comes after the technician" });
     await p.heading(away);
     await p.hold("KeyW", { ms: 3000 });
     await p.waitFor((r) => r.cranebackDist < 6, { timeoutMs: 10_000, note: "and catches up when they walk on" });

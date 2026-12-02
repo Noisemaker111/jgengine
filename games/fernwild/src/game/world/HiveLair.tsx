@@ -8,7 +8,7 @@ import { useGameStore } from "@jgengine/core/ui/hooks.view";
 
 import * as THREE from "three";
 
-import { hiveView, greenObelisk, lairWall, spitInFlight } from "../hivemind";
+import { hiveView, greenSpire, lairWall, spitInFlight } from "../hivemind";
 import { PORTAL_RANGE } from "../data/bosses";
 
 const GREEN = "#34ff6a";
@@ -83,7 +83,7 @@ function Spit({ ctx }: WorldOverlayProps): ReactNode {
   return <EngineDrawMount create={() => spitDraw(ctx)} deps={[ctx]} />;
 }
 
-/** The portal's reach ring on the obelisk's foot. */
+/** The portal's reach ring on the spire's foot. */
 function portalRingDraw(): EngineDraw {
   const geometry = new THREE.RingGeometry(PORTAL_RANGE - 0.8, PORTAL_RANGE, 64);
   const material = new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.7, toneMapped: false });
@@ -102,10 +102,10 @@ function portalRingDraw(): EngineDraw {
   };
 }
 
-/** While the portal counts down, the obelisk's foot glows: a green beam and a ring as wide as it reaches. */
+/** While the portal counts down, the spire's foot glows: a green beam and a ring as wide as it reaches. */
 function Portal({ ctx }: WorldOverlayProps): ReactNode {
   const phase = useGameStore((state) => hiveView(state).phase);
-  const at = useMemo(() => greenObelisk(ctx), [ctx]);
+  const at = useMemo(() => greenSpire(ctx), [ctx]);
   if (phase !== "portal") return null;
   return (
     <SceneObjectGroup position={[at[0], at[1], at[2]]}>
@@ -115,7 +115,7 @@ function Portal({ ctx }: WorldOverlayProps): ReactNode {
   );
 }
 
-/** What the Hivemind adds to the world: her walled lair, the portal at the obelisk, and her acid in the air. */
+/** What the Hivemind adds to the world: her walled lair, the portal at the spire, and her acid in the air. */
 export function HiveLair({ ctx }: WorldOverlayProps): ReactNode {
   return (
     <>

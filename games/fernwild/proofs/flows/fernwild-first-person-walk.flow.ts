@@ -1,7 +1,7 @@
 import { defineFlow } from "@jgengine/core/play/flow";
 import { game } from "../../src/game.config";
 
-/** First person on the open sand: walk, run and jump, shooting mid-stride so the survivor's own head would show. */
+/** First person on the open sand: walk, run and jump, shooting mid-stride so the technician's own head would show. */
 export default defineFlow(game, {
   browser: true,
   async run(f) {

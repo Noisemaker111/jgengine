@@ -3,7 +3,7 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 import { game } from "../../src/game.config";
 
 // Animals by the starting beach roll low levels; ones in the far snow roll far higher. Setup notes the
-// levels around the survivor's start, then sets them down in the snow, about 2.5 km away.
+// levels around the technician's start, then sets them down in the snow, about 2.5 km away.
 export default defineProof(game, {
   proves: ["spawns.danger-by-distance"],
   setup(s) {

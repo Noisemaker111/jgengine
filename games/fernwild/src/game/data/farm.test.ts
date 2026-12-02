@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { emptyPlot, growPlot, PLOT } from "./farm";
 
-const planted = { ...emptyPlot(), seed: "mejoberry_seed" };
+const planted = { ...emptyPlot(), seed: "glowpod_chip" };
 
 test("a planted seed grows only with both water and fertilizer, and uses them as it grows", () => {
   expect(growPlot({ ...planted, water: 50 }, 60, 0).growth).toBe(0);

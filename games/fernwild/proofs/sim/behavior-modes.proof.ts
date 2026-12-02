@@ -2,7 +2,7 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 
 import { game } from "../../src/game.config";
 
-// A tame's stance decides what it starts. Setup puts a level 30 tame lodestone beside the survivor, following
+// A tame's stance decides what it starts. Setup puts a level 30 tame lodestone beside the technician, following
 // and neutral, and a wild mowbot, which never attacks, a few metres off. Neutral leaves the mowbot be;
 // whistled aggressive, the lodestone goes for it unprovoked.
 export default defineProof(game, {

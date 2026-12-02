@@ -2,20 +2,20 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 
 import { game } from "../../src/game.config";
 
-// A preserving bin keeps food four times as long as carrying it. Setup places one with a raw meat on the
+// A cold locker keeps food four times as long as carrying it. Setup places one with a raw meat on the
 // hotbar and another in the bag; play opens the bin, puts the bag's meat in, and waits: the carried meat
 // spoils at ten minutes, and a minute after that the meat in the bin is still raw.
 export default defineProof(game, {
   proves: ["crafting.preserve"],
   setup(s) {
     s.waitFor((p) => p.creatures > 0, { timeoutMs: 60_000 });
-    s.command("cheat", { give: { preserving_bin: 1, biogel: 1 }, toHotbar: ["preserving_bin", "biogel"] });
+    s.command("cheat", { give: { cold_locker: 1, biogel: 1 }, toHotbar: ["cold_locker", "biogel"] });
     s.press("Digit1");
     s.hold("mouse0", { until: (p) => p.bins > 0, ms: 80, timeoutMs: 3000 });
     s.command("cheat", { give: { biogel: 1 } });
   },
   async play(p) {
-    await p.expect((r) => r.bins === 1 && r.meatSlot >= 0, "a preserving bin stands in front, with raw meat in the bag and on the hotbar");
+    await p.expect((r) => r.bins === 1 && r.meatSlot >= 0, "a cold locker stands in front, with raw meat in the bag and on the hotbar");
     await p.press("KeyE");
     await p.waitFor((r) => r.storedMeat === 0, { timeoutMs: 3000, note: "E opens the empty bin" });
     await p.act("storePut", { inventoryId: "inventory", slot: (await p.probe()).meatSlot });

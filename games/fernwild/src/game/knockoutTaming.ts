@@ -142,7 +142,7 @@ export function createKnockoutTaming(defs: Readonly<Record<string, TamingDef>>) 
       const entry = tracked.get(id);
       if (entry?.down === true) entry.body.change("ineffectiveness", HIT_INEFFECTIVENESS * Math.max(0, share));
     },
-    /** Doses into its body: a narcotic's torpor over time, a stimulant's the other way. */
+    /** Doses into its body: a narcotic's torpor over time, a jumpstart's the other way. */
     dose(id: string, ...doses: readonly VitalDose[]): void {
       tracked.get(id)?.body.dose(...doses);
     },

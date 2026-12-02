@@ -19,6 +19,6 @@ export default defineProof(game, {
     await p.hold("mouse0", { until: (r) => r.down > start.down, timeoutMs: 8000 });
     await p.expect((r) => r.down > start.down, "the lodestone lies unconscious");
     await p.expect((r) => r.empArrows < start.empArrows && r.empArrows >= start.empArrows - 4, "a few tranquilizer arrows were spent");
-    await p.expect((r) => r.health === start.health, "it never reached the survivor");
+    await p.expect((r) => r.health === start.health, "it never reached the technician");
   },
 });

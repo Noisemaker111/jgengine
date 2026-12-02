@@ -3,8 +3,8 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 import { game } from "../../src/game.config";
 
 // A tame left on guard fights what comes to it while you are away. Setup puts a level 30 tame lodestone in
-// front of the survivor (fresh tames stay where they woke, neutral), then sets a wild mowbot down beside the guard
-// and backs the survivor off nearly 30 m. Play whistles the far guard aggressive.
+// front of the technician (fresh tames stay where they woke, neutral), then sets a wild mowbot down beside the guard
+// and backs the technician off nearly 30 m. Play whistles the far guard aggressive.
 export default defineProof(game, {
   proves: ["creatures.guard-base"],
   setup(s) {
@@ -20,6 +20,6 @@ export default defineProof(game, {
     await p.act("whistleAggressive");
     await p.expect((r) => r.tameStance === 2, "whistled aggressive from across the camp");
     await p.waitFor((r) => r.wildHurt >= 1, { timeoutMs: 15_000, note: "the guard attacks the mowbot at its post" });
-    await p.expect((r) => r.lodestoneDist > 15, "it fought where it was left, not at the survivor's side");
+    await p.expect((r) => r.lodestoneDist > 15, "it fought where it was left, not at the technician's side");
   },
 });

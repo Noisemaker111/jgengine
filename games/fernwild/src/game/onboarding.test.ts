@@ -3,14 +3,14 @@ import { defineGameDefinition } from "@jgengine/core/game/defineGame";
 import { ONBOARDING_MARK, onboardingLock, onboardingOf, type OnboardingRuntime } from "@jgengine/core/onboarding/onboardingSystem";
 import { createHeadlessRunner, type HeadlessRunner } from "@jgengine/core/runtime/headlessRunner";
 
-import { onNewPlayer, survivorStart, systems } from "../loop";
+import { onNewPlayer, technicianStart, systems } from "../loop";
 import { world } from "../world";
 import { content } from "./content";
 import { itemTraits } from "./data/items";
 import { BAG, BAG_SLOTS, HOTBAR, HOTBAR_SLOTS } from "./bags";
 import { creaturesView, forceTame, nearestWild, spawnCreature } from "./creatures";
 import { firstDay } from "./onboarding";
-import { nearestHarvestable } from "./survivor";
+import { nearestHarvestable } from "./technician";
 
 function firstDayRunner(): { runner: HeadlessRunner; onboarding: OnboardingRuntime } {
   const definition = defineGameDefinition({
@@ -20,7 +20,7 @@ function firstDayRunner(): { runner: HeadlessRunner; onboarding: OnboardingRunti
     inventories: { [BAG]: { slots: BAG_SLOTS, traits: itemTraits }, [HOTBAR]: { slots: HOTBAR_SLOTS, traits: itemTraits } },
     systems: [...systems, firstDay],
     loop: { onNewPlayer },
-    newGame: survivorStart,
+    newGame: technicianStart,
   });
   const runner = createHeadlessRunner({ definition, content, loop: defined(definition.loop) });
   const onboarding = onboardingOf(runner.ctx);
@@ -37,31 +37,31 @@ const tick = (runner: HeadlessRunner, seconds: number) => {
   for (let t = 0; t < seconds - 1e-9; t += 0.05) runner.step(0.05);
 };
 const count = (runner: HeadlessRunner, item: string) => runner.ctx.player.inventory.count(BAG, item) + runner.ctx.player.inventory.count(HOTBAR, item);
-const survivor = (runner: HeadlessRunner) => defined(runner.ctx.scene.entity.get(runner.userId));
-const here = (runner: HeadlessRunner) => survivor(runner).position;
+const technician = (runner: HeadlessRunner) => defined(runner.ctx.scene.entity.get(runner.userId));
+const here = (runner: HeadlessRunner) => technician(runner).position;
 const step = (onboarding: OnboardingRuntime) => onboarding.run().current()?.step.id ?? null;
 
-test("the survivor's path walks a new survivor from a punched tree to a tamed mowbot, pointing at each thing", () => {
+test("the technician's path walks a new technician from a punched tree to a tamed mowbot, pointing at each thing", () => {
   const { runner, onboarding } = firstDayRunner();
   tick(runner, 0.3);
 
   // Step 1 points at the nearest tree, arrow and minimap star both.
-  expect(step(onboarding)).toBe("thatch");
-  const tree = defined(nearestHarvestable(runner.ctx, here(runner), 120, "strike", "thatch"));
+  expect(step(onboarding)).toBe("foil");
+  const tree = defined(nearestHarvestable(runner.ctx, here(runner), 120, "strike", "foil"));
   expect(onboarding.pointing()).toEqual(tree);
   expect(onboarding.waypoints.tracked()?.position).toEqual([tree[0], tree[2]]);
-  expect(onboarding.markers.get(ONBOARDING_MARK)?.label).toBe("Punch a tree for thatch");
+  expect(onboarding.markers.get(ONBOARDING_MARK)?.label).toBe("Punch a tree for foil");
 
-  // Engram learning waits for the pick.
+  // Schematic learning waits for the pick.
   expect(onboardingLock(runner.ctx, "learn")).toBe("Craft a Stone Pick");
-  expect(runner.ctx.game.commands.run("learn", { engramId: "campfire" }).status).toBe("rejected");
+  expect(runner.ctx.game.commands.run("learn", { schematicId: "campfire" }).status).toBe("rejected");
 
-  const facing = survivor(runner).rotationY;
-  for (let swing = 0; swing < 30 && step(onboarding) === "thatch"; swing += 1) {
+  const facing = technician(runner).rotationY;
+  for (let swing = 0; swing < 30 && step(onboarding) === "foil"; swing += 1) {
     runner.ui.tryInvoke("fire", { yaw: facing });
     tick(runner, 0.6);
   }
-  expect(onboarding.run().isDone("thatch")).toBe(true);
+  expect(onboarding.run().isDone("foil")).toBe(true);
 
   // Step 2 points at loose stones, not a tree, and stars them on the minimap.
   expect(step(onboarding)).toBe("stone");
@@ -76,7 +76,7 @@ test("the survivor's path walks a new survivor from a punched tree to a tamed mo
   tick(runner, 0.2);
   expect(onboarding.run().isDone("stone")).toBe(true);
 
-  // Step 3: crafting the pick completes it and frees engram learning.
+  // Step 3: crafting the pick completes it and frees schematic learning.
   expect(step(onboarding)).toBe("pick");
   runner.ui.tryInvoke("craft", { recipeId: "stone_pick" });
   tick(runner, 6);
@@ -91,10 +91,10 @@ test("the survivor's path walks a new survivor from a punched tree to a tamed mo
   runner.ctx.player.inventory.put(BAG, "stone_hatchet", 1);
   tick(runner, 0.3);
 
-  // Step 5 points at a berry bush; step 6 at the shallows.
-  expect(step(onboarding)).toBe("berries");
-  expect(onboarding.pointing()).toEqual(nearestHarvestable(runner.ctx, here(runner), 120, "pick", "mejoberry"));
-  runner.ctx.player.inventory.put(BAG, "mejoberry", 12);
+  // Step 5 points at a pod bush; step 6 at the shallows.
+  expect(step(onboarding)).toBe("pods");
+  expect(onboarding.pointing()).toEqual(nearestHarvestable(runner.ctx, here(runner), 120, "pick", "glowpod"));
+  runner.ctx.player.inventory.put(BAG, "glowpod", 12);
   tick(runner, 0.3);
   expect(step(onboarding)).toBe("drink");
   expect(onboarding.pointing()).not.toBeNull();
@@ -118,7 +118,7 @@ test("the survivor's path walks a new survivor from a punched tree to a tamed mo
 
   // A mowbot right in front, tamed: the pointer moves onto it, then the day is done.
   const me = here(runner);
-  const yaw = survivor(runner).rotationY;
+  const yaw = technician(runner).rotationY;
   const id = defined(spawnCreature(runner.ctx, "mowbot", [me[0] + Math.sin(yaw) * 2.5, me[2] + Math.cos(yaw) * 2.5]));
   tick(runner, 0.5);
   // The pointer follows the wandering mowbot on its 0.25 s look beat.

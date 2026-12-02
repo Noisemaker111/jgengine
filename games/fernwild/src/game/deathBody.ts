@@ -7,7 +7,7 @@ import { BAG, HOTBAR, stow } from "./bags";
 import { itemLabel } from "./data/items";
 
 /**
- * How long a survivor's body lies with their things before it falls apart. ARK's own body time depends on the
+ * How long a technician's body lies with their things before it falls apart. ARK's own body time depends on the
  * server; an hour is the usual single-player feel (approximate).
  */
 export const BODY_LASTS = 3600;
@@ -36,7 +36,7 @@ function emptyPockets(ctx: GameContext): RemainsStack[] {
   return taken;
 }
 
-/** On death, everything the survivor carried or wore stays with their body where they fell. Returns how many stacks were left. */
+/** On death, everything the technician carried or wore stays with their body where they fell. Returns how many stacks were left. */
 export function leaveBody(ctx: GameContext, at: readonly [number, number, number], wornItems: readonly string[] = []): number {
   const contents = [...emptyPockets(ctx), ...wornItems.map((item) => ({ item, count: 1 }))];
   const left = bodiesOf(ctx).leave({ owner: ctx.player.userId, at, contents, now: ctx.time.now() });
@@ -75,7 +75,7 @@ export function tickBodies(ctx: GameContext): void {
   }
 }
 
-/** The survivor's nearest own body for the HUD: how far, and how long it lasts. */
+/** The technician's nearest own body for the HUD: how far, and how long it lasts. */
 export function bodyView(ctx: GameContext): { distance: number; secondsLeft: number; stacks: number } | null {
   const me = ctx.scene.entity.get(ctx.player.userId);
   if (me === null) return null;

@@ -20,7 +20,7 @@ import type { ResourceGrant, ToolProfile } from "@jgengine/core/world/resourceNo
 
 import { editorLayers } from "../editorLayers";
 import { BAG, BAG_SLOTS, HOTBAR } from "./bags";
-import { ENGRAMS, engramDef, CRAFTING_RECIPES, recipeDef } from "./data/engrams";
+import { SCHEMATICS, schematicDef, CRAFTING_RECIPES, recipeDef } from "./data/schematics";
 import { gatheredBy, HARVESTABLES, type GatherBy } from "./data/harvestables";
 import { command, keybind, proximityPrompt, type PositionedPrompt } from "@jgengine/core/interaction/proximityPrompt";
 import { toolDurability } from "./data/toolWear";
@@ -32,7 +32,7 @@ import { climateAt, inWater, type ClimateHere } from "./climate";
 import { leaveBody } from "./deathBody";
 import { feedAdded, feedConsumed } from "./pickupFeed";
 import { openScreen } from "./screens";
-import { COMFORT, ENGRAM_POINTS, LEVEL_STATS, MAX_LEVEL, SURVIVOR, survivorVitals, XP_TO_LEVEL, type LevelStat } from "./data/survivor";
+import { COMFORT, SCHEMATIC_POINTS, LEVEL_STATS, MAX_LEVEL, TECHNICIAN, technicianVitals, XP_TO_LEVEL, type LevelStat } from "./data/technician";
 
 
 type StatId = LevelStat["id"];
@@ -41,24 +41,24 @@ interface CraftSpec {
   recipeId: string;
 }
 
-/** Everything that is the survivor's own and not the world's: vitals, levels, engrams, the crafting queue. */
-interface Survivor {
+/** Everything that is the technician's own and not the world's: vitals, levels, schematics, the crafting queue. */
+interface Technician {
   vitals: Vitals;
   points: Record<StatId, number>;
-  engrams: UnlockPoints;
+  schematics: UnlockPoints;
   queue: WorkQueueState<CraftSpec>;
   harvest: ScatterHarvest;
   placed: boolean;
   activeSlot: number | null;
   swingReady: number;
   comfort: BodyComfort;
-  /** The air and weather where the survivor stood last tick. */
+  /** The air and weather where the technician stood last tick. */
   climate: ClimateHere | null;
   /** Head under water this step: breath drains. */
   underwater: boolean;
-  /** The hostile air the survivor stands in (a cave's gas, heat or cold), by name. */
+  /** The hostile air the technician stands in (a cave's gas, heat or cold), by name. */
   hazards: readonly string[];
-  /** What sits in front of the survivor: the struck node in reach, or what E would pick. */
+  /** What sits in front of the technician: the struck node in reach, or what E would pick. */
   aim: { strike: string | null; pick: string | null; pickAt: { x: number; z: number } | null; water: boolean };
   dead: boolean;
   /** Webbed (the Hivemind's spit): moving at this share of speed until this game time. */
@@ -81,19 +81,19 @@ interface Tally {
 
 const NO_TALLY: Tally = { gathered: 0, crafted: 0, drinks: 0 };
 
-/** ARK's survivor stats: pools start at the survivor's base, percentages at 100%, fortitude at 0. */
+/** ARK's technician stats: pools start at the technician's base, percentages at 100%, fortitude at 0. */
 const POINTS = createStatPoints({
   stats: Object.fromEntries(
-    LEVEL_STATS.map((stat) => [stat.id, { base: stat.id === "melee" || stat.id === "speed" || stat.id === "crafting" ? 100 : stat.id === "fortitude" ? 0 : SURVIVOR[stat.id], perPoint: stat.per }]),
+    LEVEL_STATS.map((stat) => [stat.id, { base: stat.id === "melee" || stat.id === "speed" || stat.id === "crafting" ? 100 : stat.id === "fortitude" ? 0 : TECHNICIAN[stat.id], perPoint: stat.per }]),
   ) as Record<StatId, StatPointLine>,
 });
 
 const track = leveling({ xpForLevel: XP_TO_LEVEL, maxLevel: MAX_LEVEL, thresholdMode: "cumulative" });
 
-const survivorOf = perContext((ctx: GameContext): Survivor => ({
-  vitals: createVitals(survivorVitals()),
+const technicianOf = perContext((ctx: GameContext): Technician => ({
+  vitals: createVitals(technicianVitals()),
   points: POINTS.empty(),
-  engrams: freshEngrams(),
+  schematics: freshSchematics(),
   queue: createWorkQueue<CraftSpec>(),
   harvest: createScatterHarvest({ kinds: HARVESTABLES, clearing: scatterClearingOf(ctx), rng: () => ctx.rng() }),
   placed: false,
@@ -122,47 +122,47 @@ function createGear(): Equipment {
   );
 }
 
-/** No engram known; the new-game declaration (`data/start.ts`) teaches the starting ones. */
-function freshEngrams(): UnlockPoints {
-  return createUnlockPoints({ perLevel: ENGRAM_POINTS });
+/** No schematic known; the new-game declaration (`data/start.ts`) teaches the starting ones. */
+function freshSchematics(): UnlockPoints {
+  return createUnlockPoints({ perLevel: SCHEMATIC_POINTS });
 }
 
-/** Know an engram without spending points: how the new game hands out the level-1 ones. */
-export function learnFree(ctx: GameContext, engramId: string): void {
-  if (engramDef(engramId) === null) throw new Error(`fernwild: no schematic "${engramId}"`);
-  survivorOf(ctx).engrams.spend(engramId, 0);
+/** Know a schematic without spending points: how the new game hands out the level-1 ones. */
+export function learnFree(ctx: GameContext, schematicId: string): void {
+  if (schematicDef(schematicId) === null) throw new Error(`fernwild: no schematic "${schematicId}"`);
+  technicianOf(ctx).schematics.spend(schematicId, 0);
 }
 
 // --- stats --------------------------------------------------------------------------------
 
-function statValue(survivor: Survivor, id: StatId): number {
-  return POINTS.value(survivor.points, id);
+function statValue(technician: Technician, id: StatId): number {
+  return POINTS.value(technician.points, id);
 }
 
-/** The survivor's level, 1 at the start. */
-export function survivorLevel(ctx: GameContext): number {
+/** The technician's level, 1 at the start. */
+export function technicianLevel(ctx: GameContext): number {
   return ctx.scene.entity.stats.get(ctx.player.userId, "level")?.current ?? 1;
 }
 
-function unspentPoints(ctx: GameContext, survivor: Survivor): number {
-  return POINTS.unspent(survivor.points, survivorLevel(ctx) - 1);
+function unspentPoints(ctx: GameContext, technician: Technician): number {
+  return POINTS.unspent(technician.points, technicianLevel(ctx) - 1);
 }
 
 /** Push levelled maxes into the vitals and the entity's health pool. */
-function applyMaxes(ctx: GameContext, survivor: Survivor, fill: boolean): void {
+function applyMaxes(ctx: GameContext, technician: Technician, fill: boolean): void {
   for (const id of ["health", "stamina", "oxygen", "food", "water"] as const) {
-    survivor.vitals.setMax(id, statValue(survivor, id), fill);
+    technician.vitals.setMax(id, statValue(technician, id), fill);
   }
-  ctx.scene.entity.stats.set(ctx.player.userId, "health", { max: survivor.vitals.max("health"), current: survivor.vitals.value("health") });
+  ctx.scene.entity.stats.set(ctx.player.userId, "health", { max: technician.vitals.max("health"), current: technician.vitals.value("health") });
 }
 
 export function grantXp(ctx: GameContext, amount: number): void {
-  const survivor = survivorOf(ctx);
-  const before = survivorLevel(ctx);
+  const technician = technicianOf(ctx);
+  const before = technicianLevel(ctx);
   track.grantXp(ctx.scene.entity.stats, ctx.player.userId, amount, (reached) => {
-    ctx.game.notices.push({ text: `Level ${reached}! A stat point and ${survivor.engrams.grantForLevel(reached)} schematic points to spend.`, tone: "success" });
+    ctx.game.notices.push({ text: `Level ${reached}! A stat point and ${technician.schematics.grantForLevel(reached)} schematic points to spend.`, tone: "success" });
   });
-  if (survivorLevel(ctx) !== before) ctx.scene.entity.floatText({ instanceId: ctx.player.userId, text: "Level up!", kind: "pickup" });
+  if (technicianLevel(ctx) !== before) ctx.scene.entity.floatText({ instanceId: ctx.player.userId, text: "Level up!", kind: "pickup" });
 }
 
 // --- inventory ---------------------------------------------------------------------------
@@ -176,15 +176,15 @@ function carried(ctx: GameContext) {
 }
 
 /** Worn armour weighs what it does in the bag, as in ARK. */
-function worn(survivor: Survivor) {
-  return survivor.gear.worn().map((entry) => ({ itemId: entry.itemId, quantity: 1 }));
+function worn(technician: Technician) {
+  return technician.gear.worn().map((entry) => ({ itemId: entry.itemId, quantity: 1 }));
 }
 
 /** What the worn armour adds to each end of the comfortable band, in °C. */
-function insulation(survivor: Survivor): { heat: number; cold: number } {
+function insulation(technician: Technician): { heat: number; cold: number } {
   let heat = 0;
   let cold = 0;
-  for (const entry of survivor.gear.worn()) {
+  for (const entry of technician.gear.worn()) {
     const wear = itemDef(entry.itemId)?.wear;
     heat += wear?.heatC ?? 0;
     cold += wear?.coldC ?? 0;
@@ -195,8 +195,8 @@ function insulation(survivor: Survivor): { heat: number; cold: number } {
 /** Fernwild's carrying bands: encumbered from 85% of the weight stat, slowing toward half speed at the limit. */
 const ENCUMBRANCE = { soft: 0.85, floor: 0.5 } as const;
 
-function encumbrance(ctx: GameContext, survivor: Survivor) {
-  return resolveEncumbrance(totalLoad([...carried(ctx), ...worn(survivor)], (id) => itemDef(id)?.weight ?? 0), statValue(survivor, "weight"), ENCUMBRANCE);
+function encumbrance(ctx: GameContext, technician: Technician) {
+  return resolveEncumbrance(totalLoad([...carried(ctx), ...worn(technician)], (id) => itemDef(id)?.weight ?? 0), statValue(technician, "weight"), ENCUMBRANCE);
 }
 
 /** Put items in the bag; whatever does not fit is lost with a notice. */
@@ -223,62 +223,62 @@ export function takeAnywhere(ctx: GameContext, itemId: string, count: number): b
 
 /** The item in the active hotbar slot: a tool, or a structure to place. */
 export function heldItem(ctx: GameContext): string | null {
-  const survivor = survivorOf(ctx);
-  if (survivor.activeSlot === null) return null;
-  return ctx.player.inventory.state(HOTBAR).slots[survivor.activeSlot]?.itemId ?? null;
+  const technician = technicianOf(ctx);
+  if (technician.activeSlot === null) return null;
+  return ctx.player.inventory.state(HOTBAR).slots[technician.activeSlot]?.itemId ?? null;
 }
 
-function heldTool(ctx: GameContext, survivor: Survivor): { id: string | null; tool: ToolDef } {
-  if (survivor.activeSlot === null) return { id: null, tool: FIST };
-  const slot = ctx.player.inventory.state(HOTBAR).slots[survivor.activeSlot] ?? null;
+function heldTool(ctx: GameContext, technician: Technician): { id: string | null; tool: ToolDef } {
+  if (technician.activeSlot === null) return { id: null, tool: FIST };
+  const slot = ctx.player.inventory.state(HOTBAR).slots[technician.activeSlot] ?? null;
   const tool = slot === null ? undefined : itemDef(slot.itemId)?.tool;
   return tool === undefined || slot === null ? { id: null, tool: FIST } : { id: slot.itemId, tool };
 }
 
 // --- gathering ---------------------------------------------------------------------------
 
-function ensurePlacements(ctx: GameContext, survivor: Survivor): void {
-  if (survivor.placed) return;
-  survivor.harvest.setPlacements(resolveScatter(editorLayers, ctx.world.ground));
-  survivor.placed = true;
+function ensurePlacements(ctx: GameContext, technician: Technician): void {
+  if (technician.placed) return;
+  technician.harvest.setPlacements(resolveScatter(editorLayers, ctx.world.ground));
+  technician.placed = true;
 }
 
 /** The nearest standing tree, rock or bush gathered `by` that yields `resource`, within `within` metres of `from`. */
 export function nearestHarvestable(ctx: GameContext, from: readonly [number, number, number], within: number, by: GatherBy, resource: string): [number, number, number] | null {
-  const survivor = survivorOf(ctx);
-  ensurePlacements(ctx, survivor);
+  const technician = technicianOf(ctx);
+  ensurePlacements(ctx, technician);
   const yields = (item: string): boolean => {
     const kind = HARVESTABLES[item];
     return kind !== undefined && kind.by === by && kind.resources.some((grant) => grant.kind === resource);
   };
-  const hit = survivor.harvest.target({ x: from[0], z: from[2], yaw: 0, reach: within, cone: Math.PI, accepts: yields });
+  const hit = technician.harvest.target({ x: from[0], z: from[2], yaw: 0, reach: within, cone: Math.PI, accepts: yields });
   return hit === null ? null : [hit.x, ctx.world.groundHeightAt(hit.x, hit.z), hit.z];
 }
 
 /**
- * A bite or blow from anything but the survivor's hand (a ridden tame's bite) on the tree, rock or bush in
+ * A bite or blow from anything but the technician's hand (a ridden tame's bite) on the tree, rock or bush in
  * front of `from`: the node gives what `tool` draws from it and loses its budget. What it gives is the
  * caller's to keep; null when nothing stands in reach.
  */
 export function strikeHarvestable(ctx: GameContext, from: readonly [number, number, number], yaw: number, reach: number, tool: ToolProfile, multiplier: number): readonly ResourceGrant[] | null {
-  const survivor = survivorOf(ctx);
-  ensurePlacements(ctx, survivor);
-  return survivor.harvest.strike({ x: from[0], z: from[2], yaw, reach, tool, multiplier, accepts: (item) => HARVESTABLES[item] !== undefined })?.granted ?? null;
+  const technician = technicianOf(ctx);
+  ensurePlacements(ctx, technician);
+  return technician.harvest.strike({ x: from[0], z: from[2], yaw, reach, tool, multiplier, accepts: (item) => HARVESTABLES[item] !== undefined })?.granted ?? null;
 }
 
-function grantGather(ctx: GameContext, survivor: Survivor, granted: readonly { kind: string; amount: number }[]): void {
+function grantGather(ctx: GameContext, technician: Technician, granted: readonly { kind: string; amount: number }[]): void {
   let got = false;
   for (const grant of granted) {
     const whole = Math.floor(grant.amount + ctx.rng());
     if (give(ctx, grant.kind, whole) > 0) got = true;
   }
   if (got) {
-    survivor.tally.gathered += 1;
-    grantXp(ctx, SURVIVOR.gatherXp);
+    technician.tally.gathered += 1;
+    grantXp(ctx, TECHNICIAN.gatherXp);
   }
 }
 
-/** What E would pick from where the survivor stands and faces: the nearest bush or stones in front, never one behind a tree you face. */
+/** What E would pick from where the technician stands and faces: the nearest bush or stones in front, never one behind a tree you face. */
 function pickSpec(position: readonly [number, number, number], yaw: number) {
   return { x: position[0], z: position[2], yaw, reach: PICK_UP.reach, cone: PICK_CONE, accepts: gatheredBy("pick") };
 }
@@ -286,11 +286,11 @@ function pickSpec(position: readonly [number, number, number], yaw: number) {
 /** Half-angle of what E reaches: what is in front, as ARK picks what the crosshair is on. */
 const PICK_CONE = 0.7;
 
-function aimAt(ctx: GameContext, survivor: Survivor, position: readonly [number, number, number], yaw: number): Survivor["aim"] {
+function aimAt(ctx: GameContext, technician: Technician, position: readonly [number, number, number], yaw: number): Technician["aim"] {
   const label = (hit: { item: string } | null) => (hit === null ? null : (HARVESTABLES[hit.item]?.label ?? null));
-  const strike = survivor.harvest.target({ x: position[0], z: position[2], yaw, reach: heldTool(ctx, survivor).tool.reach, accepts: gatheredBy("strike") });
-  let pick = survivor.harvest.target(pickSpec(position, yaw));
-  // A trunk or boulder nearer than the stones and nearer the middle of the view is what the survivor faces, as
+  const strike = technician.harvest.target({ x: position[0], z: position[2], yaw, reach: heldTool(ctx, technician).tool.reach, accepts: gatheredBy("strike") });
+  let pick = technician.harvest.target(pickSpec(position, yaw));
+  // A trunk or boulder nearer than the stones and nearer the middle of the view is what the technician faces, as
   // ARK's crosshair lands on the tree: E names only what it would take. A bush off to the side of a trunk stays picked.
   const away = (hit: { x: number; z: number }) => Math.hypot(hit.x - position[0], hit.z - position[2]);
   const offAim = (hit: { x: number; z: number }) => {
@@ -302,22 +302,22 @@ function aimAt(ctx: GameContext, survivor: Survivor, position: readonly [number,
 }
 
 /** Left click with a ranged weapon: spend the first carried ammo it takes and hit what lies along the aim. */
-function fire(ctx: GameContext, survivor: Survivor, tool: ToolDef, yaw: number): void {
+function fire(ctx: GameContext, technician: Technician, tool: ToolDef, yaw: number): void {
   const ranged = tool.ranged;
   const me = ctx.scene.entity.get(ctx.player.userId);
   if (ranged === undefined || me === null) return;
   const ammo = Object.keys(ranged.ammo).find((id) => ctx.player.inventory.count(BAG, id) + ctx.player.inventory.count(HOTBAR, id) > 0);
   const shot = ammo === undefined ? undefined : ranged.ammo[ammo];
   if (ammo === undefined || shot === undefined) {
-    survivor.swingReady = ctx.time.now() + 0.5;
+    technician.swingReady = ctx.time.now() + 0.5;
     ctx.game.notices.push({ text: `No ammo: needs ${Object.keys(ranged.ammo).map((id) => itemDef(id)?.label ?? id).join(" or ")}`, tone: "deny" });
     return;
   }
-  if (!survivor.vitals.spend("stamina", tool.stamina)) {
+  if (!technician.vitals.spend("stamina", tool.stamina)) {
     ctx.game.notices.push({ text: "Too tired to draw", tone: "deny" });
     return;
   }
-  survivor.swingReady = ctx.time.now() + tool.cooldown;
+  technician.swingReady = ctx.time.now() + tool.cooldown;
   if (ctx.player.inventory.take(BAG, ammo, 1).status !== "ok") ctx.player.inventory.take(HOTBAR, ammo, 1);
   if (yaw !== me.rotationY) ctx.scene.entity.setPose(me.id, { position: me.position, rotationY: yaw });
   ctx.game.playEntityAnimation(ctx.player.userId, "swing");
@@ -325,37 +325,37 @@ function fire(ctx: GameContext, survivor: Survivor, tool: ToolDef, yaw: number):
   makeNoise(ctx, ctx.player.userId, 1, 5);
   const hit = shootCreature(ctx, ctx.player.userId, yaw, ranged.range, shot);
   if (hit?.killed === true) grantXp(ctx, hit.xp);
-  wearHeld(ctx, survivor);
+  wearHeld(ctx, technician);
 }
 
 /** One point of wear on the tool in hand; at zero it breaks and is gone from the hotbar. */
-function wearHeld(ctx: GameContext, survivor: Survivor): void {
-  const { id } = heldTool(ctx, survivor);
+function wearHeld(ctx: GameContext, technician: Technician): void {
+  const { id } = heldTool(ctx, technician);
   const spec = id === null ? null : toolDurability(id);
   if (id === null || spec === null) return;
-  const worn = applyWear(survivor.wear[id] ?? createDurability(spec), spec.wearPerUse ?? 1);
+  const worn = applyWear(technician.wear[id] ?? createDurability(spec), spec.wearPerUse ?? 1);
   if (!isBroken(worn)) {
-    survivor.wear[id] = worn;
+    technician.wear[id] = worn;
     return;
   }
-  delete survivor.wear[id];
+  delete technician.wear[id];
   ctx.player.inventory.take(HOTBAR, id, 1);
-  if (ctx.player.inventory.count(HOTBAR, id) === 0) survivor.activeSlot = null;
+  if (ctx.player.inventory.count(HOTBAR, id) === 0) technician.activeSlot = null;
   ctx.game.notices.push({ text: `Your ${itemLabel(id)} broke`, tone: "deny" });
 }
 
 /** What repairing a worn tool would restore and cost; null when it is like new or never wears. */
-function repairOf(survivor: Survivor, itemId: string) {
+function repairOf(technician: Technician, itemId: string) {
   const spec = toolDurability(itemId);
-  const state = survivor.wear[itemId];
+  const state = technician.wear[itemId];
   if (spec === null || state === undefined || state.current >= state.max) return null;
   return repairQuote(spec, state);
 }
 
 /** Repair a worn tool with materials from the bag and hotbar, back to like new. */
 export function repairTool(ctx: GameContext, itemId: string): boolean {
-  const survivor = survivorOf(ctx);
-  const quote = repairOf(survivor, itemId);
+  const technician = technicianOf(ctx);
+  const quote = repairOf(technician, itemId);
   if (quote === null) return false;
   const short = quote.materials.find((cost) => ctx.player.inventory.count(BAG, cost.item) + ctx.player.inventory.count(HOTBAR, cost.item) < cost.count);
   if (short !== undefined) {
@@ -363,7 +363,7 @@ export function repairTool(ctx: GameContext, itemId: string): boolean {
     return false;
   }
   for (const cost of quote.materials) if (cost.count > 0) takeAnywhere(ctx, cost.item, cost.count);
-  delete survivor.wear[itemId];
+  delete technician.wear[itemId];
   ctx.game.notices.push({ text: `${itemLabel(itemId)} repaired`, tone: "success" });
   ctx.touch();
   return true;
@@ -371,45 +371,45 @@ export function repairTool(ctx: GameContext, itemId: string): boolean {
 
 /** Left click: swing whatever is in hand at what is in front. */
 export function swing(ctx: GameContext, yaw?: number): void {
-  const survivor = survivorOf(ctx);
+  const technician = technicianOf(ctx);
   const me = ctx.scene.entity.get(ctx.player.userId);
-  if (me === null || survivor.dead || survivor.vitals.has("unconscious") || openScreen(ctx) !== null) return;
+  if (me === null || technician.dead || technician.vitals.has("unconscious") || openScreen(ctx) !== null) return;
   const now = ctx.time.now();
-  if (now < survivor.swingReady) return;
+  if (now < technician.swingReady) return;
   const held = heldItem(ctx);  if (held !== null && itemDef(held)?.kind === "structure") {
-    survivor.swingReady = now + 0.25;
+    technician.swingReady = now + 0.25;
     placeHeld(ctx, held, yaw);
-    if (ctx.player.inventory.count(HOTBAR, held) === 0) survivor.activeSlot = null;
+    if (ctx.player.inventory.count(HOTBAR, held) === 0) technician.activeSlot = null;
     return;
   }
-  const { tool } = heldTool(ctx, survivor);
+  const { tool } = heldTool(ctx, technician);
   if (tool.ranged !== undefined) {
-    fire(ctx, survivor, tool, yaw ?? me.rotationY);
+    fire(ctx, technician, tool, yaw ?? me.rotationY);
     return;
   }
-  if (!survivor.vitals.spend("stamina", tool.stamina)) {
+  if (!technician.vitals.spend("stamina", tool.stamina)) {
     ctx.game.notices.push({ text: "Too tired to swing", tone: "deny" });
     return;
   }
-  survivor.swingReady = now + tool.cooldown;
-  ctx.game.playEntityAnimation(ctx.player.userId, heldTool(ctx, survivor).id === null ? "attack" : "swing");
-  // Like ARK's third-person swing: the survivor turns to where the camera aims before striking.
+  technician.swingReady = now + tool.cooldown;
+  ctx.game.playEntityAnimation(ctx.player.userId, heldTool(ctx, technician).id === null ? "attack" : "swing");
+  // Like ARK's third-person swing: the technician turns to where the camera aims before striking.
   if (yaw !== undefined && yaw !== me.rotationY) ctx.scene.entity.setPose(me.id, { position: me.position, rotationY: yaw });
-  const melee = statValue(survivor, "melee") / 100;
+  const melee = statValue(technician, "melee") / 100;
   makeNoise(ctx, ctx.player.userId, 0.5, 3);
   const struck = strikeCreature(ctx, ctx.player.userId, yaw ?? me.rotationY, tool, melee);
   if (struck !== null) {
-    grantGather(ctx, survivor, struck.granted);
+    grantGather(ctx, technician, struck.granted);
     if (struck.killed) grantXp(ctx, struck.xp);
-    wearHeld(ctx, survivor);
+    wearHeld(ctx, technician);
     return;
   }
   if (strikeStructure(ctx, yaw ?? me.rotationY, tool.reach + 0.5, tool.damage * melee, tool.damageClass ?? "primitive")) {
-    wearHeld(ctx, survivor);
+    wearHeld(ctx, technician);
     return;
   }
-  ensurePlacements(ctx, survivor);
-  const hit = survivor.harvest.strike({
+  ensurePlacements(ctx, technician);
+  const hit = technician.harvest.strike({
     x: me.position[0],
     z: me.position[2],
     yaw: yaw ?? me.rotationY,
@@ -419,25 +419,25 @@ export function swing(ctx: GameContext, yaw?: number): void {
     accepts: gatheredBy("strike"),
   });
   if (hit === null) return;
-  grantGather(ctx, survivor, hit.granted);
-  wearHeld(ctx, survivor);
+  grantGather(ctx, technician, hit.granted);
+  wearHeld(ctx, technician);
   // Chopping wakes the Rootkits standing among the trees.
-  if (hit.granted.some((grant) => grant.kind === "wood" || grant.kind === "thatch")) disturbForest(ctx, me.position);
+  if (hit.granted.some((grant) => grant.kind === "timber" || grant.kind === "foil")) disturbForest(ctx, me.position);
 }
 
 /**
  * The E prompts, one source for the key and the HUD: harvest what is in reach by hand, or drink when
  * standing in water. The engine routes E to whichever prompt is active.
  */
-export function survivorPrompts(ctx: GameContext): PositionedPrompt[] {
-  const survivor = survivorOf(ctx);
+export function technicianPrompts(ctx: GameContext): PositionedPrompt[] {
+  const technician = technicianOf(ctx);
   const me = ctx.scene.entity.get(ctx.player.userId);
-  if (me === null || survivor.dead) return [];
+  if (me === null || technician.dead) return [];
   const prompts: PositionedPrompt[] = [];
-  if (survivor.aim.pick !== null && survivor.aim.pickAt !== null) {
-    prompts.push({ id: "harvest", position: survivor.aim.pickAt, priority: 1, prompt: proximityPrompt({ radius: PICK_UP.reach + 2, display: keybind("interact", `Harvest ${survivor.aim.pick}`), invoke: command("harvest") }) });
+  if (technician.aim.pick !== null && technician.aim.pickAt !== null) {
+    prompts.push({ id: "harvest", position: technician.aim.pickAt, priority: 1, prompt: proximityPrompt({ radius: PICK_UP.reach + 2, display: keybind("interact", `Harvest ${technician.aim.pick}`), invoke: command("harvest") }) });
   }
-  if (survivor.aim.water) {
+  if (technician.aim.water) {
     prompts.push({ id: "drink", position: { x: me.position[0], z: me.position[2] }, prompt: proximityPrompt({ radius: 1, display: keybind("interact", "Drink"), invoke: command("harvest") }) });
   }
   return prompts;
@@ -445,21 +445,21 @@ export function survivorPrompts(ctx: GameContext): PositionedPrompt[] {
 
 /** E: pick a bush or stones within reach, or drink when standing in water. */
 export function use(ctx: GameContext): void {
-  const survivor = survivorOf(ctx);
+  const technician = technicianOf(ctx);
   const me = ctx.scene.entity.get(ctx.player.userId);
-  if (me === null || survivor.dead || survivor.vitals.has("unconscious")) return;
-  ensurePlacements(ctx, survivor);
+  if (me === null || technician.dead || technician.vitals.has("unconscious")) return;
+  ensurePlacements(ctx, technician);
   // E takes what the prompt names, so it is read from the same aim the HUD shows.
-  survivor.aim = aimAt(ctx, survivor, me.position, me.rotationY);
-  const hit = survivor.aim.pick === null ? null : survivor.harvest.strike({ ...pickSpec(me.position, me.rotationY), tool: PICK_UP.gather });
+  technician.aim = aimAt(ctx, technician, me.position, me.rotationY);
+  const hit = technician.aim.pick === null ? null : technician.harvest.strike({ ...pickSpec(me.position, me.rotationY), tool: PICK_UP.gather });
   if (hit !== null) {
     ctx.game.playEntityAnimation(ctx.player.userId, "gather");
-    grantGather(ctx, survivor, hit.granted);
+    grantGather(ctx, technician, hit.granted);
     return;
   }
   if (inWater(ctx, me.position)) {
-    survivor.vitals.change("water", SURVIVOR.drink);
-    survivor.tally.drinks += 1;
+    technician.vitals.change("water", TECHNICIAN.drink);
+    technician.tally.drinks += 1;
   }
 }
 
@@ -467,18 +467,18 @@ export function use(ctx: GameContext): void {
 // --- eating ------------------------------------------------------------------------------
 
 export function consume(ctx: GameContext, inventoryId: string, slot: number): boolean {
-  const survivor = survivorOf(ctx);
+  const technician = technicianOf(ctx);
   const stack = ctx.player.inventory.state(inventoryId).slots[slot] ?? null;
   const effect = stack === null ? undefined : itemDef(stack.itemId)?.consume;
   if (stack === null || effect === undefined) return false;
-  if (stack.itemId === "waterskin") {
-    survivor.vitals.change("water", effect.water ?? 0);
+  if (stack.itemId === "coolant_flask") {
+    technician.vitals.change("water", effect.water ?? 0);
     return true;
   }
   ctx.player.inventory.take(inventoryId, stack.itemId, 1);
   for (const [vital, amount] of Object.entries(effect)) {
     if (vital === "health") ctx.scene.entity.stats.delta(ctx.player.userId, "health", amount);
-    else survivor.vitals.change(vital, amount);
+    else technician.vitals.change(vital, amount);
   }
   feedConsumed(ctx, stack.itemId, 1);
   return true;
@@ -486,7 +486,7 @@ export function consume(ctx: GameContext, inventoryId: string, slot: number): bo
 
 /** Number key: equip the tool there (again to put it away), or eat what is there. */
 export function selectSlot(ctx: GameContext, slot: number): void {
-  const survivor = survivorOf(ctx);
+  const technician = technicianOf(ctx);
   const stack = ctx.player.inventory.state(HOTBAR).slots[slot] ?? null;
   const def = stack === null ? null : itemDef(stack.itemId);
   if (def?.consume !== undefined && def.tool === undefined) {
@@ -494,7 +494,7 @@ export function selectSlot(ctx: GameContext, slot: number): void {
     return;
   }
   const holdable = def?.tool !== undefined || def?.kind === "structure";
-  survivor.activeSlot = survivor.activeSlot === slot || !holdable ? null : slot;
+  technician.activeSlot = technician.activeSlot === slot || !holdable ? null : slot;
 }
 
 /** Double-click in the inventory: armour is worn, tools and food go to the hotbar, hotbar items come back. */
@@ -503,8 +503,8 @@ export function shuttle(ctx: GameContext, from: string, slot: number): void {
   const to = from === BAG ? HOTBAR : BAG;
   const moved = ctx.player.inventory.move(from, slot, to);
   if (moved.status !== "ok") ctx.game.notices.push({ text: to === HOTBAR ? "Hotbar is full" : "Inventory is full", tone: "deny" });
-  const survivor = survivorOf(ctx);
-  if (from === HOTBAR && survivor.activeSlot === slot) survivor.activeSlot = null;
+  const technician = technicianOf(ctx);
+  if (from === HOTBAR && technician.activeSlot === slot) technician.activeSlot = null;
 }
 
 // --- armour ------------------------------------------------------------------------------
@@ -513,7 +513,7 @@ export function shuttle(ctx: GameContext, from: string, slot: number): void {
 export function wearArmour(ctx: GameContext, inventoryId: string, slot: number): boolean {
   const stack = ctx.player.inventory.state(inventoryId).slots[slot] ?? null;
   if (stack === null || itemDef(stack.itemId)?.wear === undefined) return false;
-  const gear = survivorOf(ctx).gear;
+  const gear = technicianOf(ctx).gear;
   const result = gear.equipBest(stack.itemId);
   if (result.status !== "ok") return false;
   ctx.player.inventory.take(inventoryId, stack.itemId, 1);
@@ -524,7 +524,7 @@ export function wearArmour(ctx: GameContext, inventoryId: string, slot: number):
 
 /** Take off what a body slot holds, into the bag; refused when the bag is full. */
 export function takeOff(ctx: GameContext, slotId: string): void {
-  const gear = survivorOf(ctx).gear;
+  const gear = technicianOf(ctx).gear;
   const entry = gear.worn().find((worn) => worn.slotId === slotId);
   if (entry === undefined) return;
   if (ctx.player.inventory.put(BAG, entry.itemId, 1).status !== "ok") {
@@ -535,52 +535,52 @@ export function takeOff(ctx: GameContext, slotId: string): void {
   dress(ctx);
 }
 
-/** The survivor's body wears what its gear slots hold. */
+/** The technician's body wears what its gear slots hold. */
 function dress(ctx: GameContext): void {
   const me = ctx.scene.entity.get(ctx.player.userId);
   if (me === null) return;
-  const wearing = survivorOf(ctx).gear.worn().map((entry) => entry.itemId);
+  const wearing = technicianOf(ctx).gear.worn().map((entry) => entry.itemId);
   if ((me.worn ?? []).join() !== wearing.join()) ctx.scene.entity.update(me.id, { worn: wearing });
 }
 
-// --- engrams and crafting ----------------------------------------------------------------
+// --- schematics and crafting ----------------------------------------------------------------
 
-export function knowsEngram(ctx: GameContext, engramId: string): boolean {
-  return survivorOf(ctx).engrams.isUnlocked(engramId);
+export function knowsSchematic(ctx: GameContext, schematicId: string): boolean {
+  return technicianOf(ctx).schematics.isUnlocked(schematicId);
 }
 
-export function learn(ctx: GameContext, engramId: string): void {
-  const survivor = survivorOf(ctx);
-  const engram = engramDef(engramId);
-  if (engram === null) return;
-  if (engram.level > survivorLevel(ctx)) {
-    ctx.game.notices.push({ text: `Needs level ${engram.level}`, tone: "deny" });
+export function learn(ctx: GameContext, schematicId: string): void {
+  const technician = technicianOf(ctx);
+  const schematic = schematicDef(schematicId);
+  if (schematic === null) return;
+  if (schematic.level > technicianLevel(ctx)) {
+    ctx.game.notices.push({ text: `Needs level ${schematic.level}`, tone: "deny" });
     return;
   }
-  const spent = survivor.engrams.spend(engram.id, engram.points);
+  const spent = technician.schematics.spend(schematic.id, schematic.points);
   if (!spent.ok) ctx.game.notices.push({ text: spent.reason === "insufficient-points" ? "Not enough schematic points" : "Already learned", tone: "deny" });
-  else ctx.game.notices.push({ text: `Learned ${itemLabel(engram.recipe.outputs[0]!.itemId)}`, tone: "success" });
+  else ctx.game.notices.push({ text: `Learned ${itemLabel(schematic.recipe.outputs[0]!.itemId)}`, tone: "success" });
 }
 
-function queueConfig(survivor: Survivor): WorkQueueConfig<CraftSpec, undefined, CraftSpec> {
+function queueConfig(technician: Technician): WorkQueueConfig<CraftSpec, undefined, CraftSpec> {
   return {
-    duration: (spec) => craftSeconds(recipeDef(spec.recipeId)!) / (statValue(survivor, "crafting") / 100),
+    duration: (spec) => craftSeconds(recipeDef(spec.recipeId)!) / (statValue(technician, "crafting") / 100),
     capacity: 50,
     output: (job) => job.spec,
   };
 }
 
-/** What a recipe checks against: learned engrams, and the stations placed near the survivor. */
-function craftContext(ctx: GameContext, survivor: Survivor) {
+/** What a recipe checks against: learned schematics, and the stations placed near the technician. */
+function craftContext(ctx: GameContext, technician: Technician) {
   const me = ctx.scene.entity.get(ctx.player.userId);
   const origin: readonly [number, number] = me === null ? [0, 0] : [me.position[0], me.position[2]];
-  return { unlocked: (id: string) => survivor.engrams.isUnlocked(id), stations: stations(ctx), origin };
+  return { unlocked: (id: string) => technician.schematics.isUnlocked(id), stations: stations(ctx), origin };
 }
 
 /** Why a recipe cannot start now, or null when it can. */
 export function craftBlock(ctx: GameContext, recipe: RecipeDef): string | null {
-  const survivor = survivorOf(ctx);
-  const check = canCraft(ctx.player.inventory.state(BAG), { slots: BAG_SLOTS }, itemTraits, recipe, craftContext(ctx, survivor));
+  const technician = technicianOf(ctx);
+  const check = canCraft(ctx.player.inventory.state(BAG), { slots: BAG_SLOTS }, itemTraits, recipe, craftContext(ctx, technician));
   if (check.ok) return null;
   if (check.reason === "locked") return "Not learned";
   if (check.reason === "no-station") return `Needs a ${itemLabel(check.station)}`;
@@ -589,7 +589,7 @@ export function craftBlock(ctx: GameContext, recipe: RecipeDef): string | null {
 }
 
 export function startCraft(ctx: GameContext, recipeId: string, count = 1): void {
-  const survivor = survivorOf(ctx);
+  const technician = technicianOf(ctx);
   const recipe = recipeDef(recipeId);
   if (recipe === null) return;
   for (let made = 0; made < count; made += 1) {
@@ -598,18 +598,18 @@ export function startCraft(ctx: GameContext, recipeId: string, count = 1): void 
       if (made === 0) ctx.game.notices.push({ text: blocked, tone: "deny" });
       return;
     }
-    const queued = enqueue(survivor.queue, queueConfig(survivor), { recipeId });
+    const queued = enqueue(technician.queue, queueConfig(technician), { recipeId });
     if (!queued.ok) return;
     for (const input of recipe.inputs) ctx.player.inventory.take(BAG, input.itemId, input.count);
-    survivor.queue = queued.state;
+    technician.queue = queued.state;
   }
 }
 
 export function cancelCraft(ctx: GameContext, jobId: string): void {
-  const survivor = survivorOf(ctx);
-  const cancelled = cancelJob(survivor.queue, queueConfig(survivor), jobId);
+  const technician = technicianOf(ctx);
+  const cancelled = cancelJob(technician.queue, queueConfig(technician), jobId);
   if (!cancelled.ok) return;
-  survivor.queue = cancelled.state;
+  technician.queue = cancelled.state;
   for (const input of recipeDef(cancelled.job.spec.recipeId)?.inputs ?? []) give(ctx, input.itemId, input.count);
 }
 
@@ -624,99 +624,99 @@ function finishCraft(ctx: GameContext, spec: CraftSpec): void {
     else give(ctx, output.itemId, output.count);
     ctx.game.notices.push({ text: `Crafted ${itemLabel(output.itemId)}`, tone: "success" });
   }
-  survivorOf(ctx).tally.crafted += 1;
+  technicianOf(ctx).tally.crafted += 1;
   grantXp(ctx, Math.max(1, craftSeconds(recipe) * 0.4));
 }
 
 // --- levelling -----------------------------------------------------------------------------
 
 export function levelStat(ctx: GameContext, stat: StatId): void {
-  const survivor = survivorOf(ctx);
-  if (!POINTS.spend(survivor.points, stat, survivorLevel(ctx) - 1)) return;
-  applyMaxes(ctx, survivor, false);
+  const technician = technicianOf(ctx);
+  if (!POINTS.spend(technician.points, stat, technicianLevel(ctx) - 1)) return;
+  applyMaxes(ctx, technician, false);
   const def = LEVEL_STATS.find((entry) => entry.id === stat)!;
-  if (["health", "stamina", "oxygen", "food", "water"].includes(stat)) survivor.vitals.change(stat, def.per);
+  if (["health", "stamina", "oxygen", "food", "water"].includes(stat)) technician.vitals.change(stat, def.per);
 }
 
 // --- the tick ------------------------------------------------------------------------------
 
-export function tickSurvivor(ctx: GameContext, dt: number): void {
-  const survivor = survivorOf(ctx);
+export function tickTechnician(ctx: GameContext, dt: number): void {
+  const technician = technicianOf(ctx);
   const id = ctx.player.userId;
   const me = ctx.scene.entity.get(id);
   if (me === null) return;
   // Building, feeding, crafting, ammo and wear all take from the hotbar; whichever emptied the slot in
   // hand, the hands are empty. A number key only reaches a filled slot, so an empty one held would
   // never be put away.
-  if (survivor.activeSlot !== null && (ctx.player.inventory.state(HOTBAR).slots[survivor.activeSlot] ?? null) === null) survivor.activeSlot = null;
+  if (technician.activeSlot !== null && (ctx.player.inventory.state(HOTBAR).slots[technician.activeSlot] ?? null) === null) technician.activeSlot = null;
   const health = ctx.scene.entity.stats.get(id, "health");
-  if (health !== null) survivor.vitals.change("health", health.current - survivor.vitals.value("health"));
+  if (health !== null) technician.vitals.change("health", health.current - technician.vitals.value("health"));
   // A blow that empties health kills before this step's healing can paper over it.
-  if (survivor.vitals.value("health") <= 0 && !survivor.dead) {
-    die(ctx, survivor);
+  if (technician.vitals.value("health") <= 0 && !technician.dead) {
+    die(ctx, technician);
     return;
   }
 
-  const load = encumbrance(ctx, survivor);
+  const load = encumbrance(ctx, technician);
   const moving = Math.hypot(me.velocity[0], me.velocity[2]) > 0.5;
   const running = moving && ctx.input.isDown("sprint") && mountCanSprint(ctx) === null && canRun(ctx);
   // A hostile cave's air: its heat or cold on top of the weather, its gas on the vitals below.
   const air = caveExposure(ctx, id);
   const outside = climateAt(ctx, me.position);
-  survivor.climate = { ...outside, temperature: outside.temperature + air.temperatureC };
-  survivor.hazards = air.hazards;
-  survivor.comfort = bodyComfort(survivor.climate.temperature, COMFORT, { fortitude: survivor.points.fortitude * 2, ...insulation(survivor) });
-  const underwater = (playerMovementTelemetry(ctx, id)?.diveDepth ?? 0) >= SURVIVOR.headUnder;
-  survivor.underwater = underwater;
+  technician.climate = { ...outside, temperature: outside.temperature + air.temperatureC };
+  technician.hazards = air.hazards;
+  technician.comfort = bodyComfort(technician.climate.temperature, COMFORT, { fortitude: technician.points.fortitude * 2, ...insulation(technician) });
+  const underwater = (playerMovementTelemetry(ctx, id)?.diveDepth ?? 0) >= TECHNICIAN.headUnder;
+  technician.underwater = underwater;
   const extra = [
-    ...(running ? [{ vital: "stamina", rate: -SURVIVOR.runStamina }, { vital: "water", rate: -0.03 }] : []),
-    ...(underwater ? [{ vital: "oxygen", rate: -SURVIVOR.oxygen / SURVIVOR.breathSeconds }] : []),
-    ...(survivor.comfort.damagePerSecond > 0 ? [{ vital: "health", rate: -survivor.comfort.damagePerSecond }] : []),
+    ...(running ? [{ vital: "stamina", rate: -TECHNICIAN.runStamina }, { vital: "water", rate: -0.03 }] : []),
+    ...(underwater ? [{ vital: "oxygen", rate: -TECHNICIAN.oxygen / TECHNICIAN.breathSeconds }] : []),
+    ...(technician.comfort.damagePerSecond > 0 ? [{ vital: "health", rate: -technician.comfort.damagePerSecond }] : []),
     ...air.rates,
   ];
   // An empty stomach or dry throat stops healing, as in ARK, so the 1 HP per 5 s actually lands.
-  const wasting = survivor.vitals.has("starving") || survivor.vitals.has("dehydrated");
+  const wasting = technician.vitals.has("starving") || technician.vitals.has("dehydrated");
   const regen = { health: wasting ? 0 : 1, stamina: moving ? 0.5 : 1, oxygen: underwater ? 0 : 1 };
-  const changes = survivor.vitals.tick(dt, { drain: survivor.comfort.drain, regen, extra });
+  const changes = technician.vitals.tick(dt, { drain: technician.comfort.drain, regen, extra });
   for (const change of changes) {
     if (change.id === "unconscious" && change.raised) ctx.game.notices.push({ text: "You passed out", tone: "deny" });
     if (change.id === "starving" && change.raised) ctx.game.notices.push({ text: "You are starving", tone: "deny" });
     if (change.id === "dehydrated" && change.raised) ctx.game.notices.push({ text: "You are dehydrated", tone: "deny" });
     if (change.id === "drowning" && change.raised) ctx.game.notices.push({ text: "You are drowning: surface!", tone: "deny" });
   }
-  ctx.scene.entity.stats.set(id, "health", { current: survivor.vitals.value("health") });
+  ctx.scene.entity.stats.set(id, "health", { current: technician.vitals.value("health") });
 
-  const injured = survivor.vitals.value("health") <= SURVIVOR.injuredAt;
-  const knocked = survivor.vitals.has("unconscious");
-  if (survivor.web !== null && survivor.web.until <= ctx.time.now()) survivor.web = null;
-  const speed = SURVIVOR.walkSpeed * (statValue(survivor, "speed") / 100) * load.moveMultiplier * (injured ? SURVIVOR.injuredSpeed : 1) * (knocked ? 0 : 1) * (survivor.web?.slow ?? 1);
+  const injured = technician.vitals.value("health") <= TECHNICIAN.injuredAt;
+  const knocked = technician.vitals.has("unconscious");
+  if (technician.web !== null && technician.web.until <= ctx.time.now()) technician.web = null;
+  const speed = TECHNICIAN.walkSpeed * (statValue(technician, "speed") / 100) * load.moveMultiplier * (injured ? TECHNICIAN.injuredSpeed : 1) * (knocked ? 0 : 1) * (technician.web?.slow ?? 1);
   if (Math.abs((me.movement?.walkSpeed ?? 0) - speed) > 0.01) ctx.scene.entity.update(id, { movement: { ...me.movement, walkSpeed: speed } });
 
   // Work at a station stops while the station cannot work (a campfire burnt out, or walked away from).
-  const working = survivor.queue.jobs.find((job) => job.status === "active");
+  const working = technician.queue.jobs.find((job) => job.status === "active");
   const needs = working === undefined ? null : recipeDef(working.spec.recipeId);
-  const crafted = tickQueue(survivor.queue, queueConfig(survivor), needs === null || stationSatisfied(needs, craftContext(ctx, survivor)) ? dt : 0);
-  survivor.queue = crafted.state;
+  const crafted = tickQueue(technician.queue, queueConfig(technician), needs === null || stationSatisfied(needs, craftContext(ctx, technician)) ? dt : 0);
+  technician.queue = crafted.state;
   for (const event of crafted.events) if (event.type === "completed") finishCraft(ctx, event.output);
-  spoil(ctx, survivor, dt);
+  spoil(ctx, technician, dt);
 
-  ensurePlacements(ctx, survivor);
-  survivor.harvest.tick(dt);
-  survivor.aim = aimAt(ctx, survivor, me.position, me.rotationY);
-  const holding = heldTool(ctx, survivor).id;
+  ensurePlacements(ctx, technician);
+  technician.harvest.tick(dt);
+  technician.aim = aimAt(ctx, technician, me.position, me.rotationY);
+  const holding = heldTool(ctx, technician).id;
   if ((me.held ?? null) !== holding) ctx.scene.entity.update(id, { held: holding });
   dress(ctx);
 
-  if (survivor.vitals.value("health") <= 0 && !survivor.dead) die(ctx, survivor);
+  if (technician.vitals.value("health") <= 0 && !technician.dead) die(ctx, technician);
   ctx.touch();
 }
 
 /** Carried meat goes off: each spoiled unit leaves its stack and spoiled meat (or nothing) takes its place. */
-function spoil(ctx: GameContext, survivor: Survivor, dt: number): void {
+function spoil(ctx: GameContext, technician: Technician, dt: number): void {
   const stacks = [BAG, HOTBAR].flatMap((inventoryId) =>
     ctx.player.inventory.state(inventoryId).slots.flatMap((slot, index) => (slot === null ? [] : [{ key: `${inventoryId}:${index}`, itemId: slot.itemId, count: slot.count }])),
   );
-  for (const unit of survivor.spoilage.tick(dt, stacks)) {
+  for (const unit of technician.spoilage.tick(dt, stacks)) {
     const inventoryId = unit.key.slice(0, unit.key.lastIndexOf(":"));
     ctx.player.inventory.take(inventoryId, unit.itemId, unit.count);
     if (unit.into !== null) give(ctx, unit.into, unit.count);
@@ -724,76 +724,76 @@ function spoil(ctx: GameContext, survivor: Survivor, dt: number): void {
 }
 
 /**
- * Death, as in ARK: everything carried stays with the body where the survivor fell, and they wake on the beach (or
+ * Death, as in ARK: everything carried stays with the body where the technician fell, and they wake on the beach (or
  * the last sleeping bag they placed, which it uses up) with empty hands and full vitals, keeping their level and
- * engrams. The body lasts an hour.
+ * schematics. The body lasts an hour.
  */
-function die(ctx: GameContext, survivor: Survivor): void {
-  survivor.dead = true;
+function die(ctx: GameContext, technician: Technician): void {
+  technician.dead = true;
   const me = ctx.scene.entity.get(ctx.player.userId);
-  const left = me === null ? 0 : leaveBody(ctx, me.position, survivor.gear.worn().map((entry) => entry.itemId));
-  survivor.gear.reset();
+  const left = me === null ? 0 : leaveBody(ctx, me.position, technician.gear.worn().map((entry) => entry.itemId));
+  technician.gear.reset();
   const bed = takeBed(ctx);
   const wake = bed === null ? "You wake on the beach." : "You wake on your sleeping bag.";
   ctx.game.notices.push({ text: left > 0 ? `You died. Your things lie with your body where you fell. ${wake}` : `You died. ${wake}`, tone: "deny" });
-  respawn(ctx, survivor, bed);
+  respawn(ctx, technician, bed);
 }
 
-function respawn(ctx: GameContext, survivor: Survivor, bed: readonly [number, number, number] | null): void {
-  survivor.vitals.reset();
-  survivor.web = null;
-  applyMaxes(ctx, survivor, true);
+function respawn(ctx: GameContext, technician: Technician, bed: readonly [number, number, number] | null): void {
+  technician.vitals.reset();
+  technician.web = null;
+  applyMaxes(ctx, technician, true);
   ctx.scene.entity.resetToSpawn(ctx.player.userId);
   if (bed !== null) ctx.scene.entity.setPose(ctx.player.userId, { position: [bed[0], bed[1] + 0.5, bed[2]] });
-  survivor.dead = false;
+  technician.dead = false;
 }
 
-/** Webbed: the survivor moves at `slow` of their speed for `seconds`. */
-export function webSurvivor(ctx: GameContext, slow: number, seconds: number): void {
-  survivorOf(ctx).web = { slow, until: ctx.time.now() + seconds };
+/** Webbed: the technician moves at `slow` of their speed for `seconds`. */
+export function webTechnician(ctx: GameContext, slow: number, seconds: number): void {
+  technicianOf(ctx).web = { slow, until: ctx.time.now() + seconds };
 }
 
 /** A Ticklet riding along patches the technician up. */
-export function patchSurvivor(ctx: GameContext, health: number): void {
-  const survivor = survivorOf(ctx);
-  if (!survivor.dead) survivor.vitals.change("health", health);
+export function patchTechnician(ctx: GameContext, health: number): void {
+  const technician = technicianOf(ctx);
+  if (!technician.dead) technician.vitals.change("health", health);
 }
 
 /** A Ticklet swarm latched on: stamina drained. */
-export function drainSurvivorStamina(ctx: GameContext, amount: number): void {
-  survivorOf(ctx).vitals.change("stamina", -amount);
+export function drainTechnicianStamina(ctx: GameContext, amount: number): void {
+  technicianOf(ctx).vitals.change("stamina", -amount);
 }
 
-/** Torpor from venom or acid: enough of it and the survivor passes out. */
-export function drugSurvivor(ctx: GameContext, torpor: number): void {
-  survivorOf(ctx).vitals.change("torpor", torpor);
+/** Torpor from venom or acid: enough of it and the technician passes out. */
+export function drugTechnician(ctx: GameContext, torpor: number): void {
+  technicianOf(ctx).vitals.change("torpor", torpor);
 }
 
-/** Shift sprints while there is stamina for it: the mount's when riding, else the survivor's. */
+/** Shift sprints while there is stamina for it: the mount's when riding, else the technician's. */
 export function canRun(ctx: GameContext): boolean {
   const mount = mountCanSprint(ctx);
   if (mount !== null) return mount;
-  const survivor = survivorOf(ctx);
-  return survivor.vitals.value("stamina") > 1 && encumbrance(ctx, survivor).canSprint && !survivor.vitals.has("unconscious");
+  const technician = technicianOf(ctx);
+  return technician.vitals.value("stamina") > 1 && encumbrance(ctx, technician).canSprint && !technician.vitals.has("unconscious");
 }
 
-/** First spawn: the survivor's pools from their level. */
-export function setUpSurvivor(ctx: GameContext): void {
-  const survivor = survivorOf(ctx);
+/** First spawn: the technician's pools from their level. */
+export function setUpTechnician(ctx: GameContext): void {
+  const technician = technicianOf(ctx);
   ctx.scene.entity.stats.set(ctx.player.userId, "level", { current: 1, max: MAX_LEVEL });
   ctx.scene.entity.stats.set(ctx.player.userId, "xp", { current: 0, max: track.xpForLevel(2) });
-  applyMaxes(ctx, survivor, true);
+  applyMaxes(ctx, technician, true);
   // Place the island's 33k trees and rocks while the title loads, not on the Play click: the
   // renderer's foliage reads the same shared resolve, so Play no longer spends ~0.4 s on it.
-  ensurePlacements(ctx, survivor);
+  ensurePlacements(ctx, technician);
 }
 
 // --- save ----------------------------------------------------------------------------------
 
-interface SurvivorSave {
+interface TechnicianSave {
   vitals: VitalsState;
   points: Record<StatId, number>;
-  engrams: UnlockPointsState;
+  schematics: UnlockPointsState;
   queue: WorkQueueState<CraftSpec>;
   harvest: ScatterHarvestState;
   tally: Tally;
@@ -805,104 +805,104 @@ interface SurvivorSave {
   wear?: Record<string, DurabilityState>;
 }
 
-export function survivorSave(ctx: GameContext) {
+export function technicianSave(ctx: GameContext) {
   return {
-    key: "fernwild.survivor",
-    snapshot: (): SurvivorSave => {
-      const survivor = survivorOf(ctx);
-      return { vitals: survivor.vitals.state(), points: { ...survivor.points }, engrams: survivor.engrams.snapshot(), queue: survivor.queue, harvest: survivor.harvest.snapshot(), tally: { ...survivor.tally }, spoilage: survivor.spoilage.snapshot(), gear: survivor.gear.state(), wear: { ...survivor.wear } };
+    key: "fernwild.technician",
+    snapshot: (): TechnicianSave => {
+      const technician = technicianOf(ctx);
+      return { vitals: technician.vitals.state(), points: { ...technician.points }, schematics: technician.schematics.snapshot(), queue: technician.queue, harvest: technician.harvest.snapshot(), tally: { ...technician.tally }, spoilage: technician.spoilage.snapshot(), gear: technician.gear.state(), wear: { ...technician.wear } };
     },
-    hydrate: (data: SurvivorSave) => {
-      const survivor = survivorOf(ctx);
-      survivor.points = POINTS.normalize(data.points);
-      survivor.vitals.restore(data.vitals);
-      survivor.engrams.hydrate(data.engrams);
-      survivor.queue = data.queue;
-      ensurePlacements(ctx, survivor);
-      survivor.harvest.restore(data.harvest);
-      survivor.tally = { ...data.tally };
-      survivor.spoilage.restore(data.spoilage ?? {});
-      if (!survivor.gear.restore(data.gear ?? { slots: [] })) survivor.gear.reset();
-      survivor.wear = { ...(data.wear ?? {}) };
-      applyMaxes(ctx, survivor, false);
+    hydrate: (data: TechnicianSave) => {
+      const technician = technicianOf(ctx);
+      technician.points = POINTS.normalize(data.points);
+      technician.vitals.restore(data.vitals);
+      technician.schematics.hydrate(data.schematics);
+      technician.queue = data.queue;
+      ensurePlacements(ctx, technician);
+      technician.harvest.restore(data.harvest);
+      technician.tally = { ...data.tally };
+      technician.spoilage.restore(data.spoilage ?? {});
+      if (!technician.gear.restore(data.gear ?? { slots: [] })) technician.gear.reset();
+      technician.wear = { ...(data.wear ?? {}) };
+      applyMaxes(ctx, technician, false);
     },
   };
 }
 
-export function resetSurvivor(ctx: GameContext): void {
-  const survivor = survivorOf(ctx);
-  survivor.points = POINTS.empty();
-  survivor.vitals.reset();
-  survivor.engrams = freshEngrams();
-  survivor.queue = createWorkQueue<CraftSpec>();
-  survivor.harvest.reset();
-  survivor.activeSlot = null;
-  survivor.tally = { ...NO_TALLY };
-  survivor.spoilage = createSpoilage(SPOILS);
-  survivor.gear.reset();
-  survivor.wear = {};
+export function resetTechnician(ctx: GameContext): void {
+  const technician = technicianOf(ctx);
+  technician.points = POINTS.empty();
+  technician.vitals.reset();
+  technician.schematics = freshSchematics();
+  technician.queue = createWorkQueue<CraftSpec>();
+  technician.harvest.reset();
+  technician.activeSlot = null;
+  technician.tally = { ...NO_TALLY };
+  technician.spoilage = createSpoilage(SPOILS);
+  technician.gear.reset();
+  technician.wear = {};
 }
 
 // --- what the HUD reads ----------------------------------------------------------------------
 
-export function survivorView(ctx: GameContext) {
-  const survivor = survivorOf(ctx);
+export function technicianView(ctx: GameContext) {
+  const technician = technicianOf(ctx);
   const xp = ctx.scene.entity.stats.get(ctx.player.userId, "xp");
-  const lvl = survivorLevel(ctx);
-  const load = encumbrance(ctx, survivor);
+  const lvl = technicianLevel(ctx);
+  const load = encumbrance(ctx, technician);
   const pool = ctx.scene.entity.stats.get(ctx.player.userId, "health");
-  const vital = (id: string) => ({ value: Math.round(survivor.vitals.value(id) * 10) / 10, max: survivor.vitals.max(id) });
+  const vital = (id: string) => ({ value: Math.round(technician.vitals.value(id) * 10) / 10, max: technician.vitals.max(id) });
   const now = ctx.time.now();
   return {
     level: lvl,
     xp: Math.floor(xp?.current ?? 0),
     xpNext: track.xpForLevel(Math.min(MAX_LEVEL, lvl + 1)),
     xpFrom: track.xpForLevel(lvl),
-    statPoints: unspentPoints(ctx, survivor),
-    engramPoints: survivor.engrams.available(),
+    statPoints: unspentPoints(ctx, technician),
+    schematicPoints: technician.schematics.available(),
     // Damage lands on the entity's health pool first and reaches the vitals on the next tick: read the pool.
     health: pool === null ? vital("health") : { value: Math.round(pool.current * 10) / 10, max: pool.max },
     stamina: vital("stamina"),
     oxygen: vital("oxygen"),
-    underwater: survivor.underwater,
+    underwater: technician.underwater,
     food: vital("food"),
     water: vital("water"),
     torpor: vital("torpor"),
-    weight: { value: Math.round(load.mass * 10) / 10, max: statValue(survivor, "weight") },
+    weight: { value: Math.round(load.mass * 10) / 10, max: statValue(technician, "weight") },
     encumbered: load.tier !== "unencumbered",
-    stats: LEVEL_STATS.map((stat) => ({ ...stat, points: survivor.points[stat.id], value: statValue(survivor, stat.id) })),
-    flags: survivor.vitals.flags(),
-    temperature: Math.round(survivor.comfort.ambientC),
-    hazards: survivor.hazards,
-    comfort: survivor.comfort.band,
-    weather: survivor.climate?.weather ?? "clear",
+    stats: LEVEL_STATS.map((stat) => ({ ...stat, points: technician.points[stat.id], value: statValue(technician, stat.id) })),
+    flags: technician.vitals.flags(),
+    temperature: Math.round(technician.comfort.ambientC),
+    hazards: technician.hazards,
+    comfort: technician.comfort.band,
+    weather: technician.climate?.weather ?? "clear",
     // Carried tools that have worn: how much is left, and what repairing them costs and whether it can be paid.
-    worn: Object.entries(survivor.wear)
+    worn: Object.entries(technician.wear)
       .filter(([itemId]) => ctx.player.inventory.count(BAG, itemId) + ctx.player.inventory.count(HOTBAR, itemId) > 0)
       .map(([itemId, state]) => {
-        const cost = repairOf(survivor, itemId)?.materials ?? [];
+        const cost = repairOf(technician, itemId)?.materials ?? [];
         return { itemId, label: itemLabel(itemId), left: state.current, max: state.max, cost, canRepair: cost.every((entry) => ctx.player.inventory.count(BAG, entry.item) + ctx.player.inventory.count(HOTBAR, entry.item) >= entry.count) };
       }),
-    held: ((id) => (id === null ? null : { itemId: id, left: survivor.wear[id]?.current ?? toolDurability(id)?.max ?? null, max: toolDurability(id)?.max ?? null }))(heldTool(ctx, survivor).id),
-    gear: GEAR_SLOTS.map((slot) => ({ id: slot.id, label: slot.label, item: survivor.gear.worn().find((entry) => entry.slotId === slot.id)?.itemId ?? null })),
-    insulation: insulation(survivor),
-    sheltered: survivor.climate?.covered ?? false,
-    indoors: survivor.climate?.enclosed ?? false,
-    webbed: survivor.web !== null && survivor.web.until > now,
-    tally: survivor.tally,
-    spentPoints: Object.values(survivor.points).reduce((sum, points) => sum + points, 0),
-    activeSlot: survivor.activeSlot,
-    aim: survivor.aim,
-    queue: survivor.queue.jobs.map((job) => ({ id: job.id, recipeId: job.spec.recipeId, output: recipeDef(job.spec.recipeId)?.outputs[0]?.itemId ?? job.spec.recipeId, progress: jobProgress(job) })),
-    engrams: ENGRAMS.map((entry) => ({ id: entry.id, level: entry.level, points: entry.points, learned: survivor.engrams.isUnlocked(entry.id) })),
+    held: ((id) => (id === null ? null : { itemId: id, left: technician.wear[id]?.current ?? toolDurability(id)?.max ?? null, max: toolDurability(id)?.max ?? null }))(heldTool(ctx, technician).id),
+    gear: GEAR_SLOTS.map((slot) => ({ id: slot.id, label: slot.label, item: technician.gear.worn().find((entry) => entry.slotId === slot.id)?.itemId ?? null })),
+    insulation: insulation(technician),
+    sheltered: technician.climate?.covered ?? false,
+    indoors: technician.climate?.enclosed ?? false,
+    webbed: technician.web !== null && technician.web.until > now,
+    tally: technician.tally,
+    spentPoints: Object.values(technician.points).reduce((sum, points) => sum + points, 0),
+    activeSlot: technician.activeSlot,
+    aim: technician.aim,
+    queue: technician.queue.jobs.map((job) => ({ id: job.id, recipeId: job.spec.recipeId, output: recipeDef(job.spec.recipeId)?.outputs[0]?.itemId ?? job.spec.recipeId, progress: jobProgress(job) })),
+    schematics: SCHEMATICS.map((entry) => ({ id: entry.id, level: entry.level, points: entry.points, learned: technician.schematics.isUnlocked(entry.id) })),
   };
 }
 
-export type SurvivorView = ReturnType<typeof survivorView>;
+export type TechnicianView = ReturnType<typeof technicianView>;
 
-/** Recipes the crafting tab lists: learned engrams plus cooking. */
+/** Recipes the crafting tab lists: learned schematics plus cooking. */
 export function craftable(ctx: GameContext) {
-  return CRAFTING_RECIPES.filter((recipe) => recipe.requires === undefined || survivorOf(ctx).engrams.isUnlocked(recipe.id)).map((recipe) => ({
+  return CRAFTING_RECIPES.filter((recipe) => recipe.requires === undefined || technicianOf(ctx).schematics.isUnlocked(recipe.id)).map((recipe) => ({
     id: recipe.id,
     output: recipe.outputs[0]!.itemId,
     inputs: recipe.inputs.map((input) => ({ ...input, have: ctx.player.inventory.count(BAG, input.itemId) })),

@@ -13,16 +13,16 @@ import { useGameContext } from "@jgengine/core/ui/provider.view";
 
 import { storeView } from "../base";
 import { BAG, HOTBAR } from "../bags";
-import { obeliskView } from "../hivemind";
-import { BODIES, survivorLook } from "../character";
+import { spireView } from "../hivemind";
+import { BODIES, technicianLook } from "../character";
 import { itemDef, itemLabel } from "../data/items";
-import { dossierPages } from "../dossier";
-import type { SurvivorScreen } from "../screens";
-import { craftable } from "../survivor";
+import { logbookPages } from "../logbook";
+import type { TechnicianScreen } from "../screens";
+import { craftable } from "../technician";
 import { CreaturePanel } from "./Creature";
 import { ItemIcon } from "./ItemIcon";
 import { BAD, Button, FULL, GOLD, GOOD, GREEN, HEAD, INK, Panel, Row, Small, Tag, Text } from "./kit";
-import { liveSurvivor, same } from "./live";
+import { liveTechnician, same } from "./live";
 
 type Give = "giveCreature" | "storePut" | null;
 
@@ -81,13 +81,13 @@ function Carried({ give = null }: { give?: Give }): ReactNode {
   const ctx = useGameContext();
   const { width } = useRuneViewport();
   const phone = width < 600;
-  const worn = useGameStore((c) => liveSurvivor(c).worn, same);
+  const worn = useGameStore((c) => liveTechnician(c).worn, same);
   const hint = give === "giveCreature" ? "Click an item to give it to the bot." : give === "storePut" ? "Click an item to put it in the box." : "Click moves an item between inventory and hotbar; drag to rearrange or drop onto either grid. Number keys use or equip hotbar items.";
   return (
     <Panel width={phone ? 370 : 400}>
       <Row justify="between">
         <Tag text="Your inventory" />
-        <Small text={bind(() => { const v = liveSurvivor(ctx); return `Weight ${v.weight.value} / ${v.weight.max}`; })} color={bind(() => (liveSurvivor(ctx).encumbered ? BAD : "#ccffee"))} />
+        <Small text={bind(() => { const v = liveTechnician(ctx); return `Weight ${v.weight.value} / ${v.weight.max}`; })} color={bind(() => (liveTechnician(ctx).encumbered ? BAD : "#ccffee"))} />
       </Row>
       <RuneView maxHeight={phone ? 260 : 330} scroll>
         <SlotGrid inventoryId={BAG} columns={6} size={phone ? 52 : 58} give={give} />
@@ -106,7 +106,7 @@ function Carried({ give = null }: { give?: Give }): ReactNode {
   );
 }
 
-const STAT_NOW: Record<string, (v: ReturnType<typeof liveSurvivor>) => string> = {
+const STAT_NOW: Record<string, (v: ReturnType<typeof liveTechnician>) => string> = {
   health: (v) => `${Math.floor(v.health.value)} / ${v.health.max}`,
   stamina: (v) => `${Math.floor(v.stamina.value)} / ${v.stamina.max}`,
   oxygen: (v) => `${Math.floor(v.oxygen.value)} / ${v.oxygen.max}`,
@@ -123,16 +123,16 @@ function GearSlot({ slot }: { slot: { id: string; label: string; item: string | 
   );
 }
 
-/** Centre: ARK's survivor pane — armour slots round the body, insulation, the XP bar and the stats with their level-up buttons. */
-function Survivor(): ReactNode {
+/** Centre: ARK's technician pane — armour slots round the body, insulation, the XP bar and the stats with their level-up buttons. */
+function Technician(): ReactNode {
   const ctx = useGameContext();
   const { width } = useRuneViewport();
   const shape = useGameStore((c) => {
-    const v = liveSurvivor(c);
-    const look = survivorLook(c);
+    const v = liveTechnician(c);
+    const look = technicianLook(c);
     return { name: look.name, body: BODIES.find((b) => b.id === look.body)?.label ?? look.body, height: look.height, level: v.level, points: v.statPoints, gear: v.gear, insulation: v.insulation, stats: v.stats.map((stat) => ({ id: stat.id, label: stat.label, unit: stat.unit })) };
   }, same);
-  const v = () => liveSurvivor(ctx);
+  const v = () => liveTechnician(ctx);
   const left = shape.gear.filter((slot) => slot.id === "head" || slot.id === "torso" || slot.id === "legs");
   const right = shape.gear.filter((slot) => !left.includes(slot));
   return (
@@ -140,7 +140,7 @@ function Survivor(): ReactNode {
       <Tag size={14} align="center" text={`${shape.name} - Lvl ${shape.level}`} />
       <Row justify="center" items="start" gap={10}>
         <RuneView gap={6}>{left.map((slot) => <GearSlot key={slot.id} slot={slot} />)}</RuneView>
-        <RuneView width={150} height={170} radius={4} border={{ width: 1, color: "#6fb7c933" }} fill="#14222a" justify="center" items="center" gap={4} label="Survivor">
+        <RuneView width={150} height={170} radius={4} border={{ width: 1, color: "#6fb7c933" }} fill="#14222a" justify="center" items="center" gap={4} label="Technician">
           <Text size={30} color={HEAD} text="◯" />
           <Small color={INK} text={shape.body} />
           <Small text={`Height ${Math.round(shape.height * 100)}%`} />
@@ -174,7 +174,7 @@ function Crafting(): ReactNode {
   const ctx = useGameContext();
   const { width } = useRuneViewport();
   const recipes = useGameStore(craftable, same);
-  const queue = useGameStore((c) => liveSurvivor(c).queue.map((job) => ({ id: job.id, output: job.output })), same);
+  const queue = useGameStore((c) => liveTechnician(c).queue.map((job) => ({ id: job.id, output: job.output })), same);
   return (
     <Panel width={width < 600 ? 370 : 360}>
       <Tag text="Crafting" />
@@ -200,7 +200,7 @@ function Crafting(): ReactNode {
         <Row key={job.id} gap={8}>
           <Small color={INK} grow={1} text={itemLabel(job.output)} />
           <RuneView width={100} height={6} fill="#00000088" radius={3} clip>
-            <RuneView height={6} fill={HEAD} width={bind(() => ({ fraction: liveSurvivor(ctx).queue[index]?.progress ?? 0 }))} />
+            <RuneView height={6} fill={HEAD} width={bind(() => ({ fraction: liveTechnician(ctx).queue[index]?.progress ?? 0 }))} />
           </RuneView>
           <RuneAction label={`Cancel ${itemLabel(job.output)}`} padding={[0, 6, 0, 6]} color="#ff9a8a" command={{ name: "cancelCraft", input: { jobId: job.id } }}>✕</RuneAction>
         </Row>
@@ -210,11 +210,11 @@ function Crafting(): ReactNode {
   );
 }
 
-/** ARK's dossier and explorer notes: every species, met or still "???", which you have tamed, and the notes you have found. */
-function Dossier(): ReactNode {
+/** ARK's logbook and explorer notes: every species, met or still "???", which you have tamed, and the notes you have found. */
+function Logbook(): ReactNode {
   const { width } = useRuneViewport();
   const phone = width < 600;
-  const pages = useGameStore(dossierPages, same);
+  const pages = useGameStore(logbookPages, same);
   const [open, setOpen] = useState<string | null>(null);
   const met = pages.species.filter((entry) => entry.met).length;
   const tamed = pages.species.filter((entry) => entry.tamed).length;
@@ -223,8 +223,8 @@ function Dossier(): ReactNode {
   const shown = read.find((note) => note.id === open) ?? null;
   return (
     <RuneView layout={phone ? "stack" : "row"} gap={10} items="start">
-      <Panel width={phone ? 370 : 520} label="Dossier">
-        <Row justify="between"><Tag text="Dossier" /><Small color={INK} text={`${met}/${pages.species.length} met · ${tamed}/${tamable} uploaded`} /></Row>
+      <Panel width={phone ? 370 : 520} label="Logbook">
+        <Row justify="between"><Tag text="Logbook" /><Small color={INK} text={`${met}/${pages.species.length} met · ${tamed}/${tamable} uploaded`} /></Row>
         <RuneView layout="grid" columns={phone ? 3 : 4} gap={4} scroll maxHeight={phone ? 260 : 420}>
           {pages.species.map((entry) => (
             <RuneView key={entry.id} padding={[4, 6, 4, 6]} radius={3} fill={entry.tamed ? "#1f3a2a" : "#161f22"} border={{ width: 1, color: entry.met ? HEAD : "#6fb7c922" }} opacity={entry.met ? 1 : 0.5}>
@@ -235,7 +235,7 @@ function Dossier(): ReactNode {
       </Panel>
       <Panel width={phone ? 370 : 360}>
         <Row justify="between"><Tag text="Explorer notes" /><Small color={INK} text={`${read.length}/${pages.notes.length}`} /></Row>
-        {read.length === 0 ? <Small text="Notes lie at caves, obelisks and summits. The map marks them with ✎." /> : null}
+        {read.length === 0 ? <Small text="Notes lie at caves, spires and summits. The map marks them with ✎." /> : null}
         <RuneView gap={3} scroll maxHeight={170}>
           {read.map((note) => <Button key={note.id} picked={note.id === open} justify="start" run={() => setOpen(note.id)}>{note.title}</Button>)}
         </RuneView>
@@ -245,21 +245,21 @@ function Dossier(): ReactNode {
   );
 }
 
-/** Engrams shown at once: a page of the level-ordered list keeps the grid bounded. */
-const ENGRAM_PAGE = 18;
+/** Schematics shown at once: a page of the level-ordered list keeps the grid bounded. */
+const SCHEMATIC_PAGE = 18;
 
-/** ARK's engram screen: everything by level, a page at a time, learn with engram points. */
-function Engrams(): ReactNode {
+/** ARK's schematic screen: everything by level, a page at a time, learn with schematic points. */
+function Schematics(): ReactNode {
   const { width, height } = useRuneViewport();
   const phone = width < 600;
-  const view = useGameStore((c) => { const v = liveSurvivor(c); return { level: v.level, points: v.engramPoints, engrams: v.engrams }; }, same);
+  const view = useGameStore((c) => { const v = liveTechnician(c); return { level: v.level, points: v.schematicPoints, schematics: v.schematics }; }, same);
   const lockedBy = useGameStore((c) => onboardingLock(c, "learn"));
-  const ordered = useMemo(() => [...view.engrams].sort((a, b) => a.level - b.level), [view.engrams]);
-  const pages = Math.max(1, Math.ceil(ordered.length / ENGRAM_PAGE));
-  const firstOpen = Math.max(0, ordered.findIndex((engram) => !engram.learned && engram.level <= view.level));
-  const [page, setPage] = useState(() => Math.floor(firstOpen / ENGRAM_PAGE));
-  const shown = ordered.slice(page * ENGRAM_PAGE, (page + 1) * ENGRAM_PAGE);
-  const band = (index: number) => { const slice = ordered.slice(index * ENGRAM_PAGE, (index + 1) * ENGRAM_PAGE); return `Lvl ${slice[0]?.level ?? 0}–${slice.at(-1)?.level ?? 0}`; };
+  const ordered = useMemo(() => [...view.schematics].sort((a, b) => a.level - b.level), [view.schematics]);
+  const pages = Math.max(1, Math.ceil(ordered.length / SCHEMATIC_PAGE));
+  const firstOpen = Math.max(0, ordered.findIndex((schematic) => !schematic.learned && schematic.level <= view.level));
+  const [page, setPage] = useState(() => Math.floor(firstOpen / SCHEMATIC_PAGE));
+  const shown = ordered.slice(page * SCHEMATIC_PAGE, (page + 1) * SCHEMATIC_PAGE);
+  const band = (index: number) => { const slice = ordered.slice(index * SCHEMATIC_PAGE, (index + 1) * SCHEMATIC_PAGE); return `Lvl ${slice[0]?.level ?? 0}–${slice.at(-1)?.level ?? 0}`; };
   return (
     <Panel width={phone ? 370 : 760}>
       {lockedBy === null ? null : <Text size={13} color={GOLD} text={`Learning opens after: ${lockedBy}`} />}
@@ -268,17 +268,17 @@ function Engrams(): ReactNode {
         {Array.from({ length: pages }, (_, index) => <Button key={index} picked={index === page} minHeight={26} padding={[2, 6, 2, 6]} label={band(index)} run={() => setPage(index)}><Small color={INK} weight={600} text={band(index)} /></Button>)}
       </RuneView>
       <RuneView layout="grid" columns={phone ? 3 : 6} gap={6} scroll maxHeight={Math.max(240, height - 260)}>
-        {shown.map((engram) => {
-          const open = engram.level <= view.level;
-          const affordable = open && lockedBy === null && !engram.learned && view.points >= engram.points;
+        {shown.map((schematic) => {
+          const open = schematic.level <= view.level;
+          const affordable = open && lockedBy === null && !schematic.learned && view.points >= schematic.points;
           return (
-            <RuneAction key={engram.id} label={`Learn ${itemLabel(engram.id)}`} tooltip={itemDef(engram.id)?.note ?? itemLabel(engram.id)} disabled={engram.learned || !affordable}
-              padding={6} gap={4} items="center" radius={4} fill={engram.learned ? "#1f3a2a" : "#161f22"} hover="#ffffff18" opacity={open ? 1 : 0.45}
-              border={{ width: 1, color: engram.learned ? "#7ad06a" : affordable ? HEAD : "#6fb7c933" }}
-              command={{ name: "learn", input: { engramId: engram.id } }}>
-              <ItemIcon itemId={engram.id} size={40} />
-              <Small size={11} weight={700} color={INK} align="center" text={itemLabel(engram.id)} />
-              <Small size={10} text={engram.learned ? "Learned" : open ? `${engram.points} EP` : `Level ${engram.level}`} />
+            <RuneAction key={schematic.id} label={`Learn ${itemLabel(schematic.id)}`} tooltip={itemDef(schematic.id)?.note ?? itemLabel(schematic.id)} disabled={schematic.learned || !affordable}
+              padding={6} gap={4} items="center" radius={4} fill={schematic.learned ? "#1f3a2a" : "#161f22"} hover="#ffffff18" opacity={open ? 1 : 0.45}
+              border={{ width: 1, color: schematic.learned ? "#7ad06a" : affordable ? HEAD : "#6fb7c933" }}
+              command={{ name: "learn", input: { schematicId: schematic.id } }}>
+              <ItemIcon itemId={schematic.id} size={40} />
+              <Small size={11} weight={700} color={INK} align="center" text={itemLabel(schematic.id)} />
+              <Small size={10} text={schematic.learned ? "Learned" : open ? `${schematic.points} EP` : `Level ${schematic.level}`} />
             </RuneAction>
           );
         })}
@@ -312,14 +312,14 @@ function StoragePanel(): ReactNode {
   );
 }
 
-/** The Green Obelisk's terminal: each difficulty's level and tribute against what you carry, and its rewards. */
-function ObeliskPanel(): ReactNode {
+/** The Green Spire's terminal: each difficulty's level and tribute against what you carry, and its rewards. */
+function SpirePanel(): ReactNode {
   const { width } = useRuneViewport();
   const phone = width < 600;
-  const view = useGameStore(obeliskView, same);
+  const view = useGameStore(spireView, same);
   return (
-    <Panel width={phone ? 370 : 760} fill="#0f1d17ee" border={{ width: 1, color: `${GREEN}66` }} gap={12} label="Green Obelisk">
-      <Text size={18} weight={700} color={GREEN} text="Green Obelisk · Hivemind Prime" />
+    <Panel width={phone ? 370 : 760} fill="#0f1d17ee" border={{ width: 1, color: `${GREEN}66` }} gap={12} label="Green Spire">
+      <Text size={18} weight={700} color={GREEN} text="Green Spire · Hivemind Prime" />
       <Small color={INK} text="Offer the tribute to open a portal to her lair. Everyone within range goes through when it opens, bots too." />
       <RuneView layout={phone ? "stack" : "row"} gap={10} items="stretch">
         {view.tiers.map((tier) => (
@@ -343,10 +343,10 @@ function ObeliskPanel(): ReactNode {
   );
 }
 
-const TABS: readonly (readonly [SurvivorScreen, string])[] = [["inventory", "Inventory"], ["engrams", "Engrams"], ["dossier", "Dossier"]];
+const TABS: readonly (readonly [TechnicianScreen, string])[] = [["inventory", "Inventory"], ["schematics", "Schematics"], ["logbook", "Logbook"]];
 
-function Tabs({ tab }: { tab: SurvivorScreen }): ReactNode {
-  const badges = useGameStore((c) => { const v = liveSurvivor(c); return { inventory: v.statPoints, engrams: v.engramPoints, dossier: 0 } as Record<string, number>; }, same);
+function Tabs({ tab }: { tab: TechnicianScreen }): ReactNode {
+  const badges = useGameStore((c) => { const v = liveTechnician(c); return { inventory: v.statPoints, schematics: v.schematicPoints, logbook: 0 } as Record<string, number>; }, same);
   return (
     <Row gap={4}>
       {TABS.map(([id, label]) => (
@@ -361,8 +361,8 @@ function Tabs({ tab }: { tab: SurvivorScreen }): ReactNode {
   );
 }
 
-/** ARK's full-screen survivor panels over the world; I or Esc closes them. */
-export function InventoryScreen({ tab }: { tab: SurvivorScreen }): ReactNode {
+/** ARK's full-screen technician panels over the world; I or Esc closes them. */
+export function InventoryScreen({ tab }: { tab: TechnicianScreen }): ReactNode {
   const ctx = useGameContext();
   const { width, height } = useRuneViewport();
   const phone = width < 600;
@@ -377,19 +377,19 @@ export function InventoryScreen({ tab }: { tab: SurvivorScreen }): ReactNode {
   return (
     <RuneView anchor="fill" fill="#000000aa" modal onKey={(code) => { if (closers.has(code)) close(); }} label={`Screen ${tab}`}>
       <RuneView anchor="center" maxHeight={height - 12} scroll items="center" gap={10} padding={[8, 4, 8, 4]}>
-        {tab === "creature" || tab === "storage" || tab === "obelisk" ? null : <Tabs tab={tab} />}
-        {tab === "obelisk" ? (
-          <ObeliskPanel />
+        {tab === "creature" || tab === "storage" || tab === "spire" ? null : <Tabs tab={tab} />}
+        {tab === "spire" ? (
+          <SpirePanel />
         ) : tab === "creature" ? (
           <RuneView layout={row} gap={10} items="start"><Carried give="giveCreature" /><CreaturePanel /></RuneView>
         ) : tab === "storage" ? (
           <RuneView layout={row} gap={10} items="start"><Carried give="storePut" /><StoragePanel /></RuneView>
         ) : tab === "inventory" ? (
-          <RuneView layout={row} gap={10} items="start"><Carried /><Survivor /><Crafting /></RuneView>
-        ) : tab === "dossier" ? (
-          <Dossier />
+          <RuneView layout={row} gap={10} items="start"><Carried /><Technician /><Crafting /></RuneView>
+        ) : tab === "logbook" ? (
+          <Logbook />
         ) : (
-          <Engrams />
+          <Schematics />
         )}
         <Row gap={10}>
           <Small color="#ccffee" text="I to close" />

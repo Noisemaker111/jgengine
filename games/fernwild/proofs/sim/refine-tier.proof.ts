@@ -3,16 +3,16 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 import { game } from "../../src/game.config";
 
 // Metal is the next tier: ore smelted in a lit forge makes a metal pick, and only metal breaks stone. Setup
-// builds a stone pillar on open sand in front of the survivor, who carries a refining forge, ore, wood, hide
-// and a stone hatchet, the metal pick's engram learned. Play puts the forge down behind them and lights it.
+// builds a stone pillar on open sand in front of the technician, who carries a smelter, ore, timber, hide
+// and a stone hatchet, the metal pick's schematic learned. Play puts the forge down behind them and lights it.
 const STONE_PILLAR = 6250;
 
 export default defineProof(game, {
   proves: ["crafting.refine-tier"],
   setup(s) {
     s.command("onboarding.skip");
-    s.command("cheat", { xp: 100_000, give: { stone_hatchet: 1, refining_forge: 1, stone_pillar: 1, metal: 2, wood: 7, salvage: 10 }, toHotbar: ["stone_hatchet", "refining_forge", "stone_pillar"] });
-    s.command("learn", { engramId: "metal_pick" });
+    s.command("cheat", { xp: 100_000, give: { stone_hatchet: 1, smelter: 1, stone_pillar: 1, metal: 2, timber: 7, salvage: 10 }, toHotbar: ["stone_hatchet", "smelter", "stone_pillar"] });
+    s.command("learn", { schematicId: "metal_pick" });
     // Onto open sand, clear of the palm by the spawn, facing inland.
     s.hold("KeyD", { ms: 700 });
     s.hold("KeyW", { ms: 250 });
@@ -29,8 +29,8 @@ export default defineProof(game, {
     await p.act("craft", { recipeId: "smelt_metal" });
     await p.wait(3000);
     await p.expect((r) => r.ingots === 0 && r.craftProgress === -1, "a cold forge takes nothing to smelt");
-    for (let wood = 0; wood < 6; wood += 1) await p.press("KeyE");
-    await p.expect((r) => r.fuel > 150, "six wood in the forge");
+    for (let timber = 0; timber < 6; timber += 1) await p.press("KeyE");
+    await p.expect((r) => r.fuel > 150, "six timber in the forge");
     await p.act("craft", { recipeId: "smelt_metal" });
     await p.waitFor((r) => r.ingots === 1, { timeoutMs: 40_000, note: "the lit forge smelts two ore into an ingot" });
     await p.act("craft", { recipeId: "metal_pick" });

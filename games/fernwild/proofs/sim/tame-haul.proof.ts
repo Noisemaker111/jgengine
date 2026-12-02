@@ -5,7 +5,7 @@ import { game } from "../../src/game.config";
 type Reading = { x: number; z: number };
 const moved = (from: Reading, to: Reading) => Math.hypot(to.x - from.x, to.z - from.z);
 
-// A tame carries what the survivor cannot. Setup loads the bag past the survivor's limit beside a tame
+// A tame carries what the technician cannot. Setup loads the bag past the technician's limit beside a tame
 // Craneback. Play cannot move, hands the Craneback a stack of stone, and walks off with the rest.
 export default defineProof(game, {
   proves: ["creatures.work.haul"],
@@ -15,7 +15,7 @@ export default defineProof(game, {
     s.command("cheat", { give: { stone: 210 } });
   },
   async play(p) {
-    await p.expect((r) => r.weight >= r.weightMax, "the bag weighs more than the survivor can carry");
+    await p.expect((r) => r.weight >= r.weightMax, "the bag weighs more than the technician can carry");
     // A second to settle from setup before measuring.
     await p.wait(1000);
     const stuck = await p.probe();
@@ -26,7 +26,7 @@ export default defineProof(game, {
     await p.waitFor((r) => r.screen === 1 && r.tameWeight >= 0, { timeoutMs: 3000, note: "E opens the Craneback's inventory" });
     const empty = (await p.probe()).tameWeight;
     await p.act("giveCreature", { inventoryId: "inventory", slot: (await p.probe()).stoneSlot });
-    await p.expect((r) => r.tameWeight >= empty + 40 && r.weight < r.weightMax, "the Craneback takes a stack of stone and the survivor is under the limit");
+    await p.expect((r) => r.tameWeight >= empty + 40 && r.weight < r.weightMax, "the Craneback takes a stack of stone and the technician is under the limit");
     await p.act("closeCreature", {});
     const freed = await p.probe();
     await p.hold("KeyS", { ms: 1000 });

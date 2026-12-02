@@ -4,12 +4,12 @@ import { game } from "../../src/game.config";
 
 // A campfire burns fuel by the second and cooks only while it burns. Setup lights one with ten seconds of
 // fuel and play queues three cooked meat (twenty seconds each): the fire goes out partway through the
-// first, the cooking stops there, and one more wood starts it again from where it stopped.
+// first, the cooking stops there, and one more timber starts it again from where it stopped.
 export default defineProof(game, {
   proves: ["crafting.fuel"],
   setup(s) {
     s.waitFor((p) => p.creatures > 0, { timeoutMs: 60_000 });
-    s.command("cheat", { give: { campfire: 1, biogel: 3, wood: 1 }, toHotbar: ["campfire"] });
+    s.command("cheat", { give: { campfire: 1, biogel: 3, timber: 1 }, toHotbar: ["campfire"] });
     s.press("Digit1");
     s.hold("mouse0", { until: (p) => p.fuel >= 0, ms: 80, timeoutMs: 3000 });
     s.command("cheat", { fuel: 10 });
@@ -24,6 +24,6 @@ export default defineProof(game, {
     await p.wait(15_000);
     await p.expect((r) => r.craftProgress === out.craftProgress && r.gelRation === 0, `the cooking stopped at ${out.craftProgress}% when the fire went out`);
     await p.press("KeyE");
-    await p.waitFor((r) => r.gelRation >= 1, { timeoutMs: 20_000, note: "one more wood and the first meat finishes" });
+    await p.waitFor((r) => r.gelRation >= 1, { timeoutMs: 20_000, note: "one more timber and the first meat finishes" });
   },
 });

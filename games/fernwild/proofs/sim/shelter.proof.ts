@@ -2,7 +2,7 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 
 import { game } from "../../src/game.config";
 
-// A closed hut holds off the snow's night. Setup stands the survivor in the snow at midnight with a thatch hut
+// A closed hut holds off the snow's night. Setup stands the technician in the snow at midnight with a foil hut
 // in front of them, its door shut and facing them (building it by aim is building.place-snap's proof).
 // Play opens the door, walks up onto the floor and in, looks back at the doorframe and shuts it.
 export default defineProof(game, {
@@ -10,7 +10,7 @@ export default defineProof(game, {
   setup(s) {
     s.waitFor((p) => p.creatures > 0, { timeoutMs: 60_000 });
     s.command("cheat", { clock: 3600, teleport: [-980.8, -1146.7] });
-    s.command("cheat", { hut: "thatch" });
+    s.command("cheat", { hut: "foil" });
     s.waitFor((p) => p.structures === 7, { timeoutMs: 3000 });
   },
   async play(p) {

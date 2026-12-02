@@ -29,7 +29,7 @@ export default defineFlow(game, {
     await f.command("cheat", {"teleport":[-1015.2,647,0]});
     // E would open it
     await f.waitFor((p) => p.atCrate === 1, { timeoutMs: 3000 });
-    // a level 1 survivor tries it
+    // a level 1 technician tries it
     await f.command("openCrate", {});
     await f.expect((p) => (p.atCrate) === 1, "__jg.probe().atCrate");
     await f.wait(800);
@@ -42,7 +42,7 @@ export default defineFlow(game, {
     // emptied, the crate is gone
     await f.waitFor((p) => p.atCrate === 0, { timeoutMs: 3000 });
     await f.wait(800);
-    // the loot in the survivor's pockets, listed in the notice
+    // the loot in the technician's pockets, listed in the notice
     await f.shot("fernwild-drop-opened");
     // late evening, 40 m south of a snow-biome drop site
     await f.command("cheat", {"clock":3300,"teleport":[-533.7,-374.5,0]});

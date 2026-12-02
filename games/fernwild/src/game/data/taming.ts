@@ -29,7 +29,7 @@ export interface TamingDef {
 }
 
 /**
- * ARK's passive tames on the Island: walk up while it is hungry and hand it a food it likes, wait for it to
+ * ARK's passive tames on the island: walk up while it is hungry and hand it a food it likes, wait for it to
  * digest, and feed it again; any hit scares it and the tame so far is lost.
  */
 export const AWAKE_TAMES: ReadonlySet<string> = new Set(["coilsheep", "puckbot", "bumperbot", "pistonmare", "sawbeaver", "liftape"]);
@@ -85,14 +85,14 @@ export function effectivenessOf(ineffectiveness: number): number {
   return 1 / (1 + Math.max(0, ineffectiveness));
 }
 
-/** Force-fed to a creature that is out: torpor over the seconds it releases. Berries are the cheap version of each. */
+/** Force-fed to a creature that is out: torpor over the seconds it releases. Pods are the cheap version of each. */
 export const NARCOTICS = createDoseTable(
   {
     any: {
-      narcoberry: [{ vital: "torpor", amount: 8, seconds: 3 }],
+      drainpod: [{ vital: "torpor", amount: 8, seconds: 3 }],
       drain_spike: [{ vital: "torpor", amount: 40, seconds: 16 }],
-      stimberry: [{ vital: "torpor", amount: -7.5, seconds: 3 }],
-      stimulant: [{ vital: "torpor", amount: -40, seconds: 3 }],
+      joltpod: [{ vital: "torpor", amount: -7.5, seconds: 3 }],
+      jumpstart: [{ vital: "torpor", amount: -40, seconds: 3 }],
     },
   },
   { fallback: "any" },

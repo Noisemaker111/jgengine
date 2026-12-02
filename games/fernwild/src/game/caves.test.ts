@@ -2,13 +2,13 @@ import { expect, test } from "bun:test";
 import { defineGameDefinition } from "@jgengine/core/game/defineGame";
 import { createHeadlessRunner, type HeadlessRunner } from "@jgengine/core/runtime/headlessRunner";
 
-import { onNewPlayer, survivorStart, systems } from "../loop";
+import { onNewPlayer, technicianStart, systems } from "../loop";
 import { world } from "../world";
 import { content } from "./content";
 import { itemDef, itemTraits } from "./data/items";
 import { BAG, BAG_SLOTS, HOTBAR, HOTBAR_SLOTS } from "./bags";
 import { caveAt, caveExposure, cavesOf, cavesView } from "./caves";
-import { survivorView } from "./survivor";
+import { technicianView } from "./technician";
 
 function runner(): HeadlessRunner {
   const definition = defineGameDefinition({
@@ -19,7 +19,7 @@ function runner(): HeadlessRunner {
     world,
     inventories: { [BAG]: { slots: BAG_SLOTS, traits: itemTraits }, [HOTBAR]: { slots: HOTBAR_SLOTS, traits: itemTraits } },
     systems,
-    newGame: survivorStart,
+    newGame: technicianStart,
     loop: { onNewPlayer },
   });
   // Long steps are allowed so the half-hour respawn wait can be skipped through; walking still steps 0.05 s.
@@ -30,7 +30,7 @@ const tick = (game: HeadlessRunner, seconds: number) => {
   for (let t = 0; t < seconds - 1e-9; t += 0.05) game.step(0.05);
 };
 
-test("the Island's eight caves each run into dry land and guard an artifact that is a real item", () => {
+test("the island's eight caves each run into dry land and guard an artifact that is a real item", () => {
   const game = runner();
   tick(game, 0.1);
   const caves = cavesOf(game.ctx);
@@ -48,7 +48,7 @@ test("the Island's eight caves each run into dry land and guard an artifact that
 test("walk down a cave into its chamber, take the artifact, and it is back on the pedestal half an hour later", () => {
   const game = runner();
   tick(game, 0.1);
-  const cave = cavesOf(game.ctx).find((entry) => entry.id === "cave_lower_south_cave")!;
+  const cave = cavesOf(game.ctx).find((entry) => entry.id === "cave_breathing_hollow")!;
   game.ui.tryInvoke("cheat", { goto: { cave: cave.id, back: 2 } });
   tick(game, 0.1);
   const me = () => game.ctx.scene.entity.get(game.userId)!;
@@ -83,8 +83,8 @@ test("walk down a cave into its chamber, take the artifact, and it is back on th
 test("walking up to a cave wakes its dwellers in the chamber, and they keep to the cave", () => {
   const game = runner();
   tick(game, 0.1);
-  const cave = cavesOf(game.ctx).find((entry) => entry.id === "cave_lower_south_cave")!;
-  // A hundred metres off: far enough that the herd fills before the survivor can see it.
+  const cave = cavesOf(game.ctx).find((entry) => entry.id === "cave_breathing_hollow")!;
+  // A hundred metres off: far enough that the herd fills before the technician can see it.
   game.ui.tryInvoke("cheat", { goto: { cave: cave.id, back: 100 } });
   const inside = () =>
     game.ctx.scene.entity
@@ -106,18 +106,18 @@ test("a hostile cave's air reaches whoever stands in its chamber: gas on the vit
     tick(game, 0.5);
     return caveExposure(game.ctx, game.userId);
   };
-  const swamp = exposureIn("cave_swamp_cave");
+  const swamp = exposureIn("cave_mire_vault");
   expect(swamp.hazards).toEqual(["Swamp gas"]);
   expect(swamp.rates.map((rate) => rate.vital).sort()).toEqual(["health", "oxygen"]);
-  expect(exposureIn("cave_lava_cave").temperatureC).toBeGreaterThanOrEqual(20);
-  expect(exposureIn("cave_snow_cave").temperatureC).toBeLessThanOrEqual(-20);
-  const calm = exposureIn("cave_central_cave");
+  expect(exposureIn("cave_furnace_shaft").temperatureC).toBeGreaterThanOrEqual(20);
+  expect(exposureIn("cave_frost_vault").temperatureC).toBeLessThanOrEqual(-20);
+  const calm = exposureIn("cave_undervault");
   expect([calm.temperatureC, calm.rates.length, calm.hazards.length]).toEqual([0, 0, 0]);
-  // And the survivor feels it: the lava cave's chamber reads far hotter than the open ground.
-  exposureIn("cave_lava_cave");
+  // And the technician feels it: the Furnace Shaft's chamber reads far hotter than the open ground.
+  exposureIn("cave_furnace_shaft");
   tick(game, 1);
-  const inLava = survivorView(game.ctx).temperature;
+  const inLava = technicianView(game.ctx).temperature;
   game.ctx.scene.entity.setPose(game.userId, { position: [0, game.ctx.world.groundHeightAt(0, 0), 0] });
   tick(game, 1);
-  expect(inLava).toBeGreaterThan(survivorView(game.ctx).temperature + 15);
+  expect(inLava).toBeGreaterThan(technicianView(game.ctx).temperature + 15);
 });

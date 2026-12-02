@@ -9,8 +9,8 @@ export default defineProof(game, {
   proves: ["taming.effectiveness"],
   setup(s) {
     // Two stacks of raw meat, one for each.
-    twoRaptorsDown(s, { biogel: 70, wooden_club: 1 }, 30);
-    s.command("cheat", { toHotbar: ["wooden_club"] });
+    twoRaptorsDown(s, { biogel: 70, grounding_club: 1 }, 30);
+    s.command("cheat", { toHotbar: ["grounding_club"] });
   },
   async play(p) {
     const clean = await timeTame(p, (r) => r.rawMeatSlot, 0);

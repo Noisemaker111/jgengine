@@ -9,16 +9,16 @@ import { markersOfKind } from "@jgengine/core/world/authoredSpawn";
 
 import { editorLayers } from "../../editorLayers";
 
-/** Glow colour of each obelisk by its `meta.color`. */
+/** Glow colour of each spire by its `meta.color`. */
 const GLOW: Record<string, string> = { red: "#ff3b30", green: "#34ff6a", blue: "#3b8cff" };
-/** ARK's obelisks tower over the island; at the map's 3/8 scale they still stand this tall. */
+/** ARK's spires tower over the island; at the map's 3/8 scale they still stand this tall. */
 const HEIGHT = 60;
 const WIDTH = 7;
 /** They hover clear of the ground they mark. */
 const HOVER = 14;
 
-/** The three obelisks (`obelisk` markers in editor.scene.json): dark floating spires banded with their colour. */
-export function obelisksDraw(ctx: WorldOverlayProps["ctx"]): EngineDraw {
+/** The three spires (`spire` markers in editor.scene.json): dark floating spires banded with their colour. */
+export function spiresDraw(ctx: WorldOverlayProps["ctx"]): EngineDraw {
   const group = new THREE.Group();
   const bodyGeometry = new THREE.BoxGeometry(WIDTH, HEIGHT, WIDTH * 0.7);
   const bandGeometry = new THREE.BoxGeometry(WIDTH * 0.25, HEIGHT * 0.92, WIDTH * 0.72);
@@ -34,7 +34,7 @@ export function obelisksDraw(ctx: WorldOverlayProps["ctx"]): EngineDraw {
     }
     return material;
   };
-  for (const marker of markersOfKind(editorLayers, "obelisk")) {
+  for (const marker of markersOfKind(editorLayers, "spire")) {
     const glow = GLOW[String(marker.meta?.["color"])] ?? "#ffffff";
     const y = ctx.world.groundHeightAt(marker.position.x, marker.position.z) + HOVER;
     const holder = new THREE.Group();
@@ -66,9 +66,9 @@ export function obelisksDraw(ctx: WorldOverlayProps["ctx"]): EngineDraw {
   };
 }
 
-export function Obelisks({ ctx }: WorldOverlayProps) {
+export function Spires({ ctx }: WorldOverlayProps) {
   const latest = useRef(ctx);
   latest.current = ctx;
-  useEngineDraw(() => obelisksDraw(latest.current), []);
+  useEngineDraw(() => spiresDraw(latest.current), []);
   return null;
 }

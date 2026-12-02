@@ -15,8 +15,8 @@ const OPTIONS: SummonedEncounterOptions = {
     { id: "beta", at: 1, cost: { clever: 1, hunter: 1, talon: 5 }, requirement: levelAtLeast(50) },
   ],
   portalSeconds: 25,
-  partyCaps: { survivor: 2, companion: 2 },
-  lead: "survivor",
+  partyCaps: { technician: 2, companion: 2 },
+  lead: "technician",
   victorySeconds: 60,
 };
 
@@ -26,7 +26,7 @@ function bag(items: Record<string, number>) {
 }
 
 const AT = [10, 2, 20] as const;
-const me: SummonCandidate = { id: "me", kind: "survivor", at: AT };
+const me: SummonCandidate = { id: "me", kind: "technician", at: AT };
 
 describe("summoned encounter", () => {
   test("a short cost or requirement summons nothing and takes nothing", () => {
@@ -49,8 +49,8 @@ describe("summoned encounter", () => {
       targetAlive: () => true,
       gather: () => [
         me,
-        { id: "friend", kind: "survivor", at: AT },
-        { id: "third", kind: "survivor", at: AT },
+        { id: "friend", kind: "technician", at: AT },
+        { id: "third", kind: "technician", at: AT },
         { id: "scrapper", kind: "companion", at: AT },
         { id: "lodestone", kind: "companion", at: AT },
         { id: "wolf", kind: "companion", at: AT },
@@ -60,13 +60,13 @@ describe("summoned encounter", () => {
     expect(encounter.secondsLeft(124)).toBe(1);
     const [entered] = encounter.tick(125, hooks);
     expect(entered).toMatchObject({ type: "entered", tier: "gamma", refused: [{ id: "third", reason: "full" }, { id: "wolf", reason: "full" }] });
-    expect(encounter.state()).toMatchObject({ phase: "fight", party: { survivor: ["me", "friend"], companion: ["scrapper", "lodestone"] } });
+    expect(encounter.state()).toMatchObject({ phase: "fight", party: { technician: ["me", "friend"], companion: ["scrapper", "lodestone"] } });
     expect(encounter.inside("scrapper")).toBe(true);
     expect(encounter.inside("wolf")).toBe(false);
   });
 
   test("a kind left out of the caps is never taken", () => {
-    const encounter = createSummonedEncounter<SummonCandidate>({ ...OPTIONS, partyCaps: { survivor: 2 } });
+    const encounter = createSummonedEncounter<SummonCandidate>({ ...OPTIONS, partyCaps: { technician: 2 } });
     encounter.summon("gamma", bag({ clever: 1, hunter: 1 }), { level: 30 }, 0);
     const [entered] = encounter.tick(25, { targetAlive: () => true, gather: () => [me, { id: "scrapper", kind: "companion", at: AT }] });
     expect(entered).toMatchObject({ type: "entered", refused: [{ id: "scrapper", reason: "full" }] });
@@ -88,10 +88,10 @@ describe("summoned encounter", () => {
     encounter.tick(25, hooks);
     expect(encounter.tick(40, hooks)).toEqual([]);
     alive = false;
-    expect(encounter.tick(41, hooks)).toEqual([{ type: "won", tier: "gamma", party: { survivor: ["me"], companion: ["scrapper"] } }]);
+    expect(encounter.tick(41, hooks)).toEqual([{ type: "won", tier: "gamma", party: { technician: ["me"], companion: ["scrapper"] } }]);
     expect(encounter.secondsLeft(41)).toBe(60);
     expect(encounter.tick(100, hooks)).toEqual([]);
-    expect(encounter.tick(101, hooks)).toEqual([{ type: "returned", tier: "gamma", returns: [{ id: "me", kind: "survivor", to: AT }, { id: "scrapper", kind: "companion", to: [1, 1, 1] }] }]);
+    expect(encounter.tick(101, hooks)).toEqual([{ type: "returned", tier: "gamma", returns: [{ id: "me", kind: "technician", to: AT }, { id: "scrapper", kind: "companion", to: [1, 1, 1] }] }]);
     expect(encounter.state().phase).toBe("idle");
   });
 
@@ -101,7 +101,7 @@ describe("summoned encounter", () => {
     const hooks = { targetAlive: () => true, gather: () => [me, { id: "scrapper", kind: "companion" as const, at: AT }] };
     encounter.tick(25, hooks);
     encounter.leave("me");
-    expect(encounter.tick(26, hooks)).toEqual([{ type: "lost", tier: "gamma", reason: "wiped", party: { survivor: [], companion: ["scrapper"] } }]);
+    expect(encounter.tick(26, hooks)).toEqual([{ type: "lost", tier: "gamma", reason: "wiped", party: { technician: [], companion: ["scrapper"] } }]);
   });
 
   test("a time limit loses an unfinished fight", () => {
@@ -110,7 +110,7 @@ describe("summoned encounter", () => {
     const hooks = { targetAlive: () => true, gather: () => [me] };
     encounter.tick(25, hooks);
     expect(encounter.secondsLeft(325)).toBe(300);
-    expect(encounter.tick(625, hooks)).toEqual([{ type: "lost", tier: "gamma", reason: "time", party: { survivor: ["me"] } }]);
+    expect(encounter.tick(625, hooks)).toEqual([{ type: "lost", tier: "gamma", reason: "time", party: { technician: ["me"] } }]);
   });
 
   test("a saved fight resumes where it stood", () => {

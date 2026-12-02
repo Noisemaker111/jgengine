@@ -3,7 +3,7 @@ import { defineGameDefinition } from "@jgengine/core/game/defineGame";
 import { createHeadlessRunner, type HeadlessRunner } from "@jgengine/core/runtime/headlessRunner";
 
 import { game } from "../game.config";
-import { onNewPlayer, survivorStart, systems } from "../loop";
+import { onNewPlayer, technicianStart, systems } from "../loop";
 import { time, world } from "../world";
 import { BAG, BAG_SLOTS, HOTBAR, HOTBAR_SLOTS } from "./bags";
 import { content } from "./content";
@@ -11,7 +11,7 @@ import { aboard, arcFlashes, burrowed, craneNear, creatureCard, kleptoNests, cre
 import { itemTraits } from "./data/items";
 import { editorLayers } from "../editorLayers";
 import { markersOfKind } from "@jgengine/core/world/authoredSpawn";
-import { nearestHarvestable, survivorView } from "./survivor";
+import { nearestHarvestable, technicianView } from "./technician";
 import { baseBuilding, baseView } from "./base";
 import { backDeck } from "./data/robotBodies";
 
@@ -24,7 +24,7 @@ function runner(): HeadlessRunner {
     time,
     inventories: { [BAG]: { slots: BAG_SLOTS, traits: itemTraits }, [HOTBAR]: { slots: HOTBAR_SLOTS, traits: itemTraits } },
     systems,
-    newGame: survivorStart,
+    newGame: technicianStart,
     loop: { onNewPlayer },
   });
   return createHeadlessRunner({ definition, content, loop: definition.loop!, playerMovement: true, movement: game.controls?.movement });
@@ -86,11 +86,11 @@ test("a Rootkit stands dormant like a tree until someone chops near it, then the
 test("a Ticklet swarm's bite drains your stamina", () => {
   const g = quiet();
   summon(g, "ticklet", { distance: 1.5 });
-  const start = survivorView(g.ctx).stamina.value;
+  const start = technicianView(g.ctx).stamina.value;
   let drained = false;
   for (let i = 0; i < 100 && !drained; i += 1) {
     tick(g, 0.1);
-    drained = survivorView(g.ctx).stamina.value < start - 10;
+    drained = technicianView(g.ctx).stamina.value < start - 10;
   }
   expect(drained).toBe(true);
 });
@@ -128,10 +128,10 @@ test("a following Ticklet patches you up, and the Hivemind's signal freezes your
   const g = quiet();
   const ticklet = summon(g, "ticklet", { tamed: true, distance: 2 });
   g.ui.tryInvoke("whistleFollow", {});
-  g.ctx.scene.entity.stats.set(g.userId, "health", { max: survivorView(g.ctx).health.max, current: 20 });
-  const hurt = survivorView(g.ctx).health.value;
+  g.ctx.scene.entity.stats.set(g.userId, "health", { max: technicianView(g.ctx).health.max, current: 20 });
+  const hurt = technicianView(g.ctx).health.value;
   tick(g, 9);
-  expect(survivorView(g.ctx).health.value).toBeGreaterThan(hurt);
+  expect(technicianView(g.ctx).health.value).toBeGreaterThan(hurt);
   expect(puppetTames(g.ctx, g.ctx.scene.entity.get(g.userId)!.position, 20, 5)).toBe(1);
   expect(isPuppeted(g.ctx, ticklet)).toBe(true);
   expect(creatureCard(g.ctx, ticklet)!.puppeted).toBe(true);
@@ -327,14 +327,14 @@ test("on an uploaded Hoover's back you can build: a foundation and a wall walk a
     g.ctx.item.use.use({ from: g.userId, itemId, inventoryId: HOTBAR });
     tick(g, 0.1);
   };
-  hold("thatch_foundation");
+  hold("foil_foundation");
   expect(baseView(g.ctx).ghost).toMatchObject({ valid: true, mode: "ground", parent: hoover });
   g.ui.tryInvoke("fire", { yaw: start.rotationY });
   tick(g, 0.3);
-  const floor = baseBuilding(g.ctx).list().find((piece) => piece.pieceId === "thatch_foundation")!;
+  const floor = baseBuilding(g.ctx).list().find((piece) => piece.pieceId === "foil_foundation")!;
   expect(floor.parent).toBe(hoover);
   expect(floor.position[1]).toBeGreaterThan(start.position[1] + deck.height - 0.01);
-  hold("thatch_wall");
+  hold("foil_wall");
   const wallPlan = baseView(g.ctx).ghost;
   expect(wallPlan).toMatchObject({ valid: true, mode: "snap", parent: hoover });
   g.ui.tryInvoke("fire", { yaw: start.rotationY });
@@ -364,21 +364,21 @@ test("when the enraged Hivemind turns your bots, a puppet attacks you until her 
   const ticklet = summon(g, "ticklet", { tamed: true, distance: 3 });
   g.ui.tryInvoke("whistleFollow", {});
   tick(g, 1);
-  const full = survivorView(g.ctx).health.value;
+  const full = technicianView(g.ctx).health.value;
   expect(puppetTames(g.ctx, g.ctx.scene.entity.get(g.userId)!.position, 20, 6, true)).toBe(1);
   let hurt = false;
   for (let i = 0; i < 50 && !hurt; i += 1) {
     tick(g, 0.1);
-    hurt = survivorView(g.ctx).health.value < full;
+    hurt = technicianView(g.ctx).health.value < full;
   }
   expect(hurt).toBe(true);
   expect(creatureStep(g.ctx, ticklet)?.targetId).toBe(g.userId);
   // The signal lets go: it is the technician's bot again and stops biting.
   tick(g, 7);
   expect(isPuppeted(g.ctx, ticklet)).toBe(false);
-  const after = survivorView(g.ctx).health.value;
+  const after = technicianView(g.ctx).health.value;
   tick(g, 3);
-  expect(survivorView(g.ctx).health.value).toBeGreaterThanOrEqual(after);
+  expect(technicianView(g.ctx).health.value).toBeGreaterThanOrEqual(after);
 });
 
 test("an uploaded Thermite Beetle on its Harvest chip cuts metal and smelts it into ingots as it works", () => {
@@ -406,13 +406,13 @@ test("an uploaded Thermite Beetle on its Harvest chip cuts metal and smelts it i
 test("a hut on a Hoover's back: whoever stands on its roof rides the Hoover as it walks and turns", () => {
   const g = quiet();
   const hoover = summon(g, "hoover", { tamed: true, distance: 12 });
-  g.ui.tryInvoke("cheat", { deckHut: "thatch" });
+  g.ui.tryInvoke("cheat", { deckHut: "foil" });
   tick(g, 0.1);
   const pieces = baseBuilding(g.ctx).list();
-  expect(pieces.map((piece) => piece.pieceId).sort()).toEqual(["thatch_ceiling", "thatch_foundation", "thatch_wall", "thatch_wall"]);
+  expect(pieces.map((piece) => piece.pieceId).sort()).toEqual(["foil_ceiling", "foil_foundation", "foil_wall", "foil_wall"]);
   expect(pieces.every((piece) => piece.parent === hoover)).toBe(true);
   // Up on the roof.
-  const roof = pieces.find((piece) => piece.pieceId === "thatch_ceiling")!.position;
+  const roof = pieces.find((piece) => piece.pieceId === "foil_ceiling")!.position;
   g.ctx.scene.entity.setPose(g.userId, { position: [roof[0], roof[1] + 0.05, roof[2]], rotationY: 0 });
   tick(g, 0.3);
   expect(aboard(g.ctx)).toBe(hoover);

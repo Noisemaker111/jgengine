@@ -2,16 +2,16 @@ import { defineFlow } from "@jgengine/core/play/flow";
 import { game } from "../../src/game.config";
 
 const PIECES = [
-  ["cloth_hat", "head"],
-  ["cloth_shirt", "torso"],
-  ["cloth_pants", "legs"],
-  ["cloth_gloves", "hands"],
-  ["cloth_boots", "feet"],
+  ["thermal_hood", "head"],
+  ["thermal_vest", "torso"],
+  ["thermal_leggings", "legs"],
+  ["thermal_gloves", "hands"],
+  ["thermal_boots", "feet"],
 ] as const;
 const ITEMS = PIECES.map(([item]) => item);
 const SLOTS = PIECES.map(([, slot]) => slot);
 
-/** Cloth on the survivor's body: each piece put on in turn, in the inventory pane, taken off, then worn walking and in first person. */
+/** Cloth on the technician's body: each piece put on in turn, in the inventory pane, taken off, then worn walking and in first person. */
 export default defineFlow(game, {
   browser: true,
   async run(f) {

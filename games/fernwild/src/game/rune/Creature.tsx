@@ -15,7 +15,7 @@ import { chargeWear, tameFood } from "../tameHunger";
 import { Button, GOOD, INK, Meter, Panel, Row, Small, Tag, Text } from "./kit";
 import { liveCreatures, same } from "./live";
 
-const NARCOTIC = new Set(["narcoberry", "drain_spike", "stimberry", "stimulant"]);
+const NARCOTIC = new Set(["drainpod", "drain_spike", "joltpod", "jumpstart"]);
 
 /** A card with its per-frame numbers zeroed: what decides which rows a readout shows, so it re-renders only when they change. */
 export function cardShape(card: CreatureCard): CreatureCard {
@@ -124,7 +124,7 @@ function BreedingPanel({ mating }: { mating: boolean }): ReactNode {
         <Meter label={() => { const b = baby(); return b === null ? "" : `${b.stage[0]!.toUpperCase()}${b.stage.slice(1)} · grown in ${clock(b.secondsLeft)}`; }} value={() => Math.round((baby()?.matured ?? 0) * 100)} max={() => 100} color="#6fb7c9" />
         <Meter label="Imprinting" value={() => Math.round((baby()?.imprint ?? 0) * 100)} max={() => 100} color="#e58fd0" />
         <Small color={INK} text={bind(() => { const b = baby(); return b === null ? "" : b.wants === null ? `Next wants care in ${clock(b.nextCare)}` : `Wants: ${b.wants}`; })} />
-        <Small text="It eats biogel or berries you put in its inventory, faster while small." />
+        <Small text="It eats biogel or pods you put in its inventory, faster while small." />
       </RuneView>
     );
   }

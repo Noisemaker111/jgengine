@@ -5,19 +5,19 @@ export default defineFlow(game, {
   async run(f) {
     // arrival on the beach
     await f.waitFor((p) => p.pedestals === 8, { timeoutMs: 60000 });
-    // ARK's admin give: stone, wood and a pick on the hotbar
-    await f.command("cheat", {"give":{"stone":20,"wood":10,"stone_pick":1},"toHotbar":["stone_pick"]});
+    // ARK's admin give: stone, timber and a pick on the hotbar
+    await f.command("cheat", {"give":{"stone":20,"timber":10,"stone_pick":1},"toHotbar":["stone_pick"]});
     // three stacks carried
     await f.waitFor((p) => p.carrying === 3, { timeoutMs: 3000 });
-    // teleport to the hillside below the lower south cave, far from the beach
-    await f.command("cheat", {"goto":{"cave":"cave_lower_south_cave","back":30}});
+    // teleport to the hillside below the Breathing Hollow, far from the beach
+    await f.command("cheat", {"goto":{"cave":"cave_breathing_hollow","back":30}});
     // the teleport has landed, a quarter kilometre north of the beach
     await f.waitFor((p) => p.z < 1050, { timeoutMs: 3000 });
     // a level 30 wild lodestone five metres ahead
     await f.command("cheat", {"summon":{"species":"lodestone","level":30,"distance":5}});
     // it attacks: health below 70%
     await f.waitFor((p) => p.health < p.healthMax * 0.7, { timeoutMs: 20000 });
-    // the lodestone on the survivor, health falling
+    // the lodestone on the technician, health falling
     await f.shot("fernwild-death-lodestone");
     // killed: awake back on the beach, the body far behind
     await f.waitFor((p) => p.bodyDistance > 50, { timeoutMs: 60000 });
@@ -27,8 +27,8 @@ export default defineFlow(game, {
     await f.shot("fernwild-death-beach");
     // ARK's admin DestroyWildDinos, so the lodestone isn't waiting
     await f.command("cheat", {"destroyWild":true});
-    // back where the survivor fell
-    await f.command("cheat", {"goto":{"cave":"cave_lower_south_cave","back":30}});
+    // back where the technician fell
+    await f.command("cheat", {"goto":{"cave":"cave_breathing_hollow","back":30}});
     // the body is in reach
     await f.waitFor((p) => p.atBody === 1, { timeoutMs: 5000 });
     // the body's bundle and the beam of light over it

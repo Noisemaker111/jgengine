@@ -30,19 +30,19 @@ export function baseProbe(ctx: GameContext, { me, here, sight }: ProbeFrame) {
   return {
     campfires: piecesBuilt(ctx, "campfire"),
     boxes: piecesBuilt(ctx, "storage_box"),
-    bins: piecesBuilt(ctx, "preserving_bin"),
-    plots: piecesBuilt(ctx, "crop_plot"),
-    // The faced crop plot: 1 with a seed in it, its growth in percent, and its water and fertilizer; -1 with no plot faced.
+    bins: piecesBuilt(ctx, "cold_locker"),
+    plots: piecesBuilt(ctx, "circuit_bed"),
+    // The faced circuit bed: 1 with a seed in it, its growth in percent, and its water and fertilizer; -1 with no plot faced.
     plotSeeded: base.plot === null ? -1 : base.plot.seed === null ? 0 : 1,
     plotGrowth: base.plot === null ? -1 : Math.floor(base.plot.growth * 100),
     plotWater: base.plot === null ? -1 : Math.ceil(base.plot.water),
     plotFertilizer: base.plot === null ? -1 : Math.ceil(base.plot.fertilizer),
     // Sleeping bags placed, and where the last one lies (0, 0 with none).
-    bags: piecesBuilt(ctx, "bedroll"),
-    ...((at) => ({ bagX: at === undefined ? 0 : Math.round(at[0] * 10) / 10, bagZ: at === undefined ? 0 : Math.round(at[2] * 10) / 10 }))(lastPiece(ctx, "bedroll")),
-    // The nearest campfire and mortar the survivor placed, to walk back to and work at.
+    bags: piecesBuilt(ctx, "recharge_cradle"),
+    ...((at) => ({ bagX: at === undefined ? 0 : Math.round(at[0] * 10) / 10, bagZ: at === undefined ? 0 : Math.round(at[2] * 10) / 10 }))(lastPiece(ctx, "recharge_cradle")),
+    // The nearest campfire and grinder the technician placed, to walk back to and work at.
     ...sight("campfire", stationNear("campfire")),
-    ...sight("mortar", stationNear("mortar_and_pestle")),
+    ...sight("grinder", stationNear("grinder")),
     // The first foundation's and doorframe's centres, to build the hut around.
     ...sight("floor", base.floor),
     ...sight("doorway", base.doorway),
@@ -50,7 +50,7 @@ export function baseProbe(ctx: GameContext, { me, here, sight }: ProbeFrame) {
     // Items in the open storage box (-1 with none open).
     stored: ((store) => (store === null ? -1 : store.slots.reduce((sum, slot) => sum + (slot?.count ?? 0), 0)))(storeView(ctx)),
     storedMeat: ((store) => (store === null ? -1 : store.slots.reduce((sum, slot) => sum + (slot?.itemId === "biogel" ? slot.count : 0), 0)))(storeView(ctx)),
-    ...sight("pot", stationNear("cooking_pot")),
+    ...sight("pot", stationNear("flash_pot")),
     structures: base.count,
     // 1 a valid ghost, 0 a blocked one, -1 nothing in hand to build.
     ghost: base.ghost === null ? -1 : base.ghost.valid ? 1 : 0,
@@ -59,11 +59,11 @@ export function baseProbe(ctx: GameContext, { me, here, sight }: ProbeFrame) {
     ghostLift: ghostPlan === null ? 0 : Math.round(ghostPlan.position[1] - ctx.world.groundHeightAt(ghostPlan.position[0], ghostPlan.position[2])),
     aimedStructureHealth: base.aimed?.health ?? 0,
     doorsOpen: base.open,
-    // Metres the survivor stands past the first foundation's centre and past the first doorframe, along the
+    // Metres the technician stands past the first foundation's centre and past the first doorframe, along the
     // spawn facing: negative is short of it.
     pastFloor: pastAlongSpawn(me?.position, base.floor),
     pastDoor: pastAlongSpawn(me?.position, base.doorway),
-    // Metres the survivor stands right of the first doorframe's centre, across the spawn facing.
+    // Metres the technician stands right of the first doorframe's centre, across the spawn facing.
     acrossDoor: acrossSpawn(me?.position, base.doorway),
   };
 }

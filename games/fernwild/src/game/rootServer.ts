@@ -4,7 +4,7 @@ import { perContext } from "@jgengine/core/runtime/perContext";
 import { cavesOf } from "./caves";
 import { creatureAlive, creatureHealth, endStorms, spawnCreature, stormView } from "./creatures";
 import { ROOT_SERVER } from "./data/rootServer";
-import { give, grantXp } from "./survivor";
+import { give, grantXp } from "./technician";
 
 /**
  * The Root Server: an ancient buried datacenter at the bottom of the cave whose path carries

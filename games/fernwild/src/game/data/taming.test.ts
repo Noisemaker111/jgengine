@@ -158,11 +158,11 @@ test("a bola's hold is a dose like any other: it fills the held meter, wears off
 test("an Coilsheep tames awake: fed only while hungry, it builds the tame between meals, and one hit scares it all away", () => {
   const run = taming();
   run.track("coilsheep", "coilsheep", 1);
-  const stock = { mejoberry: 400 };
+  const stock = { glowpod: 400 };
   const feeder = pantry(stock);
   expect(run.state("coilsheep")).toMatchObject({ awakeTame: true, subdued: false, progress: 0 });
   expect(run.offer("coilsheep", pantry({ biogel: 5 }))).toEqual({ type: "refuses" });
-  expect(run.offer("coilsheep", feeder)).toEqual({ type: "ate", itemId: "mejoberry" });
+  expect(run.offer("coilsheep", feeder)).toEqual({ type: "ate", itemId: "glowpod" });
   // Full: it will not take another until it has digested the first.
   expect(run.offer("coilsheep", feeder).type).toBe("full");
   run.tick(1, () => null);

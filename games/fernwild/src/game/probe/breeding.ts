@@ -27,7 +27,7 @@ export function breedingProbe(ctx: GameContext, { here, sight }: ProbeFrame) {
   const breeding = breedingView(ctx);
   const babyAt = breeding.baby === null ? null : (ctx.scene.entity.get(breeding.baby.id)?.position ?? null);
   return {
-    // The nearest egg on the ground within 60 m, and the nearest cooking pot placed.
+    // The nearest egg on the ground within 60 m, and the nearest flash pot placed.
     ...sight("wildEgg", nearestEgg(eggsOnGround(ctx), here, 60)),
     // Breeding: 1 while a pair is mating; eggs lying, the nearest's incubation and health in percent and its °C;
     // babies growing, the first one's maturation and imprint in percent, 1 while it asks for care, its size in percent.

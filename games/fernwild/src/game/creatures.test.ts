@@ -3,14 +3,14 @@ import { defineGameDefinition } from "@jgengine/core/game/defineGame";
 import { createHeadlessRunner, type HeadlessRunner } from "@jgengine/core/runtime/headlessRunner";
 
 import { game } from "../game.config";
-import { onNewPlayer, survivorStart, systems } from "../loop";
+import { onNewPlayer, technicianStart, systems } from "../loop";
 import { world } from "../world";
 import { BAG, BAG_SLOTS, HOTBAR, HOTBAR_SLOTS } from "./bags";
 import { content } from "./content";
 import { airliftView, creatureCard, creaturesView } from "./creatures";
 import { itemTraits } from "./data/items";
 import { openScreen } from "./screens";
-import { nearestHarvestable } from "./survivor";
+import { nearestHarvestable } from "./technician";
 import { editorLayers } from "../editorLayers";
 import { markersOfKind } from "@jgengine/core/world/authoredSpawn";
 import { speciesDef, wildLevelCap } from "./data/species";
@@ -24,7 +24,7 @@ function islandRunner(): HeadlessRunner {
     world,
     inventories: { [BAG]: { slots: BAG_SLOTS, traits: itemTraits }, [HOTBAR]: { slots: HOTBAR_SLOTS, traits: itemTraits } },
     systems,
-    newGame: survivorStart,
+    newGame: technicianStart,
     loop: { onNewPlayer },
   });
   // The game's own movement: sprint gating, swimming, and a ridden flyer's flight.
@@ -56,7 +56,7 @@ test("every species any spawn zone lists has stats and a body, so no zone stays 
   expect(missing).toEqual([]);
 });
 
-test("only the herds near the survivor are awake, and they follow the survivor across the island", () => {
+test("only the herds near the technician are awake, and they follow the technician across the island", () => {
   const runner = islandRunner();
   tick(runner, 0.1);
   // The south beach wakes with ARK's beach herds: mowbots and cranebacks, nothing from the far side of the island.
@@ -84,10 +84,10 @@ test("only the herds near the survivor are awake, and they follow the survivor a
 test("club a lodestone unconscious, tame it on raw meat, saddle it and ride it", () => {
   const runner = islandRunner();
   tick(runner, 0.1);
-  // A survivor who levelled health and stamina, as anyone taking on a lodestone with a club must: it
-  // bites for 15 every 0.8 s while they swing, so they need far more than a new survivor's 100 health.
-  runner.ui.tryInvoke("cheat", { xp: 100000, give: { wooden_club: 1, biogel: 10, lodestone_rig: 1 }, tamingSpeed: 20, spend: { health: 45, stamina: 8 } });
-  equip(runner, "wooden_club");
+  // A technician who levelled health and stamina, as anyone taking on a lodestone with a club must: it
+  // bites for 15 every 0.8 s while they swing, so they need far more than a new technician's 100 health.
+  runner.ui.tryInvoke("cheat", { xp: 100000, give: { grounding_club: 1, biogel: 10, lodestone_rig: 1 }, tamingSpeed: 20, spend: { health: 45, stamina: 8 } });
+  equip(runner, "grounding_club");
   runner.ui.tryInvoke("cheat", { summon: { species: "lodestone", level: 1, distance: 2.5 } });
 
   let hits = 0;
@@ -100,7 +100,7 @@ test("club a lodestone unconscious, tame it on raw meat, saddle it and ride it",
   expect(hits).toBeGreaterThanOrEqual(9);
   expect(hits).toBeLessThanOrEqual(10);
   expect(creaturesView(runner.ctx).aimed?.taming?.unconscious).toBe(true);
-  // It fought back the whole time, and the survivor outlasted it.
+  // It fought back the whole time, and the technician outlasted it.
   const health = runner.ctx.scene.entity.stats.get(runner.userId, "health")!;
   expect(health.current).toBeGreaterThan(0);
   expect(health.current).toBeLessThan(health.max - 150);
@@ -207,9 +207,9 @@ test("bare fists knock out as well as hurt: a punch puts ARK's 1.75x its damage 
 test("danger rises with distance: the beach herds are level 5 at most, the far side of the island rolls up to 30", () => {
   const runner = islandRunner();
   tick(runner, 0.1);
-  const survivor = runner.ctx.scene.entity.get(runner.userId);
-  if (survivor === null) throw new Error("no survivor on the beach");
-  const start = survivor.position;
+  const technician = runner.ctx.scene.entity.get(runner.userId);
+  if (technician === null) throw new Error("no technician on the beach");
+  const start = technician.position;
   // A herd's zone is 40 m across, so a creature may stand up to 40 m nearer the start than its zone's centre.
   const wild = runner.ctx.scene.entity.list().filter((entity) => entity.id !== runner.userId);
   expect(wild.length).toBeGreaterThan(5);
@@ -220,7 +220,7 @@ test("danger rises with distance: the beach herds are level 5 at most, the far s
   const nearby = wild.filter((entity) => Math.hypot(entity.position[0] - start[0], entity.position[2] - start[2]) < 60);
   expect(nearby.length).toBeGreaterThan(0);
   for (const entity of nearby) expect(creatureCard(runner.ctx, entity.id)?.level ?? Infinity).toBeLessThanOrEqual(7);
-  // The beach by the start keeps no hunters: a new survivor learns the island before anything hunts them.
+  // The beach by the start keeps no hunters: a new technician learns the island before anything hunts them.
   expect(nearby.filter((entity) => ["aggressive", "pack", "ambush"].includes(speciesDef(entity.name)?.temperament ?? "")).map((entity) => entity.name)).toEqual([]);
   expect(wildLevelCap(0)).toBe(5);
   expect(wildLevelCap(500)).toBe(15);
@@ -234,14 +234,14 @@ test("fists put a mowbot to sleep before they kill it, at any wild level", () =>
     runner.ui.tryInvoke("cheat", { summon: { species: "mowbot", level, distance: 1.2 } });
     tick(runner, 0.1);
     const me = runner.ctx.scene.entity.get(runner.userId);
-    if (me === null) throw new Error("no survivor on the beach");
+    if (me === null) throw new Error("no technician on the beach");
     const near = (id: string) => {
       const at = runner.ctx.scene.entity.get(id)?.position;
       return at === undefined ? Infinity : Math.hypot(at[0] - me.position[0], at[2] - me.position[2]);
     };
     const mowbot = runner.ctx.scene.entity.list().filter((entity) => entity.name === "mowbot").sort((a, b) => near(a.id) - near(b.id))[0]?.id ?? "";
     expect(mowbot).not.toBe("");
-    // The mowbot runs when hit: each swing, the survivor has caught up with it again.
+    // The mowbot runs when hit: each swing, the technician has caught up with it again.
     for (let swing = 0; swing < 60 && runner.ctx.scene.entity.get(mowbot) !== undefined; swing += 1) {
       const yaw = facing(runner);
       const [x, , z] = me.position;
@@ -389,7 +389,7 @@ test("a Mowbot running its Harvest chip on Guard Zone trims the bushes around it
   const runner = islandRunner();
   tick(runner, 0.1);
   const me = runner.ctx.scene.entity.get(runner.userId)!.position;
-  const bush = nearestHarvestable(runner.ctx, me, 300, "pick", "fiber")!;
+  const bush = nearestHarvestable(runner.ctx, me, 300, "pick", "filament")!;
   expect(bush).not.toBeNull();
   runner.ui.tryInvoke("cheat", { teleport: [bush[0] + 4, bush[2], -Math.PI / 2] });
   tick(runner, 0.1);
@@ -403,6 +403,6 @@ test("a Mowbot running its Harvest chip on Guard Zone trims the bushes around it
   runner.ui.tryInvoke("closeCreature", {});
   expect(creatureCard(runner.ctx, mowbot.id)!.harvesting).toBe(true);
   tick(runner, 20);
-  const carried = creatureCard(runner.ctx, mowbot.id)!.inventory.reduce((sum, slot) => sum + (slot?.itemId === "fiber" ? slot.count : 0), 0);
+  const carried = creatureCard(runner.ctx, mowbot.id)!.inventory.reduce((sum, slot) => sum + (slot?.itemId === "filament" ? slot.count : 0), 0);
   expect(carried).toBeGreaterThan(0);
 });

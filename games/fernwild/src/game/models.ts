@@ -19,18 +19,18 @@ const nature = (file: string, targetHeight: number): ModelConfig => ({ url: `${N
 /** A rock tinted to read as the ore it holds. */
 const ore = (file: string, targetHeight: number, material: NonNullable<ModelConfig["material"]>): ModelConfig => ({ ...nature(file, targetHeight), material });
 
-/** A survivor stands 1.8 m, slim beside every creature over mowbot size. */
-const SURVIVOR_HEIGHT = 1.8;
+/** A technician stands 1.8 m, slim beside every creature over mowbot size. */
+const TECHNICIAN_HEIGHT = 1.8;
 
 /** The packs' own idle, walk and run, plus the engine's authored jump, swim, punch, swing and gather. */
-const SURVIVOR_ANIMATION = humanoidAnimation({ idle: "CharacterArmature|Idle", walk: "CharacterArmature|Walk", run: "CharacterArmature|Run" });
+const TECHNICIAN_ANIMATION = humanoidAnimation({ idle: "CharacterArmature|Idle", walk: "CharacterArmature|Walk", run: "CharacterArmature|Run" });
 
 const BODY_MODELS: Record<string, ModelConfig> = resolveModelPlan(
   bodyPacks,
-  Object.fromEntries(BODIES.map((body) => [body.id, { model: body.model, style: { targetHeight: SURVIVOR_HEIGHT, animation: SURVIVOR_ANIMATION } }])),
+  Object.fromEntries(BODIES.map((body) => [body.id, { model: body.model, style: { targetHeight: TECHNICIAN_HEIGHT, animation: TECHNICIAN_ANIMATION } }])),
 );
 
-function survivorModel(id: string): ModelConfig {
+function technicianModel(id: string): ModelConfig {
   const model = BODY_MODELS[id];
   if (model === undefined) throw new Error(`fernwild: technician body "${id}" is missing from the Quaternius modular packs`);
   return model;
@@ -39,11 +39,11 @@ function survivorModel(id: string): ModelConfig {
 /** A tool in the right fist: the haft runs down out of the grip, its head swings over and down. */
 const GRIP: [number, number, number] = [2.62, 0, 0];
 
-/** Each tool item the survivor shows in hand, and how the fist holds it; anything else leaves the fist empty. */
+/** Each tool item the technician shows in hand, and how the fist holds it; anything else leaves the fist empty. */
 const TOOLS: Record<string, { model: string; rotation: [number, number, number] }> = {
   stone_pick: { model: "survival/stone-pick", rotation: GRIP },
   stone_hatchet: { model: "survival/stone-hatchet", rotation: GRIP },
-  wooden_club: { model: "survival/wooden-club", rotation: GRIP },
+  grounding_club: { model: "survival/wooden-club", rotation: GRIP },
   spear: { model: "survival/spear", rotation: [1.75, 0, 0] },
   torch: { model: "survival/torch", rotation: [0.35, 0, 0] },
 };
@@ -62,11 +62,11 @@ const FIBRE = librarySurfaceScan("fabric/canvas", { tint: 0, repeat: 0.35 });
 
 /** ARK's cloth set in undyed tans and browns, each drawn over the body area its slot covers. */
 const CLOTH_DYES: Record<string, string> = {
-  cloth_hat: "#8a6a43",
-  cloth_shirt: "#a3845a",
-  cloth_pants: "#6c5034",
-  cloth_gloves: "#5c432c",
-  cloth_boots: "#4b3622",
+  thermal_hood: "#8a6a43",
+  thermal_vest: "#a3845a",
+  thermal_leggings: "#6c5034",
+  thermal_gloves: "#5c432c",
+  thermal_boots: "#4b3622",
   // The late gear: grey-blue snow mask, black oilskin, and the hive set in the Hivemind's dark violet.
   snow_mask: "#8fa3b3",
   oilskin_coat: "#1f1d1b",
@@ -82,7 +82,7 @@ const WORN: Record<string, WornLayer> = Object.fromEntries(
   }),
 );
 
-/** The model-library names the survivor's tools draw, for the credits. */
+/** The model-library names the technician's tools draw, for the credits. */
 export const TOOL_MODELS: readonly string[] = [...new Set(Object.values(TOOLS).map((tool) => tool.model))];
 
 /**
@@ -90,7 +90,7 @@ export const TOOL_MODELS: readonly string[] = [...new Set(Object.values(TOOLS).m
  * animated GLB generated the first time it is drawn, at the species' standing height.
  */
 export const entityModels: Record<string, ModelConfig> = {
-  player: { ...survivorModel(BODIES[0].id), held: HELD, worn: WORN, looks: Object.fromEntries(BODIES.map((body) => [body.id, survivorModel(body.id)])) },
+  player: { ...technicianModel(BODIES[0].id), held: HELD, worn: WORN, looks: Object.fromEntries(BODIES.map((body) => [body.id, technicianModel(body.id)])) },
   ...Object.fromEntries(Object.entries(ROBOT_BODIES).map(([species, robot]) => [species, robotModel(robot.plan, robot.height)])),
 };
 
@@ -99,7 +99,7 @@ export const objectModels: Record<string, ModelConfig> = {};
 /** A palette item grown by an engine nature generator: a few seeded variants of one species. */
 const grown = (generator: string, preset: string, params: Record<string, unknown> = {}, variants = 6): ScatterGeneratorItem => ({ generator, preset, params, variants });
 
-/** The island's tree look: textured leaf cards over the grown wood, lit, a touch more saturated than life. */
+/** The island's tree look: textured leaf cards over the grown timber, lit, a touch more saturated than life. */
 const TREE_LOOK = { foliage: "leaves", shading: "lit", saturation: 1.15, brightness: 1.05, barkGrain: true };
 
 /**
@@ -201,7 +201,7 @@ const ROCK_HEIGHTS: Readonly<Record<string, number>> = {
 };
 
 /**
- * The rocks the survivor walks around instead of through, as in ARK: each blocks with a box as wide
+ * The rocks the technician walks around instead of through, as in ARK: each blocks with a box as wide
  * as its harvest radius and as tall as the rock. Pebbles, plants and trees stay walk-through.
  */
 export const rockSolids: Record<string, ScatterSolidSpec> = Object.fromEntries(
