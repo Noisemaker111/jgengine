@@ -2,7 +2,7 @@ import { createRecordingBuffer, type RecordingBuffer } from "@jgengine/core/repl
 import { interpolateRecordedPose } from "../../engine-local/replay/replayLoop";
 
 /**
- * The ghost of your best run on a timed event, Trackmania-style: the kart's pose is recorded ten
+ * The ghost of your best run on a timed event: the kart's pose is recorded ten
  * times a second on the run clock, the fastest escape on each event is kept, and the next run on that
  * event replays it beside you. Recording and seeking are the engine's recording buffer; this file is
  * the sampling rate, the save format and the "metres ahead of your best" read.
