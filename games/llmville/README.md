@@ -83,9 +83,10 @@ the game by pressing actions; `proofs/runeUiFixture.tsx` samples any screen's na
 
 ## Deployment
 
-Production (llmville.com on Cloudflare Workers, Convex `adorable-oriole-506`) deploys from this
-repository with the hand-run `.github/workflows/deploy-llmville.yml` (`workflow_dispatch` only;
-Convex first, then the Worker built from `wrangler.jsonc`).
+Production is llmville.com on Cloudflare Workers with Convex `adorable-oriole-506`. This
+repository carries a manual deploy procedure, `.github/workflows/deploy-llmville.yml`
+(`workflow_dispatch` only: Convex first, then the Worker built from `wrangler.jsonc`). Nothing
+here runs it automatically, and a production run from this repository has not been verified.
 
 ## Shared-world storage upgrade
 
