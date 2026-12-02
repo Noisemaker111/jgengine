@@ -1,4 +1,3 @@
-import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 import { viteIdleExit } from "../shared/viteIdleExit";
@@ -13,7 +12,7 @@ const evidenceDirectory = process.env.BRIGHTWAY_EVIDENCE_DIR;
 
 export default defineConfig({
   resolve: engineSource(new URL(".", import.meta.url)),
-  plugins: [tailwindcss(), viteIdleExit(), viteJgUiWasm(), viteProvisionAssets(), evidenceDirectory && {
+  plugins: [viteIdleExit(), viteJgUiWasm(), viteProvisionAssets(), evidenceDirectory && {
     name: "brightway-native-evidence",
     apply: "serve",
     configureServer(server) {
