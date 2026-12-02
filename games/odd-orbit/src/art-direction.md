@@ -53,5 +53,4 @@ A cosy alien household on a lilac moon: soft round furniture, enamel-bright appl
 4. Dress the outside: lilac gravel, mint flora clusters, rocks and mushrooms.
 5. Set the dusk mood, the HDRI and the pastel dusk LUT; warm window light.
 6. Set the signal kit with the bubblegum accent as `uiKit`.
-7. Delete the unused deepward GLBs from `public/models/imported/`.
-8. Ambient life: drifting spores, a second moon rising, blinking habitat lights.
+7. Ambient life: drifting spores, a second moon rising, blinking habitat lights.
