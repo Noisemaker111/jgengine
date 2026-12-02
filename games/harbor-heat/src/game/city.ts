@@ -126,7 +126,7 @@ export const city = defineWorldModel({
   },
   places: {
     boulevard: { label: "Mainsail Boulevard", position: [-170, 0], radius: 110, owner: "locals", facts: { fear: calm(0, 1.5) } },
-    downtown: { label: "Downtown Vice", position: [40, -60], radius: 120, owner: "locals", facts: { fear: calm(0, 1.5) } },
+    downtown: { label: "Downtown Crown", position: [40, -60], radius: 120, owner: "locals", facts: { fear: calm(0, 1.5) } },
     port: { label: "Port Carmine", marker: "dock_fight", radius: 100, owner: "carmine", facts: { fear: calm(0, 1.5), grip: grip(60) } },
     heights: { label: "Palm Heights", marker: "kingpin", radius: 90, owner: "carmine", facts: { fear: calm(0, 1.5), grip: grip(80) } },
     canal: { label: "Canal Row", marker: "bounty_canal", radius: 42, owner: "carmine", facts: { fear: calm(0, 1.5), grip: grip(50) } },
@@ -152,7 +152,7 @@ export const city = defineWorldModel({
         { text: "The Carmines took my docks. Sweep them out and the money's yours.", when: { "port.owner": "carmine", "jobs.dock_sweep": { is: "done", not: true } } },
         { text: "Dirty money needs a clean front. The Neon Lounge is for sale. Buy it.", when: { "jobs.front_money": { is: "done", not: true } } },
         { text: "You're hot property now. Make the cops forget your face.", when: { "jobs.shake_heat": { is: "done", not: true } } },
-        { text: "Go see Rita at Sunset Motors. She owes me.", when: { "jobs.hot_wheels": { is: "done", not: true } } },
+        { text: "Go see Rita at Sunset Motors. She owes me.", when: { "jobs.borrowed_wheels": { is: "done", not: true } } },
         { text: "Sal knows the lounge is yours. His crew will hit it. Be there.", when: { "jobs.protection": { is: "done", not: true } } },
         { text: "Sal's re-arming the docks. Break his convoy before it lands.", when: { "jobs.convoy": { is: "done", not: true } } },
         { text: "Sal's alone up in Palm Heights. End it.", when: { "jobs.kingpin": { is: "done", not: true } } },
@@ -171,7 +171,7 @@ export const city = defineWorldModel({
       blip: { icon: "contact", when: { "rita.known": true } },
       says: [
         { text: "Pull it into the bay. HHPD doesn't look in here, and a respray buys you a new face.", when: { "police.stars": { atLeast: 1 } } },
-        { text: "Sal's Cicada GT sits in Palm Heights. Bring it to my lot in one piece.", when: { "jobs.hot_wheels": { is: "done", not: true } } },
+        { text: "Sal's Cicada GT sits in Palm Heights. Bring it to my lot in one piece.", when: { "jobs.borrowed_wheels": { is: "done", not: true } } },
         { text: "Win me the Ocean Loop and I'll know you can drive.", when: { "jobs.ocean_loop": { is: "done", not: true } } },
         { text: "Anything with wheels, I can store, fix or sell. Anything with sirens, keep it in the bay." },
       ],
@@ -289,13 +289,13 @@ export const city = defineWorldModel({
       ], 4000),
       beat: { "rita.trust": 20 },
     },
-    hot_wheels: {
-      title: "Hot Wheels",
+    borrowed_wheels: {
+      title: "Borrowed Wheels",
       act: 2,
       giver: "rita",
       requires: ["shake_heat"],
       pitch: "Steal Sal's Cicada GT and bring it to my lot.",
-      mission: mission("hot_wheels", "Hot Wheels", [
+      mission: mission("borrowed_wheels", "Borrowed Wheels", [
         { id: "find", kind: "reach", actor: PLAYER, marker: "cicada_stage", radius: 15, label: "Find the Cicada GT in Palm Heights", next: "steal" },
         { id: "steal", kind: "survive", until: { fact: "driving", is: "car_sport" }, label: "Get in the Cicada", next: "deliver" },
         {
@@ -314,7 +314,7 @@ export const city = defineWorldModel({
       title: "Protection",
       act: 3,
       giver: "marco",
-      requires: ["hot_wheels"],
+      requires: ["borrowed_wheels"],
       pitch: "Sal's crew is on its way to your lounge. Break the raid before they wreck it.",
       mission: mission("protection", "Protection", [
         { id: "hold", kind: "survive", until: { fact: "fronts.repelled", atLeast: 1 }, label: "Get to your front and drop the raiders" },

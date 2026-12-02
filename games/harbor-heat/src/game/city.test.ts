@@ -46,7 +46,7 @@ describe("Mainsail's world model", () => {
     expect(world.num("hhpd.mood")).toBe(-25);
     expect(world.says("dee")[0]).toBe("You shot a cop. Don't call me again.");
     expect(world.job("clean_hands")?.status).toBe("locked");
-    expect(world.log().at(-1)?.text).toBe("Officer down in Downtown Vice.");
+    expect(world.log().at(-1)?.text).toBe("Officer down in Downtown Crown.");
   });
 
   test("killing Carmine crew wears a block down until it flips, and a held block pays protection into the safe", () => {

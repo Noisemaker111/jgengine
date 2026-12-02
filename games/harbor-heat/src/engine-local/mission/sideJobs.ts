@@ -73,7 +73,7 @@ export interface SideJobComfortSample {
   dt: number;
   /** Player speed in metres per second. */
   speed: number;
-  /** Whatever the game reports this tick: damage taken, wanted level, a crash flag. */
+  /** Whatever the game reports this tick: damage taken, heat tier, a crash flag. */
   facts: Readonly<Record<string, number | boolean>>;
 }
 

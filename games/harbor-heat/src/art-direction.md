@@ -2,11 +2,11 @@
 
 A sun-baked coastal city at golden hour sliding into neon night: pastel stucco, palm-lined boulevards, wet asphalt, a teal bay and a sky going pink. The one game in the repo with realistic human proportions; everything around them is built to the same scale.
 
-## Reference images
-- GTA: Vice City for the pastel art-deco coast, palms and pink sunsets.
-- Crazy Taxi for bright, readable streets at speed.
-- Need for Speed: Most Wanted (2005) for the warm filtered grade and wet road shine.
-- Film: *Miami Vice* (2006) and *Drive* (2011) for sodium streetlight, neon and teal water.
+## Mood
+- Pastel art-deco coast, palms and pink sunsets.
+- Bright, readable streets at speed.
+- A warm filtered grade and wet road shine.
+- Sodium streetlight, neon and teal water at night.
 
 ## World palette
 - `#f2c9a8` stucco peach: building walls, plazas.

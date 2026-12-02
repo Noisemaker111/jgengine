@@ -275,7 +275,7 @@
       },
       "rotationY": 0,
       "color": "#e7e9ee",
-      "label": "Maverick 44",
+      "label": "Gullwing 44",
       "meta": {
         "assetId": "air_helicopter"
       }
@@ -335,7 +335,7 @@
       },
       "rotationY": 0,
       "color": "#3d5a45",
-      "label": "Harrier V",
+      "label": "Skiff VTOL",
       "meta": {
         "assetId": "air_vtol"
       }
@@ -4883,7 +4883,7 @@
         "z": -60
       },
       "radius": 120,
-      "label": "Downtown Vice"
+      "label": "Downtown Crown"
     },
     {
       "id": "port_carmine",

@@ -209,7 +209,7 @@ const PLANE_ASSISTS: AircraftAssistTuning = { sas: { pitch: 0.5, roll: 0.4, yaw:
 const AIRCRAFT: readonly VehicleDef[] = [
   {
     id: "air_helicopter",
-    label: "Maverick 44",
+    label: "Gullwing 44",
     body: "#e7e9ee",
     cabin: "#17202b",
     price: 12000,
@@ -280,7 +280,7 @@ const AIRCRAFT: readonly VehicleDef[] = [
   },
   {
     id: "air_vtol",
-    label: "Harrier V",
+    label: "Skiff VTOL",
     body: "#3d5a45",
     cabin: "#111b18",
     price: 110000,

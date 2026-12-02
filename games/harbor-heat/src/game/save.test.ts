@@ -9,7 +9,7 @@ import { content } from "./content";
 import { normalizeAfterRestore } from "../loop";
 import { grantCred } from "./progression/cred";
 import { cityOf } from "./cityRuntime";
-import { loadSavedProgress } from "./saveCompatibility";
+import { HARBOR_WORLD_SAVE, loadSavedProgress } from "./saveCompatibility";
 
 function bootContext(backend: SaveBackend, key = "jgengine:save:harbor-heat"): GameContext {
   return createGameContext({
@@ -21,7 +21,7 @@ function bootContext(backend: SaveBackend, key = "jgengine:save:harbor-heat"): G
     }),
     content,
     player: { userId: "p1", isNew: true },
-    save: { backend, key, mode: "manual" },
+    save: { backend, key, mode: "manual", ...HARBOR_WORLD_SAVE },
   });
 }
 
@@ -58,6 +58,30 @@ describe("harbor-heat whole-world save", () => {
     expect(await loadSavedProgress(nextBoot, backend)).toBe(true);
     expect(nextBoot.game.economy.balance("p1", "cash")).toBe(1334);
     expect(await backend.read("jgengine:save:vice-isle:default")).toBe(original);
+  });
+
+  test("legacy content ids import under their renamed ids", async () => {
+    const backend = memorySaveBackend();
+    const legacy = bootContext(backend, "jgengine:save:vice-isle");
+    legacy.game.store.set("vice.stashes", ["vice_stash", "pistol_vice", "shop_ammunation"]);
+    await legacy.game.save!.save();
+    const reboot = bootContext(backend);
+    expect(await loadSavedProgress(reboot, backend)).toBe(true);
+    expect(reboot.game.store.get("harbor.stashes")).toEqual(["harbor_stash", "pistol_harbor", "shop_brine_arms"]);
+  });
+
+  test("a current-key slot saved before the content renames loads under the new ids", async () => {
+    const backend = memorySaveBackend();
+    const before = bootContext(backend);
+    before.game.store.set("harbor.stashes", ["vice_stash"]);
+    await before.game.save!.save();
+    const key = "jgengine:save:harbor-heat:default";
+    const stored = JSON.parse((await backend.read(key))!);
+    stored.version = 1;
+    await backend.write(key, JSON.stringify(stored));
+    const reboot = bootContext(backend);
+    expect(await loadSavedProgress(reboot, backend)).toBe(true);
+    expect(reboot.game.store.get("harbor.stashes")).toEqual(["harbor_stash"]);
   });
 
   test("cash, cred, story jobs, safehouse, and best lap survive a reboot", async () => {
