@@ -20,7 +20,7 @@
 
 <table>
   <tr>
-    <td><a href="https://jgengine.com/games/fernwild"><img src="apps/web/public/covers/fernwild.webp" alt="Fernwild" /></a><br /><b>Fernwild</b> · dinosaur taming and survival</td>
+    <td><a href="https://jgengine.com/games/fernwild"><img src="apps/web/public/covers/fernwild.webp" alt="Wildwire" /></a><br /><b>Wildwire</b> · a feral machine island: upload, rig and forge wild robots</td>
     <td><a href="https://jgengine.com/games/drift-foundry"><img src="apps/web/public/covers/drift-foundry.webp" alt="Drift Foundry" /></a><br /><b>Drift Foundry</b> · physics racer</td>
     <td><a href="https://jgengine.com/games/harbor-heat"><img src="apps/web/public/covers/harbor-heat.webp" alt="Harbor Heat" /></a><br /><b>Harbor Heat</b> · coastal courier city</td>
   </tr>
