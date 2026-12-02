@@ -12,6 +12,8 @@ import { createScrapSave } from "./save";
 import { combatState, restoreCombat } from "./combat/hitModel";
 import { reserveSave, restoreReserve } from "./handroll/reserve";
 import { quests } from "./quests/catalog";
+import { derivePerks, gunById, legendaryNameOf, registerGun, rollGun, type GunDef } from "./handroll";
+import { seededRng } from "@jgengine/core/random/rng";
 
 afterEach(() => resetCharacterState());
 
@@ -157,5 +159,26 @@ describe("scrap-signal mid-wave documents", () => {
   });
 });
 
+describe("scrap-signal saved gun names", () => {
+  test("a gun saved under the old maker prefix and legendary names loads under the current ones with its perks", async () => {
+    const backend = memorySaveBackend();
+    const live = bootContext(backend);
+    const legendary = rollGun(seededRng("legacy-names"), 12, { legendary: "Gabber" });
+    const oldLegendary: GunDef = { ...legendary, name: "Chatterbox", model: "legendary:Chatterbox" };
+    const rolled = rollGun(seededRng("legacy-prefix"), 3, { family: "pistol", rarity: "common" });
+    const oldPrefixed: GunDef = { ...rolled, manufacturer: "Blackwood", name: "Burning Cowboy Pistol" };
+    registerGun(oldLegendary);
+    registerGun(oldPrefixed);
+    await createScrapSave(live, { backend, slot: "names" }).save();
 
-
+    const reboot = bootContext(backend);
+    expect((await createScrapSave(reboot, { backend, slot: "names" }).load())?.kind).toBe("loaded");
+    const restored = gunById(oldLegendary.id)!;
+    expect(restored.name).toBe("Gabber");
+    expect(restored.model).toBe("legendary:Gabber");
+    expect(restored.weapon).toEqual(oldLegendary.weapon);
+    expect(legendaryNameOf(restored)).toBe("Gabber");
+    expect(derivePerks(restored)).toContain("sig_chatterbox");
+    expect(gunById(oldPrefixed.id)!.name).toBe("Burning Homestead Pistol");
+  });
+});

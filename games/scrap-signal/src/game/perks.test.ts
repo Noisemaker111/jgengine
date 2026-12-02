@@ -136,7 +136,7 @@ describe("perk rules on the triggered-rules seam", () => {
     expect(perkShot(ctx, gun).forceCrit).toBe(false);
   });
 
-  test("refunds clamp to the magazine: Scavenger, Bottomless and Third Strike", () => {
+  test("refunds clamp to the magazine: Brass Return, Bottomless and Third Strike", () => {
     const { ctx } = makeCtx();
     const subsistence = perkGun(["subsistence"]);
     gunMagazine(ctx, subsistence).fire(subsistence.ammoPerShot);
@@ -159,7 +159,7 @@ describe("perk rules on the triggered-rules seam", () => {
     expect(magLoaded(ctx, tripleTap)).toBe(9);
   });
 
-  test("Hot Swap pays off only for a reload inside 3s of a kill", () => {
+  test("Reload Rush pays off only for a reload inside 3s of a kill", () => {
     const { ctx, advance } = makeCtx();
     const gun = perkGun(["kill_clip"]);
     perkKill(ctx, gun, "p1", "x", false);

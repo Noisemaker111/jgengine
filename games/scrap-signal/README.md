@@ -25,13 +25,13 @@ Numbers are what the build does now.
   - Gear. Five rarities multiply damage ×1 / 1.15 / 1.35 / 1.6 / 2 at weights 100 / 45 / 18 / 6 / 1.4,
     and item level scales damage ×1.13 per level. Elites drop at 55–65%, bosses at 100%, and the Foundry
     Heart drops three guaranteed legendaries.
-  - Perks. Rare guns roll 1 of 12 behaviour perks (Pile-On, Hot Swap, Scavenger, Third Strike, Bolt Hand,
+  - Perks. Rare guns roll 1 of 12 behaviour perks (Pile-On, Reload Rush, Brass Return, Third Strike, Bolt Hand,
     Spark Burst, Leech, Shield Siphon, Overcharge, Contagion, First Round, Final Say), epics 1–2. Each of the
     18 named legendaries carries a red-text signature (Sixgun: every 6th shot crits) plus a 50% rolled
     perk. Perks run on the engine's triggered-rules seam and show on the pickup scan, the field stash
     and as live buff stamps under the magazine.
   - Boss farming. Each of the four bosses has two named legendaries at 22% on top of its normal drop:
-    Captain Rusk (Sixgun, Vandal), Wreck-Maw (Sledgehammer, Chatterbox), The Foreman (Piledriver,
+    Captain Rusk (Sixgun, Rustbreaker), Wreck-Maw (Sledgehammer, Gabber), The Foreman (Piledriver,
     Flakcannon), Foundry Heart (Starfall, Ashfall). The card names the boss under the signature.
   - Overdrive (endgame). Once the Rustflat Front is cleared, the wreck's console runs it again as a
     20-tier ladder. Each tier lifts the crews one level per two tiers plus +6% health and +3% damage, and

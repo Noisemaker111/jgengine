@@ -35,13 +35,13 @@ import { isFluxed, type GunHitMods, type HitOutcome } from "./hitModel";
  * Gun perks on the engine's triggered-rules seam. The engine owns matching, predicates, stacking,
  * durations, cooldowns and rate limits; this file only stamps a gun's perk templates as rules the first
  * time the gun fires, raises the five gun events, and applies the effect ids the rules name. Timed
- * buffs (Pile-On, Hot Swap, Bolt Hand) are the engine's live instances, read back on the next hit.
+ * buffs (Pile-On, Reload Rush, Bolt Hand) are the engine's live instances, read back on the next hit.
  */
 
 const EFFECTS = [
   ["perk.damage", "Timed damage buff (pct per stack)"],
   ["perk.reload", "Timed reload-speed buff"],
-  ["perk.arm", "Hot Swap primer"],
+  ["perk.arm", "Reload Rush primer"],
   ["perk.refund", "Rounds back in the magazine"],
   ["perk.explode", "Burst at the kill"],
   ["perk.heal", "Heal a share of max health"],
@@ -168,7 +168,7 @@ function shapeFrom(ctx: GameContext, gun: GunDef, firings: readonly RuleFiring[]
   return { damageScale, forceCrit };
 }
 
-/** The live timed damage buff on a gun: Pile-On stacks, Hot Swap, Skullsplit. 1 with none. */
+/** The live timed damage buff on a gun: Pile-On stacks, Reload Rush, Skullsplit. 1 with none. */
 export function perkDamageScale(ctx: GameContext, gun: GunDef): number {
   const runtime = perksOf(ctx);
   if (!runtime.stamped.has(gun.id)) return 1;
@@ -234,7 +234,7 @@ export function perkAfterHit(ctx: GameContext, gun: GunDef, from: string, target
   if (killed) perkKill(ctx, gun, from, targetId, outcome.crit);
 }
 
-/** A reload started on a gun: Hot Swap's window check. */
+/** A reload started on a gun: Reload Rush's window check. */
 function perkReload(ctx: GameContext, gun: GunDef): void {
   const runtime = perksOf(ctx);
   if (!runtime.stamped.has(gun.id)) return;

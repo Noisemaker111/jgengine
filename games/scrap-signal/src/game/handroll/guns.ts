@@ -143,7 +143,7 @@ export const MANUFACTURERS: readonly Manufacturer[] = [
   { id: "Voltek", damage: 0.95, interval: 1, spread: 0.85, mag: 1, reload: 1, prefixes: ["Arcing", "Tuned", "Filament", "Sleek"] },
   { id: "Chuckwerk", damage: 0.9, interval: 0.95, spread: 1.05, mag: 0.9, reload: 0.45, prefixes: ["Spare", "Stock", "Plain", "Thrifty"] },
   { id: "Detonic", damage: 1.2, interval: 1.15, spread: 1.15, mag: 1, reload: 1.15, forcedElement: "explosive", prefixes: ["Blasting", "Ferocious", "Raw", "Wild"] },
-  { id: "Ironworks", damage: 0.85, interval: 0.6, spread: 1.1, mag: 1.3, reload: 1, prefixes: ["Foundry", "Rabid", "Union", "Surplus"] },
+  { id: "Ironworks", damage: 0.85, interval: 0.6, spread: 1.1, mag: 1.3, reload: 1, prefixes: ["Foundry", "Frantic", "Union", "Surplus"] },
   { id: "Vanguard", damage: 0.95, interval: 0.9, spread: 0.75, mag: 1, reload: 0.9, prefixes: ["Field", "Standard-Issue", "Picket's", "Stoic"] },
   { id: "Scrapjack", damage: 1.05, interval: 1.05, spread: 1.3, mag: 1.7, reload: 1.25, prefixes: ["Salvaged", "Oversized", "Rebuilt", "Riveted"] },
 ];
@@ -165,12 +165,44 @@ export const RARITY_TIERS: readonly GunRarity[] = [
 
 export const LEGENDARY_NAMES: Record<GunFamily, readonly (readonly [string, string])[]> = {
   pistol: [["Detonic", "Ravager"], ["Ironworks", "Endless"], ["Blackwood", "Sixgun"]],
-  smg: [["Voltek", "Cinder"], ["Scrapjack", "Fluxer"], ["Apex", "Chatterbox"]],
+  smg: [["Voltek", "Cinder"], ["Scrapjack", "Fluxer"], ["Apex", "Gabber"]],
   shotgun: [["Apex", "Broadcast"], ["Detonic", "Flakcannon"], ["Scrapjack", "Sledgehammer"]],
-  rifle: [["Ironworks", "Shredder"], ["Blackwood", "Piledriver"], ["Vanguard", "Vandal"]],
+  rifle: [["Ironworks", "Shredder"], ["Blackwood", "Piledriver"], ["Vanguard", "Rustbreaker"]],
   sniper: [["Ironworks", "Longshot"], ["Voltek", "Ashfall"], ["Blackwood", "Skullsplit"]],
   launcher: [["Scrapjack", "Kaboom"], ["Voltek", "Starfall"], ["Detonic", "Aftershock"]],
 };
+
+const LEGACY_PREFIXES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  Blackwood: { Cowboy: "Homestead", Buffalo: "Prairie", "Doc's": "Marshal's", Frontier: "Drover's" },
+  Apex: { Corporate: "Tailored", Crowdsourced: "Precision", Visionary: "Calibrated", Future: "Prototype" },
+  Voltek: { Pyrotechnic: "Arcing", Refined: "Tuned", Proactive: "Filament", Elegant: "Sleek" },
+  Chuckwerk: { Bargain: "Spare", Value: "Stock", Practical: "Plain", Budget: "Thrifty" },
+  Detonic: { EXPLOSIVE: "Blasting", Original: "Raw" },
+  Ironworks: { "Patriot's": "Foundry", Rabid: "Frantic", "Worker's": "Union" },
+  Vanguard: { Military: "Field", Operational: "Standard-Issue", "Scout's": "Picket's" },
+};
+
+const LEGACY_LEGENDARIES: Readonly<Record<string, string>> = { Chatterbox: "Gabber", Vandal: "Rustbreaker" };
+
+/**
+ * A gun saved before the content rename, with its maker prefix and legendary name translated to the
+ * current words. Stats, id and perks are untouched, so a saved legendary keeps its signature perk.
+ */
+export function withCurrentGunNames<T extends Pick<GunDef, "name" | "manufacturer" | "rarity"> & { model?: string }>(gun: T): T {
+  const prefixes = LEGACY_PREFIXES[gun.manufacturer] ?? {};
+  let name = gun.name
+    .split(" ")
+    .map((word) => prefixes[word] ?? word)
+    .join(" ");
+  let model = gun.model;
+  if (gun.rarity === "legendary") {
+    for (const [old, current] of Object.entries(LEGACY_LEGENDARIES)) {
+      if (name === old || name.endsWith(` ${old}`)) name = name.slice(0, name.length - old.length) + current;
+      if (model === `legendary:${old}`) model = `legendary:${current}`;
+    }
+  }
+  return name === gun.name && model === gun.model ? gun : { ...gun, name, ...(model === undefined ? {} : { model }) };
+}
 
 export const ELEMENTS: readonly GunElement[] = ["incendiary", "shock", "corrosive", "flux"];
 

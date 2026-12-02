@@ -14,7 +14,7 @@ import { LEGENDARY_NAMES, type GunDef, type GunFamily } from "./guns";
  * - `gun.prehit` facts `{ fluxed, downed }`  — before a pellet resolves; firings here shape that hit
  * - `gun.hit`    facts `{ crit }`            — after a pellet resolves
  * - `gun.kill`   facts `{ crit, elemental }` — a hit from this gun dropped a body
- * - `gun.reload` facts `{ armed }`           — a reload started (`armed` = Hot Swap primed)
+ * - `gun.reload` facts `{ armed }`           — a reload started (`armed` = Reload Rush primed)
  */
 export type PerkEvent = "gun.shot" | "gun.prehit" | "gun.hit" | "gun.kill" | "gun.reload";
 
@@ -63,16 +63,16 @@ export const ROLLED_PERKS: readonly PerkDef[] = [
   },
   {
     id: "kill_clip",
-    name: "Hot Swap",
+    name: "Reload Rush",
     text: "Reload within 3s of a kill: +30% damage for 5s.",
     rules: [
       { event: "gun.kill", effect: { id: "perk.arm" }, durationMs: 3000, stacking: "refresh" },
-      { event: "gun.reload", when: { eq: ["armed", true] }, effect: { id: "perk.damage", params: { pct: 0.3, label: "HOT SWAP" } }, durationMs: 5000, stacking: "refresh" },
+      { event: "gun.reload", when: { eq: ["armed", true] }, effect: { id: "perk.damage", params: { pct: 0.3, label: "RELOAD RUSH" } }, durationMs: 5000, stacking: "refresh" },
     ],
   },
   {
     id: "subsistence",
-    name: "Scavenger",
+    name: "Brass Return",
     text: "Kills put 25% of the magazine back.",
     rules: [{ event: "gun.kill", effect: { id: "perk.refund", params: { fraction: 0.25 } } }],
   },
@@ -168,7 +168,7 @@ export const SIGNATURE_PERKS: readonly PerkDef[] = [
     rules: [{ event: "gun.prehit", when: { eq: ["fluxed", true] }, effect: { id: "perk.crit" } }],
   },
   {
-    id: "sig_chatterbox", name: "Won't Shut Up", signature: { gun: "Chatterbox", flavor: "Nobody asked. It talks anyway." },
+    id: "sig_chatterbox", name: "Won't Shut Up", signature: { gun: "Gabber", flavor: "Nobody asked. It talks anyway." },
     text: "Kills stack +10% damage for 5s, up to 5 times.",
     rules: [{ event: "gun.kill", effect: { id: "perk.damage", params: { pct: 0.1, label: "CHATTER" } }, durationMs: 5000, stacking: "stack", maxStacks: 5 }],
   },
@@ -203,7 +203,7 @@ export const SIGNATURE_PERKS: readonly PerkDef[] = [
     ],
   },
   {
-    id: "sig_vandal", name: "Somebody Pays", signature: { gun: "Vandal", flavor: "Somebody's paying for this." },
+    id: "sig_vandal", name: "Somebody Pays", signature: { gun: "Rustbreaker", flavor: "Somebody's paying for this." },
     text: "Crit kills reload twice as fast and add +20% damage for 6s.",
     rules: [
       { event: "gun.kill", when: crit, effect: { id: "perk.reload", params: { pct: 1, label: "SOMEBODY PAYS" } }, durationMs: 6000, stacking: "refresh" },
