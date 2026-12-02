@@ -1,4 +1,4 @@
-// The wait half of a release: wait for beta's CI on the release commit, then for the Publish run its
+// The wait half of a release: wait for main's CI on the release commit, then for the Publish run its
 // `v<version>` tag starts, and answer with the version it published. `bun run release` calls this after
 // it pushes the cut, and `bun run release --wait <version>` for a version already cut. The flags, the tag
 // and the deploy after the wait live in release.ts.
@@ -46,7 +46,7 @@ const PUBLISH_WORKFLOW = "publish.yml";
 const CI_WORKFLOW = "ci.yml";
 /** A publish run is build + pack/install/compile + 13 publishes + verify: ~11 min measured. */
 const PUBLISH_TIMEOUT_MS = 45 * 60_000;
-/** Beta's CI on one commit: ~8 min measured, longer when runners queue. */
+/** main's CI on one commit: ~8 min measured, longer when runners queue. */
 const CI_TIMEOUT_MS = 60 * 60_000;
 /** Long enough not to hammer the API, short enough that a lane never wonders if it is alive. */
 const POLL_INTERVAL_MS = 10_000;
@@ -64,7 +64,7 @@ export function pickRun(runs: readonly PublishRun[], sha: string): PublishRun | 
 }
 
 /**
- * Wait until beta's CI has a verdict on `sha`. The release tags a commit only once that verdict is
+ * Wait until main's CI has a verdict on `sha`. The release tags a commit only once that verdict is
  * green, so publish.yml never starts on a commit CI has not proved.
  */
 export async function awaitCi(options: {
@@ -94,16 +94,16 @@ export async function awaitCi(options: {
     if (runs.length > 0 && !pending) return { ok: false, line: `release: ${verdict.message}; nothing was tagged or published` };
     const waited = now() - started;
     if (runs.length === 0 && waited >= grace) {
-      return { ok: false, line: `release: no ${CI_WORKFLOW} run for ${short} ${Math.round(grace / 1000)}s after it reached beta; nothing was tagged` };
+      return { ok: false, line: `release: no ${CI_WORKFLOW} run for ${short} ${Math.round(grace / 1000)}s after it reached main; nothing was tagged` };
     }
     if (waited >= timeout) {
       return { ok: false, line: `release: CI on ${short} still running after ${Math.round(timeout / 60_000)} minutes; finish with \`bun run release --wait <version>\`` };
     }
     if (!logged && runs.length > 0) {
-      options.log?.(`release: waiting on beta's CI for ${short} (${runs[0]?.url ?? CI_WORKFLOW})`);
+      options.log?.(`release: waiting on main's CI for ${short} (${runs[0]?.url ?? CI_WORKFLOW})`);
       logged = true;
     }
-    // CI on beta takes minutes; bounded by the timeout above
+    // CI on main takes minutes; bounded by the timeout above
     await sleep(options.intervalMs ?? POLL_INTERVAL_MS);
   }
 }
