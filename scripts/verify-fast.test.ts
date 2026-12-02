@@ -10,6 +10,8 @@ import {
   CI_ONLY_GATES,
   landingGates,
   verifyPlan,
+  commandLineGroups,
+  featureRoot,
   MAX_BOOTS,
   changedFiles,
   docReaderTests,
@@ -19,7 +21,6 @@ import {
   heavyPaths,
   isRuntimeSource,
   jsonRun,
-  junitCosts,
   junitPassedFiles,
   modelTestFiles,
   opaqueScopes,
@@ -27,10 +28,9 @@ import {
   pureRenames,
   rerunCommand,
   rerunFailing,
+  runtimeReach,
   timedOutFiles,
   timedOutNote,
-  splitByCost,
-  TESTS_PER_LANE,
   workspaceOf,
   workspaces,
   type Plan,
@@ -299,9 +299,36 @@ describe("reach no import shows (each a PR CI catch from the 7 Nov audit)", () =
   ];
   const plan = (changed: string[], landing = false) => verifyPlan({ changed, testFiles, workspaces: [...fakeWorkspaces, { dir: "games/fernwild", checkTypes: true }], graph: emptyGraph, landing });
 
-  test("a script change runs every scripts test, since they reach scripts by spawning them", () => {
-    expect(plan(["scripts/capture.ts"]).tests).toEqual(expect.arrayContaining(["scripts/capture.test.ts", "scripts/captureCliParity.test.ts"]));
+  test("a script change runs the scripts tests that start a process, and a script named in a string reaches its test", () => {
+    const graph = fixtureGraph({
+      "scripts/captureCliParity.test.ts": 'import { spawnSync } from "node:child_process";\nconst script = join(import.meta.dir, `${tool}-dev.ts`);\nspawnSync(process.execPath, [script]);',
+      "scripts/land.test.ts": 'import { spawnSync } from "node:child_process";\nspawnSync("bun", ["scripts/land.ts"]);',
+      "scripts/reference/rock.test.ts": 'import { rock } from "./rock";',
+      "scripts/shoot-dev.ts": "export {};",
+      "scripts/land.ts": "export {};",
+      "scripts/reference/rock.ts": "export const rock = 1;",
+      "scripts/bench.ts": "export {};",
+    });
+    const files = ["scripts/captureCliParity.test.ts", "scripts/land.test.ts", "scripts/reference/rock.test.ts"];
+    const planned = (changed: string[]) => verifyPlan({ changed, testFiles: files, workspaces: fakeWorkspaces, graph }).tests;
+    // Both tests start a process, so any script could be what they run.
+    expect(planned(["scripts/bench.ts"])).toEqual(["scripts/captureCliParity.test.ts", "scripts/land.test.ts"]);
+    // The template names shoot-dev.ts; the reference test starts nothing and imports neither.
+    expect(graph.imports.get("scripts/captureCliParity.test.ts")).toEqual(["scripts/shoot-dev.ts"]);
+    expect(graph.imports.get("scripts/land.test.ts")).toEqual(["scripts/land.ts"]);
+    expect(planned(["scripts/reference/rock.ts"])).toContain("scripts/reference/rock.test.ts");
     expect(plan(["scripts/capture.ts"]).tests).not.toContain("packages/core/src/world/city.test.ts");
+  });
+
+  test("a worker named beside its owner is an edge, so a change to it reaches the owner's tests", () => {
+    const graph = fixtureGraph({
+      "packages/core/src/plants/pool.ts": 'new Worker(new URL("./growWorker.ts", import.meta.url), { type: "module" });',
+      "packages/core/src/plants/pool.test.ts": 'import { pool } from "./pool";',
+      "packages/core/src/plants/growWorker.ts": "export {};",
+    });
+    const planned = verifyPlan({ changed: ["packages/core/src/plants/growWorker.ts"], testFiles: ["packages/core/src/plants/pool.test.ts", "packages/core/src/other.test.ts"], workspaces: fakeWorkspaces, graph });
+    expect(planned.tests).toEqual(["packages/core/src/plants/pool.test.ts"]);
+    expect(planned.suites).toEqual([]);
   });
 
   test("prose a test reads by its quoted path runs that test; a same-named file elsewhere does not", () => {
@@ -342,29 +369,119 @@ describe("reach no import shows (each a PR CI catch from the 7 Nov audit)", () =
   });
 });
 
-describe("attribution fails loudly", () => {
-  test("a package file no test names is covered by running its package's suite", () => {
-    const plan = verifyPlan({
-      changed: ["packages/core/src/world/terrain.ts", "packages/core/src/world/unreachable.ts"],
-      testFiles: ["packages/core/src/world/terrain.test.ts", "packages/core/src/other.test.ts", "packages/ui/src/a.test.ts"],
-      workspaces: fakeWorkspaces,
-      graph: emptyGraph,
-    });
-    expect(plan.unattributed).toEqual([]);
-    expect(plan.suites).toEqual(["packages/core"]);
-    expect(plan.tests).toContain("packages/core/src/other.test.ts");
-    expect(plan.tests).not.toContain("packages/ui/src/a.test.ts");
+describe("measurements", () => {
+  const graph = fixtureGraph({
+    "packages/core/src/plants/treeEnvelope.measure.test.ts": 'import { grow } from "./growth/grow";\nimport { rng } from "../random/rng";',
+    "packages/core/src/plants/growth/grow.test.ts": 'import { grow } from "./grow";',
+    "packages/core/src/plants/growth/grow.ts": 'import { rng } from "../../random/rng";',
+    "packages/core/src/random/rng.ts": "export const rng = 1;",
+  });
+  const testFiles = ["packages/core/src/plants/treeEnvelope.measure.test.ts", "packages/core/src/plants/growth/grow.test.ts"];
+  const planned = (changed: string[]) => verifyPlan({ changed, testFiles, workspaces: fakeWorkspaces, graph }).tests;
+
+  test("a measurement runs when its own feature changes, and a change elsewhere it imports is held by the feature's small tests", () => {
+    expect(planned(["packages/core/src/plants/growth/grow.ts"])).toEqual(testFiles.slice().sort());
+    expect(planned(["packages/core/src/random/rng.ts"])).toEqual(["packages/core/src/plants/growth/grow.test.ts"]);
+    expect(planned(["tsconfig.base.json"])).toEqual(expect.arrayContaining(testFiles));
   });
 
-  test("a root script no test imports runs every scripts test, as CI does", () => {
+  test("a feature is a package's top folder under src, a game, or a reference folder", () => {
+    expect(featureRoot("packages/core/src/plants/species/data/treeEnvelope.measure.test.ts")).toBe("packages/core/src/plants/");
+    expect(featureRoot("games/brightway-park/src/game/steadyPlayer.measure.test.ts")).toBe("games/brightway-park/");
+    expect(featureRoot("scripts/reference/physics/bondedRock.measure.test.ts")).toBe("scripts/reference/physics/");
+  });
+});
+
+describe("what a test loads when it runs", () => {
+  const graph = fixtureGraph({
+    "packages/core/src/run/sliced.ts": "export const run = 1;",
+    "packages/core/src/ui/view.ts": 'import type { Run } from "../run/sliced"; import data from "./data.json";',
+    "packages/core/src/ui/view.test.ts": 'import "./view";',
+    "packages/core/src/run/user.test.ts": 'import "./sliced";',
+    "packages/core/src/run/unrecorded.test.ts": 'import "./sliced";',
+    "packages/core/src/run/spawner.ts": 'const worker = new Worker(new URL("./worker.ts", import.meta.url));',
+    "packages/core/src/run/worker.ts": 'import "./sliced";',
+    "packages/core/src/run/spawner.test.ts": 'import "./spawner";',
+    "scripts/tool.test.ts": 'import "../packages/core/src/run/sliced";',
+  }, ["packages/core/src/ui/data.json"]);
+  const testFiles = ["packages/core/src/ui/view.test.ts", "packages/core/src/run/user.test.ts", "packages/core/src/run/unrecorded.test.ts", "packages/core/src/run/spawner.test.ts", "scripts/tool.test.ts"];
+  const loads = new Map([
+    ["packages/core/src/ui/view.test.ts", { files: ["packages/core/src/ui/view.test.ts", "packages/core/src/ui/view.ts"], opaque: false }],
+    ["packages/core/src/run/user.test.ts", { files: ["packages/core/src/run/user.test.ts", "packages/core/src/run/sliced.ts"], opaque: false }],
+    // It starts a Worker, which the recorder cannot see into.
+    ["packages/core/src/run/spawner.test.ts", { files: ["packages/core/src/run/spawner.test.ts", "packages/core/src/run/spawner.ts"], opaque: true }],
+    ["scripts/tool.test.ts", { files: ["scripts/tool.test.ts"], opaque: false }],
+  ]);
+
+  test("a test whose recorded loads miss every changed file is left out; one with no record keeps its import reach", () => {
+    const plan = verifyPlan({ changed: ["packages/core/src/run/sliced.ts"], testFiles, workspaces: fakeWorkspaces, graph, loads });
+    expect(plan.tests).toEqual(["packages/core/src/run/spawner.test.ts", "packages/core/src/run/unrecorded.test.ts", "packages/core/src/run/user.test.ts"]);
+    expect(verifyPlan({ changed: ["packages/core/src/run/sliced.ts"], testFiles, workspaces: fakeWorkspaces, graph }).tests).toContain("packages/core/src/ui/view.test.ts");
+  });
+
+  test("an entity spawn is not a process start; a child_process spawn is, and reaches the script its caller names", () => {
+    const spawns = fixtureGraph({
+      "packages/core/src/scene/store.ts": "export const store = { spawn(name) {} }; store.spawn('crate'); spawn('crate');",
+      "packages/core/src/tools/run.ts": 'import { spawnSync } from "node:child_process"; export const run = (script) => spawnSync("bun", [script]);',
+      "packages/core/src/tools/run.test.ts": 'import { run } from "./run"; run("packages/core/src/tools/job.ts");',
+      "packages/core/src/tools/job.ts": 'import "./step";',
+      "packages/core/src/tools/step.ts": "export {};",
+    });
+    expect([...spawns.starters]).toEqual(["packages/core/src/tools/run.ts"]);
+    expect([...runtimeReach(spawns, ["packages/core/src/tools/run.test.ts", "packages/core/src/tools/run.ts"], true)]).toContain("packages/core/src/tools/step.ts");
+    // A record that followed every process the test started already holds what they loaded.
+    expect([...runtimeReach(spawns, ["packages/core/src/tools/run.test.ts", "packages/core/src/tools/run.ts"], false)]).not.toContain("packages/core/src/tools/step.ts");
+  });
+
+  test("a script change runs a test that starts processes unless its record followed them all and they loaded none of the change", () => {
+    const scripts = fixtureGraph({
+      "scripts/helper.ts": "export {};",
+      "scripts/followed.test.ts": 'import { spawnSync } from "node:child_process"; spawnSync("bun", [script]);',
+      "scripts/opaque.test.ts": 'import { spawnSync } from "node:child_process"; spawnSync("bun", [script]);',
+      "scripts/unrecorded.test.ts": 'import { spawnSync } from "node:child_process"; spawnSync("bun", [script]);',
+    });
+    const plan = verifyPlan({
+      changed: ["scripts/helper.ts"],
+      testFiles: ["scripts/followed.test.ts", "scripts/opaque.test.ts", "scripts/unrecorded.test.ts"],
+      workspaces: fakeWorkspaces,
+      graph: scripts,
+      loads: new Map([
+        ["scripts/followed.test.ts", { files: ["scripts/followed.test.ts"], opaque: false }],
+        ["scripts/opaque.test.ts", { files: ["scripts/opaque.test.ts"], opaque: true }],
+      ]),
+    });
+    expect(plan.tests).toEqual(["scripts/opaque.test.ts", "scripts/unrecorded.test.ts"]);
+  });
+
+  test("an opaque start reaches what the worker it starts imports, and the data files it imports", () => {
+    expect([...runtimeReach(graph, ["packages/core/src/run/spawner.ts"], true)]).toContain("packages/core/src/run/sliced.ts");
+    expect([...runtimeReach(graph, ["packages/core/src/ui/view.ts"], false)].sort()).toEqual(["packages/core/src/ui/data.json", "packages/core/src/ui/view.ts"]);
+  });
+});
+
+describe("attribution fails loudly", () => {
+  test("a package file no test names runs its package's tests that start a process or worker, the only ones that could load it unseen", () => {
+    const graph = fixtureGraph({ "packages/core/src/spawner.test.ts": "const worker = new Worker(entry);" });
+    const plan = verifyPlan({
+      changed: ["packages/core/src/world/terrain.ts", "packages/core/src/world/unreachable.ts"],
+      testFiles: ["packages/core/src/world/terrain.test.ts", "packages/core/src/other.test.ts", "packages/core/src/spawner.test.ts", "packages/ui/src/a.test.ts"],
+      workspaces: fakeWorkspaces,
+      graph,
+    });
+    expect(plan.unattributed).toEqual([]);
+    expect(plan.suites).toEqual(["packages/core tests that start a process"]);
+    expect(plan.tests).toEqual(["packages/core/src/spawner.test.ts", "packages/core/src/world/terrain.test.ts"]);
+  });
+
+  test("a root script no test imports runs the scripts tests that start a process", () => {
+    const graph = fixtureGraph({ "scripts/spawns.test.ts": 'import { spawnSync } from "node:child_process";\nspawnSync("bun", [script]);', "scripts/other.test.ts": "regex.exec(text);" });
     const plan = verifyPlan({
       changed: ["scripts/species-import/unreachable.ts"],
-      testFiles: ["scripts/other.test.ts", "packages/core/src/a.test.ts"],
+      testFiles: ["scripts/other.test.ts", "scripts/spawns.test.ts", "packages/core/src/a.test.ts"],
       workspaces: fakeWorkspaces,
-      graph: emptyGraph,
+      graph,
     });
-    expect(plan.suites).toEqual(["scripts"]);
-    expect(plan.tests).toEqual(["scripts/other.test.ts"]);
+    expect(plan.tests).toEqual(["scripts/spawns.test.ts"]);
     expect(plan.fallback).toEqual([]);
   });
 
@@ -604,18 +721,29 @@ describe("commands", () => {
       workspaces: fakeWorkspaces,
       graph: emptyGraph,
     });
-    const steps = fastSteps(plan);
+    const steps = fastSteps(plan, { lanes: 4 });
     expect(steps[0]?.command).toEqual(["bun", "--cwd=packages/shell", "run", "check-types"]);
-    expect(steps[1]?.command).toEqual(["bun", "test", "--timeout", "20000", "packages/shell/src/world/WorldScene.test.ts"]);
+    expect(steps[1]?.command).toEqual(["bun", "test", "--parallel=4", "--timeout", "20000", "packages/shell/src/world/WorldScene.test.ts"]);
     expect(steps.some((step) => step.command.includes("packages/core"))).toBe(false);
   });
 
-  test("many test files split across the lanes, each file in exactly one process", () => {
+  test("a run that records loads hands every Bun process under the test step the recorder and the folder", () => {
+    const [step] = fastSteps({ ...emptyPlan, tests: ["packages/core/src/a.test.ts"] }, { lanes: 4, loadsDir: "/run/loads" });
+    expect(step?.env?.["JG_TEST_LOADS"]).toBe("/run/loads");
+    expect(step?.env?.["BUN_OPTIONS"]).toEndWith(`--preload=${join(root, "scripts", "test-loads-preload.ts")}`);
+  });
+
+  test("the runner spreads the files over its own workers: one command until the command line is full", () => {
     const files = Array.from({ length: 45 }, (_, index) => `packages/core/src/t${String(index).padStart(2, "0")}.test.ts`);
-    const steps = fastSteps({ ...emptyPlan, tests: files }, { lanes: 4 }).filter((step) => step.command[1] === "test");
-    expect(steps).toHaveLength(Math.min(4, Math.ceil(files.length / TESTS_PER_LANE)));
-    expect(steps.flatMap((step) => step.command.slice(4)).sort()).toEqual(files);
+    const steps = fastSteps({ ...emptyPlan, tests: files }, { lanes: 4, timingsFile: ".scratch/t.json" }).filter((step) => step.command[1] === "test");
+    expect(steps).toHaveLength(1);
+    expect(steps[0]?.command.slice(0, 7)).toEqual(["bun", "test", "--parallel=4", "--timeout", "20000", "--timings=.scratch/t.json", "--update-timings"]);
     expect(steps.flatMap((step) => step.units ?? []).map((unit) => unit.id).sort()).toEqual(files.map((file) => `test:${file}`));
+    const many = Array.from({ length: 1200 }, (_, index) => `packages/core/src/some/feature/folder/file${String(index).padStart(4, "0")}.test.ts`);
+    const groups = commandLineGroups(many);
+    expect(groups.length).toBe(3);
+    expect(groups.flat()).toEqual(many);
+    for (const group of groups) expect(group.join(" ").length).toBeLessThan(24_000);
   });
 
   test("a junit report names the files whose own tests all passed, and leaves out the failing ones", () => {
@@ -627,30 +755,6 @@ describe("commands", () => {
       '<testsuite name="ok" file="packages/core/src/b.test.ts" line="9" tests="1" failures="0" skipped="0" time="0">',
     ].join("\n");
     expect(junitPassedFiles(xml)).toEqual(["packages/core/src/a.test.ts"]);
-  });
-
-  test("measured test times split the processes by time, and the junit report supplies them", () => {
-    const xml = [
-      String.raw`<testsuite name="packages\core\src\slow.test.ts" file="packages\core\src\slow.test.ts" tests="3" time="40.5">`,
-      String.raw`<testsuite name="slow" file="packages\core\src\slow.test.ts" line="4" tests="3" time="40.4">`,
-      '<testsuite name="packages/core/src/fast.test.ts" file="packages/core/src/fast.test.ts" tests="1" time="0.01">',
-    ].join("\n");
-    expect(junitCosts(xml)).toEqual({ "packages/core/src/slow.test.ts": 40.5, "packages/core/src/fast.test.ts": 0.01 });
-    const files = Array.from({ length: 20 }, (_, index) => `packages/core/src/t${String(index).padStart(2, "0")}.test.ts`);
-    const steps = fastSteps({ ...emptyPlan, tests: files }, { lanes: 2, testCosts: { [files[0]!]: 60 }, reportDir: ".scratch/r" }).filter((step) => step.command[1] === "test");
-    // 80 measured seconds make three ~30 s processes: the 60 s file alone, the other nineteen split.
-    const sizes = steps.map((step) => step.command.filter((arg) => arg.endsWith(".test.ts")).length);
-    expect(sizes.sort((a, b) => a - b)).toEqual([1, 9, 10]);
-    expect(steps[0]?.command).toContain("--reporter-outfile=.scratch/r/tests-1.xml");
-  });
-
-  test("a long measured suite splits past the lane count so its chunks pack around other steps", () => {
-    const files = Array.from({ length: 24 }, (_, index) => `packages/core/src/t${String(index).padStart(2, "0")}.test.ts`);
-    const testCosts = Object.fromEntries(files.map((file) => [file, 10]));
-    const steps = fastSteps({ ...emptyPlan, tests: files }, { lanes: 2, testCosts }).filter((step) => step.command[1] === "test");
-    // 252 s at 30 s a process wants 9, held to three per lane.
-    expect(steps).toHaveLength(6);
-    expect(steps.flatMap((step) => step.command.filter((arg) => arg.endsWith(".test.ts"))).sort()).toEqual(files);
   });
 
   test("a unit that passed with the same inputs is left out; one whose inputs changed runs", () => {
@@ -666,7 +770,7 @@ describe("commands", () => {
     const passed = new Set(["test:packages/core/src/b.test.ts", "gate:artifacts", "boot:harbor-heat", "reopen:harbor-heat", "load:harbor-heat"]);
     const steps = fastSteps(plan, { fresh: (unit) => passed.has(unit) });
     expect(steps.map((step) => step.name)).toEqual(["typecheck packages/core", "test 1 own file(s)"]);
-    expect(steps[1]?.command.slice(4)).toEqual(["packages/core/src/a.test.ts"]);
+    expect(steps[1]?.command.slice(5)).toEqual(["packages/core/src/a.test.ts"]);
     expect(steps[1]?.units).toEqual([{ id: "test:packages/core/src/a.test.ts", inputs: ["packages/core/src/a.ts"] }]);
   });
 

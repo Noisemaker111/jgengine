@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { dirname, isAbsolute, join } from "node:path";
 
 /** At most this many passes are kept; the oldest go first. */
-export const MAX_ENTRIES = 20_000;
+const MAX_ENTRIES = 20_000;
 
 /** The input that stands for every file in the tree. */
 export const WHOLE_TREE = "*";
@@ -102,11 +102,6 @@ export function sharedVerifyDir(root: string): string {
   const common = (run.stdout ?? "").trim();
   if (run.status !== 0 || common.length === 0) return join(root, ".scratch", "verify-fast");
   return join(isAbsolute(common) ? common : join(root, common), "jgengine-verify");
-}
-
-/** Measured seconds per test file, merged into what other lanes measured since this run read them. */
-export function saveTestCosts(file: string, costs: Readonly<Record<string, number>>): void {
-  writeAtomically(file, `${JSON.stringify({ ...readRecord(file), ...costs })}\n`);
 }
 
 /**
