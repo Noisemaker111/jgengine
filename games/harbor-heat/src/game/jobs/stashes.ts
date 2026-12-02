@@ -5,7 +5,7 @@ import { earn } from "../cash";
 import { STASH_SPOTS } from "../world/districts";
 
 /** World-item id every hidden stash pickup shares — the tick filters the ground on it. */
-export const STASH_ITEM = "vice_stash";
+export const STASH_ITEM = "harbor_stash";
 export const STASH_PICKUP_RADIUS = 4;
 export const STASH_PAYOUT = 300;
 export const STASH_CRED = 25;

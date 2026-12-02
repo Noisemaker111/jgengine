@@ -60,7 +60,7 @@ interface ZoneMeta {
   clusters: readonly { catalogId: string; count: number }[];
   /**
    * Variant squads that share a camp with one of `clusters` (by index): the zone's local breeds
-   * mixed in with the common stock, Borderlands-style, without a camp volume of their own. A squad
+   * mixed in with the common stock, without a camp volume of their own. A squad
    * takes its places from the camp's count, which must keep at least one of the common stock.
    */
   squads?: readonly { catalogId: string; count: number; joins: number }[];
@@ -100,7 +100,7 @@ const ZONE_META: readonly ZoneMeta[] = [
       { catalogId: "shelf_raider", count: 2, joins: 3 },
       { catalogId: "tide_bruiser", count: 1, joins: 3 },
     ],
-    // The last crate stands in the boss's yard, as Borderlands stocks every boss room.
+    // The last crate stands in the boss's yard, as every boss room is stocked.
     chests: [{ kind: "red" }, { kind: "ammo" }, { kind: "ammo" }],
     boss: { catalogId: "captain_rusk", instanceId: "boss_rusk" },
   },

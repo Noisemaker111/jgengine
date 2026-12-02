@@ -11,7 +11,7 @@
     "dev": "vite",
     "build": "vite build",
     "check-types": "tsgo --noEmit -p tsconfig.json",
-    "test": "bun test --preload ../../scripts/test-globals-preload.ts src/game",
+    "test": "bun test --preload ../../scripts/test-globals-preload.ts src",
     "drive": "jgengine drive",
     "shoot": "jgengine shoot"
   },
@@ -23,7 +23,6 @@
   },
   "devDependencies": {
     "@gltf-transform/core": "4.2.1",
-    "@tailwindcss/vite": "catalog:",
     "@types/three": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
