@@ -22,7 +22,7 @@ function run(script: string, args: string[], root: string) {
     cwd: checkoutRoot,
     encoding: "utf8",
     timeout: 60_000,
-    env: { ...process.env, JG_CHECKOUT_ROOT: root },
+    env: { ...process.env, JG_CHECKOUT_ROOT: root, JG_LANDING_LOCAL: "1" },
   });
 }
 
