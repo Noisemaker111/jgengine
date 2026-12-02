@@ -143,7 +143,7 @@ export const MANUFACTURERS: readonly Manufacturer[] = [
   { id: "Voltek", damage: 0.95, interval: 1, spread: 0.85, mag: 1, reload: 1, prefixes: ["Arcing", "Tuned", "Filament", "Sleek"] },
   { id: "Chuckwerk", damage: 0.9, interval: 0.95, spread: 1.05, mag: 0.9, reload: 0.45, prefixes: ["Spare", "Stock", "Plain", "Thrifty"] },
   { id: "Detonic", damage: 1.2, interval: 1.15, spread: 1.15, mag: 1, reload: 1.15, forcedElement: "explosive", prefixes: ["Blasting", "Ferocious", "Raw", "Wild"] },
-  { id: "Ironworks", damage: 0.85, interval: 0.6, spread: 1.1, mag: 1.3, reload: 1, prefixes: ["Foundry", "Frantic", "Union", "Surplus"] },
+  { id: "Ironworks", damage: 0.85, interval: 0.6, spread: 1.1, mag: 1.3, reload: 1, prefixes: ["Foundry", "Clanging", "Union", "Surplus"] },
   { id: "Vanguard", damage: 0.95, interval: 0.9, spread: 0.75, mag: 1, reload: 0.9, prefixes: ["Field", "Standard-Issue", "Picket's", "Stoic"] },
   { id: "Scrapjack", damage: 1.05, interval: 1.05, spread: 1.3, mag: 1.7, reload: 1.25, prefixes: ["Salvaged", "Oversized", "Rebuilt", "Riveted"] },
 ];
