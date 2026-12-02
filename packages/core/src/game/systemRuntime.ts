@@ -96,6 +96,18 @@ export function installSystems(
   for (const interval of schedule.intervals) {
     intervalAcc.set(interval.id, 0);
   }
+  if (schedule.intervals.length > 0) {
+    options?.modules?.registerSave({
+      key: "systemIntervals",
+      snapshot: () => Object.fromEntries(intervalAcc),
+      hydrate: (raw) => {
+        for (const interval of schedule.intervals) {
+          const acc = (raw as Record<string, unknown> | null)?.[interval.id];
+          if (typeof acc === "number" && Number.isFinite(acc) && acc >= 0 && acc < (interval.every ?? 1)) intervalAcc.set(interval.id, acc);
+        }
+      },
+    });
+  }
 
   function runIds(ctx: GameContext, ids: readonly string[], dt: number): void {
     for (const id of ids) {
@@ -126,8 +138,10 @@ export function installSystems(
       const every = interval.every ?? 1;
       let acc = (intervalAcc.get(interval.id) ?? 0) + dt;
       while (acc >= every * DUE) {
-        schedule.systemsById.get(interval.id)?.update?.(ctx, every);
         acc = Math.max(0, acc - every);
+        intervalAcc.set(interval.id, acc);
+        schedule.systemsById.get(interval.id)?.update?.(ctx, every);
+        acc = intervalAcc.get(interval.id) ?? acc;
       }
       intervalAcc.set(interval.id, acc);
     }

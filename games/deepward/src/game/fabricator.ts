@@ -22,10 +22,10 @@ const fauna = (id: string, name: string, text: string): CodexEntryDef<CodexMeta>
 
 /** Everything the scanner can learn, in the order the sheet lists it. */
 export const CODEX_ENTRIES: readonly CodexEntryDef<CodexMeta>[] = [
-  blueprint("cutter", "Plasma cutter", 2, "Opens sealed cable runs for wire and cells."),
+  blueprint("cutter", "Kerf torch", 2, "Opens sealed cable runs for wire and cells."),
   blueprint("seal2", "Seal Mk II", 3, "Rates the suit to pressure 3: the Ink Wells."),
   blueprint("drill", "Seam drill", 2, "Bores ink seams for raw printer ink."),
-  blueprint("growbed", "Growbed", 1, "A Marrow bay module that grows rations while powered."),
+  blueprint("growbed", "Seedbed", 1, "A Marrow bay module that grows rations while powered."),
   blueprint("lure", "Blood lure", 1, "A thrown tin of print-blood. Predators go where it lands."),
   blueprint("o2", "Spare cylinder", 1, "Forty more seconds of air on every departure."),
   blueprint("seal3", "Seal Mk III", 3, "Rates the suit to pressure 4: the Choir Deep."),
@@ -50,7 +50,7 @@ export function createDeepCodex(saved?: CodexSnapshot): Codex<CodexMeta> {
 export interface GearDef { name: string; effect: string; recipe: RecipeDef; permanent: boolean }
 const recipe = (id: Gear, inputs: readonly RecipeItem[]): RecipeDef => ({ id, inputs, outputs: [], category: "fabricator" });
 export const GEAR: Record<Gear, GearDef> = {
-  cutter: { name: "Plasma cutter", effect: "Cut cable runs", permanent: true, recipe: recipe("cutter", [{ itemId: "wire", count: 1 }, { itemId: "cells", count: 1 }]) },
+  cutter: { name: "Kerf torch", effect: "Cut cable runs", permanent: true, recipe: recipe("cutter", [{ itemId: "wire", count: 1 }, { itemId: "cells", count: 1 }]) },
   seal2: { name: "Seal Mk II", effect: "Suit rated to pressure 3", permanent: true, recipe: recipe("seal2", [{ itemId: "polymer", count: 2 }, { itemId: "wire", count: 1 }]) },
   drill: { name: "Seam drill", effect: "Drill ink seams", permanent: true, recipe: recipe("drill", [{ itemId: "cells", count: 1 }, { itemId: "wire", count: 2 }]) },
   lure: { name: "Blood lure", effect: "One thrown lure (G) on the next departure", permanent: false, recipe: recipe("lure", [{ itemId: "polymer", count: 1 }]) },
