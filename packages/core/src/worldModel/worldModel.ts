@@ -1815,10 +1815,11 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
   // Every call that can write a fact names itself as the cause a watcher sees. Internal calls (an
   // action's ripple, a tick landing an order) go through these too, and the outermost call wins.
   if (options.watch !== undefined) {
-    const { change, spend, set, emit, tick, advance, startJob, signal, abandonJob, place, remove, act, cancel, restore } = model;
+    const { change, spend, set, setMany, emit, tick, advance, startJob, signal, abandonJob, place, remove, act, cancel, restore } = model;
     model.change = (changes, scale) => caused("change", null, null, () => change(changes, scale));
     model.spend = (changes) => caused("spend", null, null, () => spend(changes));
     model.set = (key, value) => caused("set", null, key, () => set(key, value));
+    model.setMany = (values) => caused("set", null, null, () => setMany(values));
     model.emit = (event) => caused("event", event.kind, event.target ?? null, () => emit(event));
     model.tick = (dt, input) => caused("tick", null, null, () => tick(dt, input));
     model.advance = (seconds, advanceOptions) => caused("advance", null, null, () => advance(seconds, advanceOptions));
