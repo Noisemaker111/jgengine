@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "build": "vite build",
     "check-types": "tsgo --noEmit -p tsconfig.json",
     "test": "bun test --preload ../../scripts/test-globals-preload.ts src",
     "drive": "jgengine drive",
@@ -18,7 +19,6 @@
     "three": "catalog:"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "catalog:",
     "@types/three": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"

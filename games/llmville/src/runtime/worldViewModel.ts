@@ -39,7 +39,6 @@ export interface RuntimeGame {
   servingMode?: ServingModeId;
   coolingInventory?: unknown;
   researchUnlocks?: ResearchUnlocks | undefined;
-  ownerAvatarId?: string | null;
   tutorialStage?: TutorialStage;
   tutorialWords?: number;
 }
@@ -142,7 +141,6 @@ export interface WorldViewModel {
   onSaveProgress: () => void;
   onDismissTweet: () => void;
   playerProfile: GamePlayerProfile | undefined;
-  selectedAvatarName: string;
   gameTime: GameTime | null;
   interactionHint: InteractionHint | null;
   interactionTarget: InteractionTarget | null;

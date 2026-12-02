@@ -68,7 +68,7 @@ const NEON_TIDE: RadioDef["stations"][number] = {
     { id: "palm_heights", kind: "song", title: "Palm Heights After Dark", artist: "Velvet Cruiser", theme: "song.palm_heights", seconds: 140 },
     { id: "marina_sunrise", kind: "song", title: "Marina Sunrise", artist: "Lia & the Breakwater", theme: "song.marina_sunrise", seconds: 115 },
     { id: "canal_row_chase", kind: "song", title: "Canal Row Chase", artist: "Midnight Overdrive", theme: "song.canal_row_chase", seconds: 104 },
-    { id: "ocean_drive", kind: "song", title: "Slow Burn on Ocean Drive", artist: "Saint Avalon", theme: "song.ocean_drive", seconds: 150 },
+    { id: "ocean_drive", kind: "song", title: "Slow Burn on Mainsail", artist: "Saint Avalon", theme: "song.ocean_drive", seconds: 150 },
     {
       id: "dj.welcome",
       kind: "dj",
@@ -240,7 +240,7 @@ const MNN: RadioDef["stations"][number] = {
       kind: "news",
       title: "Sports",
       artist: "Dana Okafor",
-      lines: ["In sports, the Mainsail Marlins lost again, nine to two.", "Their coach says the team is rebuilding. Fans say the team is a crime scene."],
+      lines: ["In sports, the Mainsail Gulls lost again, nine to two.", "Their coach says the team is rebuilding. Fans say the team is a crime scene."],
     },
     {
       id: "news.hhpd",

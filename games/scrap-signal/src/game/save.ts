@@ -12,6 +12,7 @@ import {
   gunSerialOf,
   magazineSave,
   registerGun,
+  withCurrentGunNames,
   reserveSave,
   restoreMagazines,
   restoreReserve,
@@ -190,7 +191,7 @@ function gunsSystem(): GameSaveSystem {
         if (!isRecord(def)) continue;
         const id = def["id"];
         if (typeof id !== "string" || !isRecord(def["weapon"])) continue;
-        registerGun(def as never);
+        registerGun(withCurrentGunNames(def as never));
         serial = Math.max(serial, gunSerialOf(id));
       }
       ensureGunSerialAtLeast(serial);

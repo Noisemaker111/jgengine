@@ -100,7 +100,6 @@ describe("decideScrapingTick", () => {
       activeScrapeTier: args.tier ?? "books",
       sourceTokensPerToken: 0.012,
       lastScrapingTickAt: args.lastScrapingTickAt,
-      trainingPowerFp16Multiplier: 1,
       now: args.now ?? now,
     });
 

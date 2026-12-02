@@ -6,7 +6,7 @@ import {
 
 export { deriveUsernameFromEmail };
 
-/** Resolve the stored profile handle (skips the founder username step). */
+/** Resolve the stored profile handle. */
 export function resolveAuthUsername(
   convexUser: { username?: string | null } | null | undefined,
 ): string | null {

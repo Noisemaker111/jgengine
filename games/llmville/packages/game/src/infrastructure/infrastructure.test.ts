@@ -215,3 +215,12 @@ describe("computeAssignmentStats", () => {
     expect(stats.servingByModel.size).toBe(0);
   });
 });
+
+describe("legacy hardware ids", () => {
+  test("a save holding an old appliance id loads under the new id", () => {
+    const loaded = normalizeHardwareInventory({ appliance_dgx_spark: 2, appliance_desk_spark: 1, gpu_1: 3 });
+    expect(loaded["appliance_desk_spark"]).toBe(3);
+    expect(loaded["gpu_1"]).toBe(3);
+    expect(Object.keys(loaded)).not.toContain("appliance_dgx_spark");
+  });
+});

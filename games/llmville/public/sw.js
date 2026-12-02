@@ -11,7 +11,7 @@
  *  - Everything cross-origin or non-GET (Convex, auth, websockets): passthrough.
  */
 
-const VERSION = "v2";
+const VERSION = "v3";
 const SHELL_CACHE = `llmville-shell-${VERSION}`;
 const ASSET_CACHE = `llmville-assets-${VERSION}`;
 const SHELL_URLS = ["/", "/index.html", "/manifest.webmanifest"];

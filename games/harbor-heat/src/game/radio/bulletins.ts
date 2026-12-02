@@ -102,7 +102,7 @@ export function bulletinForLog(entry: Pick<WorldLogEntry, "kind" | "text">, plac
   return null;
 }
 
-/** What the radio says when the wanted level crosses a line, or null when it stays put. */
+/** What the radio says when the heat tier crosses a line, or null when it stays put. */
 export function bulletinForWanted(before: number, after: number, place: string | null): RadioBulletin | null {
   const where = place ?? "Mainsail";
   if (after >= 4 && before < 4) {

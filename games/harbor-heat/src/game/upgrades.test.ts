@@ -48,7 +48,7 @@ describe("Harbor Heat upgrades", () => {
     const shoot = (from: string) => {
       const id = ctx.scene.entity.spawn("ganger_dock", { position: [0, 0, 0], role: "npc" });
       const start = ctx.scene.entity.stats.get(id, "health")!.current;
-      landWeaponHit(ctx, { from, to: id, weaponId: "pistol_vice" });
+      landWeaponHit(ctx, { from, to: id, weaponId: "pistol_harbor" });
       return start - ctx.scene.entity.stats.get(id, "health")!.current;
     };
     const stock = shoot(ctx.player.userId);

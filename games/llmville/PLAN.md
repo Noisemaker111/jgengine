@@ -54,7 +54,7 @@ Genres: tycoon, online. 0/20 proven · 20 missing.
 
 The game design stays as the README checklist states it. This plan changes what the game is built on, not what it is.
 
-- **Genre and references.** A cosy co-op AI-lab tycoon in one shared world. From Stardew Valley it takes a plot that grows one placed piece at a time. From Factorio it takes machines that are always busy on a job you gave them. From Cookie Clicker it takes numbers that compound into the next tier.
+- **Genre and pillars.** A cosy co-op AI-lab tycoon in one shared world. A plot that grows one placed piece at a time; machines that are always busy on a job you gave them; numbers that compound into the next tier.
 - **Faithfulness.** The current LLMville is the reference. Every price, rate and rule in `packages/game/src` keeps its value. Saved worlds keep loading: the seeds and hashes in `packages/game/src/world/cityHash.ts` are pinned.
 - **Breadth.** Everything in today's game stays: racks, GPUs, data scraping, training, serving, research tiers, bills, the daily market, the frontier, the tutorial, world chat, presence and bots.
   - Out of scope for this idea: new systems, rebalancing and sound. Sound is a gap in the README; it gets its own idea once the HUD is on the kit.
@@ -64,7 +64,7 @@ The game design stays as the README checklist states it. This plan changes what 
 - **Look.** The owner wants this to be the nicest-looking game in the repo. `src/art-direction.md` describes today's look and offers three directions.
   - **Chosen: A, "Miniature lab diorama"** (owner, 2026-11-02). Keep today's warm cream, coral and teal palette and push it into tilt-shift, soft-shadowed miniature scenes.
 - **Done.** Every row below marked "game" is the only private code left. All other rows import their engine owner. The game boots and plays the README's minute-5 state:
-  - two GTX 1060s in one rack
+  - two Sprout 60s in one rack
   - one card scraping
   - one card serving a fine-tuned model at about $200/hr
   - bills arriving on the engine schedule
@@ -113,7 +113,7 @@ To be written once milestone 2 puts the game on the shell game player. That is t
 | `packages/game/src/research/researchUnlocks.ts` (137) | Research tiers priced in data tokens | Ladder `threshold/thresholds`, Requirement `rules/predicate`, `core/game/unlocks` | covered (M6) |
 | `packages/game/src/models` (2,211) | Training work, stat rolls on reveal, base models | `core/work/jobQueue` (already used), `core/random/rng`; the stats are game | partial (M6) |
 | `packages/game/src/store`, `src/store` (637) | Shop catalogs and screen | `core/economy` `createMarket`; catalogs are game | partial (M6) |
-| `packages/game/src/user` (315) | Founder perks and personal upgrades | Modifiers `core/stats/statModifiers` (already used) | covered |
+| `packages/game/src/user` (315) | Personal upgrades | Modifiers `core/stats/statModifiers` (already used) | covered |
 | `src/models`, `src/inference`, `src/infrastructure` UI (5,349) | Model cards, compute assignment app, 3D racks, rack menu | HUD kit windows (M3); 3D rack models and copy are game | game, chrome M3 |
 | Shared neighbourhood goal | Five labs build together | `core/world` `createContributionPool` | covered (M6) |
 | Sound | None today | `useUiCue`, `createGameMenuSound` | out of this idea |

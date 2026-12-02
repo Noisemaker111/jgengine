@@ -16,14 +16,14 @@ export function computeCozyEventReward(servingIncomePerHour: number): number {
 }
 
 export const COZY_EVENTS: readonly CozyEventDefinition[] = [
-  { type: "new_chip_drop", description: "Nvidia dropped the next Blackwell. Write the hype thread and ride the wave." },
+  { type: "new_chip_drop", description: "A chipmaker dropped its next flagship GPU. Write the hype thread and ride the wave." },
   { type: "price_war", description: "API price war — every lab slashed $/token. Undercut them and post about it." },
   { type: "benchmark_hype", description: "Your model topped a niche benchmark. Screenshot the leaderboard before it rotates." },
   { type: "quant_breakthrough", description: "A new FP4 kernel landed — quantized models got faster overnight. Cash the goodwill." },
   { type: "gpu_shortage", description: "GPU shortage. Resell a spare allocation at a (totally reasonable) markup." },
   { type: "export_controls", description: "Export controls reshuffled the market. Arbitrage the gray market — legally." },
   { type: "open_weights_drop", description: "A lab open-sourced a strong model. Fine-tune and ship before the hype fades." },
-  { type: "agent_demo_viral", description: "Your agent demo went viral on tech Twitter. Sponsorships roll in." },
+  { type: "agent_demo_viral", description: "Your agent demo went viral on social media. Sponsorships roll in." },
   { type: "thermal_scare", description: "Heat wave hit the datacenter. You kept it cool and billed for the uptime." },
   { type: "data_deal", description: "Signed a data licensing deal. Fresh tokens, fresh revenue." },
 ] as const;

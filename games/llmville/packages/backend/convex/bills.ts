@@ -20,7 +20,6 @@ import { currencyBalance, deductCurrency } from "./currency";
 import { resetWorldForInsolvency } from "./world";
 import { liquidateStorage, storageLiquidationValue } from "./store";
 import { trainingJobsForGame } from "./training";
-import { getFounderMultipliersForGameId } from "./founderContext";
 import { gameRacks, rackSnapshots } from "./worldObjects";
 
 export async function trySpawnDailyBills(ctx: MutationCtx, gameId: Id<"games">): Promise<number> {
@@ -45,7 +44,6 @@ export async function trySpawnDailyBills(ctx: MutationCtx, gameId: Id<"games">):
     ctx.db.query("hostedModels").withIndex("by_game_id_and_active", (q) => q.eq("gameId", gameId).eq("active", true)).collect(),
     ownedClaimCount(ctx, gameId),
   ]);
-  const founderMults = await getFounderMultipliersForGameId(ctx, gameId);
 
   const decision = computeDailyBills({
     now,
@@ -55,7 +53,6 @@ export async function trySpawnDailyBills(ctx: MutationCtx, gameId: Id<"games">):
     racks: rackSnapshots(racks),
     hasActiveCompute:
       trainingJobs.length > 0 || models.some((m) => m.launchState === "serving") || hostedModels.length > 0,
-    electricityBillMultiplier: founderMults.electricityBillMultiplier,
     claimedCellCount: datacenterClaims,
   });
   if (decision.kind === "skip") return 0;

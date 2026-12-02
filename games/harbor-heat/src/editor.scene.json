@@ -275,7 +275,7 @@
       },
       "rotationY": 0,
       "color": "#e7e9ee",
-      "label": "Maverick 44",
+      "label": "Gullwing 44",
       "meta": {
         "assetId": "air_helicopter"
       }
@@ -305,7 +305,7 @@
       },
       "rotationY": 0,
       "color": "#e85d4a",
-      "label": "Marlin Prop",
+      "label": "Petrel Prop",
       "meta": {
         "assetId": "air_prop"
       }
@@ -335,7 +335,7 @@
       },
       "rotationY": 0,
       "color": "#3d5a45",
-      "label": "Harrier V",
+      "label": "Skiff VTOL",
       "meta": {
         "assetId": "air_vtol"
       }
@@ -350,7 +350,7 @@
       },
       "rotationY": 0,
       "color": "#6b7d52",
-      "label": "Vagabond",
+      "label": "Ridgeback",
       "meta": {
         "assetId": "car_suv"
       }
@@ -380,7 +380,7 @@
       },
       "rotationY": 0,
       "color": "#d64545",
-      "label": "Bandolero",
+      "label": "Dockhand",
       "meta": {
         "assetId": "car_muscle"
       }
@@ -410,7 +410,7 @@
       },
       "rotationY": 0,
       "color": "#3d5a45",
-      "label": "Vagabond",
+      "label": "Ridgeback",
       "meta": {
         "assetId": "car_suv"
       }
@@ -425,7 +425,7 @@
       },
       "rotationY": 0,
       "color": "#7a3b3b",
-      "label": "Bandolero",
+      "label": "Dockhand",
       "meta": {
         "assetId": "car_muscle"
       }
@@ -485,7 +485,7 @@
       },
       "rotationY": 3.14159,
       "color": "#333844",
-      "label": "Bandolero",
+      "label": "Dockhand",
       "meta": {
         "assetId": "car_muscle"
       }
@@ -4883,7 +4883,7 @@
         "z": -60
       },
       "radius": 120,
-      "label": "Downtown Vice"
+      "label": "Downtown Lantern"
     },
     {
       "id": "port_carmine",

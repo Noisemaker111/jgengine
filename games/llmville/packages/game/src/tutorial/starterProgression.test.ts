@@ -4,7 +4,6 @@ import { computeServingSnapshot } from "../economy/servingTick";
 import { getBaseModelDefinition } from "../models/baseModels";
 import { decideTrainingStart, estimatePostTrainingDurationSeconds } from "../models/trainingTransition";
 import { DEFAULT_STARTING_MONEY } from "../world/worldBootstrap";
-import { getFounderMultipliers } from "../user/founder";
 import { getHardwareDefinition, getRackCatalogDefinition, STARTER_RACK_CATALOG_ID } from "../infrastructure/catalog";
 import { getPlacementBounds } from "../build/build";
 import { cellsForBounds } from "../datacenter/grid";
@@ -14,7 +13,6 @@ import { advanceTutorialNode, TUTORIAL_NODE } from "./tutorialMachine";
 import { deriveTutorialWorldSignals, TUTORIAL_SCRAPE_MODEL_ID, TUTORIAL_TRAIN_BASE_MODEL_ID } from "./tutorialProgress";
 
 const baseModel = getBaseModelDefinition(TUTORIAL_TRAIN_BASE_MODEL_ID)!;
-const founder = getFounderMultipliers("sam_altman");
 const racks = [{ rackId: "starter", rackType: "starter_rack", installedHardwareModuleIds: [STARTER_GPU_ID, STARTER_GPU_ID] }];
 const signals = deriveTutorialWorldSignals({
   rackPlaced: true, ownedGpuCount: 2, installedGpuCount: 2,
@@ -47,7 +45,7 @@ describe("starter progression", () => {
       baseModel, isUnlocked: true, overtrainBracket: 1,
       gameDataTokens: baseModel.requiredDataTokens, hasActiveTraining: false,
       racks, computeAssignments: { "starter:0": { lane: "training" }, "starter:1": { lane: "scraping" } },
-      tier: "garage", founder, trainingDurationMultiplier: 1,
+      tier: "garage", trainingDurationMultiplier: 1,
       powerCapacityKw: 600, startedBy: "starter-player", now: 0,
     });
     expect(result.started).toBe(true);
@@ -65,12 +63,15 @@ describe("starter progression", () => {
     const inputs = {
       racks, servingModels: [model], hostedModels: [], hasRunningTrainingJobs: false,
       servingMode: "realtime" as const, reputation: 0, servingStabilityBonus: 0,
-      founderMultipliers: founder, frontierBenchmark: baseModel.benchmarkScore,
+      frontierBenchmark: baseModel.benchmarkScore,
       dailyModifier: getDailyModifier(new Date("2026-09-05T12:00:00Z")), powerCapacityKw: 600,
     };
     const idle = computeServingSnapshot({ ...inputs, computeAssignments: {} });
     const serving = computeServingSnapshot({ ...inputs, computeAssignments: { "starter:0": { lane: "serving", targetModelId: model.modelId } } });
     expect(idle.servingGainPerSecond).toBe(0);
+    // Pinned from before characters were retired, when the default character gave this lab +5% serving cash and throughput.
+    expect(serving.servingGainPerSecond).toBeCloseTo(0.0612448452, 8);
+    expect(serving.effectiveTps).toBeCloseTo(0.606375, 6);
     expect(serving.servingGainPerSecond).toBeGreaterThan(0);
     const progress = (income: number) => deriveTutorialWorldSignals({
       rackPlaced: true, ownedGpuCount: 2, installedGpuCount: 2, dataTokens: 0,

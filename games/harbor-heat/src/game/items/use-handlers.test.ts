@@ -50,47 +50,47 @@ function rig(): Rig {
 describe("harbor-heat weapon triggers", () => {
   test("a pistol spends its ammo stat one round a shot, at its cadence, and says so when dry", () => {
     const r = rig();
-    const interval = (weaponById("pistol_vice")!.fireIntervalMs * gunIntervalScale(r.ctx)) / 1000;
+    const interval = (weaponById("pistol_harbor")!.fireIntervalMs * gunIntervalScale(r.ctx)) / 1000;
     r.ctx.scene.entity.stats.set(HERO, "ammo_9mm", { current: 3 });
     const counts: number[] = [];
-    r.fire("pistol_vice");
+    r.fire("pistol_harbor");
     counts.push(r.ammo("ammo_9mm"));
     // Inside the interval: the trigger waits, the round stays.
-    r.fire("pistol_vice");
+    r.fire("pistol_harbor");
     counts.push(r.ammo("ammo_9mm"));
     for (let i = 0; i < 3; i += 1) {
       r.wait(interval + 0.001);
-      r.fire("pistol_vice");
+      r.fire("pistol_harbor");
       counts.push(r.ammo("ammo_9mm"));
     }
     expect(counts).toEqual([2, 2, 1, 0, 0]);
-    expect(r.shots).toEqual(["pistol_vice#1", "pistol_vice#2", "pistol_vice#3"]);
+    expect(r.shots).toEqual(["pistol_harbor#1", "pistol_harbor#2", "pistol_harbor#3"]);
     expect(r.projectiles).toBe(3);
     expect(r.warnings).toEqual(["OUT OF AMMO"]);
 
     // A dry trigger repeats the warning at the gun's cadence, not every pull.
-    r.fire("pistol_vice");
+    r.fire("pistol_harbor");
     expect(r.warnings).toEqual(["OUT OF AMMO"]);
     r.wait(interval + 0.001);
-    r.fire("pistol_vice");
+    r.fire("pistol_harbor");
     expect(r.warnings).toEqual(["OUT OF AMMO", "OUT OF AMMO"]);
 
     // A box of rounds lands in the same stat the trigger reads.
     r.ctx.scene.entity.stats.delta(HERO, "ammo_9mm", 2);
     r.wait(interval + 0.001);
-    r.fire("pistol_vice");
+    r.fire("pistol_harbor");
     expect(r.ammo("ammo_9mm")).toBe(1);
-    expect(r.shots.at(-1)).toBe("pistol_vice#4");
+    expect(r.shots.at(-1)).toBe("pistol_harbor#4");
   });
 
   test("each gun keeps its own cadence and ammo type; an empty shotgun never presents a shot", () => {
     const r = rig();
     r.ctx.scene.entity.stats.set(HERO, "ammo_9mm", { current: 10 });
     r.ctx.scene.entity.stats.set(HERO, "ammo_shell", { current: 0 });
-    r.fire("pistol_vice");
+    r.fire("pistol_harbor");
     r.fire("smg_carmine");
     r.fire("shotgun_boardwalk");
-    expect(r.shots).toEqual(["pistol_vice#1", "smg_carmine#1"]);
+    expect(r.shots).toEqual(["pistol_harbor#1", "smg_carmine#1"]);
     expect(r.ammo("ammo_9mm")).toBe(8);
     expect(r.warnings).toEqual(["OUT OF AMMO"]);
     r.ctx.scene.entity.stats.set(HERO, "ammo_shell", { current: 1 });

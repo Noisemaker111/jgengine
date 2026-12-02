@@ -13,6 +13,7 @@ import { GameUI } from "./game/ui/GameUI";
 import { SceneCaptureBinding } from "@jgengine/core/scene/sceneCapture.draw";
 import { createElement } from "@jgengine/core/ui/jsx";
 import { loop } from "./loop";
+import { HARBOR_WORLD_SAVE } from "./game/saveCompatibility";
 import { residentBoardStore } from "./game/world/residents";
 import { physics, world } from "./world";
 import { drivingStore, RIVAL_RACER_ID, raceStore } from "./game/streetPlay";
@@ -139,7 +140,7 @@ export const game = defineGame({
   },
   // Offline whole-world save: autosaves cash, cred, quests, inventory, safehouse, best lap,
   // and the player's position to localStorage; restored behind the title's Continue.
-  persist: true,
+  persist: HARBOR_WORLD_SAVE,
   content,
   loop,
   GameUI,

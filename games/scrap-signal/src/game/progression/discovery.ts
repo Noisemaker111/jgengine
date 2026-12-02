@@ -1,7 +1,7 @@
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import { defineStore } from "@jgengine/core/store/defineStore";
 
-import type { GunDef } from "../handroll";
+import { currentGunModel, type GunDef } from "../handroll";
 
 /** What this run has met: gun models held, enemy types killed, zones entered, and its running counts. */
 export interface Discovery {
@@ -22,11 +22,12 @@ export const discoveryStore = defineStore<Discovery>("scrap.discovery", () => ({
 
 /** A gun's model: its named legendary, or its maker and family. */
 export function gunModel(gun: Pick<GunDef, "model" | "manufacturer" | "family">): string {
-  return gun.model ?? `${gun.manufacturer}:${gun.family}`;
+  return currentGunModel(gun.model ?? `${gun.manufacturer}:${gun.family}`);
 }
 
 function add(list: readonly string[], id: string): readonly string[] {
-  return list.includes(id) ? list : [...list, id];
+  const current = [...new Set(list.map(currentGunModel))];
+  return current.includes(id) ? current : [...current, id];
 }
 
 /** A gun went into a weapon slot. */
