@@ -59,7 +59,7 @@ export const AVATARS: readonly [AvatarDefinition, ...AvatarDefinition[]] = [
   {
     id: "elon_xai",
     name: "Elon Musk",
-    outfit: "Cybertruck hat",
+    outfit: "Welding-goggle cap",
     bio: "Meme the roadmap, cut the power bill.",
     perkTitle: "Off-Grid Ops",
     portraitSrc: "/images/elon_portrait.png",
@@ -70,7 +70,7 @@ export const AVATARS: readonly [AvatarDefinition, ...AvatarDefinition[]] = [
     name: "Dario Amodei",
     outfit: "Research coat + safety slides",
     bio: "Safety-first scaling—more flops, fewer surprises.",
-    perkTitle: "Constitutional Compute",
+    perkTitle: "Careful Compute",
     portraitSrc: "/images/dario_portrait.png",
     perkKind: "higher_tflops",
   },

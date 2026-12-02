@@ -54,7 +54,7 @@ Genres: tycoon, online. 0/20 proven · 20 missing.
 
 The game design stays as the README checklist states it. This plan changes what the game is built on, not what it is.
 
-- **Genre and references.** A cosy co-op AI-lab tycoon in one shared world. From Stardew Valley it takes a plot that grows one placed piece at a time. From Factorio it takes machines that are always busy on a job you gave them. From Cookie Clicker it takes numbers that compound into the next tier.
+- **Genre and pillars.** A cosy co-op AI-lab tycoon in one shared world. A plot that grows one placed piece at a time; machines that are always busy on a job you gave them; numbers that compound into the next tier.
 - **Faithfulness.** The current LLMville is the reference. Every price, rate and rule in `packages/game/src` keeps its value. Saved worlds keep loading: the seeds and hashes in `packages/game/src/world/cityHash.ts` are pinned.
 - **Breadth.** Everything in today's game stays: racks, GPUs, data scraping, training, serving, research tiers, bills, the daily market, the frontier, the tutorial, world chat, presence and bots.
   - Out of scope for this idea: new systems, rebalancing and sound. Sound is a gap in the README; it gets its own idea once the HUD is on the kit.

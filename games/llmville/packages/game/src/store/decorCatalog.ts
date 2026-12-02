@@ -56,7 +56,7 @@ export const DECOR_CATALOG = [
   {
     id: "fiber_optic_tree",
     label: "Fiber Tree",
-    description: "Blinking fiber strands in a planter. Cyberpunk bonsai for the inference lounge.",
+    description: "Blinking fiber strands in a planter. Neon bonsai for the inference lounge.",
     price: 185,
     tags: ["plant", "light"],
   },

@@ -10,9 +10,9 @@ The look today:
 
 Outside references, by direction:
 
-- **A:** Monument Valley and Townscaper for soft miniature light; Stardew Valley for a cosy plot.
-- **B:** Mini Metro's night mode and server-room photography with LED strips.
-- **C:** Mini Motorways and architectural blueprint sheets.
+- **A:** Soft miniature light and a cosy plot, like a tabletop diorama.
+- **B:** A night mode and server-room photography with LED strips.
+- **C:** Flat transit-map colour blocks and architectural blueprint sheets.
 
 ## World palette
 
