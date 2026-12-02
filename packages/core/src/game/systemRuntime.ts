@@ -103,7 +103,7 @@ export function installSystems(
       hydrate: (raw) => {
         for (const interval of schedule.intervals) {
           const acc = (raw as Record<string, unknown> | null)?.[interval.id];
-          if (typeof acc === "number" && Number.isFinite(acc) && acc >= 0) intervalAcc.set(interval.id, acc);
+          if (typeof acc === "number" && Number.isFinite(acc) && acc >= 0 && acc < (interval.every ?? 1)) intervalAcc.set(interval.id, acc);
         }
       },
     });
@@ -138,8 +138,10 @@ export function installSystems(
       const every = interval.every ?? 1;
       let acc = (intervalAcc.get(interval.id) ?? 0) + dt;
       while (acc >= every * DUE) {
-        schedule.systemsById.get(interval.id)?.update?.(ctx, every);
         acc = Math.max(0, acc - every);
+        intervalAcc.set(interval.id, acc);
+        schedule.systemsById.get(interval.id)?.update?.(ctx, every);
+        acc = intervalAcc.get(interval.id) ?? acc;
       }
       intervalAcc.set(interval.id, acc);
     }

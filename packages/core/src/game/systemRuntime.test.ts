@@ -143,6 +143,27 @@ describe("composeGameLoop / installSystems", () => {
     expect(restored.fires()).toBe(1);
   });
 
+  test("a hostile saved phase cannot stall ticking, and a save inside a callback sees the new phase", () => {
+    let inside: unknown;
+    let fires = 0;
+    const { ctx, game } = boot([
+      defineSystem({
+        id: "pulse",
+        tick: { type: "interval", every: 0.5 },
+        update: (c) => {
+          fires += 1;
+          inside = (c.state() as Record<string, unknown>)["systemIntervals"];
+        },
+      }),
+    ]);
+    ctx.restore({ ...ctx.state(), systemIntervals: { pulse: 1e20 } } as never);
+    game.loop?.onTick?.(ctx, 0.4);
+    expect(fires).toBe(0);
+    game.loop?.onTick?.(ctx, 0.2);
+    expect(fires).toBe(1);
+    expect((inside as { pulse: number }).pulse).toBeCloseTo(0.1);
+  });
+
   test("event-only systems subscribe without ticking", () => {
     const seen: string[] = [];
     const { ctx, game } = boot([
