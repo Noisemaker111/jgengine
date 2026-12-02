@@ -26,7 +26,7 @@ export const CRED_BY_JOB: Record<string, number> = {
   ledger: 300,
   shake_heat: 340,
   ocean_loop: 380,
-  hot_wheels: 420,
+  borrowed_wheels: 420,
   protection: 460,
   convoy: 520,
   kingpin: 800,
