@@ -1008,10 +1008,10 @@ At publish, rename this heading to the new version and mirror the entries into
 - Fernwild proof: beach animals roll low levels and the far snow's roll high
 - Fernwild proof: carrying slows the survivor and past the limit stops them
 - Validation: the complete nine-game 1600x900 high moving-player gate measured zero shader links and framebuffers during play. Eight games failed the unchanged 16.7 ms frame limit while Wardogs used 26-31% GPU and whole-machine CPU reached 97%. The empty exception file and handling remain pending a clean all-game pass. An earlier quiet matched pair measured Harbor Heat 19.2 to 98.2 fps (102.5 to 12.5 ms p95) and Drift Foundry 62.8 to 113.4 fps (21.7 to 11.1 ms p95). Baseline Ember Command failed readiness twice and is not a matched comparison.
-- ![Drift Foundry](https://raw.githubusercontent.com/Noisemaker111/jgengine/pr-shots/pr-shots/agent/every-game-60fps-13/sol-drift-after.png)
-- ![Beacon Bastion](https://raw.githubusercontent.com/Noisemaker111/jgengine/pr-shots/pr-shots/agent/every-game-60fps-13/beacon-bastion-sol-beacon-loaded.png)
-- ![Fernwild](https://raw.githubusercontent.com/Noisemaker111/jgengine/pr-shots/pr-shots/agent/every-game-60fps-13/fernwild-sol-fern-final.png)
-- [Drift corridor movement proof](https://raw.githubusercontent.com/Noisemaker111/jgengine/pr-shots/pr-shots/agent/every-game-60fps-13/drift-foundry-sol-corridor.mp4): all arrival and movement checks passed; representative clip frames were inspected.
+- ![Drift Foundry](https://raw.githubusercontent.com/Noisemaker111/jgengine-pr-shots/pr-shots/pr-shots/agent/every-game-60fps-13/sol-drift-after.png)
+- ![Beacon Bastion](https://raw.githubusercontent.com/Noisemaker111/jgengine-pr-shots/pr-shots/pr-shots/agent/every-game-60fps-13/beacon-bastion-sol-beacon-loaded.png)
+- ![Fernwild](https://raw.githubusercontent.com/Noisemaker111/jgengine-pr-shots/pr-shots/pr-shots/agent/every-game-60fps-13/fernwild-sol-fern-final.png)
+- [Drift corridor movement proof](https://raw.githubusercontent.com/Noisemaker111/jgengine-pr-shots/pr-shots/pr-shots/agent/every-game-60fps-13/drift-foundry-sol-corridor.mp4): all arrival and movement checks passed; representative clip frames were inspected.
 - Fernwild: a Small Crop Plot grows mejoberries from a seed, with water and fertilizer
 - Following the Survivor's path through the beach uses every core feature first
 - Fernwild proof: a tame follows when whistled and stays when told
@@ -2249,10 +2249,10 @@ Part of #2699
 - Part of #2768
 - Sun shafts and height haze were already in the atmosphere post stage. The sea now writes depth so shafts no longer treat it as open sky.
 - Perf (fernwild, walk, 8 s, RTX 3070, machine at 85% CPU load from other work; best of 6 alternating runs): beta p50 17.4 ms / GPU 11.9 ms, this branch p50 17.6 ms / GPU 11.7 ms. Run-to-run spread under that load was about 30%.
-- Before (beta), at noon, overcast, rain, storm, dawn, dusk, night and the shore: ![before](https://raw.githubusercontent.com/Noisemaker111/jgengine/pr-shots/pr-shots/t3/sky-water-light-systems/sky-before-sheet.png)
-- After: ![after](https://raw.githubusercontent.com/Noisemaker111/jgengine/pr-shots/pr-shots/t3/sky-water-light-systems/sky-after-sheet.png)
-- Shore before / after: ![shore-before](https://raw.githubusercontent.com/Noisemaker111/jgengine/pr-shots/pr-shots/t3/sky-water-light-systems/shore-before.png) ![shore-after](https://raw.githubusercontent.com/Noisemaker111/jgengine/pr-shots/pr-shots/t3/sky-water-light-systems/shore-after.png)
-- Waves, then overcast into rain (the clock runs 12x in the middle): ![clip](https://raw.githubusercontent.com/Noisemaker111/jgengine/pr-shots/pr-shots/t3/sky-water-light-systems/fernwild-weather.gif)
+- Before (beta), at noon, overcast, rain, storm, dawn, dusk, night and the shore: ![before](https://raw.githubusercontent.com/Noisemaker111/jgengine-pr-shots/pr-shots/pr-shots/t3/sky-water-light-systems/sky-before-sheet.png)
+- After: ![after](https://raw.githubusercontent.com/Noisemaker111/jgengine-pr-shots/pr-shots/pr-shots/t3/sky-water-light-systems/sky-after-sheet.png)
+- Shore before / after: ![shore-before](https://raw.githubusercontent.com/Noisemaker111/jgengine-pr-shots/pr-shots/pr-shots/t3/sky-water-light-systems/shore-before.png) ![shore-after](https://raw.githubusercontent.com/Noisemaker111/jgengine-pr-shots/pr-shots/pr-shots/t3/sky-water-light-systems/shore-after.png)
+- Waves, then overcast into rain (the clock runs 12x in the middle): ![clip](https://raw.githubusercontent.com/Noisemaker111/jgengine-pr-shots/pr-shots/pr-shots/t3/sky-water-light-systems/fernwild-weather.gif)
 - Fernwild: grained beach sand with pebbles, grass and soil inland, cliff rock on slopes
 - Every procedural system hashes and draws through the shared seeded RNG in random/rng; about 40 private FNV, LCG and string-hash copies across the engine and games are deleted.
 - Harbor Heat's turf test now keeps the Carmines angry for the whole run. Under fair rolls, one angry spell (it cools in about 800 s) rarely lets them retake a block; the old roll passed on a 9-of-9 streak. Worth a balance look.
@@ -4118,8 +4118,8 @@ Menus are responsive throughout; how long the cover stays up depends on the driv
 - `bun run shoot --load all --compare .scratch/load/before.json`: table above
 - Seen in the browser on the local production build: Hold The Line's menu moves to Controls at about 2 s while "Preparing scene" is still up.
 
-![hold-the-line](https://raw.githubusercontent.com/Noisemaker111/jgengine/pr-shots/pr-shots/agent/play-load-speed/hold-the-line.png)
-![scrap-signal](https://raw.githubusercontent.com/Noisemaker111/jgengine/pr-shots/pr-shots/agent/play-load-speed/scrap-signal.png)
+![hold-the-line](https://raw.githubusercontent.com/Noisemaker111/jgengine-pr-shots/pr-shots/pr-shots/agent/play-load-speed/hold-the-line.png)
+![scrap-signal](https://raw.githubusercontent.com/Noisemaker111/jgengine-pr-shots/pr-shots/pr-shots/agent/play-load-speed/scrap-signal.png)
 
 ### Known
 

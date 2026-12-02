@@ -1,23 +1,29 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { tmpdir } from "node:os";
 
 import { findDuplicateShots } from "./shotProvenance";
 
 /**
- * Publish PR screenshots to the `pr-shots` archive branch without touching the working tree.
+ * Publish PR screenshots to the `pr-shots` branch of the separate archive repository
+ * (Noisemaker111/jgengine-pr-shots) without touching this checkout.
  *
- * Uploading PNGs through the GitHub contents API means hand-carrying ~80 KB of base64 as a tool
- * argument, which mangles reliably. This instead hashes each file straight into the object store,
- * builds a commit against `pr-shots` with a detached index, and pushes it — the working branch,
- * HEAD, and index are never touched. Prints the raw.githubusercontent URLs to paste into a PR body.
+ * The archive lives outside jgengine because every clone downloads every blob a branch ever held:
+ * as a jgengine branch it was ~1.6 GiB of a 2.2 GiB clone. Uploading PNGs through the GitHub
+ * contents API means hand-carrying ~80 KB of base64 as a tool argument, which mangles reliably, so
+ * this builds the commit in a throwaway bare repository on top of a depth-1, blob-less fetch of the
+ * archive (trees only, a few MB) and pushes it. The push uses your global git credentials and
+ * identity, since the scratch repository has no config of its own. `PR_SHOTS_REMOTE` overrides the
+ * archive URL. Prints the raw.githubusercontent URLs to paste into a PR body.
  *
  *   bun run pr:shots shots/foo-play.png shots/foo-ui.png
  *   bun run pr:shots --branch claude/123-thing --dir claude/123-thing shots/*.png
  *   bun run pr:shots --dry shots/foo.png        # print URLs, push nothing
  */
 
+const ARCHIVE_REPO = "Noisemaker111/jgengine-pr-shots";
+const ARCHIVE_URL = process.env["PR_SHOTS_REMOTE"] ?? `https://github.com/${ARCHIVE_REPO}.git`;
 const ARCHIVE_BRANCH = "pr-shots";
 
 interface Args {
@@ -39,13 +45,6 @@ function tryGit(args: string[]): string | null {
   } catch {
     return null;
   }
-}
-
-/** Snapshot of HEAD so we can prove this process never moved the invoking checkout. */
-function headSnapshot(): { symbolic: string | null; rev: string } {
-  const symbolic = tryGit(["symbolic-ref", "-q", "HEAD"]);
-  const rev = git(["rev-parse", "HEAD"]);
-  return { symbolic, rev };
 }
 
 function parseArgs(argv: string[]): Args {
@@ -74,7 +73,7 @@ function parseArgs(argv: string[]): Args {
 function printHelp(): void {
   process.stdout.write(
     [
-      "Publish PR screenshots to the pr-shots archive branch.",
+      `Publish PR screenshots to the ${ARCHIVE_BRANCH} branch of ${ARCHIVE_REPO}.`,
       "",
       "  bun run pr:shots <file.png> [more.png ...]",
       "",
@@ -85,8 +84,7 @@ function printHelp(): void {
       "  --dry             Print the raw URLs and do nothing else",
       "  --allow-identical Publish byte-identical images anyway (default: refuse)",
       "",
-      "Never moves HEAD, the task branch checkout, or the working tree.",
-      "Safe inside a git worktree (uses absolute git-dir for the temp index).",
+      "Never touches this checkout: the commit is built in a throwaway bare repository.",
       "Prints the raw.githubusercontent.com URLs to embed in the PR body.",
       "",
     ].join("\n"),
@@ -96,14 +94,6 @@ function printHelp(): void {
 function fail(message: string): never {
   process.stderr.write(`pr-shots: ${message}\n`);
   process.exit(1);
-}
-
-function resolveRepo(): { owner: string; repo: string } {
-  const url = tryGit(["remote", "get-url", "origin"]);
-  if (url === null) fail("no origin remote");
-  const match = url.replace(/\.git$/, "").match(/([^/:]+)\/([^/]+)$/);
-  if (match === null) fail(`could not parse owner/repo from origin: ${url}`);
-  return { owner: match[1]!, repo: match[2]! };
 }
 
 const parsed = parseArgs(process.argv.slice(2));
@@ -130,17 +120,15 @@ if (!parsed.allowIdentical) {
   }
 }
 
-const headBefore = headSnapshot();
-
-const { owner, repo } = resolveRepo();
+const symbolicHead = tryGit(["symbolic-ref", "-q", "HEAD"]);
 const branch =
   parsed.branch ??
-  (headBefore.symbolic !== null
-    ? headBefore.symbolic.replace(/^refs\/heads\//, "")
+  (symbolicHead !== null
+    ? symbolicHead.replace(/^refs\/heads\//, "")
     : fail("detached HEAD — pass --branch <name> so shots land under the right PR dir"));
 const subdir = (parsed.dir ?? branch).replace(/^\/+|\/+$/g, "");
 const rawUrl = (name: string): string =>
-  `https://raw.githubusercontent.com/${owner}/${repo}/${ARCHIVE_BRANCH}/${ARCHIVE_BRANCH}/${subdir}/${name}`;
+  `https://raw.githubusercontent.com/${ARCHIVE_REPO}/${ARCHIVE_BRANCH}/${ARCHIVE_BRANCH}/${subdir}/${name}`;
 
 const uploads = parsed.files.map((file) => ({
   file,
@@ -167,55 +155,30 @@ if (parsed.dry) {
   process.exit(0);
 }
 
-// Base the new commit on the existing archive branch, or on main the first time.
-// fetch updates remote-tracking refs only — never checks out.
-const hasArchive = tryGit(["ls-remote", "--exit-code", "origin", ARCHIVE_BRANCH]) !== null;
-const baseRef = hasArchive ? ARCHIVE_BRANCH : "main";
-git(["fetch", "-q", "origin", baseRef]);
-const baseCommit = git(["rev-parse", `origin/${baseRef}`]);
-
-// Absolute git-dir so worktrees (where `.git` is a pointer file) get a real path.
-const gitDir = git(["rev-parse", "--absolute-git-dir"]);
-// Prefer the git-dir; if that is somehow not writable (rare), fall back to tmp.
-const indexFile = join(gitDir, `pr-shots-index-${process.pid}`);
-const indexEnv: NodeJS.ProcessEnv = { ...process.env, GIT_INDEX_FILE: indexFile };
-// Drop any accidental GIT_DIR/WORK_TREE overrides that could redirect plumbing.
-delete indexEnv["GIT_DIR"];
-delete indexEnv["GIT_WORK_TREE"];
-delete indexEnv["GIT_COMMON_DIR"];
+const scratch = mkdtempSync(join(tmpdir(), "pr-shots-"));
+const scratchEnv: NodeJS.ProcessEnv = { ...process.env, GIT_DIR: scratch, GIT_INDEX_FILE: join(scratch, "index"), GIT_NO_LAZY_FETCH: "1" };
+for (const name of ["GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE"]) delete scratchEnv[name];
 
 let commit: string;
 try {
-  git(["read-tree", baseCommit], indexEnv);
+  git(["init", "-q", "--bare", scratch], scratchEnv);
+  git(["remote", "add", "archive", ARCHIVE_URL], scratchEnv);
+  git(["config", "remote.archive.promisor", "true"], scratchEnv);
+  git(["config", "remote.archive.partialclonefilter", "blob:none"], scratchEnv);
+  git(["fetch", "-q", "--depth=1", "--filter=blob:none", "archive", ARCHIVE_BRANCH], scratchEnv);
+  const baseCommit = git(["rev-parse", "FETCH_HEAD"], scratchEnv);
+  git(["read-tree", baseCommit], scratchEnv);
   for (const { file, path } of uploads) {
-    // hash-object -w writes a blob; does not touch HEAD or the worktree index.
-    const blob = git(["hash-object", "-w", "--path", path, file]);
-    git(["update-index", "--add", "--cacheinfo", `100644,${blob},${path}`], indexEnv);
+    const blob = git(["hash-object", "-w", "--path", path, file], scratchEnv);
+    git(["update-index", "--add", "--cacheinfo", `100644,${blob},${path}`], scratchEnv);
   }
-  const tree = git(["write-tree"], indexEnv);
-  const message = parsed.message ?? `Add PR shots for ${subdir}`;
-  commit = git(["commit-tree", tree, "-p", baseCommit, "-m", message]);
-  // Push by SHA → refspec; never `git push` a checked-out branch.
-  git(["push", "-q", "origin", `${commit}:refs/heads/${ARCHIVE_BRANCH}`]);
+  // The archive's blobs were never fetched; plain write-tree would download all of them to check they exist.
+  const tree = git(["write-tree", "--missing-ok"], scratchEnv);
+  commit = git(["commit-tree", tree, "-p", baseCommit, "-m", parsed.message ?? `Add PR shots for ${subdir}`], scratchEnv);
+  git(["push", "-q", "archive", `${commit}:refs/heads/${ARCHIVE_BRANCH}`], scratchEnv);
 } finally {
-  try {
-    rmSync(indexFile, { force: true });
-  } catch {
-    // Worktree edge: if absolute-git-dir was wrong, try tmp cleanup no-op.
-    try {
-      rmSync(join(tmpdir(), `pr-shots-index-${process.pid}`), { force: true });
-    } catch {
-      /* ignore */
-    }
-  }
+  rmSync(scratch, { recursive: true, force: true });
 }
 
-const headAfter = headSnapshot();
-if (headAfter.rev !== headBefore.rev || headAfter.symbolic !== headBefore.symbolic) {
-  fail(
-    `HEAD moved during pr-shots (was ${headBefore.symbolic ?? headBefore.rev}, now ${headAfter.symbolic ?? headAfter.rev}) — this is a bug; report it`,
-  );
-}
-
-process.stdout.write(`pushed ${uploads.length} shot(s) to ${ARCHIVE_BRANCH} (${commit.slice(0, 8)})\n\n`);
+process.stdout.write(`pushed ${uploads.length} shot(s) to ${ARCHIVE_REPO} ${ARCHIVE_BRANCH} (${commit.slice(0, 8)})\n\n`);
 for (const { name } of uploads) process.stdout.write(`${embedMarkdown(name)}\n`);
