@@ -167,41 +167,49 @@ export const LEGENDARY_NAMES: Record<GunFamily, readonly (readonly [string, stri
   pistol: [["Detonic", "Ravager"], ["Ironworks", "Endless"], ["Blackwood", "Sixgun"]],
   smg: [["Voltek", "Cinder"], ["Scrapjack", "Fluxer"], ["Apex", "Gabber"]],
   shotgun: [["Apex", "Broadcast"], ["Detonic", "Flakcannon"], ["Scrapjack", "Sledgehammer"]],
-  rifle: [["Ironworks", "Shredder"], ["Blackwood", "Piledriver"], ["Vanguard", "Rustbreaker"]],
+  rifle: [["Ironworks", "Shredder"], ["Blackwood", "Piledriver"], ["Vanguard", "Tollkeeper"]],
   sniper: [["Ironworks", "Longshot"], ["Voltek", "Ashfall"], ["Blackwood", "Skullsplit"]],
   launcher: [["Scrapjack", "Kaboom"], ["Voltek", "Starfall"], ["Detonic", "Aftershock"]],
 };
 
-const LEGACY_PREFIXES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  Blackwood: { Cowboy: "Homestead", Buffalo: "Prairie", "Doc's": "Marshal's", Frontier: "Drover's" },
-  Apex: { Corporate: "Tailored", Crowdsourced: "Precision", Visionary: "Calibrated", Future: "Prototype" },
-  Voltek: { Pyrotechnic: "Arcing", Refined: "Tuned", Proactive: "Filament", Elegant: "Sleek" },
-  Chuckwerk: { Bargain: "Spare", Value: "Stock", Practical: "Plain", Budget: "Thrifty" },
-  Detonic: { EXPLOSIVE: "Blasting", Original: "Raw" },
-  Ironworks: { "Patriot's": "Foundry", Rabid: "Frantic", "Worker's": "Union" },
-  Vanguard: { Military: "Field", Operational: "Standard-Issue", "Scout's": "Picket's" },
-};
+const LEGACY_PREFIXES = new Map<string, ReadonlyMap<string, string>>([
+  ["Blackwood", new Map([["Cowboy", "Homestead"], ["Buffalo", "Prairie"], ["Doc's", "Marshal's"], ["Frontier", "Drover's"]])],
+  ["Apex", new Map([["Corporate", "Tailored"], ["Crowdsourced", "Precision"], ["Visionary", "Calibrated"], ["Future", "Prototype"]])],
+  ["Voltek", new Map([["Pyrotechnic", "Arcing"], ["Refined", "Tuned"], ["Proactive", "Filament"], ["Elegant", "Sleek"]])],
+  ["Chuckwerk", new Map([["Bargain", "Spare"], ["Value", "Stock"], ["Practical", "Plain"], ["Budget", "Thrifty"]])],
+  ["Detonic", new Map([["EXPLOSIVE", "Blasting"], ["Original", "Raw"]])],
+  ["Ironworks", new Map([["Patriot's", "Foundry"], ["Rabid", "Clanging"], ["Frantic", "Clanging"], ["Worker's", "Union"]])],
+  ["Vanguard", new Map([["Military", "Field"], ["Operational", "Standard-Issue"], ["Scout's", "Picket's"]])],
+]);
 
-const LEGACY_LEGENDARIES: Readonly<Record<string, string>> = { Chatterbox: "Gabber", Vandal: "Rustbreaker" };
+const LEGACY_LEGENDARIES = new Map([["Chatterbox", "Gabber"], ["Vandal", "Tollkeeper"], ["Rustbreaker", "Tollkeeper"]]);
+
+/** A discovery or gun model key written before the rename, in its current spelling. */
+export function currentGunModel(model: string): string {
+  const legendary = model.startsWith("legendary:") ? LEGACY_LEGENDARIES.get(model.slice("legendary:".length)) : undefined;
+  return legendary === undefined ? model : "legendary:" + legendary;
+}
 
 /**
  * A gun saved before the content rename, with its maker prefix and legendary name translated to the
  * current words. Stats, id and perks are untouched, so a saved legendary keeps its signature perk.
+ * A row without a string name is returned as it came.
  */
-export function withCurrentGunNames<T extends Pick<GunDef, "name" | "manufacturer" | "rarity"> & { model?: string }>(gun: T): T {
-  const prefixes = LEGACY_PREFIXES[gun.manufacturer] ?? {};
-  let name = gun.name
+export function withCurrentGunNames<T extends object>(gun: T): T {
+  const row = gun as { name?: unknown; manufacturer?: unknown; rarity?: unknown; model?: unknown };
+  if (typeof row.name !== "string") return gun;
+  const prefixes = typeof row.manufacturer === "string" ? LEGACY_PREFIXES.get(row.manufacturer) : undefined;
+  let name = row.name
     .split(" ")
-    .map((word) => prefixes[word] ?? word)
+    .map((word) => prefixes?.get(word) ?? word)
     .join(" ");
-  let model = gun.model;
-  if (gun.rarity === "legendary") {
-    for (const [old, current] of Object.entries(LEGACY_LEGENDARIES)) {
-      if (name === old || name.endsWith(` ${old}`)) name = name.slice(0, name.length - old.length) + current;
-      if (model === `legendary:${old}`) model = `legendary:${current}`;
+  if (row.rarity === "legendary") {
+    for (const [old, current] of LEGACY_LEGENDARIES) {
+      if (name === old || name.endsWith(" " + old)) name = name.slice(0, name.length - old.length) + current;
     }
   }
-  return name === gun.name && model === gun.model ? gun : { ...gun, name, ...(model === undefined ? {} : { model }) };
+  const model = typeof row.model === "string" ? currentGunModel(row.model) : row.model;
+  return name === row.name && model === row.model ? gun : { ...gun, name, ...(model === undefined ? {} : { model }) };
 }
 
 export const ELEMENTS: readonly GunElement[] = ["incendiary", "shock", "corrosive", "flux"];

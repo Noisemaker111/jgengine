@@ -31,7 +31,7 @@ Numbers are what the build does now.
     perk. Perks run on the engine's triggered-rules seam and show on the pickup scan, the field stash
     and as live buff stamps under the magazine.
   - Boss farming. Each of the four bosses has two named legendaries at 22% on top of its normal drop:
-    Captain Rusk (Sixgun, Rustbreaker), Wreck-Maw (Sledgehammer, Gabber), The Foreman (Piledriver,
+    Captain Rusk (Sixgun, Tollkeeper), Wreck-Maw (Sledgehammer, Gabber), The Foreman (Piledriver,
     Flakcannon), Foundry Heart (Starfall, Ashfall). The card names the boss under the signature.
   - Overdrive (endgame). Once the Rustflat Front is cleared, the wreck's console runs it again as a
     20-tier ladder. Each tier lifts the crews one level per two tiers plus +6% health and +3% damage, and

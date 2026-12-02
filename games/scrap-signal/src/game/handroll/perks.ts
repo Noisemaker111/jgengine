@@ -203,7 +203,7 @@ export const SIGNATURE_PERKS: readonly PerkDef[] = [
     ],
   },
   {
-    id: "sig_vandal", name: "Somebody Pays", signature: { gun: "Rustbreaker", flavor: "Somebody's paying for this." },
+    id: "sig_vandal", name: "Somebody Pays", signature: { gun: "Tollkeeper", flavor: "Somebody's paying for this." },
     text: "Crit kills reload twice as fast and add +20% damage for 6s.",
     rules: [
       { event: "gun.kill", when: crit, effect: { id: "perk.reload", params: { pct: 1, label: "SOMEBODY PAYS" } }, durationMs: 6000, stacking: "refresh" },
