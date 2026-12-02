@@ -622,6 +622,11 @@ describe("static gates", () => {
     expect(gatesFor(["packages/jgengine/src/cli/index.ts"])).toContain("games-sync");
   });
 
+  test("an asset-only change still pays the large-file gate", () => {
+    expect(gatesFor(["games/fernwild/public/shot.png"])).toContain("large-files");
+    expect(landingGates(["apps/dev/public/models/pack/model.glb"])).toContain("large-files");
+  });
+
   test("a game change pays the save-state gate", () => {
     expect(gatesFor(["games/fernwild/src/main.ts"])).toContain("games-save-states");
     expect(gatesFor(["packages/core/src/a.ts"])).not.toContain("games-save-states");
