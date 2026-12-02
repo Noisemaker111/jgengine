@@ -36,7 +36,6 @@ export const buildLiteralUnion = <const T extends readonly [string, ...string[]]
 const buildOptionalNumberFields = <const T extends readonly string[]>(keys: T) =>
   Object.fromEntries(keys.map((key) => [key, v.optional(v.number())])) as OptionalNumberFieldMap<T>;
 
-export const hardwareModelIdValidator = buildLiteralUnion(HARDWARE_MODEL_ID_VALUES);
 
 export const hardwareInventoryValidator = v.object(buildOptionalNumberFields(HARDWARE_MODEL_ID_VALUES));
 

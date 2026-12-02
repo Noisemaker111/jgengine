@@ -1,6 +1,9 @@
 import { effectiveModelServingStats, BENCHMARK_DEMAND_REFERENCE } from "@llmville/game/models/servingStats";
 import { computeFrontierBenchmark, computeDemandSaturation } from "@llmville/game/economy/frontier";
 
+/** Default multiplier for trained model stats and live serving totals. */
+export const BASELINE_SERVING_BONUS = 1.05;
+
 /**
  * Sub-linear TFLOP scaling for serving throughput. Calibrated so a starter build (2× Sprout 60, one
  * serving a Llamma 3 fine-tune) clears its electricity and rent bills by ~$35/hr.

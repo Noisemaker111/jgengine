@@ -1,4 +1,5 @@
 
+import { BASELINE_SERVING_BONUS } from "@llmville/game/economy/servingEconomy";
 import { getBaseModelDefinition } from "./baseModels";
 
 export const MODEL_QUALITY_TIER_VALUES = ["common", "uncommon", "rare", "sota"] as const;
@@ -78,18 +79,19 @@ export function generatePostTrainingModelStats(params: {
   const devBoost = params.hasDevelopmentWorkstation ? 1.05 : 1;
   const moneyPerToken = Math.max(
     1e-12,
-    baseMpt * params.statMultipliers.moneyPerToken,
+    baseMpt * BASELINE_SERVING_BONUS * params.statMultipliers.moneyPerToken,
   );
   const tokensPerSecond = Math.max(
     0.01,
     baseTps
       * penaltyFactor
       * devBoost
+      * BASELINE_SERVING_BONUS
       * params.statMultipliers.tokensPerSecond,
   );
   const tokensPerToken = Math.max(
     0,
-    baseTpt * params.statMultipliers.tokensPerToken,
+    baseTpt * BASELINE_SERVING_BONUS * params.statMultipliers.tokensPerToken,
   );
 
   return {

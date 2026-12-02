@@ -69,6 +69,9 @@ describe("starter progression", () => {
     const idle = computeServingSnapshot({ ...inputs, computeAssignments: {} });
     const serving = computeServingSnapshot({ ...inputs, computeAssignments: { "starter:0": { lane: "serving", targetModelId: model.modelId } } });
     expect(idle.servingGainPerSecond).toBe(0);
+    // Pinned from before characters were retired, when the default character gave this lab +5% serving cash and throughput.
+    expect(serving.servingGainPerSecond).toBeCloseTo(0.0612448452, 8);
+    expect(serving.effectiveTps).toBeCloseTo(0.606375, 6);
     expect(serving.servingGainPerSecond).toBeGreaterThan(0);
     const progress = (income: number) => deriveTutorialWorldSignals({
       rackPlaced: true, ownedGpuCount: 2, installedGpuCount: 2, dataTokens: 0,

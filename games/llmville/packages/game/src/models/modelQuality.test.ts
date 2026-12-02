@@ -72,7 +72,7 @@ describe("overtrainStatMultiplier", () => {
 });
 
 describe("generatePostTrainingModelStats", () => {
-  test("applies base stats unchanged at neutral inputs", () => {
+  test("applies the baseline serving bonus to base stats at neutral inputs", () => {
     const stats = generatePostTrainingModelStats({
       baseModelId: "llamma_3",
       tflopsUsed: 10,
@@ -84,9 +84,9 @@ describe("generatePostTrainingModelStats", () => {
       qualityTier: "common",
       statMultipliers: { moneyPerToken: 1, tokensPerSecond: 1, tokensPerToken: 1 },
     });
-    expect(stats.moneyPerToken).toBeCloseTo(0.06, 6);
-    expect(stats.tokensPerSecond).toBeCloseTo(6, 6);
-    expect(stats.tokensPerToken).toBeCloseTo(0.012, 6);
+    expect(stats.moneyPerToken).toBeCloseTo(0.063, 6);
+    expect(stats.tokensPerSecond).toBeCloseTo(6.3, 6);
+    expect(stats.tokensPerToken).toBeCloseTo(0.0126, 6);
     expect(stats.tflopsUsed).toBe(10);
     expect(stats.notes).toEqual(["Post-training complete. Ready to serve."]);
   });
@@ -103,9 +103,9 @@ describe("generatePostTrainingModelStats", () => {
       qualityTier: "common",
       statMultipliers: { moneyPerToken: 1.1, tokensPerSecond: 0.9, tokensPerToken: 1.2 },
     });
-    expect(stats.moneyPerToken).toBeCloseTo(0.0792, 6);
-    expect(stats.tokensPerSecond).toBeCloseTo(6.4638, 5);
-    expect(stats.tokensPerToken).toBeCloseTo(0.01728, 6);
+    expect(stats.moneyPerToken).toBeCloseTo(0.08316, 6);
+    expect(stats.tokensPerSecond).toBeCloseTo(6.78699, 5);
+    expect(stats.tokensPerToken).toBeCloseTo(0.018144, 6);
     expect(stats.notes).toEqual(["Lab events may have affected throughput. Resolve for better performance."]);
   });
 
@@ -136,6 +136,6 @@ describe("generatePostTrainingModelStats", () => {
       qualityTier: "common",
       statMultipliers: { moneyPerToken: 1, tokensPerSecond: 1, tokensPerToken: 1 },
     });
-    expect(stats.tokensPerSecond).toBeCloseTo(6 * 0.7, 6);
+    expect(stats.tokensPerSecond).toBeCloseTo(6 * 0.7 * 1.05, 6);
   });
 });

@@ -171,6 +171,8 @@ const DELETE_WORLD_BATCH = 350;
 const bootstrapContinuationValidator = v.object({
   kind: v.literal("bootstrap"),
   displayName: v.string(),
+  /** Sent by clients and in-flight resets from before characters were retired; ignored. */
+  avatarId: v.optional(v.string()),
 });
 
 /**
@@ -355,7 +357,7 @@ async function bootstrapUserWorld(
 }
 
 export const bootstrapWorld = mutation({
-  args: { displayName: v.string(), forceNew: v.optional(v.boolean()) },
+  args: { displayName: v.string(), avatarId: v.optional(v.string()), forceNew: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error(ERRORS.unauthorized);
@@ -371,7 +373,7 @@ export const bootstrapWorld = mutation({
 });
 
 export const startOverWorld = mutation({
-  args: { displayName: v.string() },
+  args: { displayName: v.string(), avatarId: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error(ERRORS.unauthorized);

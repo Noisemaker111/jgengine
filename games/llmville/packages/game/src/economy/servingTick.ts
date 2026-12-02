@@ -2,7 +2,7 @@ import { accrueSince } from "@jgengine/core/time/accrueSince";
 import type { DailyMarketModifier } from "@llmville/game/economy/dailyMarket";
 import { applyReputationToDailyModifier } from "@llmville/game/economy/reputation";
 import { getHostedVendorModelDefinition } from "@llmville/game/economy/marketplace";
-import { computeModelServingContribution } from "@llmville/game/economy/servingEconomy";
+import { BASELINE_SERVING_BONUS, computeModelServingContribution } from "@llmville/game/economy/servingEconomy";
 import {
   computeAssignmentStats,
   type ComputeAssignmentMap,
@@ -289,10 +289,11 @@ export function computeServingSnapshot(inputs: ServingSnapshotInputs): ServingSn
   const scaledMoneyPerSecond =
     summary.moneyPerSecond
     * mode.throughputMult
-    * mode.revenueMult;
+    * mode.revenueMult
+    * BASELINE_SERVING_BONUS;
   const effectiveTps = Math.max(
     0,
-    summary.totalEffectiveTps * mode.throughputMult,
+    summary.totalEffectiveTps * mode.throughputMult * BASELINE_SERVING_BONUS,
   );
   const capacityTps = effectiveTps;
   const stabilityFactor = computeServingStabilityFactor(

@@ -1,13 +1,10 @@
 import { navigate } from "../screens/screenRouter";
 import { api } from "@llmville/backend/convex/_generated/api";
 import { useMutation, useQuery } from "convex/react";
-import { useCallback, useEffect, useState } from "@jgengine/core/ui/jsx";
+import { useEffect, useState } from "@jgengine/core/ui/jsx";
 
 import { BASE_POWER_CAPACITY_KW } from "@llmville/game/infrastructure/infrastructure";
 import { useAuth } from "../auth";
-import { resolveAuthUsername } from "../auth/authCredentials";
-import { formatChunkLoadError } from "../runtime/chunkLoadError";
-import { clearAllLocalGamePersistence } from "./localGameState";
 
 const PROFILE_USERNAME_REGEX = /^[a-z0-9_]{3,24}$/;
 

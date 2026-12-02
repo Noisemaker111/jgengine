@@ -150,9 +150,9 @@ describe("rollTrainedModel", () => {
   test("rolls a deterministic common-tier model from all-zero rng draws", () => {
     const roll = rollTrainedModel(baseInputs);
     expect(roll.model.qualityTier).toBe("common");
-    expect(roll.model.moneyPerToken).toBeCloseTo(0.06, 6);
-    expect(roll.model.tokensPerSecond).toBeCloseTo(6, 6);
-    expect(roll.model.tokensPerToken).toBeCloseTo(0.012, 6);
+    expect(roll.model.moneyPerToken).toBeCloseTo(0.063, 6);
+    expect(roll.model.tokensPerSecond).toBeCloseTo(6.3, 6);
+    expect(roll.model.tokensPerToken).toBeCloseTo(0.0126, 6);
     expect(roll.model.paramsB).toBe(2);
     expect(roll.model.precision).toBe("fp16");
     expect(roll.model.launchState).toBe("owned");

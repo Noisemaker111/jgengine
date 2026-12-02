@@ -18,6 +18,12 @@ interface UserPatch {
   displayName?: string;
 }
 
+/** User rows from before characters were retired still carry `avatarId`; reads never return it. */
+function withoutRetiredAvatar<T extends { avatarId?: string | undefined }>(user: T): Omit<T, "avatarId"> {
+  const { avatarId: _retired, ...rest } = user;
+  return rest;
+}
+
 const generateRandomUsername =() => `modelmaker${Math.floor(100000 + Math.random() * 900000)}`;
 
 export async function ensureUserRecord(ctx: MutationCtx, externalId: string, displayName: string) {
@@ -49,7 +55,8 @@ export const getCurrentUser = query({
   handler: async (ctx) => {
     const id = await ctx.auth.getUserIdentity();
     if (!id) return null;
-    return await ctx.db.query("users").withIndex("by_external_id", q => q.eq("externalId", id.subject)).first();
+    const user = await ctx.db.query("users").withIndex("by_external_id", q => q.eq("externalId", id.subject)).first();
+    return user === null ? null : withoutRetiredAvatar(user);
   },
 });
 
@@ -73,7 +80,8 @@ function normalizeProfileUsername(raw: string): string {
 export const getByUsername = query({
   args: { username: v.string() },
   handler: async (ctx, args) => {
-    return await ctx.db.query("users").withIndex("by_username", q => q.eq("username", normalizeProfileUsername(args.username))).first();
+    const user = await ctx.db.query("users").withIndex("by_username", q => q.eq("username", normalizeProfileUsername(args.username))).first();
+    return user === null ? null : withoutRetiredAvatar(user);
   },
 });
 

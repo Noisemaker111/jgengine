@@ -37,7 +37,14 @@ test("a player saved with a retired character id still loads and plays", async (
     displayName: "Ada",
   });
 
-  const { gameId } = await as.mutation(api.world.bootstrapWorld, { displayName: "Ada" });
+  for (const profile of [
+    await as.query(api.user.getCurrentUser, {}),
+    await as.query(api.user.getByUsername, { username: "legacyada" }),
+  ]) {
+    expect(profile).toMatchObject({ displayName: "Ada" });
+    expect(profile).not.toHaveProperty("avatarId");
+  }
+  const { gameId } = await as.mutation(api.world.bootstrapWorld, { displayName: "Ada", avatarId: "retired_character_id" });
   expect(gameId).not.toBeNull();
   expect(await as.query(api.world.state, { gameId: gameId! })).toMatchObject({ access: { isOwner: true } });
 });

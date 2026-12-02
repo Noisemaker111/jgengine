@@ -123,7 +123,7 @@ export const LEGACY_HARDWARE_ID_ALIASES: Readonly<Record<string, string>> = {
 };
 
 export function canonicalHardwareId(value: string): string {
-  return LEGACY_HARDWARE_ID_ALIASES[value] ?? value;
+  return Object.hasOwn(LEGACY_HARDWARE_ID_ALIASES, value) ? LEGACY_HARDWARE_ID_ALIASES[value]! : value;
 }
 
 export function parseHardwareModelId(value: string): HardwareModelId | null {

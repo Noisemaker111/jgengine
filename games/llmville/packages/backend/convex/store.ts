@@ -2,7 +2,7 @@ import { readQuantity } from "@llmville/game/engine-local/commands/commandInput"
 import { v } from "convex/values";
 import { getBuildItem, getBuildItemResaleValue, isBuildItemId, normalizeBuildInventory } from "@llmville/game/build/catalog";
 import type { BuildItemId } from "@llmville/game/build/catalog";
-import { getHardwareDefinition, type HardwareModelId } from "@llmville/game/infrastructure/catalog";
+import { canonicalHardwareId, getHardwareDefinition, type HardwareModelId } from "@llmville/game/infrastructure/catalog";
 import { hardwareResaleValue } from "@llmville/game/store/resale";
 import {
   getRackCoolingUnitDefinition,
@@ -200,7 +200,8 @@ export const buy = mutation({
     quantity: v.optional(v.number()),
     externalId: v.optional(v.string()),
   },
-  handler: async (ctx, args): Promise<BuyResult> => {
+  handler: async (ctx, rawArgs): Promise<BuyResult> => {
+    const args = { ...rawArgs, itemId: canonicalHardwareId(rawArgs.itemId) };
     const requested = readQuantity(args.quantity ?? 1, { min: 1, max: 99 });
     if (!requested.ok) return { ok: false, reason: requested.reason };
     const quantity = requested.quantity;
@@ -247,7 +248,8 @@ async function unlockResearchInternal(
 
 export const unlock = mutation({
   args: { gameId: v.id("games"), itemId: v.string(), externalId: v.optional(v.string()) },
-  handler: async (ctx, args) => {
+  handler: async (ctx, rawArgs) => {
+    const args = { ...rawArgs, itemId: canonicalHardwareId(rawArgs.itemId) };
     // A licensable base model, otherwise a research-catalog item.
     if (getBaseModelDefinition(args.itemId)) {
       return unlockBaseModelInternal(ctx, {
@@ -306,7 +308,8 @@ async function sellCooling(ctx: MutationCtx, game: Doc<"games">, coolingUnitId: 
 
 export const sell = mutation({
   args: { gameId: v.id("games"), itemId: v.string(), externalId: v.optional(v.string()) },
-  handler: async (ctx, args) => {
+  handler: async (ctx, rawArgs) => {
+    const args = { ...rawArgs, itemId: canonicalHardwareId(rawArgs.itemId) };
     // Storage inventory sells by catalog id; anything else is a trained-model document id.
     const kind = classifyShopItem(args.itemId);
     if (kind === "unknown") {
