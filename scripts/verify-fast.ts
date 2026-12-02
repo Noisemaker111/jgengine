@@ -33,7 +33,8 @@ import { assertCheckoutReady } from "./checkout-ready";
 import { digestLines, failureDigest, writeStepLog } from "./failure-digest";
 import { FRAME_GAMES, REPRESENTATIVE_GAME, scopePattern } from "./ci-scope";
 import { buildImportGraph, closure, repoFiles, reverseReach, type ImportGraph } from "./import-graph";
-import { openPassCache, saveTestCosts, sharedVerifyDir, treeDigests, WHOLE_TREE } from "./verify-cache";
+import { openPassCache, sharedVerifyDir, treeDigests, WHOLE_TREE } from "./verify-cache";
+import { currentLoads, parseLoadLogs, readTestLoads, recordLoads, saveTestLoads, type CurrentLoads } from "./test-loads";
 import { checkCommand, findCheck, GEN_TARGETS, jobChecks, readsPath, reachedBy, type CheckDef } from "./run-stages";
 import { printHelpIfAsked } from "./script-help";
 import { isVerbose, takeVerboseFlag } from "./verbosity";
@@ -52,7 +53,7 @@ const VERIFY_FAST_USAGE = {
     { flag: "--plan", detail: "print the steps and their commands, run nothing" },
     { flag: "--json", detail: "one { ok, ms, checks } document on stdout" },
     { flag: "--base <ref>", detail: "diff against this ref (default: origin/beta)" },
-    { flag: "--jobs <n>", detail: "steps to run at once (default: half the cores, at most 6)" },
+    { flag: "--jobs <n>", detail: "steps to run at once, and the `bun test --parallel` workers each test step uses (default: half the cores, at most 4)" },
     { flag: "--skill-api", detail: "also run `check skill-api`, the 21 s generated api.md check (`bun run gen` regenerates it before a landing)" },
     { flag: "--no-cache", detail: "run every unit, including those that passed before with the same inputs, and never reuse a passing run of the same tree" },
     { flag: "--verbose", detail: "also print the plan, each PASS line and the cache notes (by default only failures and the total)" },
@@ -85,6 +86,8 @@ const DEMO = /(^|\/)demos?\//;
 
 export interface Step extends ScheduledStep {
   command: string[];
+  /** Variables added to this process's environment for the command. */
+  env?: Record<string, string>;
   /** Starts a browser against the shared dev server, which `--full` boots once for every one of these. */
   browser?: boolean;
   /**
@@ -410,6 +413,9 @@ export function opaqueScopes(file: string, unresolved: readonly string[], all: r
   return [...scopes].sort();
 }
 
+/** The preload that records each test file's loads (`test-loads.ts`). */
+const LOADS_PRELOAD = join(import.meta.dir, "test-loads-preload.ts");
+
 /** Root files every unit's result can depend on: the toolchain and the compiler settings. */
 const ROOT_INPUTS = ["package.json", "bun.lock", "bunfig.toml", "tsconfig.base.json", "tsconfig.json"];
 
@@ -437,6 +443,46 @@ function unitInputs(graph: ImportGraph, entries: readonly string[], workspace: s
   return [...found].sort();
 }
 
+/**
+ * What a test that loaded `loaded` can run: those files, its own Bun processes' included; when it
+ * started something the recorder cannot see into (`opaque`: a browser, a compiler, a Worker), everything
+ * the loaded starters and the files any loaded file names (the script a test hands a spawn helper)
+ * reach; and the data files (JSON, text) the loaded files import, which it does not record.
+ */
+export function runtimeReach(graph: ImportGraph, loaded: readonly string[], opaque: boolean): Set<string> {
+  const reach = new Set(loaded);
+  if (opaque) {
+    const others = [...loaded.filter((file) => graph.starters.has(file)), ...loaded.flatMap((file) => graph.named.get(file) ?? [])];
+    for (const file of closure(graph, others)) reach.add(file);
+  }
+  for (const file of [...reach]) for (const target of graph.imports.get(file) ?? []) if (!SOURCE_FILE.test(target)) reach.add(target);
+  return reach;
+}
+
+/**
+ * The environment that records a test step's loads: every Bun process under it, the tests' own and
+ * the ones they start, preloads the recorder (`--preload=` in one word: `--preload <path>` in
+ * BUN_OPTIONS made `bun build` run the package's build script instead).
+ */
+export function recorderEnv(dir: string): Record<string, string> {
+  const preload = `--preload=${LOADS_PRELOAD}`;
+  const options = process.env["BUN_OPTIONS"];
+  return { JG_TEST_LOADS: dir, JG_TEST_LOADS_ROOT: dirname(import.meta.dir), BUN_OPTIONS: options === undefined || options === "" ? preload : `${options} ${preload}` };
+}
+
+/** A test that measures a whole model against published data; see `verifyPlan`. */
+const MEASURE_TEST = /\.measure\.test\.[cm]?[jt]sx?$/;
+
+/** The feature a test belongs to: its package's top folder under `src/`, its game, or its folder. */
+export function featureRoot(test: string): string {
+  const parts = test.split("/");
+  const src = parts.indexOf("src");
+  if (parts[0] === "games" && parts.length > 2) return `games/${parts[1]}/`;
+  if (src >= 0 && src + 2 < parts.length) return `${parts.slice(0, src + 2).join("/")}/`;
+  if (parts[0] === "scripts" && parts[1] === "reference" && parts.length > 3) return `${parts.slice(0, 3).join("/")}/`;
+  return `${parts.slice(0, -1).join("/")}/`;
+}
+
 /** What `bun run verify:fast` runs for this change. */
 export function verifyPlan(input: {
   changed: readonly string[];
@@ -451,6 +497,8 @@ export function verifyPlan(input: {
   landing?: boolean;
   /** Changed prose file -> the tests that read it from disk by name (`docReaderTests`). */
   docReaders?: ReadonlyMap<string, readonly string[]>;
+  /** Test file -> what it loaded when it last passed, for the tests whose record is current (`currentLoads`). */
+  loads?: ReadonlyMap<string, CurrentLoads>;
 }): Plan {
   const changed = [...new Set(input.changed)].sort();
   const deleted = [...new Set(input.deleted ?? [])].sort();
@@ -481,7 +529,20 @@ export function verifyPlan(input: {
 
   const tests = new Set<string>();
   for (const file of changed) for (const test of ownTests(file, input.testFiles)) tests.add(test);
-  for (const test of input.testFiles) if (reachedBy.has(test)) tests.add(test);
+  // The graph names every file a test could load; a test whose recorded loads show it runs none of the
+  // changed files is left out (`test-loads.ts`). Files a test reads from disk are neither imports nor
+  // loads: the rules below and `docReaders` cover those either way.
+  const touchedSet = new Set(touchedPaths);
+  const runsChange = (test: string): boolean => {
+    const record = input.loads?.get(test);
+    if (record === undefined) return true;
+    for (const file of runtimeReach(input.graph, record.files, record.opaque)) if (touchedSet.has(file)) return true;
+    return false;
+  };
+  for (const test of input.testFiles) if (reachedBy.has(test) && runsChange(test)) tests.add(test);
+  // A process a test starts may run a file no string names; only a record that followed every process
+  // the test started can rule the change out.
+  const mayStartChange = (test: string): boolean => input.loads?.get(test)?.opaque !== false || runsChange(test);
   // Prose a test reads from disk by name: the graph cannot see a readFileSync, and a README rewrite
   // that dropped a line the surface test requires passed here and failed CI's shard i (#3211).
   for (const file of touchedPaths) for (const test of input.docReaders?.get(file) ?? []) tests.add(test);
@@ -515,9 +576,9 @@ export function verifyPlan(input: {
     if (touched && GAME_DIR.test(workspace.dir)) for (const test of input.testFiles) if (test.startsWith(prefix)) tests.add(test);
   }
 
-  // A file no test reaches is still covered when its package's whole suite runs: that is the suite
-  // CI runs for it. Only a file under no tested root at all stays unattributed, and the run says so
-  // rather than passing it.
+  // A file no test reaches runs its package's tests that start a process or worker, the only ones that
+  // could load it unseen. Only a file under no tested root at all stays unattributed, and the run says
+  // so rather than passing it.
   const unattributed: string[] = [];
   const suites: string[] = [];
   const addSuite = (dir: string, match: (test: string) => boolean = (test) => test.startsWith(`${dir}/`)): void => {
@@ -525,13 +586,18 @@ export function verifyPlan(input: {
     if (!suites.includes(dir)) suites.push(dir);
   };
   // Reach the graph cannot see, each found by PR CI after this command had passed (7 Nov audit):
-  // - a root script's tests reach other scripts by spawning them, so any script change runs every
-  //   `scripts/` test (CI's shard i): a capture flag change broke captureCliParity's spawned run;
+  // - a root script's tests reach other scripts by spawning them (CI's shard i): a capture flag change
+  //   broke captureCliParity's spawned run. The graph follows a script named in a string; one that
+  //   starts a process by a name it builds may run any script, so a script change runs those tests.
+  //   Running every `scripts/` test instead cost 600 s, 380 of them the physics references, which
+  //   start nothing;
   // - a package's tests read its data files from disk, so a changed non-source file in a package
   //   runs that package's suite: a material manifest edit broke assets' verifyData;
   // - the games' own scripts and the `*.games.test.ts` checks read every game from disk, so a game
   //   change runs them, as CI's games job does: a game's PLAN broke the suite score check.
-  if (touchedPaths.some((path) => path.startsWith("scripts/") && SOURCE_FILE.test(path) && !DECLARATION.test(path))) addSuite("scripts");
+  if (touchedPaths.some((path) => path.startsWith("scripts/") && SOURCE_FILE.test(path) && !DECLARATION.test(path))) {
+    addSuite("scripts tests that start a process", (test) => test.startsWith("scripts/") && input.graph.starters.has(test) && mayStartChange(test));
+  }
   for (const path of touchedPaths) {
     const workspace = workspaceOf(path, input.workspaces);
     if (workspace === null || !CONTAINED.test(workspace.dir) || GAME_DIR.test(workspace.dir)) continue;
@@ -549,8 +615,9 @@ export function verifyPlan(input: {
       unattributed.push(path);
       continue;
     }
-    for (const test of suite) tests.add(test);
-    if (!suites.includes(suiteDir)) suites.push(suiteDir);
+    // Only the tests that start a process or worker can reach a file no import or string names: the
+    // rest of the suite never loads it, so running it proved nothing about this file.
+    addSuite(`${suiteDir} tests that start a process`, (test) => test.startsWith(`${suiteDir}/`) && input.graph.starters.has(test) && mayStartChange(test));
   }
   // A workspace's own package.json or tsconfig changes how every file in it resolves and compiles,
   // which no import shows: its whole suite runs.
@@ -580,11 +647,16 @@ export function verifyPlan(input: {
   for (const dir of typechecks) inputs[`typecheck:${dir}`] = unitInputs(input.graph, sourcesUnder(input.graph, dir), dir);
   for (const game of boots) inputs[`boot:${game}`] = unitInputs(input.graph, sourcesUnder(input.graph, `games/${game}`), `games/${game}`, ["games/shared"]);
 
+  // A measurement runs a whole model against published data (a century of tree growth, a rock's lab
+  // tests, a scenario played to its end): its own feature's change runs it, and so does every full run
+  // (`--full`, CI on beta, the release). A change elsewhere is held by the feature's own small tests.
+  const measured = fallback.length > 0 ? [...tests] : [...tests].filter((test) => !MEASURE_TEST.test(test) || touchedPaths.some((path) => path.startsWith(featureRoot(test))));
+
   return {
     changed,
     deleted,
     typechecks: typechecks.sort(),
-    tests: [...tests].sort(),
+    tests: measured.sort(),
     gates: gatesFor(changed),
     unattributed,
     fallback,
@@ -625,32 +697,25 @@ const GATE_COST: Readonly<Record<string, number>> = {
   "skill-api": 21,
 };
 
-/** Test files above this many per process split across lanes: one `bun test` runs its files one after another. */
-export const TESTS_PER_LANE = 10;
-
 /**
- * Measured seconds of tests per process. The lanes run the heaviest step first, so chunks this
- * size pack around the type-checks instead of one long process holding the run's tail.
+ * Characters of file paths one `bun test` command carries. Windows refuses a command line past
+ * 32,767 characters; an engine change reaches about 1,200 test files, 56,000 characters of paths.
  */
-const TEST_CHUNK_SECONDS = 30;
+const COMMAND_PATH_CHARS = 24_000;
 
-/** Rough seconds a test file costs when nothing better is known; a browser scenario costs far more. */
-function guessedTestCost(file: string): number {
-  return SHARD_I_MEASURED_COST[file] ?? (/\.browser\.test\./.test(file) ? 15 : 1);
-}
-
-/** Seconds each test file took when it last ran here, read from `bun test`'s junit report. */
-export function junitCosts(xml: string): Record<string, number> {
-  const costs: Record<string, number> = {};
-  // A file's own suite carries `file=` and no `line=`; its describe blocks carry both.
-  for (const match of xml.matchAll(/<testsuite\s[^>]*>/g)) {
-    const tag = match[0];
-    if (/\sline="/.test(tag)) continue;
-    const file = /\sfile="([^"]+)"/.exec(tag)?.[1];
-    const time = Number(/\stime="([^"]+)"/.exec(tag)?.[1]);
-    if (file !== undefined && Number.isFinite(time)) costs[file.replaceAll("\\", "/")] = time;
+/** The files in as few commands as the command line allows, each run in turn by the runner's own workers. */
+export function commandLineGroups(files: readonly string[]): string[][] {
+  const groups: string[][] = [];
+  let length = Number.POSITIVE_INFINITY;
+  for (const file of files) {
+    if (length + file.length + 1 > COMMAND_PATH_CHARS) {
+      groups.push([]);
+      length = 0;
+    }
+    groups.at(-1)!.push(file);
+    length += file.length + 1;
   }
-  return costs;
+  return groups;
 }
 
 /**
@@ -673,13 +738,15 @@ export interface FastOptions {
   skillApi?: boolean;
   /** Only the type-checks and gates: no tests or boots. */
   cheap?: boolean;
-  /** Lanes the steps share; the tests split into at most this many processes. */
+  /** Lanes the steps share; each test step runs its files in this many `bun test --parallel` workers. */
   lanes?: number;
   /** True when this unit passed before with the same `inputs`; it is not run again. */
   fresh?: (unit: string, inputs: readonly string[]) => boolean;
-  /** Measured seconds per test file, so the processes split by time rather than by count. */
-  testCosts?: Readonly<Record<string, number>>;
-  /** Where each test process writes its junit report (`<dir>/tests-<n>.xml`), for `testCosts`. */
+  /** `bun test --timings`: per-file durations the runner reads to start the slowest files first, and updates. */
+  timingsFile?: string;
+  /** Where each test process logs the files its tests load (`test-loads.ts`); unset records nothing. */
+  loadsDir?: string;
+  /** Where each test step writes its junit report (`<dir>/tests-<n>.xml`), for the per-file passes. */
   reportDir?: string;
   /** Every file in the checkout, so a gate's pass is keyed on the files its row reads; absent, on the whole tree. */
   tree?: readonly string[];
@@ -706,8 +773,6 @@ export function fastSteps(plan: Plan, options: FastOptions = {}): Step[] {
   const tests = plan.tests.map((file) => unit(`test:${file}`)).filter((settles) => !fresh(settles.id, settles.inputs));
   if (tests.length > 0) {
     const files = tests.map((settles) => settles.id.slice("test:".length));
-    // Each file also pays its imports, which the junit time leaves out.
-    const cost = Object.fromEntries(files.map((file) => [file, options.testCosts?.[file] !== undefined ? options.testCosts[file]! + 0.5 : guessedTestCost(file)]));
     // The tests named after the changed files, and the changed tests themselves, run first in a step
     // of their own: a break in `pick.ts` reaches a thousand files, the run stops at the first red,
     // and without this `pick.test.ts` sat in a chunk that never ran while the red named a loot table.
@@ -715,17 +780,22 @@ export function fastSteps(plan: Plan, options: FastOptions = {}): Step[] {
     const plain = files.filter((file) => options.modelTests?.has(file) !== true);
     const own = new Set(plan.changed.flatMap((file) => ownTests(file, plain)));
     const rest = plain.filter((file) => !own.has(file));
-    const testStep = (group: readonly string[], name: string, index: number, first: boolean): Step => ({
+    // The runner spreads a step's files over its own workers, slowest first by the timings it keeps.
+    const testStep = (group: readonly string[], name: string, index: number, first: boolean, updateTimings = false): Step => ({
       name,
       command: [
         "bun",
         "test",
+        `--parallel=${lanes}`,
         "--timeout",
         "20000",
+        ...(options.timingsFile === undefined ? [] : [`--timings=${options.timingsFile}`, ...(updateTimings ? ["--update-timings"] : [])]),
         ...(options.reportDir === undefined ? [] : ["--reporter=junit", `--reporter-outfile=${options.reportDir}/tests-${index}.xml`]),
         ...[...group].sort(),
       ],
-      cost: group.reduce((sum, file) => sum + (cost[file] ?? 1), 0),
+      ...(options.loadsDir === undefined ? {} : { env: recorderEnv(options.loadsDir) }),
+      cost: group.length,
+      exclusive: true,
       ...(first ? { first: true } : {}),
       units: tests.filter((settles) => group.includes(settles.id.slice("test:".length))),
     });
@@ -742,14 +812,10 @@ export function fastSteps(plan: Plan, options: FastOptions = {}): Step[] {
       steps.push({ ...testStep(readers, `test ${readers.length} file(s) that read downloaded models`, 999, isOwn), needs: [provisionStep] });
     }
     if (rest.length > 0) {
-      const total = rest.reduce((sum, file) => sum + cost[file]!, 0);
-      const byCount = Math.min(lanes, Math.ceil(rest.length / TESTS_PER_LANE));
-      const byTime = Math.min(lanes * 3, Math.ceil(total / TEST_CHUNK_SECONDS));
-      const parts = Math.min(rest.length, Math.max(1, byCount, byTime));
-      const groups = splitByCost(rest, cost, parts).filter((group) => group.length > 0);
+      const groups = commandLineGroups(rest);
       groups.forEach((group, index) => {
         const label = groups.length === 1 ? `test ${group.length} file(s)` : `test ${group.length} file(s) (${index + 1}/${groups.length})`;
-        steps.push(testStep(group, label, index + 1, false));
+        steps.push(testStep(group, label, index + 1, false, true));
       });
     }
   }
@@ -976,8 +1042,9 @@ export async function jsonRun(
   return checks.every((check) => check.ok) ? EXIT_VERIFIED : EXIT_FAILED;
 }
 
-async function spawnStep(command: readonly string[], root: string): Promise<{ ok: boolean; output: string }> {
-  const proc = Bun.spawn([...command], { cwd: root, stdout: "pipe", stderr: "pipe" });
+async function spawnStep(command: readonly string[], root: string, env?: Record<string, string>): Promise<{ ok: boolean; output: string }> {
+  // Bun.spawn's default environment is the one this process started with, not later writes to process.env.
+  const proc = Bun.spawn([...command], { cwd: root, stdout: "pipe", stderr: "pipe", ...(env === undefined ? {} : { env: { ...process.env, ...env } }) });
   const [stdout, stderr, code] = await Promise.all([
     new Response(proc.stdout).text(),
     new Response(proc.stderr).text(),
@@ -1011,7 +1078,7 @@ export function timedOutFiles(output: string): string[] | null {
 
 async function run(step: Step, root: string): Promise<StepResult> {
   const started = Date.now();
-  const first = await spawnStep(step.command, root);
+  const first = await spawnStep(step.command, root, step.env);
   const timedOut = !first.ok && step.command[1] === "test" ? timedOutFiles(first.output) : null;
   const output = timedOut === null ? first.output : `${first.output}\n${timedOutNote(step.name, timedOut)}`;
   return { name: step.name, ok: first.ok, ms: Date.now() - started, output };
@@ -1268,9 +1335,16 @@ async function main(argv: readonly string[]): Promise<number> {
     packages: allWorkspaces.flatMap((workspace) => (workspace.name === undefined ? [] : [{ name: workspace.name, dir: workspace.dir }])),
   });
   const testFiles = walkTestFiles(root, [...TEST_ROOTS, "games"]);
+  // Unstaged and untracked files are hashed; everything else is the index's own blob id.
+  const digest = treeDigests(root, [...names(git(root, ["diff", "--name-only"])), ...names(git(root, ["ls-files", "--others", "--exclude-standard"]))]);
+  // Shared by every worktree of this clone: a unit another lane proved on the same bytes is proven.
+  const shared = sharedVerifyDir(root);
+  const loadsFile = join(shared, "test-loads.json");
+  const deleted = deletedFiles(root, base);
   const planned = verifyPlan({
     changed,
-    deleted: deletedFiles(root, base),
+    deleted,
+    loads: currentLoads(readTestLoads(loadsFile), digest, new Set([...changed, ...deleted])),
     testFiles,
     workspaces: allWorkspaces,
     graph,
@@ -1281,31 +1355,17 @@ async function main(argv: readonly string[]): Promise<number> {
   // Every CI gate the change reaches, not the iteration subset: a passing hand run is then all a landing
   // needs, and lane:close reuses it instead of running it again.
   const plan = { ...planned, gates: landingGates(planned.changed) };
-  // Shared by every worktree of this clone: a unit another lane proved on the same bytes is proven.
-  const shared = sharedVerifyDir(root);
-  const cache = argv.includes("--no-cache")
-    ? null
-    : openPassCache({
-        file: join(shared, "passed.json"),
-        // Unstaged and untracked files are hashed; everything else is the index's own blob id.
-        digest: treeDigests(root, [...names(git(root, ["diff", "--name-only"])), ...names(git(root, ["ls-files", "--others", "--exclude-standard"]))]),
-        tree: () => tree,
-      });
+  const cache = argv.includes("--no-cache") ? null : openPassCache({ file: join(shared, "passed.json"), digest, tree: () => tree });
   const skipped: string[] = [];
-  const costFile = join(shared, "test-costs.json");
   // The plan uses a placeholder and never creates or clears evidence.
   const reportDir = `${runDir}/junit`;
-  let testCosts: Record<string, number> = {};
-  try {
-    testCosts = JSON.parse(readFileSync(costFile, "utf8")) as Record<string, number>;
-  } catch {
-    testCosts = {};
-  }
+  const loadsDir = `${runDir}/loads`;
   const steps = fastSteps(plan, {
     skillApi,
     cheap,
     lanes: jobs,
-    testCosts,
+    timingsFile: join(shared, "test-timings.json"),
+    loadsDir: join(root, loadsDir),
     reportDir,
     tree,
     modelTests: modelTestFiles(root, planned.tests),
@@ -1319,10 +1379,9 @@ async function main(argv: readonly string[]): Promise<number> {
     const passedFiles = new Set<string>();
     for (const report of existsSync(join(root, reportDir)) ? readdirSync(join(root, reportDir)) : []) {
       const xml = readFileSync(join(root, reportDir, report), "utf8");
-      Object.assign(testCosts, junitCosts(xml));
       for (const file of junitPassedFiles(xml)) passedFiles.add(file);
     }
-    saveTestCosts(costFile, testCosts);
+    saveTestLoads(loadsFile, recordLoads(parseLoadLogs(root, join(root, loadsDir), graph.files), passedFiles, digest));
     if (cache === null) return;
     for (const result of results) {
       for (const settled of steps.find((step) => step.name === result.name)?.units ?? []) {

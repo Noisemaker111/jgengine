@@ -85,7 +85,7 @@ function readRecord(file: string): Record<string, number> {
 }
 
 /** Write through a temporary file and a rename, so a reader in another lane never sees half a file. */
-function writeAtomically(file: string, text: string): void {
+export function writeAtomically(file: string, text: string): void {
   mkdirSync(dirname(file), { recursive: true });
   const temporary = `${file}.${process.pid}.${Date.now()}.tmp`;
   writeFileSync(temporary, text, "utf8");
@@ -102,11 +102,6 @@ export function sharedVerifyDir(root: string): string {
   const common = (run.stdout ?? "").trim();
   if (run.status !== 0 || common.length === 0) return join(root, ".scratch", "verify-fast");
   return join(isAbsolute(common) ? common : join(root, common), "jgengine-verify");
-}
-
-/** Measured seconds per test file, merged into what other lanes measured since this run read them. */
-export function saveTestCosts(file: string, costs: Readonly<Record<string, number>>): void {
-  writeAtomically(file, `${JSON.stringify({ ...readRecord(file), ...costs })}\n`);
 }
 
 /**
