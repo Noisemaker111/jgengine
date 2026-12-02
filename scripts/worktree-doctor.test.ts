@@ -56,7 +56,7 @@ describe("parseWorktreeList", () => {
     const porcelain = [
       "worktree C:/repo",
       "HEAD 1111111",
-      "branch refs/heads/beta",
+      "branch refs/heads/v0",
       "",
       "worktree C:/repo/.claude/worktrees/lane-b",
       "HEAD 2222222",
@@ -69,15 +69,15 @@ describe("parseWorktreeList", () => {
       "",
     ].join("\n");
     expect(parseWorktreeList(porcelain)).toEqual([
-      { path: "C:/repo", branch: "beta", locked: false },
+      { path: "C:/repo", branch: "v0", locked: false },
       { path: "C:/repo/.claude/worktrees/lane-b", branch: "agent/lane-b", locked: true },
       { path: "C:/repo/.claude/worktrees/lane-c", branch: null, locked: false },
     ]);
   });
 
   test("survives CRLF output and a trailing blank block", () => {
-    const porcelain = "worktree C:/repo\r\nHEAD 1111111\r\nbranch refs/heads/beta\r\n\r\n";
-    expect(parseWorktreeList(porcelain)).toEqual([{ path: "C:/repo", branch: "beta", locked: false }]);
+    const porcelain = "worktree C:/repo\r\nHEAD 1111111\r\nbranch refs/heads/v0\r\n\r\n";
+    expect(parseWorktreeList(porcelain)).toEqual([{ path: "C:/repo", branch: "v0", locked: false }]);
   });
 });
 

@@ -18,10 +18,10 @@
 // passed on, apart from what lane:close itself wrote after it (the suite scores, and the change note
 // land renders from -m, which no test or gate reads). A head that differs otherwise - a rebase onto a conflicting
 // base, a file edited while verify ran - is verified again first, and the unit cache reruns only what
-// changed. GitHub merges the PR only while its head is that commit. CI on the beta push stays the
+// changed. GitHub merges the PR only while its head is that commit. CI on the v0 push stays the
 // backstop. The last line names the merge commit; exit 1 when verify, land or the merge failed, 3 when
 // it cannot answer (no PR, no branch). Once merged, it deletes the PR's head branch on origin (never
-// beta, backup/*, rescue/* or pr-shots, nor a branch another open PR still uses).
+// v0, main, backup/*, rescue/* or pr-shots, nor a branch another open PR still uses).
 //
 // One run per worktree: a second lane:close started while the first is still verifying is
 // refused (exit 4) and told which run holds the worktree, instead of racing it for the same
@@ -35,7 +35,7 @@ import { dirname, join } from "node:path";
 import { assertCheckoutReady } from "./checkout-ready";
 import { gitHub, repoFromRemote, type GitHub } from "./github";
 import { MERGE_ATTEMPTS, deleteLandedBranch, mergeVerified, parseLock, pidIsAlive, staleReason, type LandLock } from "./land";
-import { betaLaneClose, gitIn, landingRoot, landingScript, receiptsBehind } from "./landing-code";
+import { trunkLaneClose, gitIn, landingRoot, landingScript, receiptsBehind } from "./landing-code";
 import { printHelpIfAsked } from "./script-help";
 import { isVerbose, takeVerboseFlag } from "./verbosity";
 import { passingReceipt, workingTree } from "./verify-receipt";
@@ -217,7 +217,7 @@ export function closeLane(args: LaneCloseArgs, io: LaneIo): number {
     io.err("lane:close: could not read the current branch");
     return EXIT_CANNOT_ANSWER;
   }
-  if (branch === "beta") {
+  if (branch === "v0" || branch === "main") {
     io.err(`lane:close: refusing to close ${branch}: a lane is a task branch, not the base`);
     return EXIT_CANNOT_ANSWER;
   }
@@ -252,7 +252,7 @@ function closeHeldLane(args: LaneCloseArgs, branch: string, io: LaneIo): number 
   // A lane too old to write one learns that now, not after the whole suite (scripts/landing-code.ts).
   const behind = io.receiptsBehind();
   if (behind !== null) {
-    io.err(`lane:close: ${behind}; nothing ran and nothing landed. Merge beta into this branch (git merge origin/beta) and close again.`);
+    io.err(`lane:close: ${behind}; nothing ran and nothing landed. Merge v0 into this branch (git merge origin/v0) and close again.`);
     return EXIT_VERIFY_FAILED;
   }
   // land --commit needs a git identity; without one the lane used to fail at the commit, after the
@@ -366,7 +366,7 @@ function closeHeldLane(args: LaneCloseArgs, branch: string, io: LaneIo): number 
         if (cleanup.kind === "warn") io.err(`lane:close: degraded: ${cleanup.line}`);
         else io.out(`lane:close: ${cleanup.line}`);
       }
-      io.out(`lane:close: merged #${pr} into beta as ${merged.sha}`);
+      io.out(`lane:close: merged #${pr} into v0 as ${merged.sha}`);
       return EXIT_CLOSED;
     }
     if (!merged.baseMoved || attempt === MERGE_ATTEMPTS) {
@@ -375,10 +375,10 @@ function closeHeldLane(args: LaneCloseArgs, branch: string, io: LaneIo): number 
     }
     // The base now conflicts with the branch: land rebases it (generated files regenerated) and
     // pushes, and the next pass verifies the rebased tree before it merges.
-    io.out(`lane:close: #${pr} conflicts with beta now; rebasing, then verifying the rebased tree`);
+    io.out(`lane:close: #${pr} conflicts with v0 now; rebasing, then verifying the rebased tree`);
     const rebased = io.sh(["run", landingScript(import.meta.url, "land.ts")], true);
     if (rebased.status !== 0) {
-      io.err(`lane:close: the rebase onto beta failed (land exited ${rebased.status}); #${pr} stays open.`);
+      io.err(`lane:close: the rebase onto v0 failed (land exited ${rebased.status}); #${pr} stays open.`);
       return rebased.status;
     }
   }
@@ -441,7 +441,7 @@ function readyThisPull(branch: string, pr: number | undefined, io: LaneIo): stri
   if (!found.ok) return null;
   const pull = Array.isArray(found.value) ? found.value[0] : found.value;
   if (pull === undefined || pull.state !== "OPEN") return null;
-  if (pull.baseRefName !== "beta") return `#${pull.number} merges into ${pull.baseRefName}, and lane:close merges into beta: retarget it (gh pr edit ${pull.number} --base beta)`;
+  if (pull.baseRefName !== "v0") return `#${pull.number} merges into ${pull.baseRefName}, and lane:close merges into v0: retarget it (gh pr edit ${pull.number} --base v0)`;
   if (!pull.isDraft) return null;
   if (pull.isCrossRepository || pull.headRefName !== branch) return `#${pull.number} is a draft this lane does not own; mark it ready (gh pr ready ${pull.number})`;
   const ready = github.markReady(pull.number);
@@ -457,9 +457,9 @@ function branchPr(branch: string, repo: string, io: LaneIo): number | null {
 }
 
 function filesChanged(io: LaneIo): string {
-  const diff = io.sh(["git", "diff", "--shortstat", "origin/beta...HEAD"], false);
+  const diff = io.sh(["git", "diff", "--shortstat", "origin/v0...HEAD"], false);
   const text = diff.stdout.trim();
-  return text.length > 0 ? text : "none against origin/beta";
+  return text.length > 0 ? text : "none against origin/v0";
 }
 
 /** The landing mode besides closing this lane: `--batch` hands the rest of argv to its script. */
@@ -469,15 +469,15 @@ export function landingMode(argv: readonly string[]): { script: string; rest: st
 }
 
 function main(rawArgv: readonly string[]): void {
-  // Every mode, --help included, runs beta's current landing code, so a landing fix reaches lanes
+  // Every mode, --help included, runs v0's current landing code, so a landing fix reaches lanes
   // made before it (scripts/landing-code.ts).
-  const beta = betaLaneClose(import.meta.url, root, gitIn(root), (line) => console.log(line));
-  if (beta !== null && "problem" in beta) {
-    console.error(`lane:close: cannot take beta's landing code: ${beta.problem}`);
+  const trunk = trunkLaneClose(import.meta.url, root, gitIn(root), (line) => console.log(line));
+  if (trunk !== null && "problem" in trunk) {
+    console.error(`lane:close: cannot take v0's landing code: ${trunk.problem}`);
     process.exit(EXIT_CANNOT_ANSWER);
   }
-  if (beta !== null) {
-    const run = spawnSync(process.execPath, [beta.script, ...rawArgv], { cwd: root, stdio: "inherit" });
+  if (trunk !== null) {
+    const run = spawnSync(process.execPath, [trunk.script, ...rawArgv], { cwd: root, stdio: "inherit" });
     process.exit(run.status ?? 1);
   }
   const argv = takeVerboseFlag(rawArgv);
@@ -550,7 +550,7 @@ function realIo(): LaneIo {
     receiptsBehind: () => receiptsBehind(import.meta.url, root),
     remoteGate: (withPreflight) => boatGate(withPreflight),
     passedOn: (tree) => {
-      const base = spawnSync("git", ["merge-base", "HEAD", "origin/beta"], { cwd: root, encoding: "utf8" });
+      const base = spawnSync("git", ["merge-base", "HEAD", "origin/v0"], { cwd: root, encoding: "utf8" });
       const mergeBase = (base.stdout ?? "").trim();
       if (base.status !== 0 || mergeBase.length === 0) return null;
       return passingReceipt(root, { tree, mergeBase, runtime: `bun ${Bun.version}`, scope: "landing", skillApi: false })?.path ?? null;
@@ -591,7 +591,7 @@ function boatGate(withPreflight: boolean): number | null {
   };
   const tree = workingTree(root).tree;
   const commit = git(["commit-tree", tree, "-p", "HEAD", "-m", "lane:close gate snapshot of the working tree"]);
-  const mergeBase = git(["merge-base", "HEAD", "origin/beta"]);
+  const mergeBase = git(["merge-base", "HEAD", "origin/v0"]);
   if (commit.length === 0 || mergeBase.length === 0) {
     console.log("degraded: could not snapshot the working tree for the boat host gate; it runs on this PC");
     return null;

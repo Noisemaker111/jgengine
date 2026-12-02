@@ -5,19 +5,19 @@ name: CI
 permissions:
   contents: read
 
-# Pushes to beta only. A PR is gated by lane:close's verify:fast receipt on the pushed head
+# Pushes to v0 only. A PR is gated by lane:close's verify:fast receipt on the pushed head
 # (scripts/lane-close.ts), which covers every class PR CI caught in the week of 1-7 Nov 2026; the
-# rest were beta already red or runner timeouts. This run on the beta push is the backstop, and a red
-# one opens the "CI red on beta" issue below.
+# rest were the trunk (then beta) already red or runner timeouts. This run on the v0 push is the backstop, and a red
+# one opens the "CI red on v0" issue below.
 on:
   push:
-    branches: [beta]
+    branches: [v0]
 
 # One run per ref at a time, never cancelled, because a branch's green is a fact someone asks about: on 24 Oct 11 of 44 pushes to beta were
 # cancelled, 122 runner-minutes went on runs killed after they started (40115639711,
 # 40115766928, 40116041724, 40111249236), and "is beta green" was answered by a run that never
 # finished. GitHub still keeps only the newest pending run when a burst arrives, which costs
-# nothing; what changes is that no beta run is killed after it starts, so every verdict beta
+# nothing; what changes is that no v0 run is killed after it starts, so every verdict v0
 # reports was reached.
 concurrency:
   group: ci-${{ github.ref }}
@@ -194,7 +194,7 @@ jobs:
         run: bun test games/scripts games/shared $(for game in $GAMES; do printf 'games/%s ' "$game"; done)
 
   # Package tests that fail on Windows only (#2119: symlink cases, and `Bun.build` returning
-  # `EINVAL: failed to open root directory: /C:/...`). The Ubuntu jobs cannot see them, so beta
+  # `EINVAL: failed to open root directory: /C:/...`). The Ubuntu jobs cannot see them, so v0
   # learned about them from whoever ran the suite on a PC. No `continue-on-error` or allow-list
   # hides a failure here.
   windows:
@@ -253,7 +253,7 @@ jobs:
             echo "ran: every test shard"
           fi
           echo "game scope $GAMES: boots run locally in lane:close ($REASON)"
-      - name: Track a red beta in one issue
+      - name: Track a red v0 in one issue
         if: always() && github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}

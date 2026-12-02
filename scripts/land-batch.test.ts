@@ -39,7 +39,7 @@ slow("parses positional branches, a list file and the flags that change what is 
     dryRun: true,
     explain: false,
   });
-  expect(parseArgs([]).base).toBe("beta");
+  expect(parseArgs([]).base).toBe("v0");
   expect(parseArgs(["--explain"]).explain).toBe(true);
 });
 
@@ -55,18 +55,18 @@ slow("a list file is one branch per line, and notes are not branches", () => {
 });
 
 slow("the list file is landed first, then the command line, each branch once", () => {
-  const args: BatchArgs = { base: "beta", branches: ["agent/c", "agent/a"], file: "list.txt", verify: "v", skillApi: false, dryRun: false, explain: false };
+  const args: BatchArgs = { base: "v0", branches: ["agent/c", "agent/a"], file: "list.txt", verify: "v", skillApi: false, dryRun: false, explain: false };
   const read = (): string => "agent/a\nagent/b\n";
   expect(batchBranches(args, read)).toEqual(["agent/a", "agent/b", "agent/c"]);
 });
 
 slow("a known PR shapes the merge commit the way GitHub writes it", () => {
-  expect(mergeMessage("beta", "agent/menus", { number: 2369, title: "Menus" })).toEqual({
+  expect(mergeMessage("v0", "agent/menus", { number: 2369, title: "Menus" })).toEqual({
     subject: "Merge pull request #2369 from agent/menus",
     body: "Menus",
   });
-  expect(mergeMessage("beta", "agent/menus", undefined)).toEqual({
-    subject: "Merge branch 'agent/menus' into beta",
+  expect(mergeMessage("v0", "agent/menus", undefined)).toEqual({
+    subject: "Merge branch 'agent/menus' into v0",
     body: "",
   });
 });
@@ -101,7 +101,7 @@ function commit(cwd: string, file: string, text: string, message: string): void 
   gitOk(cwd, ["commit", "-q", "-m", message]);
 }
 
-/** A bare origin, a work clone on `beta`, and a partner clone that can move `beta`. */
+/** A bare origin, a work clone on `v0`, and a partner clone that can move `v0`. */
 function fixtures(): { bare: string; work: string; partner: string; base: string } {
   const top = join(SCRATCH, `batch-${crypto.randomUUID()}`);
   made.push(top);
@@ -109,24 +109,24 @@ function fixtures(): { bare: string; work: string; partner: string; base: string
   const bare = join(top, "origin.git");
   const work = join(top, "work");
   const partner = join(top, "partner");
-  gitOk(top, ["init", "-q", "--bare", "-b", "beta", bare]);
-  gitOk(top, ["init", "-q", "-b", "beta", work]);
+  gitOk(top, ["init", "-q", "--bare", "-b", "v0", bare]);
+  gitOk(top, ["init", "-q", "-b", "v0", work]);
   commit(work, "shared.txt", "one\n", "base");
   gitOk(work, ["remote", "add", "origin", bare]);
-  gitOk(work, ["push", "-q", "-u", "origin", "beta"]);
+  gitOk(work, ["push", "-q", "-u", "origin", "v0"]);
   gitOk(top, ["clone", "-q", bare, partner]);
   return { bare, work, partner, base: gitOk(work, ["rev-parse", "HEAD"]) };
 }
 
 function branch(work: string, name: string, file: string, text: string, message: string): void {
-  gitOk(work, ["checkout", "-q", "-b", name, "beta"]);
+  gitOk(work, ["checkout", "-q", "-b", name, "v0"]);
   commit(work, file, text, message);
   gitOk(work, ["push", "-q", "-u", "origin", name]);
-  gitOk(work, ["checkout", "-q", "beta"]);
+  gitOk(work, ["checkout", "-q", "v0"]);
 }
 
 function argsFor(branches: string[], extra: Partial<BatchArgs> = {}): BatchArgs {
-  return { base: "beta", branches, verify: "test -z \"$(cat bad.txt 2>/dev/null)\"", skillApi: false, dryRun: false, explain: false, ...extra };
+  return { base: "v0", branches, verify: "test -z \"$(cat bad.txt 2>/dev/null)\"", skillApi: false, dryRun: false, explain: false, ...extra };
 }
 
 /**
@@ -161,15 +161,15 @@ slow("two good branches land as one push, and the conflicting and failing ones a
   expect(outcome.skipped[1]?.why).toContain("verify failed");
   expect(outcome.pushed).toBe(true);
 
-  const remote = gitOk(bare, ["rev-parse", "refs/heads/beta"]);
+  const remote = gitOk(bare, ["rev-parse", "refs/heads/v0"]);
   expect(remote).toBe(outcome.tip!);
   expect(gitIn(bare, ["merge-base", "--is-ancestor", base, remote]).status).toBe(0);
-  expect(gitOk(bare, ["log", "--format=%s", "-2"])).toBe("Merge branch 'agent/good-two' into beta\nMerge branch 'agent/good-one' into beta");
-  expect(gitOk(bare, ["ls-tree", "--name-only", "beta", "bad.txt"])).toBe("");
+  expect(gitOk(bare, ["log", "--format=%s", "-2"])).toBe("Merge branch 'agent/good-two' into v0\nMerge branch 'agent/good-one' into v0");
+  expect(gitOk(bare, ["ls-tree", "--name-only", "v0", "bad.txt"])).toBe("");
   expect(log.some((line) => line.includes("skipped: conflicts with the chain in shared.txt"))).toBe(true);
   expect(log.some((line) => line.includes("waiting for nothing") || line.includes("waits for nothing"))).toBe(true);
 
-  expect(gitOk(work, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("beta");
+  expect(gitOk(work, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("v0");
   expect(gitOk(work, ["status", "--porcelain"])).toBe("");
 });
 
@@ -201,7 +201,7 @@ slow("a pushed batch deletes each landed branch on origin; skipped ones, one ano
   expect(outcome.pushed).toBe(true);
   expect(outcome.landed.map((entry) => entry.branch)).toEqual(["agent/one", "agent/two", "agent/shared", "agent/moves"]);
   const left = gitOk(bare, ["for-each-ref", "--format=%(refname:short)", "refs/heads"]).split("\n").sort();
-  expect(left).toEqual(["agent/fails", "agent/moves", "agent/shared", "beta"]);
+  expect(left).toEqual(["agent/fails", "agent/moves", "agent/shared", "v0"]);
   expect(log).toContain("deleted origin/agent/one");
   expect(log).toContain("deleted origin/agent/two");
   expect(log).toContain("kept origin/agent/shared: PR #2410 still has it open");
@@ -235,7 +235,7 @@ slow("a branch that fails verify leaves the chain where it was, so the next one 
 
   const outcome = landBatch(argsFor(["agent/good", "agent/fails", "agent/later"]), batchIo(work));
   expect(outcome.landed.map((entry) => entry.branch)).toEqual(["agent/good", "agent/later"]);
-  const remote = gitOk(bare, ["rev-parse", "refs/heads/beta"]);
+  const remote = gitOk(bare, ["rev-parse", "refs/heads/v0"]);
   expect(gitOk(bare, ["show", `${remote}:three.txt`])).toBe("three");
   expect(gitIn(bare, ["cat-file", "-e", `${remote}:bad.txt`]).status).not.toBe(0);
 });
@@ -244,16 +244,16 @@ slow("a base that moved while the batch verified refuses the push instead of for
   const { bare, work, partner } = fixtures();
   branch(work, "agent/one", "one.txt", "one\n", "one");
 
-  commit(partner, "upstream.txt", "moved\n", "beta moves on");
-  const movedBeta = gitOk(partner, ["rev-parse", "HEAD"]);
+  commit(partner, "upstream.txt", "moved\n", "v0 moves on");
+  const movedTrunk = gitOk(partner, ["rev-parse", "HEAD"]);
 
   const io = batchIo(work);
   let fetches = 0;
   const outcome = landBatch(argsFor(["agent/one"]), {
     ...io,
     git: (args) => {
-      if (args[0] === "fetch" && args[3] === "beta" && (fetches += 1) === 2) {
-        gitOk(partner, ["push", "-q", "origin", "beta"]);
+      if (args[0] === "fetch" && args[3] === "v0" && (fetches += 1) === 2) {
+        gitOk(partner, ["push", "-q", "origin", "v0"]);
       }
       return gitIn(work, args);
     },
@@ -261,8 +261,8 @@ slow("a base that moved while the batch verified refuses the push instead of for
   expect(outcome.code).toBe(EXIT_BATCH_REFUSED);
   expect(outcome.pushed).toBe(false);
   expect(outcome.skipped.some((entry) => entry.why.includes("moved"))).toBe(true);
-  expect(gitOk(bare, ["rev-parse", "refs/heads/beta"])).toBe(movedBeta);
-  expect(gitIn(bare, ["cat-file", "-e", `${movedBeta}:one.txt`]).status).not.toBe(0);
+  expect(gitOk(bare, ["rev-parse", "refs/heads/v0"])).toBe(movedTrunk);
+  expect(gitIn(bare, ["cat-file", "-e", `${movedTrunk}:one.txt`]).status).not.toBe(0);
 });
 
 slow("nothing landing is its own answer, not a push of the base back to itself", () => {
@@ -272,7 +272,7 @@ slow("nothing landing is its own answer, not a push of the base back to itself",
   const outcome = landBatch(argsFor(["agent/fails"]), batchIo(work));
   expect(outcome.code).toBe(EXIT_BATCH_EMPTY);
   expect(outcome.pushed).toBe(false);
-  expect(gitOk(bare, ["rev-parse", "refs/heads/beta"])).toBe(base);
+  expect(gitOk(bare, ["rev-parse", "refs/heads/v0"])).toBe(base);
 });
 
 slow("--dry-run builds and verifies the chain and pushes nothing", () => {
@@ -283,7 +283,7 @@ slow("--dry-run builds and verifies the chain and pushes nothing", () => {
   expect(outcome.code).toBe(EXIT_BATCH_LANDED);
   expect(outcome.pushed).toBe(false);
   expect(outcome.tip).not.toBe(base);
-  expect(gitOk(bare, ["rev-parse", "refs/heads/beta"])).toBe(base);
+  expect(gitOk(bare, ["rev-parse", "refs/heads/v0"])).toBe(base);
 });
 
 slow("--skill-api runs once on the finished tip, and a red tip pushes nothing", () => {
@@ -301,7 +301,7 @@ slow("--skill-api runs once on the finished tip, and a red tip pushes nothing", 
   const outcome = landBatch(argsFor(["agent/one"], { skillApi: true }), red);
   expect(outcome.code).toBe(EXIT_BATCH_REFUSED);
   expect(outcome.pushed).toBe(false);
-  expect(gitOk(second.bare, ["rev-parse", "refs/heads/beta"])).toBe(second.base);
+  expect(gitOk(second.bare, ["rev-parse", "refs/heads/v0"])).toBe(second.base);
 });
 
 slow("an already-landed branch is named, not merged twice", () => {
@@ -313,7 +313,7 @@ slow("an already-landed branch is named, not merged twice", () => {
 
   const again = landBatch(argsFor(["agent/one"]), batchIo(work));
   expect(again.landed).toEqual([]);
-  expect(again.skipped[0]?.why).toContain("already in beta");
+  expect(again.skipped[0]?.why).toContain("already in v0");
 });
 
 slow("--explain names the commit that cannot verify on its own, and checks each against the base the batch started from", () => {
@@ -372,7 +372,7 @@ slow("a PR named for a landed branch is attributed in the merge commit, and clos
   const api = fakeGitHub({ pulls: [{ number: 2400, title: "One", head: "agent/one" }] });
   const outcome = landBatch(argsFor(["agent/one"]), batchIo(work, [], api));
   expect(outcome.landed[0]?.pr).toBe(2400);
-  expect(gitOk(work, ["log", "-1", "--format=%s", "origin/beta"])).toContain("Merge pull request #2400");
+  expect(gitOk(work, ["log", "-1", "--format=%s", "origin/v0"])).toContain("Merge pull request #2400");
   expect(api.pulls.get(2400)?.state).toBe("closed");
   expect(api.comments.map((comment) => comment.number)).toEqual([2400]);
 
@@ -399,16 +399,16 @@ slow("a PR named for a landed branch is attributed in the merge commit, and clos
 slow("the hand-off names the run the batch started, and asks nothing of the reader that waits", () => {
   const { github } = fakeGitHub({
     runs: [
-      { id: 40110539507, branch: "beta", headSha: "bbbb" },
-      { id: 42, branch: "beta", headSha: "aaaa" },
+      { id: 40110539507, branch: "v0", headSha: "bbbb" },
+      { id: 42, branch: "v0", headSha: "aaaa" },
       { id: 43, branch: "agent/other", headSha: "cccc" },
     ],
   });
-  expect(runOnTip({ github }, "beta", "aaaa")).toBe(42);
-  expect(runOnTip({ github }, "beta", "cccc")).toBeNull();
-  expect(handOffLines("aaaaaaaaaaaa", "beta", 42)[0]).toBe("status: gh run view 42 --json status,conclusion");
-  expect(handOffLines("aaaaaaaaaaaa", "beta")[0]).toContain("gh run list --branch beta");
-  expect(handOffLines("aaaaaaaaaaaa", "beta")[2]).toContain("waits for nothing");
+  expect(runOnTip({ github }, "v0", "aaaa")).toBe(42);
+  expect(runOnTip({ github }, "v0", "cccc")).toBeNull();
+  expect(handOffLines("aaaaaaaaaaaa", "v0", 42)[0]).toBe("status: gh run view 42 --json status,conclusion");
+  expect(handOffLines("aaaaaaaaaaaa", "v0")[0]).toContain("gh run list --branch v0");
+  expect(handOffLines("aaaaaaaaaaaa", "v0")[2]).toContain("waits for nothing");
 });
 
 slow("a branch the remote never received is skipped, not invented", () => {

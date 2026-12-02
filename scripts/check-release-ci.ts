@@ -1,7 +1,7 @@
 /**
  * Refuses to publish a commit whose own CI run is not green.
  *
- * A release tags a beta commit whose CI already ran on the push to beta. `publish.yml` runs on
+ * A release tags a v0 commit whose CI already ran on the push to v0. `publish.yml` runs on
  * that tag and reads the verdict here instead of re-running the suite, so a red commit cannot
  * publish and the suite never runs twice (#2279).
  *
@@ -41,7 +41,7 @@ export function decideCiRuns(runs: readonly CiRun[], sha: string): CiVerdict {
   if (mine.length === 0) {
     return {
       ok: false,
-      message: `no CI run found for ${sha.slice(0, 8)} - a release publishes a commit CI has already proved on beta`,
+      message: `no CI run found for ${sha.slice(0, 8)} - a release publishes a commit CI has already proved on v0`,
     };
   }
   const green = mine.find((run) => run.status === "completed" && run.conclusion === "success");

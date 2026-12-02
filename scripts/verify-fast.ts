@@ -52,7 +52,7 @@ const VERIFY_FAST_USAGE = {
     { flag: "--landing", detail: "also build the site and check its bundle budgets when the change reaches them; `bun run lane:close` runs this, and reuses a passing --landing run of the same tree" },
     { flag: "--plan", detail: "print the steps and their commands, run nothing" },
     { flag: "--json", detail: "one { ok, ms, checks } document on stdout" },
-    { flag: "--base <ref>", detail: "diff against this ref (default: origin/beta)" },
+    { flag: "--base <ref>", detail: "diff against this ref (default: origin/v0)" },
     { flag: "--jobs <n>", detail: "steps to run at once, and the `bun test --parallel` workers each test step uses (default: half the cores, at most 4)" },
     { flag: "--skill-api", detail: "also run `check skill-api`, the 21 s generated api.md check (`bun run gen` regenerates it before a landing)" },
     { flag: "--no-cache", detail: "run every unit, including those that passed before with the same inputs, and never reuse a passing run of the same tree" },
@@ -66,7 +66,7 @@ const VERIFY_FAST_USAGE = {
   ],
 } as const;
 
-const BASE = "origin/beta";
+const BASE = "origin/v0";
 const EXIT_VERIFIED = 0;
 const EXIT_FAILED = 1;
 
@@ -649,7 +649,7 @@ export function verifyPlan(input: {
 
   // A measurement runs a whole model against published data (a century of tree growth, a rock's lab
   // tests, a scenario played to its end): its own feature's change runs it, and so does every full run
-  // (`--full`, CI on beta, the release). A change elsewhere is held by the feature's own small tests.
+  // (`--full`, CI on v0, the release). A change elsewhere is held by the feature's own small tests.
   const measured = fallback.length > 0 ? [...tests] : [...tests].filter((test) => !MEASURE_TEST.test(test) || touchedPaths.some((path) => path.startsWith(featureRoot(test))));
 
   return {

@@ -201,7 +201,7 @@ before side is measured once: run \`bun run perf <game>\` before editing, then a
   <game>            game id under games/ (for example harbor-heat); several run in one browser
   --path            walk (default): hold forward and weave left/right while measuring; still: stand
   --size            viewport in CSS pixels (default 1920x1080)
-  --compare         a git ref (HEAD, beta, a commit) whose cached run of each game is the before side,
+  --compare         a git ref (HEAD, v0, a commit) whose cached run of each game is the before side,
                     or a record file an earlier run wrote (one game only): print the before/after table
   --out             where to write this run's JSON record (default .scratch/perf/<game>.json; one game only)
   --json            print the JSON record to stdout instead of the text summary

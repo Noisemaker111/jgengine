@@ -8,7 +8,7 @@ import { join } from 'node:path';
 const source = readFileSync(new URL('./session-start.mjs', import.meta.url), 'utf8')
   .replace(/^import .*;\r?\n/gm, '');
 
-/** Run the hook against a fake git: `rulesMoved` makes beta's AGENTS.md differ from the lane's fork point. */
+/** Run the hook against a fake git: `rulesMoved` makes v0's AGENTS.md differ from the lane's fork point. */
 function runHook({ sourceOnly = false, rulesMoved = false, warm = false, startFails = false } = {}) {
   const commands = [], launches = [], messages = [];
   const stopped = {};
@@ -52,13 +52,13 @@ test('a source-only session never starts the bootstrap', () => {
   assert.equal(runHook({ sourceOnly: true }).launches.length, 0);
 });
 
-test('a lane whose AGENTS.md changed on beta since it branched is told to read beta\'s rules', () => {
+test('a lane whose AGENTS.md changed on v0 since it branched is told to read v0\'s rules', () => {
   const result = runHook({ rulesMoved: true, warm: true });
-  assert.match(result.context, /AGENTS\.md changed on beta since "feature" branched/);
-  assert.match(result.context, /git diff HEAD\.\.\.origin\/beta -- AGENTS\.md/);
-  assert.ok(result.commands.some((args) => args.join(' ') === 'diff --quiet abc123 origin/beta -- AGENTS.md games/AGENTS.md'));
+  assert.match(result.context, /AGENTS\.md changed on v0 since "feature" branched/);
+  assert.match(result.context, /git diff HEAD\.\.\.origin\/v0 -- AGENTS\.md/);
+  assert.ok(result.commands.some((args) => args.join(' ') === 'diff --quiet abc123 origin/v0 -- AGENTS.md games/AGENTS.md'));
 });
 
-test('a warm lane with beta\'s current rules says nothing', () => {
+test('a warm lane with v0\'s current rules says nothing', () => {
   assert.equal(runHook({ warm: true }).context, '');
 });

@@ -1,4 +1,4 @@
-// A lane made before a landing fix must still land with the fix: `lane:close` runs beta's current
+// A lane made before a landing fix must still land with the fix: `lane:close` runs v0's current
 // landing code, not the copy in the lane's worktree, unless the lane changes that code itself
 // (scripts/landing-code.ts).
 import { spawnSync } from "node:child_process";
@@ -24,8 +24,8 @@ function bun(cwd: string, args: string[]): { status: number; out: string } {
   return { status: ran.status ?? 1, out: `${ran.stdout ?? ""}${ran.stderr ?? ""}` };
 }
 
-/** Rewrite a beta file in place: the stand-in for a landing fix that landed after the lane branched. */
-function fixOnBeta(seed: string, file: string, from: string, to: string): void {
+/** Rewrite a v0 file in place: the stand-in for a landing fix that landed after the lane branched. */
+function fixOnTrunk(seed: string, file: string, from: string, to: string): void {
   const path = join(seed, "scripts", file);
   const text = readFileSync(path, "utf8");
   expect(text).toContain(from);
@@ -40,9 +40,9 @@ beforeAll(() => {
   const origin = join(top, "origin.git");
   seed = join(top, "seed");
   lane = join(top, "lane");
-  git(top, ["init", "-q", "--bare", "-b", "beta", origin]);
+  git(top, ["init", "-q", "--bare", "-b", "v0", origin]);
   git(top, ["clone", "-q", origin, seed]);
-  git(seed, ["checkout", "-q", "-b", "beta"]);
+  git(seed, ["checkout", "-q", "-b", "v0"]);
   // Only the top of scripts/: every landing module lives there, and its subfolders hold fixtures.
   mkdirSync(join(seed, "scripts"));
   for (const entry of readdirSync(scripts, { withFileTypes: true })) {
@@ -50,32 +50,32 @@ beforeAll(() => {
   }
   git(seed, ["add", "-A"]);
   git(seed, ["commit", "-q", "-m", "landing code as the lane saw it"]);
-  git(seed, ["push", "-q", "origin", "beta"]);
-  git(top, ["clone", "-q", "-b", "beta", origin, lane]);
+  git(seed, ["push", "-q", "origin", "v0"]);
+  git(top, ["clone", "-q", "-b", "v0", origin, lane]);
   git(lane, ["checkout", "-q", "-b", "lane"]);
 
-  fixOnBeta(seed, "lane-close.ts", 'summary: "verify, land and merge', 'summary: "BETA LANDING FIX verify, land and merge');
-  fixOnBeta(seed, "land-batch.ts", 'summary: "land several finished branches', 'summary: "BETA BATCH FIX land several finished branches');
-  fixOnBeta(seed, "verify-receipt.ts", "/** A separate receipt", "/** BETA RECEIPT FORMAT. A separate receipt");
-  git(seed, ["commit", "-q", "-am", "a landing fix lands on beta"]);
-  git(seed, ["push", "-q", "origin", "beta"]);
+  fixOnTrunk(seed, "lane-close.ts", 'summary: "verify, land and merge', 'summary: "TRUNK LANDING FIX verify, land and merge');
+  fixOnTrunk(seed, "land-batch.ts", 'summary: "land several finished branches', 'summary: "TRUNK BATCH FIX land several finished branches');
+  fixOnTrunk(seed, "verify-receipt.ts", "/** A separate receipt", "/** TRUNK RECEIPT FORMAT. A separate receipt");
+  git(seed, ["commit", "-q", "-am", "a landing fix lands on v0"]);
+  git(seed, ["push", "-q", "origin", "v0"]);
 }, 60_000);
 
 afterAll(() => rmSync(top, { recursive: true, force: true }));
 
-describe("lane:close runs beta's landing code", () => {
+describe("lane:close runs v0's landing code", () => {
   test("a lane branched before a landing fix runs the fix", () => {
     const ran = bun(lane, ["scripts/lane-close.ts", "--help"]);
-    expect(ran.out).toContain("BETA LANDING FIX");
+    expect(ran.out).toContain("TRUNK LANDING FIX");
     expect(ran.status).toBe(0);
   }, 30_000);
 
-  test("the batch mode starts beta's land-batch too", () => {
+  test("the batch mode starts v0's land-batch too", () => {
     const ran = bun(lane, ["scripts/lane-close.ts", "--batch", "--help"]);
-    expect(ran.out).toContain("BETA BATCH FIX");
+    expect(ran.out).toContain("TRUNK BATCH FIX");
   }, 30_000);
 
-  test("beta's copy acts on the lane it was started in, not on itself", () => {
+  test("v0's copy acts on the lane it was started in, not on itself", () => {
     const cache = join(git(lane, ["rev-parse", "--path-format=absolute", "--git-common-dir"]), "jg-landing");
     expect(existsSync(cache)).toBe(true);
     const copy = readdirSync(cache).find((name) => existsSync(join(cache, name, ".jg-landing-code")));
@@ -95,7 +95,7 @@ describe("lane:close runs beta's landing code", () => {
     expect(seen.land).toBe(join(cache, copy!, "scripts", "land.ts").split("\\").join("/"));
   }, 30_000);
 
-  test("a lane whose receipt module is older than beta's is told so by beta's copy, and one that matches is not", () => {
+  test("a lane whose receipt module is older than v0's is told so by v0's copy, and one that matches is not", () => {
     const cache = join(git(lane, ["rev-parse", "--path-format=absolute", "--git-common-dir"]), "jg-landing");
     const copy = readdirSync(cache).find((name) => existsSync(join(cache, name, ".jg-landing-code")));
     expect(copy).toBeDefined();
@@ -108,10 +108,10 @@ describe("lane:close runs beta's landing code", () => {
         `console.log(JSON.stringify({ behind: receiptsBehind(url, ${JSON.stringify(lane)}) }));\n`,
     );
     const seen = (): string | null => (JSON.parse(bun(lane, [probe]).out.trim().split("\n").pop()!) as { behind: string | null }).behind;
-    expect(seen()).toBe("this lane's scripts/verify-receipt.ts is older than beta's, so beta's landing code cannot read what its verify:fast records");
+    expect(seen()).toBe("this lane's scripts/verify-receipt.ts is older than v0's, so v0's landing code cannot read what its verify:fast records");
     const path = join(lane, "scripts", "verify-receipt.ts");
     const before = readFileSync(path, "utf8");
-    // The lane catches up with beta's receipts; Windows line endings alone are not a difference.
+    // The lane catches up with v0's receipts; Windows line endings alone are not a difference.
     writeFileSync(path, readFileSync(join(seed, "scripts", "verify-receipt.ts"), "utf8").replace(/\n/g, "\r\n"));
     try {
       expect(seen()).toBeNull();
@@ -127,7 +127,7 @@ describe("lane:close runs beta's landing code", () => {
     try {
       const ran = bun(lane, ["scripts/lane-close.ts", "--help"]);
       expect(ran.out).toContain("this lane changes the landing code (scripts/land.ts), so it lands with its own copy");
-      expect(ran.out).not.toContain("BETA LANDING FIX");
+      expect(ran.out).not.toContain("TRUNK LANDING FIX");
       expect(ran.status).toBe(0);
     } finally {
       writeFileSync(path, before);

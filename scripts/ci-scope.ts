@@ -2,7 +2,7 @@
 // `changes` job calls this and the `smoke`, `perf` and `games` verdicts read the answer, so
 // a skip can never stand in for a pass. `scripts/ci-scope.test.ts` holds the map.
 //
-//   bun scripts/ci-scope.ts --base origin/beta
+//   bun scripts/ci-scope.ts --base origin/v0
 //   bun scripts/ci-scope.ts --files packages/core/src/menu/gameMenu.view.tsx
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -257,7 +257,7 @@ const USAGE: Usage = {
     { flag: "--all", detail: "every game and every test shard: a push runs the full gate" },
     { flag: "--github-output", detail: "append `games`, `gameList`, `gameChecks`, `tests` and `reason` to $GITHUB_OUTPUT" },
   ],
-  example: "bun scripts/ci-scope.ts --base origin/beta",
+  example: "bun scripts/ci-scope.ts --base origin/v0",
   exits: ["0  always: the verdict is printed, not an exit code"],
 };
 

@@ -4,7 +4,7 @@
  * branch is a hard stop instead of a habit.
  *
  *   bun scripts/check-release-ancestor.ts
- *   bun scripts/check-release-ancestor.ts --ref origin/beta --target HEAD --cwd <repo>
+ *   bun scripts/check-release-ancestor.ts --ref origin/v0 --target HEAD --cwd <repo>
  *   bun scripts/check-release-ancestor.ts --landed   publishing: a target already on the branch passes too
  */
 import { spawnSync } from "node:child_process";
@@ -20,7 +20,7 @@ const argValue = (name: string): string | undefined => {
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const cwd = argValue("--cwd") ?? root;
-const ref = argValue("--ref") ?? "origin/beta";
+const ref = argValue("--ref") ?? "origin/v0";
 const target = argValue("--target") ?? "HEAD";
 
 if (!args.includes("--no-fetch") && ref.startsWith("origin/")) {

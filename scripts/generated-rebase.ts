@@ -11,7 +11,7 @@
 // - Lines both sides added at one place: two lanes appending a probe field to `game.config.ts`, a tick to
 //   PLAN.md or a credit to CREDITS.md keep both, the base's first. An edit to a line the other side also
 //   changed or removed stays a real conflict. lane:close verifies the rebased tree, so a union that does not
-//   compile (two lanes adding the same key) stops there, never on beta.
+//   compile (two lanes adding the same key) stops there, never on v0.
 //
 // During `git rebase`, `--ours` is the base being rebased onto and `--theirs` is the lane's commit.
 // A change note (`changes/<branch>.md`) is the lane's own, so it keeps the lane's copy.

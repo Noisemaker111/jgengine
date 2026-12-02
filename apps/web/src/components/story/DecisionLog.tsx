@@ -135,7 +135,7 @@ function Benchmark() {
       <p className="bench-foot">
         RTX 3070, 1920×1080, uncapped, 8 s of each game's perf walk. Bars are fps; a lighter end is the spread between two runs.
         The ms figure is the median frame. Full table and image diffs in{" "}
-        <a href="https://github.com/Noisemaker111/jgengine/blob/beta/native/README.md" className="link">
+        <a href="https://github.com/Noisemaker111/jgengine/blob/v0/native/README.md" className="link">
           native/README.md
         </a>
         .

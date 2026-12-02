@@ -25,11 +25,11 @@ describe("the GitHub client", () => {
       github.listPulls({ state: "open" }),
       github.pull(1),
       github.checks("abc"),
-      github.createPull({ base: "beta", head: "agent/x", title: "t", body: "b" }),
+      github.createPull({ base: "v0", head: "agent/x", title: "t", body: "b" }),
       github.editPull(1, { body: "b" }),
       github.mergePull(1, "abc"),
       github.closePull(1, "c"),
-      github.branchRuns("beta", 3),
+      github.branchRuns("v0", 3),
       github.branchHead("agent/x"),
       github.deleteBranch("agent/x"),
     ];
@@ -42,7 +42,7 @@ describe("the GitHub client", () => {
     const answers: GhRun[] = [
       { status: 1, stdout: "", stderr: "gh: HTTP 500" },
       { status: 1, stdout: "", stderr: "gh: Server Error (HTTP 502)" },
-      { status: 0, stdout: JSON.stringify({ number: 3, state: "open", head: { ref: "agent/x", sha: "s" }, base: { ref: "beta" } }), stderr: "" },
+      { status: 0, stdout: JSON.stringify({ number: 3, state: "open", head: { ref: "agent/x", sha: "s" }, base: { ref: "v0" } }), stderr: "" },
     ];
     let calls = 0;
     const pauses: number[] = [];
