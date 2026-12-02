@@ -120,6 +120,29 @@ describe("composeGameLoop / installSystems", () => {
     expect(fires).toBe(1);
   });
 
+  test("interval phase survives a save and load", () => {
+    const make = () => {
+      let fires = 0;
+      const booted = boot([
+        defineSystem({
+          id: "pulse",
+          tick: { type: "interval", every: 0.5 },
+          update: () => {
+            fires += 1;
+          },
+        }),
+      ]);
+      return { ...booted, fires: () => fires };
+    };
+    const origin = make();
+    origin.game.loop?.onTick?.(origin.ctx, 0.4);
+    const saved = origin.ctx.state();
+    const restored = make();
+    restored.ctx.restore(saved);
+    restored.game.loop?.onTick?.(restored.ctx, 0.2);
+    expect(restored.fires()).toBe(1);
+  });
+
   test("event-only systems subscribe without ticking", () => {
     const seen: string[] = [];
     const { ctx, game } = boot([
