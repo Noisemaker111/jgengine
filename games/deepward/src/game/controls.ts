@@ -285,7 +285,7 @@ export type Act =
   | { type: "scan"; fragment: (typeof FRAGMENTS)[number] }
   | { type: "zero" };
 export interface Target { label: string; id: string; kind?: ItemKind; at: Point; act: Act }
-const TOOL_NAME = { cutter: "plasma cutter", drill: "seam drill" } as const;
+const TOOL_NAME = { cutter: "kerf torch", drill: "seam drill" } as const;
 export const CHANNEL_SECONDS: Record<NonNullable<NonNullable<Dive["channel"]>["kind"]>, number> = { search: 1.4, harvest: 2, scan: 1.6, supply: 0.8, creature: 1, zero: 4 };
 export function nearby(ctx: GameContext): Target | null {
   const v = viewStore.read(ctx), at = playerAt(ctx);

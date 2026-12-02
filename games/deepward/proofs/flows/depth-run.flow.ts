@@ -18,7 +18,7 @@ export default defineFlow(game, {
     await f.click("Build Cell generator");
     await f.click("Build Water still");
     await f.click("Build Radio mast");
-    await f.click("Print Plasma cutter");
+    await f.click("Print Kerf torch");
     await f.click("Print Seal Mk II");
     await f.click("Print Blood lure");
     await f.click("Print Blood lure");
@@ -61,7 +61,7 @@ export default defineFlow(game, {
     await f.shot("run-06-cold-scan");
     // a sealed cable run
     await f.command("deepward.dev.stand", {"x":7.4,"z":0.2});
-    // cut it with the printed plasma cutter: loud
+    // cut it with the printed kerf torch: loud
     await f.press("KeyE");
     await f.wait(1200);
     await f.shot("run-07-cutting");

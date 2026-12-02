@@ -135,7 +135,7 @@ not the full design, is what the numbers describe.
     below a floor's pressure takes 7 health a second per step over. The lift under the Cold Stores needs
     the mast's cage code, and the last lift needs the Ink Wells relay's.
   - Fabricator. Scanning wrecks, suits, rigs and trays (C on a creature, E on a fragment) teaches seven
-    blueprints over one to three fragments each: plasma cutter (cable runs), Seal Mk II and III, seam drill
+    blueprints over one to three fragments each: kerf torch (cable runs), Seal Mk II and III, seam drill
     (ink seams), blood lure, spare cylinder (+40 s air) and rail crawler (land at your deepest lift, ride
     home from any lift). Each prints from banked salvage.
   - Marrow's bays. Six bays take a cell generator (+3 power), water still (one water a 80 s), seedbed
