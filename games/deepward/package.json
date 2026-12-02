@@ -23,7 +23,6 @@
   },
   "devDependencies": {
     "@gltf-transform/core": "4.2.1",
-    "@tailwindcss/vite": "catalog:",
     "@types/three": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
