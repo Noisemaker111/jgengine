@@ -19,7 +19,6 @@
     "three": "catalog:"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "catalog:",
     "@types/three": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"
