@@ -54,7 +54,6 @@ const EMPTY_RACKS: readonly PlacedRack[] = [];
 
 interface WorldParams {
   user: { id: string; name: string | null };
-  convexUser: { displayName: string } | null;
   gameId: Id<"games">;
   onExitToMenu?: () => void;
   touchControlsEnabled?: boolean;
@@ -62,7 +61,6 @@ interface WorldParams {
 
 export function useWorldState({
   user,
-  convexUser,
   gameId,
   onExitToMenu,
   touchControlsEnabled = false,
