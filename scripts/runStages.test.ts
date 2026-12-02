@@ -263,8 +263,9 @@ describe("which rows a diff reaches", () => {
     expect(regenerated).not.toContain("capabilities");
   });
 
-  test("every row says what it reads, except the whole-tree type-check and path check", () => {
-    for (const check of CHECKS) if (check.name !== "types" && check.name !== "path-portability") expect(check.reads).toBeDefined();
+  test("every row says what it reads, except the whole-tree type-check, path check and large-file check", () => {
+    const wholeTree = new Set(["types", "path-portability", "large-files"]);
+    for (const check of CHECKS) if (!wholeTree.has(check.name)) expect(check.reads).toBeDefined();
     for (const target of GEN_TARGETS) expect(target.reads).toBeDefined();
   });
 
