@@ -122,7 +122,7 @@ test("fists chip foil, and a broken wall takes the roof it held", () => {
   expect(building.list().map((piece) => piece.pieceId)).toEqual(["foil_foundation"]);
 });
 
-test("a campfire lets raw meat cook only while it burns: timber on it lights it, and it goes out when the timber is gone", () => {
+test("a campfire cures raw biogel only while it burns: scrap timber on it lights it, and it goes out when the timber is gone", () => {
   const game = runner();
   tick(game, 0.1);
   const cook = recipeDef("cook_meat")!;
@@ -138,7 +138,7 @@ test("a campfire lets raw meat cook only while it burns: timber on it lights it,
   game.ui.tryInvoke("structureUse", {});
   expect(game.ctx.player.inventory.count(BAG, "timber")).toBe(0);
   expect(craftBlock(game.ctx, cook)).toBeNull();
-  // One timber burns about thirty seconds.
+  // One scrap timber burns about thirty seconds.
   tick(game, 25);
   expect(craftBlock(game.ctx, cook)).toBeNull();
   tick(game, 6);
@@ -191,7 +191,7 @@ test("a storage box holds fifteen stacks: E opens it, items go in and come back 
   expect(game.ctx.player.inventory.count(BAG, "stone")).toBe(60);
 });
 
-/** Place a container in front, open it, and put `count` raw meat in it; returns the runner with it open. */
+/** Place a container in front, open it, and put `count` raw biogel in it; returns the runner with it open. */
 function stocked(pieceId: string, count: number): HeadlessRunner {
   const game = runner();
   tick(game, 0.1);
@@ -209,7 +209,7 @@ const wait = (game: HeadlessRunner, seconds: number) => {
   for (let t = 0; t < seconds; t += 5) game.step(5, { held: [] });
 };
 
-test("meat goes off in a storage box as fast as carried, and four times slower in a cold locker, which takes only food", () => {
+test("raw biogel sours in a storage box as fast as carried, and four times slower in a cold locker, which takes only gel and cores", () => {
   const box = stocked("storage_box", 1);
   expect(held(box, "biogel")).toBe(1);
   wait(box, 610);
@@ -231,7 +231,7 @@ test("meat goes off in a storage box as fast as carried, and four times slower i
   expect(held(bin, "stone")).toBe(0);
 }, 60_000);
 
-test("a hide sleeping bag is where the technician wakes after dying, once: it is used up and the next death wakes on the beach", () => {
+test("a recharge cradle is where a wrecked technician is rebuilt, once: it is used up and the next wreck rebuilds on the beach", () => {
   const game = runner();
   tick(game, 0.1);
   const beach = [...game.ctx.scene.entity.get(game.userId)!.position];
@@ -276,7 +276,7 @@ test("a Homer flies what it carries home: every stack into the nearest storage b
   expect(creatureCard(game.ctx, homer.id)!.inventory.every((slot) => slot === null)).toBe(true);
   const at = game.ctx.scene.entity.get(homer.id)!.position;
   expect(Math.hypot(at[0] - box.position[0], at[2] - box.position[2])).toBeLessThan(6);
-  // E on the box: the timber is there.
+  // E on the box: the scrap timber is there.
   game.ui.tryInvoke("cheat", { teleport: [box.position[0] - 2, box.position[2], Math.PI / 2] });
   tick(game, 0.1);
   game.ui.tryInvoke("structureUse", {});

@@ -20,7 +20,7 @@ const DOME_RINGS = 7;
 const DOME_SLICES = 36;
 /** How far the walls reach below the floor line, so a sloping floor never shows a gap under them. */
 const SKIRT = 2;
-/** The floor lies this far above the ground it follows, so the terrain's grass never shows through. */
+/** The floor lies this far above the ground it follows, so the terrain's wire grass never shows through. */
 const FLOOR_LIFT = 0.04;
 /** Points across the tunnel floor, and rings and slices of the chamber floor. */
 const FLOOR_ACROSS = 5;

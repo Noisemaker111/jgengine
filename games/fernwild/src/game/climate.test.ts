@@ -45,7 +45,7 @@ const NOON = DAY / 2;
 const MIDNIGHT = DAY;
 const RAINING = 2500;
 
-test("each spawn zone's biome is where ARK puts it, and open sea is coast", () => {
+test("each spawn zone's biome is where the map puts it, and open sea is coast", () => {
   const snow = marker("herd_snow_");
   const redwood = marker("herd_redwood_");
   expect(biomeAt(snow.x, snow.z)).toBe("snow");
@@ -53,7 +53,7 @@ test("each spawn zone's biome is where ARK puts it, and open sea is coast", () =
   expect(biomeAt(9000, 9000)).toBe("coast");
 });
 
-test("the snow freezes a technician at night while the beach stays warm, and night is colder than noon", () => {
+test("the snow freezes a technician up at night while the beach stays warm, and night is colder than noon", () => {
   const game = runner();
   tick(game, 0.1);
   const beach = game.ctx.scene.entity.get(game.userId)!.position;

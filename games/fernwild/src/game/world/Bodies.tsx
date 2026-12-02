@@ -10,7 +10,7 @@ import { lightBeamDraw } from "../../engine-local/map/LightBeam.draw";
 
 import { bodies } from "../deathBody";
 
-/** Fallen technicians' bodies: a bundle where they fell and a pale beam of light above it to find it by. */
+/** Wrecked technicians: a salvage bundle where they went down and a pale beam of light above it to find it by. */
 export function bodiesDraw(ctx: WorldOverlayProps["ctx"]): EngineDraw {
   const group = new THREE.Group();
   const geometry = new THREE.DodecahedronGeometry(0.5, 0);

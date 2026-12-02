@@ -2,17 +2,15 @@ import type { RecipeDef } from "@jgengine/core/crafting/recipe";
 import type { VitalDose } from "@jgengine/core/stats/vitals";
 
 /**
- * ARK's firmware (ark.wiki.gg/wiki/Firmware, since the Homestead update): six tiers, each cooked in a cooking
- * pot from an egg of its size. A creature tames about 5x faster on its preferred tier (or any higher one)
- * than on raw meat or pods, with the best effectiveness; a lower tier is worse than plain food (0.66x).
- * Fernwild has no crops yet, so each recipe's crop inputs are stood in for by pods, meat and filament
- * (approximate); the egg sizes and the preferred tiers follow the wiki.
+ * Firmware: five tiers, each flashed in a flash pot from a core of its size. A bot uploads about 5x faster
+ * on its preferred tier (or any higher one) than on raw biogel or pods, with the best effectiveness; a lower
+ * tier is worse than plain charge (0.66x). Each recipe's other inputs are pods, gel and filament (approximate).
  */
 
 export const FIRMWARE_TIERS = ["basic", "simple", "regular", "superior", "exceptional"] as const;
 export type FirmwareTier = (typeof FIRMWARE_TIERS)[number];
 
-/** Egg sizes, smallest first; each tier's firmware needs one egg of the matching size. */
+/** Core sizes, smallest first; each tier's firmware needs one core of the matching size. */
 export const EGG_SIZES = ["xs", "s", "m", "l", "xl"] as const;
 export type EggSize = (typeof EGG_SIZES)[number];
 
@@ -22,7 +20,7 @@ export const FIRMWARE_LABEL: Readonly<Record<FirmwareTier, string>> = { basic: "
 export const eggItem = (size: EggSize): string => `egg_${size}`;
 export const firmwareItem = (tier: FirmwareTier): string => `firmware_${tier}`;
 
-/** The wiki's preferred-tier examples; every other species is placed by its torpor (how big a body it is). */
+/** Named preferred tiers; every other species is placed by its discharge (how big a chassis it is). */
 const PREFERRED: Readonly<Record<string, FirmwareTier>> = {
   mowbot: "basic", sparkspitter: "basic", sirenhorn: "basic", craneback: "basic",
   lodestone: "simple", bulldozaur: "simple", ramjack: "simple", switchback: "simple",
@@ -31,7 +29,7 @@ const PREFERRED: Readonly<Record<string, FirmwareTier>> = {
   scrapper: "exceptional", warhorn: "exceptional", mirrorcat: "exceptional", wallcrawler: "exceptional",
 };
 
-/** The tier a species tames best on (and every tier above it). */
+/** The tier a species uploads best on (and every tier above it). */
 export function preferredFirmware(species: string, torpor: number): FirmwareTier {
   const named = PREFERRED[species];
   if (named !== undefined) return named;
@@ -42,7 +40,7 @@ export function preferredFirmware(species: string, torpor: number): FirmwareTier
   return "exceptional";
 }
 
-/** The egg a species lays, by body size (radius in metres). */
+/** The core a species sheds, by chassis size (radius in metres). */
 export function eggSizeFor(radius: number): EggSize {
   if (radius < 0.6) return "xs";
   if (radius < 0.9) return "s";
@@ -51,16 +49,16 @@ export function eggSizeFor(radius: number): EggSize {
   return "xl";
 }
 
-/** Each dose of `doses` scaled by vital: the plain food's affinity, belly and ineffectiveness, times these. */
+/** Each dose of `doses` scaled by vital: the plain charge's affinity, belly and ineffectiveness, times these. */
 const scaled = (doses: readonly VitalDose[], by: Readonly<Record<string, number>>): VitalDose[] =>
   doses.map((dose) => ({ ...dose, amount: dose.amount * (by[dose.vital] ?? 1) }));
 
 /**
- * A species' foods with firmware added in ARK's order: its preferred tier first, then the tiers above it,
- * then its own foods, then the tiers below (which it eats only when nothing better is carried).
- * `baseline` is the plain food the firmware is measured against (raw meat or glowpods): its tier and up
- * give four times the affinity and digest in 80% of the time at a third of the ineffectiveness (about
- * five times the speed); a lower tier gives less affinity than plain food and costs more.
+ * A species' foods with firmware added in order: its preferred tier first, then the tiers above it,
+ * then its own foods, then the tiers below (which it takes only when nothing better is carried).
+ * `baseline` is the plain charge the firmware is measured against (raw biogel or glowpods): its tier and up
+ * give four times the affinity and draw down in 80% of the time at a third of the ineffectiveness (about
+ * five times the speed); a lower tier gives less affinity than plain charge and costs more.
  */
 export function withFirmware(foods: Readonly<Record<string, readonly VitalDose[]>>, baseline: string, preferred: FirmwareTier): Record<string, readonly VitalDose[]> {
   const base = foods[baseline] ?? Object.values(foods)[0];
@@ -73,7 +71,7 @@ export function withFirmware(foods: Readonly<Record<string, readonly VitalDose[]
   return { ...Object.fromEntries(above), ...foods, ...Object.fromEntries(below) };
 }
 
-/** Cooking-pot recipes, one per tier. The egg is ARK's; the rest stands in for crops Fernwild does not grow yet (approx). */
+/** Flash-pot recipes, one per tier: a core plus pods, gel and filament (approx). */
 const RECIPE_INPUTS: Readonly<Record<FirmwareTier, Record<string, number>>> = {
   basic: { glowpod: 5, rustpod: 10, amberpod: 10, gel_ration: 1, filament: 5 },
   simple: { glowpod: 5, gel_ration: 1, filament: 10 },
@@ -82,7 +80,7 @@ const RECIPE_INPUTS: Readonly<Record<FirmwareTier, Record<string, number>>> = {
   exceptional: { glowpod: 10, prime_biogel: 2, filament: 20 },
 };
 
-/** 30 seconds a firmware in a lit pot, as ARK. Firmware needs no schematic: the flash pot knows every recipe. */
+/** 30 seconds a firmware in a lit pot. Firmware needs no schematic: the flash pot knows every recipe. */
 export const FIRMWARE_RECIPES: readonly RecipeDef[] = FIRMWARE_TIERS.map((tier, index) => ({
   id: `cook_${firmwareItem(tier)}`,
   inputs: [{ itemId: eggItem(EGG_SIZES[index]!), count: 1 }, ...Object.entries(RECIPE_INPUTS[tier]).map(([itemId, count]) => ({ itemId, count }))],
@@ -93,7 +91,7 @@ export const FIRMWARE_RECIPES: readonly RecipeDef[] = FIRMWARE_TIERS.map((tier, 
   category: "flash_pot",
 }));
 
-/** A wild female egg-layer drops an unfertilized egg about this often (game seconds; ARK's wild laying is random, approx). */
+/** A wild cathode core-shedder drops a spare core about this often (game seconds, approx). */
 export const EGG_LAY_SECONDS = 600;
-/** Eggs lying near one creature before it stops laying more. */
+/** Cores lying near one bot before it stops shedding more. */
 export const EGGS_NEARBY_CAP = 2;

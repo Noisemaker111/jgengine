@@ -25,7 +25,7 @@ test("a scaling point grows the stat by a fraction of the owner's own base, up t
   const sheet = tame.empty();
   for (let i = 0; i < 5; i += 1) tame.spend(sheet, "health", 10);
   expect(sheet.health).toBe(3);
-  // A level-11 ripsaw tamed at 600 health: each point is 5.4% of 600.
+  // A level-11 ripsaw uploaded at 600 health: each point is 5.4% of 600.
   expect(tame.value(sheet, "health", 600)).toBeCloseTo(600 + 3 * 32.4, 6);
   expect(tame.gain("stamina")).toBeCloseTo(15, 6);
 });

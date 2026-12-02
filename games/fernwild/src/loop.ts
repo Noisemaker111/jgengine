@@ -11,7 +11,7 @@ import { bodiesSave, recoverBody, resetBodies, tickBodies } from "./game/deathBo
 import { breedingSave, careForBaby, resetBreeding, setBreedingSpeed, setMutationChance, tickBreeding } from "./game/breeding";
 import { resetTameHunger, setTameFood, tameHungerSave, tickTameHunger } from "./game/tameHunger";
 import { hiveSave, resetHivemind, setHiveHealth, setHiveStrength, summonHivemind, tickHivemind, useSpire } from "./game/hivemind";
-import { airlift, closeCreature, creaturesSave, knockOutNow, destroyWild, feedNarcotic, forceTame, giveTameXp, giveToCreature, loadTame, levelTame, mountBite, boardCarrier, resetCreatures, sendHome, setStorm, toggleHarvest, setTamingSpeed, spawnCreature, takeFromCreature, tames, tameSummoned, tickCreatures, toggleMating, unsaddle, useCreature, whistle } from "./game/creatures";
+import { airlift, closeCreature, creaturesSave, knockOutNow, destroyWild, feedDrain, forceTame, giveTameXp, giveToCreature, loadTame, levelTame, mountBite, boardCarrier, resetCreatures, sendHome, setStorm, toggleHarvest, setTamingSpeed, spawnCreature, takeFromCreature, tames, tameSummoned, tickCreatures, toggleMating, unsaddle, useCreature, whistle } from "./game/creatures";
 import { TAME_STATS } from "./game/data/species";
 import { LEVEL_STATS, TECHNICIAN } from "./game/data/technician";
 import { BAG, HOTBAR } from "./game/bags";
@@ -56,7 +56,7 @@ export const systems = [
       commands.define("harvest", { apply: (state) => (use(state), state) });
       commands.define("inventory", { apply: (state) => (toggleScreen(state, "inventory"), state) });
       commands.define("hudDetail", { apply: (state) => (toggleExtendedHud(state), state) });
-      // First person looks out of the technician's own body, so the arms and the tool in hand stay in view.
+      // First person looks out of the technician's own chassis, so the arms and the tool in hand stay in view.
       commands.define("view", {
         apply(state) {
           state.camera.setRig(state.camera.rig()?.kind === "first" ? null : "first", { rigs: { firstPerson: { body: true, viewmodel: false } } });
@@ -64,7 +64,7 @@ export const systems = [
         },
       });
       commands.define<{ screen: TechnicianScreen | null }>("screen", { apply: (state, input) => (setScreen(state, input.screen), state) });
-      // The number keys reach a game through item use: equip the tool or structure in that slot, or eat what is there.
+      // The number keys reach a game through item use: equip the tool or structure in that slot, or draw charge from what is there.
       ctx.item.use.register({
         hotbar: {
           apply(state, input) {
@@ -119,8 +119,8 @@ export const systems = [
       commands.define("sendHome", { apply: (state) => (sendHome(state), state) });
       commands.define("toggleHarvest", { apply: (state) => (toggleHarvest(state), state) });
       commands.define("boardCarrier", { apply: (state) => (boardCarrier(state), state) });
-      commands.define<{ itemId: string }>("feedNarcotic", { apply: (state, input) => (feedNarcotic(state, input.itemId), state) });
-      // ARK's admin console, for proofs: give items, levels, a taming speed, a creature in front of you.
+      commands.define<{ itemId: string }>("feedDrain", { apply: (state, input) => (feedDrain(state, input.itemId), state) });
+      // The admin console, for proofs: give items, levels, an upload speed, a bot in front of you.
       commands.define<Cheat>("cheat", { cheat: true, apply: (state, input) => (cheat(state, input), state) });
     },
     update(ctx, dt) {
@@ -243,45 +243,45 @@ interface Cheat {
   /** Spend stat points: stat id → points. */
   spend?: Record<string, number>;
   tamingSpeed?: number;
-  /** Every tame's food set to this share of its max. */
+  /** Every uploaded bot's charge set to this share of its max. */
   tameFood?: number;
   /** Seconds of fuel onto every campfire and flash pot. */
   fuel?: number;
-  /** Spawn a creature this many metres in front of the technician, and `side` metres to their right. */
+  /** Spawn a bot this many metres in front of the technician, and `side` metres to their right. */
   summon?: { species: string; level?: number; distance?: number; side?: number; sex?: "female" | "male"; tamed?: boolean; mating?: boolean; knockedOut?: boolean };
-  /** ARK's breeding multipliers (hatch, maturation, mating interval, imprint interval) all at once. */
+  /** The forging multipliers (core curing, build-up, pairing interval, calibration interval) all at once. */
   breedingSpeed?: number;
-  /** The chance of each of a baby's three mutation rolls, 0 to 1 (ARK's is 0.025). */
+  /** The chance of each of a newbuild's three mutation rolls, 0 to 1. */
   mutationChance?: number;
-  /** Tame the wild creature in front at once. */
+  /** Upload the wild bot in front at once. */
   forceTame?: boolean;
-  /** XP for the mount under you, or the tame whose inventory is open. */
+  /** XP for the mount under you, or the uploaded bot whose inventory is open. */
   tameXp?: number;
-  /** Items straight into the mount under you, or the tame whose inventory is open. */
+  /** Items straight into the mount under you, or the uploaded bot whose inventory is open. */
   tameLoad?: { itemId: string; count: number };
   /** Move these items' stacks from the bag to the hotbar, in order (the double-click, for proofs). */
   toHotbar?: string[];
   /** Stand `back` metres outside a cave's mouth (negative: that far inside), facing in, the camera behind. */
   goto?: { cave: string; back?: number };
-  /** ARK's admin kill: the technician dies where they stand. */
+  /** Admin kill: the technician is wrecked where they stand. */
   kill?: boolean;
-  /** ARK's admin DestroyWildDinos: every wild creature gone; their zones refill later. */
+  /** Admin wipe: every wild bot gone; their zones refill later. */
   destroyWild?: boolean;
   /** Start or stop a Signal Storm now, whatever the night. */
   storm?: boolean;
-  /** ARK's admin settimeofday, as a whole world clock: jump to this many seconds, weather schedule and all. */
+  /** Admin time of day, as a whole world clock: jump to this many seconds, weather schedule and all. */
   clock?: number;
-  /** ARK's admin SetPlayerPos: stand on the ground at this x, z, facing this yaw (radians) when given, the camera behind. */
+  /** Admin teleport: stand on the ground at this x, z, facing this yaw (radians) when given, the camera behind. */
   teleport?: readonly [number, number] | readonly [number, number, number];
   /** Send a supply crate from the drop site nearest the technician, of this tier (true: the site's own odds). */
   drop?: string | true;
-  /** ARK's admin SetHealth on the Hivemind in her lair: her health to this share of its max. */
+  /** Admin health on the Hivemind in her lair: her health to this share of its max. */
   hiveHealth?: number;
-  /** ARK's server boss difficulty: every Hivemind summoned after this has this share of her health. */
+  /** Server boss difficulty: every Hivemind summoned after this has this share of her health. */
   hiveStrength?: number;
   /** Wear these armour items from the bag, as a double-click would. */
   wear?: readonly string[];
-  /** Take off what these body slots hold, into the bag, as the inventory's take-off would. */
+  /** Take off what these chassis slots hold, into the bag, as the inventory's take-off would. */
   takeOff?: readonly string[];
   /** Turn the technician this many radians where they stand, the camera left behind: Math.PI shows their front. */
   turn?: number;

@@ -2,9 +2,9 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 
 import { game } from "../../src/game.config";
 
-// A placed sleeping bag is where the technician wakes after dying, once. Setup places one, walks the technician
-// forty metres off and wakes a wild Scrapper Rex beside them. Play stands there until the Scrapper Rex kills them: they wake on
-// the bag, and the bag is used up.
+// A placed recharge cradle is where the technician is rebuilt after being wrecked, once. Setup places one, walks the technician
+// forty metres off and wakes a wild Scrapper beside them. Play stands there until the Scrapper wrecks them: they are rebuilt on
+// the cradle, and the cradle is used up.
 export default defineProof(game, {
   proves: ["survival.respawn-point"],
   setup(s) {
@@ -18,9 +18,9 @@ export default defineProof(game, {
   },
   async play(p) {
     const start = await p.probe();
-    await p.expect((r) => r.bags === 1 && Math.hypot(r.x - r.bagX, r.z - r.bagZ) > 40, "the bag lies forty metres behind, a wild Scrapper Rex in front");
-    await p.waitFor((r) => r.bags === 0, { timeoutMs: 60_000, note: "the Scrapper Rex kills the technician" });
-    await p.expect((r) => Math.hypot(r.x - start.bagX, r.z - start.bagZ) < 1.5, "they wake on the sleeping bag");
+    await p.expect((r) => r.bags === 1 && Math.hypot(r.x - r.bagX, r.z - r.bagZ) > 40, "the cradle stands forty metres behind, a wild Scrapper in front");
+    await p.waitFor((r) => r.bags === 0, { timeoutMs: 60_000, note: "the Scrapper wrecks the technician" });
+    await p.expect((r) => Math.hypot(r.x - start.bagX, r.z - start.bagZ) < 1.5, "they are rebuilt on the recharge cradle");
     await p.expect((r) => r.health === r.healthMax, "with full health");
   },
 });

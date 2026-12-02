@@ -11,7 +11,7 @@ import { NOTE_XP, NOTES } from "./data/notes";
 import { SPECIES } from "./data/species";
 import { grantXp } from "./technician";
 
-/** How close a creature comes before the logbook has it, as ARK's logbook fills when you meet one. */
+/** How close a bot comes before the logbook has it: it fills as you meet them. */
 const SIGHT = 30;
 /** How close E reads a note. */
 const READ_REACH = 3;
@@ -19,12 +19,12 @@ const READ_REACH = 3;
 const SPIRE_STEP = 12;
 /** Metres out from a cave's mouth its note lies, in the open rather than the dark. */
 const CAVE_STEP = 4;
-/** Seconds between looks round for new creatures and items. */
+/** Seconds between looks round for new bots and items. */
 const LOOK_EVERY = 0.5;
 /** Seconds a read note stays open on the HUD. */
 const NOTE_SECONDS = 20;
 
-/** A species met, an item held, a note read, or a species tamed (every one but the bosses can be). */
+/** A species met, an item held, a note read, or a species uploaded (every one but the bosses can be). */
 type Kind = "species" | "item" | "note" | "tame";
 
 /** Where each note lies: at its landmark (a cave's mouth, a spire's foot, a summit), all from editor.scene.json. */
@@ -78,7 +78,7 @@ function noteInReach(ctx: GameContext): string | null {
   return null;
 }
 
-/** Look round: creatures in sight and items in the bags join the logbook. */
+/** Look round: bots in sight and items in the bags join the logbook. */
 export function tickLogbook(ctx: GameContext, dt: number): void {
   const logbook = logbookOf(ctx);
   logbook.since += dt;
@@ -149,7 +149,7 @@ export function logbookView(ctx: GameContext) {
   };
 }
 
-/** The logbook's pages, as ARK's Explorer Notes tab lists them: every species (met or not, tamed or not) and every note (read or not). */
+/** The Logbook tab's pages: every species (met or not, uploaded or not) and every note (read or not). */
 export function logbookPages(ctx: GameContext) {
   const codex = logbookOf(ctx).codex;
   return {

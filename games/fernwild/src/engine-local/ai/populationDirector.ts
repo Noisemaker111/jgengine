@@ -5,7 +5,7 @@ import { createPacedSchedule, type PacedSchedule } from "@jgengine/core/time/pac
 
 /** One species that ambiently populates a region: how heavily it is favoured and its alive ceiling. */
 export interface PopulationSpeciesEntry {
-  /** Opaque species/creature id the engine never interprets. */
+  /** Opaque species/bot id the engine never interprets. */
   species: string;
   /** Relative pick weight among species below their cap (default 1). */
   weight?: number;
@@ -100,12 +100,12 @@ export interface PopulationDirector {
    */
   tick(dt: number, ctx?: PopulationTickContext): PopulationSpawnRequest[];
   /**
-   * Register that a creature left the region (killed/despawned/tamed), freeing a slot to refill after the
-   * delay. `options.delay` overrides it — 0 for a creature put away because its region went to sleep,
+   * Register that a bot left the region (wrecked/despawned/uploaded), freeing a slot to refill after the
+   * delay. `options.delay` overrides it — 0 for a bot put away because its region went to sleep,
    * so it is back as soon as the region wakes.
    */
   notifyRemoved(region: string, species: string, id?: string, options?: { delay?: number }): void;
-  /** Register a creature the game introduced itself (not via a request), so caps account for it. */
+  /** Register a bot the game introduced itself (not via a request), so caps account for it. */
   notifySpawned(region: string, species: string, id?: string): void;
   /** Snap believed alive counts to a live census and re-queue any deficit toward the caps. */
   reconcile(census: PopulationCensus): void;
@@ -143,9 +143,9 @@ function cloneState(state: PopulationDirectorState): PopulationDirectorState {
 }
 
 /**
- * Ambient open-world population director. Holds a target creature population per region and refills
+ * Ambient open-world population director. Holds a target bot population per region and refills
  * it over time, distinct from wave/horde spawning: instead of a budget draining down a wave, each
- * region has per-species caps and a timed respawn queue. Removing a creature frees a slot; after a
+ * region has per-species caps and a timed respawn queue. Removing a bot frees a slot; after a
  * respawn delay `tick` emits weighted spawn requests (bounded per tick) that refill toward the caps
  * without ever exceeding them. Species are chosen through a persisted, serializable {@link RandomSeed}
  * cursor, so the same seed and the same lifecycle events always yield the same requests. Regions are

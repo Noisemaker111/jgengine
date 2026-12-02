@@ -1,10 +1,10 @@
 import type { LootEntry } from "@jgengine/core/loot/lootTable";
 
-/** One colour of supply crate, as ARK's wiki gives them for the island. */
+/** One colour of supply crate. */
 export interface SupplyTier {
   id: string;
   label: string;
-  /** The level a technician needs to open it (ARK wiki, the island). */
+  /** The level a technician needs to open it. */
   minLevel: number;
   /** Its beam's colour. */
   color: string;
@@ -14,9 +14,9 @@ export interface SupplyTier {
 }
 
 /**
- * The six crate colours and what each holds. Levels are ARK's. The white and green resource ranges are the wiki's
- * (stone and flint 7–15, foil 30–90 … for white; 20–40, 40–100 … for green); higher tiers and the items in each are
- * approximate, scaled the same way over the things Fernwild has: better crates, more metal, stone walls and saddles.
+ * The six crate colours and what each holds. White and green carry raw stock (stone and flint 7–15, foil 30–90 …
+ * for white; 20–40, 40–100 … for green); higher tiers scale the same way over the things Wildwire has: better
+ * crates, more metal, stone walls and rigs.
  */
 export const SUPPLY_TIERS: readonly SupplyTier[] = [
   {

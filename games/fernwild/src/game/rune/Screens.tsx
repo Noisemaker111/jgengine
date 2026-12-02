@@ -76,7 +76,7 @@ function SlotGrid({ inventoryId, columns, size, give }: { inventoryId: string; c
   );
 }
 
-/** Left: what you carry, ARK's grid with the hotbar row under it. Beside a creature or a container, a click puts the item in it. */
+/** Left: what you carry, a grid with the hotbar row under it. Beside a bot or a container, a click puts the item in it. */
 function Carried({ give = null }: { give?: Give }): ReactNode {
   const ctx = useGameContext();
   const { width } = useRuneViewport();
@@ -123,7 +123,7 @@ function GearSlot({ slot }: { slot: { id: string; label: string; item: string | 
   );
 }
 
-/** Centre: ARK's technician pane — armour slots round the body, insulation, the XP bar and the stats with their level-up buttons. */
+/** Centre: the technician pane — armour slots round the chassis, insulation, the XP bar and the stats with their level-up buttons. */
 function Technician(): ReactNode {
   const ctx = useGameContext();
   const { width } = useRuneViewport();
@@ -148,8 +148,8 @@ function Technician(): ReactNode {
         <RuneView gap={6}>{right.map((slot) => <GearSlot key={slot.id} slot={slot} />)}</RuneView>
       </Row>
       <Row justify="between">
-        <Small text={`Hypothermal insulation +${shape.insulation.cold}°C`} />
-        <Small text={`Hyperthermal +${shape.insulation.heat}°C`} />
+        <Small text={`Cold shielding +${shape.insulation.cold}°C`} />
+        <Small text={`Heat shielding +${shape.insulation.heat}°C`} />
       </Row>
       <RuneView height={14} width={FULL} fill="#00000099" border={{ width: 1, color: "#6fb7c955" }} radius={7} clip>
         <RuneView pin={[0, 0, null, 0]} fill="#2d8fa6" width={bind(() => ({ fraction: Math.max(0, Math.min(1, (v().xp - v().xpFrom) / Math.max(1, v().xpNext - v().xpFrom))) }))} />
@@ -169,7 +169,7 @@ function Technician(): ReactNode {
   );
 }
 
-/** Right: ARK's crafting panel — learned recipes, what they cost, and the queue. */
+/** Right: the crafting panel — learned recipes, what they cost, and the queue. */
 function Crafting(): ReactNode {
   const ctx = useGameContext();
   const { width } = useRuneViewport();
@@ -210,7 +210,7 @@ function Crafting(): ReactNode {
   );
 }
 
-/** ARK's logbook and explorer notes: every species, met or still "???", which you have tamed, and the notes you have found. */
+/** The logbook and field notes: every species, met or still "???", which you have uploaded, and the notes you have found. */
 function Logbook(): ReactNode {
   const { width } = useRuneViewport();
   const phone = width < 600;
@@ -234,7 +234,7 @@ function Logbook(): ReactNode {
         </RuneView>
       </Panel>
       <Panel width={phone ? 370 : 360}>
-        <Row justify="between"><Tag text="Explorer notes" /><Small color={INK} text={`${read.length}/${pages.notes.length}`} /></Row>
+        <Row justify="between"><Tag text="Field notes" /><Small color={INK} text={`${read.length}/${pages.notes.length}`} /></Row>
         {read.length === 0 ? <Small text="Notes lie at caves, spires and summits. The map marks them with ✎." /> : null}
         <RuneView gap={3} scroll maxHeight={170}>
           {read.map((note) => <Button key={note.id} picked={note.id === open} justify="start" run={() => setOpen(note.id)}>{note.title}</Button>)}
@@ -248,7 +248,7 @@ function Logbook(): ReactNode {
 /** Schematics shown at once: a page of the level-ordered list keeps the grid bounded. */
 const SCHEMATIC_PAGE = 18;
 
-/** ARK's schematic screen: everything by level, a page at a time, learn with schematic points. */
+/** The schematic screen: everything by level, a page at a time, learn with schematic points. */
 function Schematics(): ReactNode {
   const { width, height } = useRuneViewport();
   const phone = width < 600;
@@ -278,7 +278,7 @@ function Schematics(): ReactNode {
               command={{ name: "learn", input: { schematicId: schematic.id } }}>
               <ItemIcon itemId={schematic.id} size={40} />
               <Small size={11} weight={700} color={INK} align="center" text={itemLabel(schematic.id)} />
-              <Small size={10} text={schematic.learned ? "Learned" : open ? `${schematic.points} EP` : `Level ${schematic.level}`} />
+              <Small size={10} text={schematic.learned ? "Learned" : open ? `${schematic.points} SP` : `Level ${schematic.level}`} />
             </RuneAction>
           );
         })}
@@ -287,7 +287,7 @@ function Schematics(): ReactNode {
   );
 }
 
-/** ARK's remote inventory for a storage container: what it holds, slots used of its total. Take puts a stack back in your bag. */
+/** Remote inventory for a storage container: what it holds, slots used of its total. Take puts a stack back in your bag. */
 function StoragePanel(): ReactNode {
   const store = useGameStore(storeView, same);
   if (store === null) return null;
@@ -361,7 +361,7 @@ function Tabs({ tab }: { tab: TechnicianScreen }): ReactNode {
   );
 }
 
-/** ARK's full-screen technician panels over the world; I or Esc closes them. */
+/** Full-screen technician panels over the world; I or Esc closes them. */
 export function InventoryScreen({ tab }: { tab: TechnicianScreen }): ReactNode {
   const ctx = useGameContext();
   const { width, height } = useRuneViewport();
@@ -373,7 +373,7 @@ export function InventoryScreen({ tab }: { tab: TechnicianScreen }): ReactNode {
   const closers = useMemo(() => { const inventory = bindings["inventory"]; return new Set(["Escape", ...(inventory === undefined ? [] : allActionCodes(inventory))]); }, [bindings]);
   const close = () => void ctx.game.commands.run("screen", { screen: null });
   const row = phone ? "stack" : "row";
-  // Modal like ARK's inventory: the world stops taking keys, I/Tab/Esc close it, and play focus returns after.
+  // Modal: the world stops taking keys, I/Tab/Esc close it, and play focus returns after.
   return (
     <RuneView anchor="fill" fill="#000000aa" modal onKey={(code) => { if (closers.has(code)) close(); }} label={`Screen ${tab}`}>
       <RuneView anchor="center" maxHeight={height - 12} scroll items="center" gap={10} padding={[8, 4, 8, 4]}>

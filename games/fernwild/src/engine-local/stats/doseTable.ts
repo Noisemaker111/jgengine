@@ -24,8 +24,8 @@ export interface DoseTable {
 
 /**
  * What each source does to each kind of receiver, as {@link VitalDose}s: a ripsaw's foods and how much
- * taming, food and ineffectiveness each gives, a sim's meals and the needs they fill, a shooter's potions and
- * the shield each pours in up to its cap, a dart's torpor by the body it lands in. Sources are listed in the
+ * upload, charge and ineffectiveness each gives, a sim's meals and the needs they fill, a shooter's potions and
+ * the shield each pours in up to its cap, a dart's discharge by the body it lands in. Sources are listed in the
  * receiver's order of preference, so "eats the first food it likes that it holds" is one `pick`.
  *
  * @capability dose-table per-receiver effects of each source (food, potion, dart, hit) as vital doses, with preference order
@@ -46,7 +46,7 @@ export function createDoseTable(rows: DoseTableRows, options: DoseTableOptions =
   };
 }
 
-/** Whether `vitals` has room for every gain the doses put into `vital` (a creature eats once its food has room for the meal). */
+/** Whether `vitals` has room for every gain the doses put into `vital` (a bot draws once its charge has room for the cell). */
 export function hasRoomFor(vitals: Pick<Vitals, "value" | "max">, doses: readonly VitalDose[], vital: string): boolean {
   const gain = doses.reduce((sum, dose) => (dose.vital === vital && dose.amount > 0 ? sum + dose.amount : sum), 0);
   return vitals.max(vital) - vitals.value(vital) >= gain - 1e-9;
@@ -60,8 +60,8 @@ export interface DoseSupply {
 
 /**
  * Eat from `supply` while there is room: each time, the receiver's most preferred source it holds whose
- * gain to `vital` fits under the max is taken and its doses go into `body`. A tame eating from its own
- * inventory, a sim at the fridge, a baby fed what it is given. Returns the sources eaten, in order.
+ * gain to `vital` fits under the max is taken and its doses go into `body`. An uploaded bot drawing from its own
+ * inventory, a sim at the fridge, a newbuild fed what it is given. Returns the sources eaten, in order.
  */
 export function eatWhileRoom(body: Pick<Vitals, "value" | "max" | "dose">, table: DoseTable, receiver: string, supply: DoseSupply, vital: string, limit = 64): string[] {
   const eaten: string[] = [];

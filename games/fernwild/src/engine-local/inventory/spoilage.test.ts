@@ -20,7 +20,7 @@ test("items without a rule never spoil, and a slot that changes item starts a fr
   expect(spoilage.tick(10_000, [{ key: "bag:1", itemId: "stone", count: 5 }])).toEqual([]);
   expect(spoilage.left({ key: "bag:1", itemId: "stone", count: 5 })).toBeNull();
   spoilage.tick(50, [{ key: "bag:2", itemId: "pod", count: 4 }]);
-  // The pods left the slot; meat moved in, so the pods' 50 s are gone.
+  // The pods left the slot; biogel moved in, so the pods' 50 s are gone.
   spoilage.tick(1, [{ key: "bag:2", itemId: "biogel", count: 1 }]);
   expect(spoilage.tick(15, [{ key: "bag:2", itemId: "pod", count: 4 }])).toEqual([]);
   expect(spoilage.tick(46, [{ key: "bag:2", itemId: "pod", count: 4 }])).toEqual([{ key: "bag:2", itemId: "pod", into: null, count: 1 }]);

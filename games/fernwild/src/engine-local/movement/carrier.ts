@@ -2,7 +2,7 @@ import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import type { WorldSolid } from "@jgengine/core/world/worldSolids";
 
 /**
- * A deck on top of a moving body (a walking whale, a barge, a lift): its half-size in the carrier's own
+ * A deck on top of a moving body (a walking platform bot, a barge, a lift): its half-size in the carrier's own
  * frame (+X right, +Z forward), and the height of its top above the carrier's origin.
  */
 export interface CarrierDeck {

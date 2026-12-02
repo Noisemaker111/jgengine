@@ -12,7 +12,7 @@ export function technicianProbe(ctx: GameContext, { here, sight }: ProbeFrame) {
     unlocks: view.schematics.filter((schematic) => schematic.learned).length,
     schematicsSeen: view.schematics.filter((schematic) => schematic.learned).length,
     schematicsTotal: view.schematics.length,
-    // Lifetime tallies the systems move: gathers that took something, items crafted, drinks, stat points spent.
+    // Lifetime tallies the systems move: gathers that took something, items crafted, coolant top-ups, stat points spent.
     gathered: view.tally.gathered,
     crafted: view.tally.crafted,
     drinks: view.tally.drinks,
@@ -31,11 +31,11 @@ export function technicianProbe(ctx: GameContext, { here, sight }: ProbeFrame) {
     weight: view.weight.value,
     weightMax: view.weight.max,
     schematicPoints: view.schematicPoints,
-    // What the technician can see around them: the nearest tree, flint rock and pod bush within 80 m, and
+    // What the technician can see around them: the nearest cable tree, flint rock and pod shrub within 80 m, and
     // the nearest easy prey or the grounds it grazes, as a camera yaw and metres (-1 with none).
     ...sight("tree", nearestHarvestable(ctx, here, 80, "strike", "foil")),
     ...sight("rock", nearestHarvestable(ctx, here, 80, "strike", "flint")),
-    // Where the nearest pod bush stands, to the decimetre, so a proof can tell it from the next one.
+    // Where the nearest pod shrub stands, to the decimetre, so a proof can tell it from the next one.
     ...((at) => ({ ...sight("bush", at), bushX: at === null ? 0 : Math.round(at[0] * 10) / 10, bushZ: at === null ? 0 : Math.round(at[2] * 10) / 10 }))(nearestHarvestable(ctx, here, 80, "pick", "glowpod")),
     crafting: view.queue.length,
     // The first queued craft's progress in percent (-1 with none), and the fuel left in the nearest burning station within 6 m (-1 with none).

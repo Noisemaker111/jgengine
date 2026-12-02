@@ -40,9 +40,9 @@ export function bagsProbe(ctx: GameContext) {
     salvage: ctx.player.inventory.count(BAG, "salvage"),
     drainpods: ctx.player.inventory.count(BAG, "drainpod"),
     souredGel: ctx.player.inventory.count(BAG, "soured_gel"),
-    narcotics: ctx.player.inventory.count(BAG, "drain_spike"),
+    drainSpikes: ctx.player.inventory.count(BAG, "drain_spike"),
     clubs: ctx.player.inventory.count(BAG, "grounding_club") + ctx.player.inventory.count(HOTBAR, "grounding_club"),
-    // The bag slot holding a saddle, to double-click into a tame's inventory; -1 with none.
+    // The bag slot holding a saddle, to double-click into an uploaded bot's inventory; -1 with none.
     saddleSlot: ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot !== null && slot.itemId.endsWith("_rig")),
     gelRation: ctx.player.inventory.count(BAG, "gel_ration"),
     hatchets: ctx.player.inventory.count(HOTBAR, "stone_hatchet") + ctx.player.inventory.count(BAG, "stone_hatchet"),
@@ -55,18 +55,18 @@ export function bagsProbe(ctx: GameContext) {
     pickKey: keyOf("stone_pick"),
     hatchetKey: keyOf("stone_hatchet"),
     spearKey: keyOf("spear"),
-    // The bag's raw meat slot, and the raw meat in the open container (-1 with none open).
+    // The bag's raw biogel slot, and the raw biogel in the open container (-1 with none open).
     meatSlot: ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot?.itemId === "biogel"),
     picks: ctx.player.inventory.count(HOTBAR, "stone_pick") + ctx.player.inventory.count(BAG, "stone_pick"),
-    // The bag slot of the first stack the creature whose inventory is open tames on (what you double-click to feed it); -1 with none.
+    // The bag slot of the first stack the bot whose inventory is open uploads on (what you double-click to load into it); -1 with none.
     foodSlot: tamesOn === null ? -1 : ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot !== null && tamesOn.includes(slot.itemId)),
-    // Wild eggs and firmware carried, any size or tier.
+    // Wild cores and firmware carried, any size or tier.
     eggsCarried: EGG_SIZES.reduce((sum, size) => sum + ctx.player.inventory.count(BAG, eggItem(size)), 0),
     firmware: FIRMWARE_TIERS.reduce((sum, tier) => sum + ctx.player.inventory.count(BAG, firmwareItem(tier)), 0),
     // Metal ingots carried, and the hotbar key (1-based) a metal pick sits on, 0 with none there.
     ingots: ctx.player.inventory.count(BAG, "metal_ingot"),
     metalPickKey: keyOf("metal_pick"),
-    // The bag slot holding firmware (any tier), raw prime meat and raw meat, to double-click into a downed creature; -1 with none.
+    // The bag slot holding firmware (any tier), raw prime biogel and raw biogel, to double-click into a discharged bot; -1 with none.
     firmwareSlot: ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot !== null && slot.itemId.startsWith("firmware_")),
     primeSlot: ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot?.itemId === "prime_biogel"),
     rawMeatSlot: ctx.player.inventory.state(BAG).slots.findIndex((slot) => slot?.itemId === "biogel"),

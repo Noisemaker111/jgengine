@@ -22,7 +22,7 @@ function runner(): HeadlessRunner {
     newGame: technicianStart,
     loop: { onNewPlayer },
   });
-  // Long steps are allowed so the body's hour can be skipped through; everything else steps 0.05 s.
+  // Long steps are allowed so the wreck's hour can be skipped through; everything else steps 0.05 s.
   return createHeadlessRunner({ definition, content, loop: definition.loop!, playerMovement: true, maxStepSeconds: 5 });
 }
 
@@ -41,7 +41,7 @@ function carried(game: HeadlessRunner): Record<string, number> {
 
 const me = (game: HeadlessRunner) => game.ctx.scene.entity.get(game.userId)!;
 
-test("killed by a lodestone far from the beach, the technician wakes there empty-handed, walks back and takes everything back", () => {
+test("wrecked by a lodestone far from the beach, the technician is rebuilt there empty-handed, walks back and takes everything back", () => {
   const game = runner();
   tick(game, 0.1);
   game.ui.tryInvoke("cheat", { give: { stone: 20, timber: 12, stone_pick: 1 }, toHotbar: ["stone_pick"] });
@@ -58,7 +58,7 @@ test("killed by a lodestone far from the beach, the technician wakes there empty
   for (let t = 0; t < 120 && bodies(game.ctx).length === 0; t += 0.05) game.step(0.05);
   expect(bodies(game.ctx)).toHaveLength(1);
 
-  // Awake on the beach with nothing, full health, the body where they fell holding all of it.
+  // Rebuilt on the beach with nothing, full health, the wreck where it fell holding all of it.
   tick(game, 0.1);
   expect(carried(game)).toEqual({});
   const body = bodies(game.ctx)[0]!;
@@ -73,7 +73,7 @@ test("killed by a lodestone far from the beach, the technician wakes there empty
   tick(game, 0.1);
   expect(bodies(game.ctx)).toHaveLength(1);
 
-  // Back at the body (the wild cleared off first, ARK's DestroyWildDinos), E takes everything back.
+  // Back at the wreck (the wild bots cleared off first), E takes everything back.
   game.ui.tryInvoke("cheat", { destroyWild: true });
   tick(game, 0.1);
   expect(game.ctx.scene.entity.list().some((entity) => entity.id.startsWith("lodestone_"))).toBe(false);
@@ -86,7 +86,7 @@ test("killed by a lodestone far from the beach, the technician wakes there empty
   expect(bodyView(game.ctx)).toBeNull();
 });
 
-test("a body left lying for an hour falls apart, and what it held is lost", () => {
+test("a wreck left lying for an hour rusts away, and what it held is lost", () => {
   const game = runner();
   tick(game, 0.1);
   game.ui.tryInvoke("cheat", { give: { stone: 5 } });
@@ -101,7 +101,7 @@ test("a body left lying for an hour falls apart, and what it held is lost", () =
   expect(carried(game).stone ?? 0).toBe(0);
 });
 
-test("a body and what it holds are kept in the save", () => {
+test("a wreck and what it holds are kept in the save", () => {
   const game = runner();
   tick(game, 0.1);
   game.ui.tryInvoke("cheat", { give: { timber: 7 } });
@@ -115,7 +115,7 @@ test("a body and what it holds are kept in the save", () => {
   expect(bodies(other.ctx).map((body) => body.contents)).toEqual([[{ item: "timber", count: 7 }]]);
 });
 
-test("worn armour stays with the body, and the technician wakes with every slot empty", () => {
+test("worn armour stays with the wreck, and the technician is rebuilt with every slot empty", () => {
   const game = runner();
   tick(game, 0.1);
   game.ui.tryInvoke("cheat", { give: { thermal_vest: 1 } });

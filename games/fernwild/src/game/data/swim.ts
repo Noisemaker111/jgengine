@@ -1,6 +1,6 @@
 /**
- * Swimming in Fernwild. Anything in deep water swims at a share of its walking speed: the technician, and any
- * mount, which floats with its rider at the surface. ARK's water-going tames instead cut through it, faster
+ * Swimming in Wildwire. Anything in deep water swims at a share of its walking speed: the technician, and any
+ * mount, which floats with its rider at the surface. Water-going bots instead cut through it, faster
  * than they walk: ridden in water, each of these swims at its own speed (metres a second, approximate).
  */
 export const SWIMMERS: Readonly<Record<string, { speed: number }>> = {

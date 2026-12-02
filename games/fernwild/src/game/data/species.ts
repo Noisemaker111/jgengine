@@ -7,13 +7,13 @@ import { AWAKE_TAMES, food, type TamingDef, tamingTable } from "./taming";
 
 export type { Temperament };
 
-/** A creature's base stat and its gain per wild level (ARK's wild per-level increase). */
+/** A bot's base stat and its gain per wild level. */
 export interface StatLine {
   base: number;
   perLevel: number;
 }
 
-/** One ARK species: stats, speeds, temperament, diet, taming table, saddle and carcass. */
+/** One species: stats, speeds, temperament, diet, taming table, saddle and wreck. */
 export interface SpeciesDef {
   id: string;
   label: string;
@@ -25,14 +25,14 @@ export interface SpeciesDef {
   food: StatLine;
   weight: StatLine;
   melee: StatLine;
-  /** Walk and sprint in metres per second (ARK units / 100). */
+  /** Walk and sprint in metres per second. */
   walk: number;
   sprint: number;
-  /** Sprint once tamed, when ARK lists a different one (a tamed lodestone outruns a wild one). */
+  /** Sprint once tamed, when it differs (a tamed lodestone outruns a wild one). */
   tamedSprint?: number;
-  /** Stamina a second while ridden at a sprint (ARK's movement table). */
+  /** Stamina a second while ridden at a sprint. */
   sprintStamina: number;
-  /** ARK's base kill XP: a kill gives this x (1 + 0.1 x (level - 1)). */
+  /** Base kill XP: a kill gives this x (1 + 0.1 x (level - 1)). */
   killXp: number;
   /** Bite: damage at level 1, seconds between bites, reach in metres. Null when it never fights. */
   attack: { damage: number; interval: number; reach: number } | null;
@@ -43,17 +43,17 @@ export interface SpeciesDef {
   saddleSchematic: { level: number; points: number; cost: Record<string, number> } | null;
   /** Where the rider sits: right, up, forward in metres. */
   seat: readonly [number, number, number];
-  /** Its body when harvested: hits it lasts and what each hit gives before the tool's bias. */
+  /** Its wreck when harvested: hits it lasts and what each hit gives before the tool's bias. */
   carcass: { hits: number; meat: number; salvage: number };
   /** Body radius in metres, for hits and prompts. */
   radius: number;
-  /** Clubs, darts and narcotics never put it down (ARK's bosses). */
+  /** Clubs, darts and drain items never shut it down (bosses). */
   torporImmune?: boolean;
   /** The firmware tier it tames best on; null for what cannot be tamed. */
   firmware: FirmwareTier | null;
 }
 
-/** Wild creatures roll levels 1-30 like ARK's Island at difficulty 1. */
+/** Wild bots roll levels 1-30. */
 export const WILD_LEVELS = { min: 1, max: 30 } as const;
 
 /**
@@ -64,7 +64,7 @@ export function wildLevelCap(metresFromStart: number): number {
   return Math.min(WILD_LEVELS.max, Math.max(5, Math.floor(5 + metresFromStart / 50)));
 }
 
-/** The three species with their full wiki taming tables. ARK wiki numbers (ark.wiki.gg). Speeds are units/s ÷ 100. */
+/** The three species with full taming tables. Speeds are metres per second. */
 const DETAILED: Readonly<Record<string, Omit<SpeciesDef, "firmware">>> = {
   mowbot: {
     id: "mowbot",
@@ -82,7 +82,7 @@ const DETAILED: Readonly<Record<string, Omit<SpeciesDef, "firmware">>> = {
     sprintStamina: 0,
     killXp: 2,
     attack: null,
-    // Wiki: 4 glowpods in 0:49 at level 1, 10 at level 30; 6 of the other pods in 0:48.
+    // Upload: 4 glowpods in 0:49 at level 1, 10 at level 30; 6 of the other pods in 0:48.
     taming: tamingTable({ base: 30, perLevel: 1.8 }, [4, 10], { glowpod: food(1, 12.3), rustpod: food(0.67, 8), cobaltpod: food(0.67, 8), amberpod: food(0.67, 8) }),
     saddle: null,
     saddleSchematic: null,
@@ -106,7 +106,7 @@ const DETAILED: Readonly<Record<string, Omit<SpeciesDef, "firmware">>> = {
     sprintStamina: 20,
     killXp: 4,
     attack: { damage: 10, interval: 1.2, reach: 2.2 },
-    // Wiki: 27 glowpods in 2:42 at level 1, 63 at level 30; 41 of the other pods in 2:44.
+    // Upload: 27 glowpods in 2:42 at level 1, 63 at level 30; 41 of the other pods in 2:44.
     taming: tamingTable({ base: 240, perLevel: 14.4 }, [27, 63], { glowpod: food(1, 6), rustpod: food(0.66, 4), cobaltpod: food(0.66, 4), amberpod: food(0.66, 4) }),
     saddle: "craneback_rig",
     saddleSchematic: { level: 5, points: 6, cost: { salvage: 20, filament: 15, timber: 5 } },
@@ -131,7 +131,7 @@ const DETAILED: Readonly<Record<string, Omit<SpeciesDef, "firmware">>> = {
     sprintStamina: 6,
     killXp: 12,
     attack: { damage: 15, interval: 0.8, reach: 2.2 },
-    // Wiki: 7 raw meat in 5:51 at level 1, 15 at level 30; 3 prime in 2:31; 13 cooked in 5:26.
+    // Upload: 7 raw biogel in 5:51 at level 1, 15 at level 30; 3 prime in 2:31; 13 gel rations in 5:26.
     taming: tamingTable({ base: 180, perLevel: 10.8 }, [7, 15], { prime_biogel: food(2.33, 50, 0.02), biogel: food(1, 50), gel_ration: food(0.54, 25) }),
     saddle: "lodestone_rig",
     saddleSchematic: { level: 18, points: 9, cost: { salvage: 110, filament: 65, timber: 20 } },
@@ -142,14 +142,11 @@ const DETAILED: Readonly<Record<string, Omit<SpeciesDef, "firmware">>> = {
 };
 
 /**
- * The rest of the island's bestiary, one row each: ARK's temperament and diet, then health and its
- * per-level gain, stamina, torpor and its per-level gain, weight and melee from the wiki's base
- * creature statistics table; walk and sprint in metres per second, body radius, and the saddle
- * schematic's level (null: no saddle). Where the table had no clean row (rootkit, fangsaw, arcwire,
- * tuxbot, snapjaw, siphon, choir, lampjaw, pylon, heatsink, springtoad, riptide,
- * railcrawler, stingvolt) and for every speed, the numbers approximate the wiki's.
- * Per-level stamina, weight and melee, food, kill XP, bite timing, taming foods, carcass and saddle
- * costs follow ARK's patterns scaled by body size rather than per-species wiki values.
+ * The rest of the island's machines, one row each: temperament and diet, then health and its
+ * per-level gain, stamina, discharge capacity and its per-level gain, weight and melee; walk and
+ * sprint in metres per second, body radius, and the saddle schematic's level (null: no saddle).
+ * Per-level stamina, weight and melee, charge, kill XP, bite timing, taming foods, wreck and saddle
+ * costs scale by body size rather than per species.
  */
 type Row = [
   label: string,
@@ -174,7 +171,7 @@ const ROWS: Readonly<Record<string, Row>> = {
   sirenhorn: ["Sirenhorn", "grazer", 200, 40, 450, 150, 9, 480, 12, 2.5, 7.9, 1.4, 18],
   antennelk: ["Antennelk", "grazer", 300, 60, 280, 175, 10.5, 220, 30, 2.6, 9, 1, 20],
   watchwing: ["Watchwing", "scavenger", 210, 42, 150, 120, 7.2, 120, 18, 1.7, 5, 0.9, 25],
-  scrapper: ["Scrapper Rex", "scavenger", 1100, 220, 420, 1550, 93, 500, 62, 2.5, 6.5, 2.6, 57],
+  scrapper: ["Scrapper Tyrant", "scavenger", 1100, 220, 420, 1550, 93, 500, 62, 2.5, 6.5, 2.6, 57],
   sparkspitter: ["Sparkspitter", "scavenger", 130, 26, 100, 75, 4.5, 45, 10, 1.9, 4, 0.6, null],
   ramjack: ["Ramjack", "grazer", 175, 35, 150, 160, 9.6, 150, 10, 2.4, 6.5, 0.8, 20],
   frostbyte: ["Frostbyte", "scavenger", 330, 66, 260, 450, 27, 170, 33, 3, 9.5, 0.9, 29],
@@ -224,11 +221,11 @@ const ROWS: Readonly<Record<string, Row>> = {
 
 const round = (value: number, step = 1) => Math.round(value / step) * step;
 
-/** A table row as a full species: ARK's per-level patterns and size-scaled tables fill what the row leaves out. */
+/** A table row as a full species: per-level patterns and size-scaled tables fill what the row leaves out. */
 function fromRow(id: string, row: Row): Omit<SpeciesDef, "firmware"> {
   const [label, diet, health, healthPerLevel, stamina, torpor, torporPerLevel, weight, melee, walk, sprint, radius, saddleLevel] = row;
-  // Meals scale with the torpor a body carries, as ARK's do: a lodestone (180 torpor) eats 7 raw meat at level 1.
-  // Scavengers count in raw meat, grazers in glowpods (three to a meat); a meal digests in 50 s.
+  // Meals scale with the discharge a body carries: a lodestone (180 discharge) takes 7 raw biogel at level 1.
+  // Scavengers count in raw biogel, grazers in glowpods (three to a biogel); a meal digests in 50 s.
   const meals = Math.max(2, round(torpor / 26));
   const need: readonly [number, number] = diet === "scavenger" ? [meals, meals * 2] : [meals * 3, meals * 7];
   const foods: Record<string, readonly VitalDose[]> =
@@ -265,9 +262,9 @@ function fromRow(id: string, row: Row): Omit<SpeciesDef, "firmware"> {
 }
 
 /**
- * The Hivemind Prime, one species per difficulty as ARK keeps them: the wiki's base health and its
- * per-level gain, the lighter of her two melee attacks, torpor 100000 (+6000 a level) that nothing
- * brings down, and 32 base kill XP. Her speeds, bite timing, size and carcass are approximate.
+ * The Hivemind Prime, one species per difficulty: base health and its per-level gain, the lighter
+ * of her two melee attacks, discharge 100000 (+6000 a level) that nothing brings down, and 32 base
+ * kill XP. Her speeds, bite timing, size and wreck are approximate.
  */
 function hivemind(tier: "gamma" | "beta" | "alpha", health: number, healthPerLevel: number, melee: number): SpeciesDef {
   const label = `${tier[0]!.toUpperCase()}${tier.slice(1)} Hivemind`;
@@ -331,7 +328,7 @@ function rootServer(): SpeciesDef {
 }
 
 /** Every species on the island: the detailed three, the table's rest, and the Hivemind. */
-/** A tameable species with ARK's firmware in its foods: its tier and up first, the tiers below last. */
+/** A tameable species with firmware in its foods: its tier and up first, the tiers below last. */
 function withBait(def: Omit<SpeciesDef, "firmware">): SpeciesDef {
   const tier = preferredFirmware(def.id, def.taming.torpor.kind === "piecewise" ? (def.taming.torpor.points[0]?.[1] ?? 0) : 0);
   const baseline = def.diet === "scavenger" ? "biogel" : "glowpod";
@@ -350,31 +347,31 @@ export const SPECIES: Readonly<Record<string, SpeciesDef>> = {
 /** What a tame puts its level-up points into. */
 export type TameStat = "health" | "stamina" | "oxygen" | "food" | "weight" | "melee" | "speed";
 
-/** The stats a creature's wild levels go into and a baby inherits (ARK's, without torpor and speed). */
+/** The stats a bot's wild levels go into and a newbuild inherits (all but discharge and speed). */
 export const WILD_STATS = ["health", "stamina", "oxygen", "food", "weight", "melee"] as const satisfies readonly TameStat[];
 export type WildStat = (typeof WILD_STATS)[number];
 
 /**
- * ARK's tamed level-ups (wiki, the same for the island's common species): each point scales the stat
+ * Uploaded level-ups (the same for every common species): each point scales the stat
  * by a fraction of its value when tamed. Melee and speed are percentages, so they start at 100%.
  */
 export const TAME_STATS: readonly { id: TameStat; label: string; perPoint: number; unit: "" | "%" }[] = [
   { id: "health", label: "Health", perPoint: 0.054, unit: "" },
   { id: "stamina", label: "Stamina", perPoint: 0.1, unit: "" },
-  { id: "oxygen", label: "Oxygen", perPoint: 0.1, unit: "" },
-  { id: "food", label: "Food", perPoint: 0.1, unit: "" },
+  { id: "oxygen", label: "Seal", perPoint: 0.1, unit: "" },
+  { id: "food", label: "Charge", perPoint: 0.1, unit: "" },
   { id: "weight", label: "Weight", perPoint: 0.04, unit: "" },
   { id: "melee", label: "Melee Damage", perPoint: 0.017, unit: "%" },
   { id: "speed", label: "Movement Speed", perPoint: 0.01, unit: "%" },
 ];
 
 /**
- * ARK's creature levels after taming: up to 88 more, the n-th costing 10 x n XP (10, 20, 30...),
+ * A bot's levels after upload: up to 88 more, the n-th costing 10 x n XP (10, 20, 30...),
  * from kills and a passive 0.66 XP a minute.
  */
 export const TAME_LEVELS = { max: 88, xpStep: 10, passivePerSecond: 0.66 / 60 } as const;
 
-/** XP a kill gives: ARK's base kill XP grown 10% a level. */
+/** XP a kill gives: base kill XP grown 10% a level. */
 export function killXp(def: SpeciesDef, level: number): number {
   return def.killXp * (1 + 0.1 * (level - 1));
 }
@@ -383,7 +380,7 @@ export function speciesDef(id: string): SpeciesDef | null {
   return SPECIES[id] ?? null;
 }
 
-/** A stat at a level: ARK's base plus its per-level increase for every level past the first. */
+/** A stat at a level: its base plus its per-level increase for every level past the first. */
 export function statAt(line: StatLine, level: number): number {
   return line.base + line.perLevel * (level - 1);
 }

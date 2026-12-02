@@ -24,7 +24,7 @@ const tamedA = (ctx: GameContext, species: string): boolean => tames(ctx).some((
 
 const BERRIES = ["glowpod", "rustpod", "cobaltpod", "amberpod"] as const;
 const ARTIFACTS = ["shard_logic", "shard_tracker", "shard_bulk"] as const;
-/** The beach's easy meat: creatures that run rather than fight. */
+/** The beach's easy pickings: bots that run rather than fight. */
 export const PREY = ["mowbot", "puckbot", "craneback"] as const;
 const TROPHIES = ["hivemind_trophy_gamma", "hivemind_trophy_beta", "hivemind_trophy_alpha"] as const;
 
@@ -61,11 +61,11 @@ function nearestCave(ctx: GameContext, from: OnboardingPoint, within: number): O
 }
 
 /**
- * The technician's path, ARK's first hours as steps. On the beach (the teaching area): punch a tree, gather
- * stone, craft the pick, learn and craft the hatchet, pick pods, drink, tame a mowbot. Then out across the
- * island, each step opening the next tier the way ARK's levels do: a stat point, a campfire and cooked
- * meat, a spear, a foil hut, the Craneback saddle and a ridden Craneback, an explorer note, narcotics, a
- * club and a lodestone, a cave's artifact, then the three artifacts and the Hivemind. Each step points at
+ * The Technician's path, the first hours as steps. On the beach (the teaching area): punch a cable tree, gather
+ * stone, craft the pick, learn and craft the hatchet, pick pods, top up coolant, upload a mowbot. Then out across the
+ * island, each step opening the next tier as levels do: a stat point, a campfire and a gel
+ * ration, a spear, a foil hut, the Craneback rig and a ridden Craneback, a technician's log, drain spikes, a
+ * club and a lodestone, a cave's data shard, then the three tribute shards and the Hivemind. Each step points at
  * the nearest thing to do it with (arrow and minimap star).
  */
 export const FIRST_DAY: OnboardingConfig<GameContext> = {
@@ -76,8 +76,8 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
   steps: [
     {
       id: "foil",
-      text: "Punch a tree for foil",
-      detail: "Walk up to a tree and left-click. Fists get mostly foil, a little timber.",
+      text: "Punch a cable tree for foil",
+      detail: "Walk up to a cable tree and left-click. Fists get mostly foil, a little scrap timber.",
       target: { kind: "tree", within: 120 },
       done: { progress: (ctx, userId) => Math.min(held(ctx, userId, "foil"), 10) + Math.min(held(ctx, userId, "timber"), 1), count: 11 },
     },
@@ -91,7 +91,7 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     {
       id: "pick",
       text: "Craft a Stone Pick",
-      detail: "Press I, open Crafting and make a Stone Pick: 1 stone, 1 timber, 10 foil.",
+      detail: "Press I, open Crafting and make a Stone Pick: 1 stone, 1 scrap timber, 10 foil.",
       done: { when: (ctx, userId) => held(ctx, userId, "stone_pick") >= 1 },
       locks: ["learn"],
       grants: { xp: { amount: 20 } },
@@ -99,7 +99,7 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     {
       id: "hatchet",
       text: "Learn and craft a Stone Hatchet",
-      detail: "Levels give schematic points. Press I, open Schematics and learn the Stone Hatchet, then craft it: 1 flint, 1 timber, 10 foil. The pick gets flint from rocks.",
+      detail: "Levels give schematic points. Press I, open Schematics and learn the Stone Hatchet, then craft it: 1 flint, 1 scrap timber, 10 foil. The pick gets flint from rocks.",
       target: { kind: "rock", within: 120 },
       done: { when: (ctx, userId) => held(ctx, userId, "stone_hatchet") >= 1 },
       grants: { xp: { amount: 10 } },
@@ -107,21 +107,21 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     {
       id: "pods",
       text: "Pick pods",
-      detail: "Press E on bushes. Pods keep you fed, and grazer bots upload on them.",
+      detail: "Press E on coil shrubs. Pods keep your charge up, and grazer bots upload on them.",
       target: { kind: "bush", within: 120 },
       done: { progress: (ctx, userId) => heldAny(ctx, userId, BERRIES), count: 12 },
     },
     {
       id: "drink",
-      text: "Drink at the shore",
-      detail: "Walk into the shallows and press E. Water runs out faster than food.",
+      text: "Top up coolant at the shore",
+      detail: "Walk into the shallows and press E. Coolant runs dry faster than charge runs flat.",
       target: { kind: "water", within: 240 },
       done: { when: (ctx) => technicianView(ctx).tally.drinks >= 1 },
     },
     {
       id: "tame",
       text: "Upload a Mowbot",
-      detail: "Punch a Mowbot until its battery is drained and it shuts down, then press E and jack in: put pods in its inventory and it uploads as it eats. Hitting it again corrupts the upload; under 80% integrity it keeps a quirk.",
+      detail: "Punch a Mowbot until its battery is drained and it shuts down, then press E and jack in: put pods in its inventory and it uploads as it draws them. Hitting it again corrupts the upload; under 80% integrity it keeps a quirk.",
       target: { kind: "mowbot", within: 250 },
       done: { when: (ctx) => creaturesView(ctx).tamed >= 1 },
       grants: { xp: { amount: 40 } },
@@ -136,7 +136,7 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     {
       id: "campfire",
       text: "Build a Campfire",
-      detail: "Learn it in Schematics, craft it (12 foil, 1 flint, 16 stone, 2 timber), put it on the hotbar, then click to place it. A hatchet gets the most stone from a rock. It warms you at night.",
+      detail: "Learn it in Schematics, craft it (12 foil, 1 flint, 16 stone, 2 scrap timber), put it on the hotbar, then click to place it. A hatchet gets the most stone from a rock. It keeps you from freezing up at night.",
       inArea: false,
       target: { kind: "rock", within: 120 },
       done: { when: (ctx) => piecesBuilt(ctx, "campfire") >= 1 },
@@ -152,8 +152,8 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     },
     {
       id: "cook",
-      text: "Heat biogel into a ration",
-      detail: "Stand by your campfire, press I and heat the raw biogel into gel rations. Rations fill you and heal; raw gel makes you sick.",
+      text: "Cure biogel into a ration",
+      detail: "Stand by your campfire, press I and cure the raw biogel into gel rations. Rations charge you and repair; raw gel fouls your systems.",
       inArea: false,
       done: { when: (ctx, userId) => held(ctx, userId, "gel_ration") >= 1 },
       grants: { xp: { amount: 15 } },
@@ -161,7 +161,7 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     {
       id: "spear",
       text: "Craft a Spear",
-      detail: "Your first weapon: 8 timber, 2 flint, 12 filament. Lodestone packs and Sparkspitters hunt the open ground; red eyes hunt, yellow eyes run.",
+      detail: "Your first weapon: 8 scrap timber, 2 flint, 12 filament. Lodestone packs and Sparkspitters hunt the open ground; red eyes hunt, yellow eyes run.",
       inArea: false,
       done: { when: (ctx, userId) => held(ctx, userId, "spear") >= 1 },
       grants: { xp: { amount: 15 } },
@@ -208,8 +208,8 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     },
     {
       id: "note",
-      text: "Read an explorer note",
-      detail: "Technicians before you left notes at the island's landmarks. Each one you read adds to your logbook and gives experience.",
+      text: "Read a technician's log",
+      detail: "Technicians before you left logs at the island's landmarks. Each one you read adds to your logbook and gives experience.",
       inArea: false,
       target: { kind: "note", within: 4000 },
       done: { when: (ctx) => logbookView(ctx).notes.seen >= 1 },
@@ -217,7 +217,7 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     {
       id: "drain_spike",
       text: "Make drain spikes",
-      detail: "At level 6 learn the Grinder and Drain Spike: 5 drainpods and 1 spoiled biogel. Drain spikes keep a big bot's battery flat while the upload runs.",
+      detail: "At level 6 learn the Grinder and Drain Spike: 5 drainpods and 1 soured gel. Drain spikes keep a big bot's battery flat while the upload runs.",
       inArea: false,
       done: { when: (ctx, userId) => held(ctx, userId, "drain_spike") >= 1 },
       grants: { xp: { amount: 30 } },

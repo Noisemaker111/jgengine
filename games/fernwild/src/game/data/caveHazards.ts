@@ -14,16 +14,16 @@ export interface CaveHazard {
   rates?: readonly VitalLink[];
 }
 
-/** the island's hostile caves (ARK: the Mire Vault's foul air, the Furnace Shaft's heat, the Frost Vault's cold; strengths approx). */
+/** The island's hostile caves: the Mire Vault's foul air, the Furnace Shaft's heat, the Frost Vault's cold (strengths approx). */
 export const CAVE_HAZARDS: Readonly<Record<string, CaveHazard>> = {
   cave_mire_vault: {
     label: "Swamp gas",
-    warning: "Swamp gas: it burns your lungs. Get through fast.",
+    warning: "Swamp gas: it eats at your seals. Get through fast.",
     rates: [
       { vital: "oxygen", rate: -5 },
       { vital: "health", rate: -0.5 },
     ],
   },
-  cave_furnace_shaft: { label: "Searing heat", warning: "The air is searing. Drink, and do not linger.", temperatureC: 28 },
-  cave_frost_vault: { label: "Bitter cold", warning: "Bitter cold. Wear furs or keep moving.", temperatureC: -30 },
+  cave_furnace_shaft: { label: "Searing heat", warning: "The air is searing. Top up your coolant, and do not linger.", temperatureC: 28 },
+  cave_frost_vault: { label: "Bitter cold", warning: "Bitter cold. Wear thermal gear or keep moving.", temperatureC: -30 },
 };

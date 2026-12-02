@@ -32,12 +32,12 @@ export function baseProbe(ctx: GameContext, { me, here, sight }: ProbeFrame) {
     boxes: piecesBuilt(ctx, "storage_box"),
     bins: piecesBuilt(ctx, "cold_locker"),
     plots: piecesBuilt(ctx, "circuit_bed"),
-    // The faced circuit bed: 1 with a seed in it, its growth in percent, and its water and fertilizer; -1 with no plot faced.
+    // The faced circuit bed: 1 with a seed chip in it, its growth in percent, and its water and slag fertilizer; -1 with no plot faced.
     plotSeeded: base.plot === null ? -1 : base.plot.seed === null ? 0 : 1,
     plotGrowth: base.plot === null ? -1 : Math.floor(base.plot.growth * 100),
     plotWater: base.plot === null ? -1 : Math.ceil(base.plot.water),
     plotFertilizer: base.plot === null ? -1 : Math.ceil(base.plot.fertilizer),
-    // Sleeping bags placed, and where the last one lies (0, 0 with none).
+    // Recharge cradles placed, and where the last one lies (0, 0 with none).
     bags: piecesBuilt(ctx, "recharge_cradle"),
     ...((at) => ({ bagX: at === undefined ? 0 : Math.round(at[0] * 10) / 10, bagZ: at === undefined ? 0 : Math.round(at[2] * 10) / 10 }))(lastPiece(ctx, "recharge_cradle")),
     // The nearest campfire and grinder the technician placed, to walk back to and work at.

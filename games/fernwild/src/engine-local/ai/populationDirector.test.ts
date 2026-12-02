@@ -65,23 +65,23 @@ describe("createPopulationDirector", () => {
     const director = createPopulationDirector({
       regions: [
         { region: "beach", species: [{ species: "mowbot", cap: 2 }] },
-        { region: "peak", species: [{ species: "rex", cap: 1 }] },
+        { region: "peak", species: [{ species: "scrapper", cap: 1 }] },
       ],
     });
     let awake = new Set(["beach"]);
     const tick = () => director.tick(1, { isActive: (region) => awake.has(region) });
     expect(tick().map((request) => request.region)).toEqual(["beach", "beach"]);
     expect(tick()).toEqual([]);
-    expect(director.alive("peak", "rex")).toBe(0);
+    expect(director.alive("peak", "scrapper")).toBe(0);
     awake = new Set(["peak"]);
-    expect(tick()).toEqual([{ region: "peak", species: "rex" }]);
+    expect(tick()).toEqual([{ region: "peak", species: "scrapper" }]);
   });
 
   test("each region is asked whether it is awake once per tick, however many refills it has queued", () => {
     const director = createPopulationDirector({
       regions: [
-        { region: "plains", species: [{ species: "trike", cap: 40 }] },
-        { region: "swamp", species: [{ species: "sarco", cap: 30 }] },
+        { region: "plains", species: [{ species: "mowbot", cap: 40 }] },
+        { region: "swamp", species: [{ species: "snapjaw", cap: 30 }] },
       ],
     });
     const asked: string[] = [];
@@ -89,13 +89,13 @@ describe("createPopulationDirector", () => {
     expect(asked.sort()).toEqual(["plains", "swamp"]);
   });
 
-  test("a creature put away with no delay comes back as soon as its region wakes", () => {
+  test("a bot put away with no delay comes back as soon as its region wakes", () => {
     const director = createPopulationDirector({
       respawnDelay: 300,
       regions: [{ region: "jungle", species: [{ species: "ripsaw", cap: 1 }] }],
     });
     director.tick(1);
-    director.notifyRemoved("jungle", "ripsaw", "raptor_1", { delay: 0 });
+    director.notifyRemoved("jungle", "ripsaw", "ripsaw_1", { delay: 0 });
     expect(director.tick(1, { isActive: () => false })).toEqual([]);
     expect(director.tick(1, { isActive: () => true })).toEqual([{ region: "jungle", species: "ripsaw" }]);
     director.notifyRemoved("jungle", "ripsaw");

@@ -68,7 +68,7 @@ test("a Klepto that reaches you steals a stack from your bag and blinks away wit
   expect(Math.hypot(nest!.at[0] - at[0], nest!.at[2] - at[2])).toBeLessThan(0.5);
 });
 
-test("a Rootkit stands dormant like a tree until someone chops near it, then the forest stands up", () => {
+test("a Rootkit stands dormant like a cable tree until someone chops near it, then the forest stands up", () => {
   const g = quiet();
   const rootkit = summon(g, "rootkit", { distance: 6 });
   expect(creatureCard(g.ctx, rootkit)!.dormant).toBe(true);
@@ -95,7 +95,7 @@ test("a Ticklet swarm's bite drains your stamina", () => {
   expect(drained).toBe(true);
 });
 
-test("a Scrapper Rex hunts other machines before people, and bolts their parts onto itself", () => {
+test("a Scrapper Tyrant hunts other machines before people, and bolts their parts onto itself", () => {
   const g = quiet();
   const scrapper = summon(g, "scrapper", { distance: 30 });
   g.ui.tryInvoke("cheat", { summon: { species: "mowbot", level: 1, distance: 26 } });
@@ -311,7 +311,7 @@ test("an uploaded Craneback near you lends its crane: the build ghost reaches fu
   expect(craneNear(g.ctx)).toBeNull();
 });
 
-test("on an uploaded Hoover's back you can build: a foundation and a wall walk and turn with it, and fall when it dies", () => {
+test("on an uploaded Hoover's back you can build: a foundation and a wall walk and turn with it, and fall when it is wrecked", () => {
   const g = quiet();
   const hoover = summon(g, "hoover", { tamed: true, distance: 12 });
   const deck = backDeck("hoover")!;

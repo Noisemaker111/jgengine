@@ -3,11 +3,11 @@ import { gaitClips, type GaitLimb } from "./gait";
 import { encodeGlb, glbDataUrl, type GlbModel, type GlbNode, type GlbPrimitive } from "./glbWrite";
 
 /**
- * A creature body described by knobs instead of a mesh: torso, legs, neck, head, tail and the
+ * A bot body described by knobs instead of a mesh: torso, legs, neck, head, tail and the
  * features that tell species apart (horns, frill, back plates, sail, crest, shell, wings...).
  * {@link bodyModel} turns it into an animated low-poly model with Idle, Walk, Run, Attack and Death
  * clips, so a game can field a whole bestiary before (or without) any artist-made models.
- * Lengths are metres in the creature's own frame (+Z forward, +Y up); the model is normalised to
+ * Lengths are metres in the bot's own frame (+Z forward, +Y up); the model is normalised to
  * a target height when drawn, so only proportions matter.
  */
 export interface BodyPlan {
@@ -31,13 +31,13 @@ export interface BodyPlan {
 }
 
 /**
- * A body plan built as a robot instead of an animal: the same skeleton and gait, drawn in hard panels
+ * A body plan built as a robot: the same skeleton and gait, drawn in hard panels
  * over pistons, a metal finish and eyes that glow. Every length is metres.
  */
 export interface MachineStyle {
   /** Eye (or lens) glow colour, sRGB hex; it reads at night and says what the machine is. */
   glow: string;
-  /** Square panels for torso and head instead of rounded hide. Default true. */
+  /** Square panels for torso and head instead of rounded shells. Default true. */
   boxy?: boolean;
   /** One big lens instead of two eyes. */
   cyclops?: boolean;
@@ -688,7 +688,7 @@ export function bodyGlbModel(plan: BodyPlan): GlbModel {
 
 /**
  * A body plan as a drawable, animated model: an embedded GLB (a `data:` URL) the engine loads,
- * scales to `targetHeight` and animates (idle, walk, run, attack, death) like an imported creature.
+ * scales to `targetHeight` and animates (idle, walk, run, attack, death) like an imported model.
  * The GLB is built the first time its `url` is read, so a bestiary of bodies costs nothing until a
  * species is actually drawn.
  * @capability creature-body give a creature an animated low-poly body from knobs (torso, legs, neck, head, tail, horns, frill, plates, wings...) without a model file

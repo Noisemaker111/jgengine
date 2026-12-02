@@ -11,7 +11,7 @@ export default defineProof(game, {
   proves: ["building.tiers-durability"],
   setup(s) {
     s.command("cheat", { give: { foil_foundation: 1, foil_wall: 1, timber_pillar: 1 }, toHotbar: ["foil_foundation", "foil_wall", "timber_pillar"] });
-    // Onto open sand, clear of the palm by the spawn, facing inland.
+    // Onto open sand, clear of the mast palm by the spawn, facing inland.
     s.hold("KeyD", { ms: 700 });
     s.hold("KeyW", { ms: 250 });
     s.press("Digit1");

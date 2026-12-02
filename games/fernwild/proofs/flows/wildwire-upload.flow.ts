@@ -1,7 +1,7 @@
 import { defineFlow } from "@jgengine/core/play/flow";
 import { game } from "../../src/game.config";
 
-/** Jacking into a drained Mowbot: its card shows the Discharge and Upload meters while it eats. A shot for review. */
+/** Jacking into a drained Mowbot: its card shows the Discharge and Upload meters while it takes its feed. A shot for review. */
 const SLOW = { timeoutMs: 120000 };
 
 export default defineFlow(game, {

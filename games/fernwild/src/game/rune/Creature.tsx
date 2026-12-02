@@ -15,7 +15,8 @@ import { chargeWear, tameFood } from "../tameHunger";
 import { Button, GOOD, INK, Meter, Panel, Row, Small, Tag, Text } from "./kit";
 import { liveCreatures, same } from "./live";
 
-const NARCOTIC = new Set(["drainpod", "drain_spike", "joltpod", "jumpstart"]);
+const STAGE_WORD: Record<string, string> = { baby: "Newbuild", juvenile: "Half-built", adolescent: "Finishing" };
+const DRAINERS = new Set(["drainpod", "drain_spike", "joltpod", "jumpstart"]);
 
 /** A card with its per-frame numbers zeroed: what decides which rows a readout shows, so it re-renders only when they change. */
 export function cardShape(card: CreatureCard): CreatureCard {
@@ -23,7 +24,7 @@ export function cardShape(card: CreatureCard): CreatureCard {
   return { ...card, health: zero, stamina: zero, weight: zero, taming: card.taming === null ? null : { ...card.taming, torpor: card.taming.torpor > 0 ? 1 : 0, progress: 0, wakesIn: 0, nextMeal: 0, effectiveness: 0 } };
 }
 
-/** Hours and minutes, the way ARK shows breeding timers. */
+/** Hours and minutes, for forging timers. */
 function clock(seconds: number): string {
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
@@ -31,7 +32,7 @@ function clock(seconds: number): string {
 }
 
 /**
- * ARK's look-at readout: name and level, health, and while it is down its torpor and taming. `card` decides
+ * The look-at readout: name and level, health, and while it is down its discharge and upload. `card` decides
  * which rows show; `read` feeds their changing numbers each frame.
  */
 export function CreatureReadout({ card, read }: { card: CreatureCard; read: () => CreatureCard | null }): ReactNode {
@@ -41,11 +42,11 @@ export function CreatureReadout({ card, read }: { card: CreatureCard; read: () =
   const status = card.dead ? " · Dead" : card.puppeted ? " · PUPPETED" : card.tamed ? " · Uploaded" : taming?.unconscious === true ? " · Offline" : "";
   return (
     <RuneView gap={4} width={220} label={card.label}>
-      <Text weight={700} size={14} color={INK} text={`${card.label} · ${card.sex === "female" ? "female" : "male"} · Lvl ${card.level}${status}`} />
+      <Text weight={700} size={14} color={INK} text={`${card.label} · ${card.sex === "female" ? "cathode" : "anode"} · Lvl ${card.level}${status}`} />
       {card.tamed || card.dead ? null : <Small color={TEMPERAMENT_GLOW[card.temperament]} text={instinctLine(card)} />}
       {card.tamed && card.helper !== null ? <Small color={GOOD} text={card.helper} /> : null}
       {card.imprint > 0 || card.mutations > 0 ? (
-        <Small color={INK} text={[card.imprint > 0 ? `Imprinted ${Math.round(card.imprint * 100)}%` : "", card.mutations > 0 ? `${card.mutations} glitch${card.mutations === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")} />
+        <Small color={INK} text={[card.imprint > 0 ? `Calibrated ${Math.round(card.imprint * 100)}%` : "", card.mutations > 0 ? `${card.mutations} glitch${card.mutations === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")} />
       ) : null}
       {card.dead ? null : <Meter label="Health" value={() => live().health.value} max={() => live().health.max} color="#d8483f" />}
       {card.tamed && !card.dead ? <Meter label="Stamina" value={() => live().stamina.value} max={() => live().stamina.max} color="#e7c84a" /> : null}
@@ -74,7 +75,7 @@ function instinctLine(card: CreatureCard): string {
   return `${TEMPERAMENT_WORD[card.temperament]}${targets}${card.dormant ? " · dormant" : ""}${card.conductor ? " · CONDUCTOR" : ""}${card.overclocked ? " · OVERCLOCKED" : ""}`;
 }
 
-/** ARK's tame stats: level and XP to the next, then each stat with a + while points are unspent. */
+/** Tame stats: level and XP to the next, then each stat with a + while points are unspent. */
 function TameSheet({ growth }: { growth: NonNullable<CreatureCard["growth"]> }): ReactNode {
   return (
     <RuneView gap={3}>
@@ -95,7 +96,7 @@ function TameSheet({ growth }: { growth: NonNullable<CreatureCard["growth"]> }):
   );
 }
 
-/** A bred creature's lineage: each wild stat's levels and the parent they came from, a mutation marked. */
+/** A forged bot's lineage: each wild stat's levels and the parent they came from, a mutation marked. */
 function LineageSheet({ rows }: { rows: NonNullable<CreatureCard["lineage"]> }): ReactNode {
   return (
     <RuneView gap={2}>
@@ -104,14 +105,14 @@ function LineageSheet({ rows }: { rows: NonNullable<CreatureCard["lineage"]> }):
         <Row key={row.stat} gap={6}>
           <Small color={INK} grow={1} text={row.label} />
           <Small color={INK} text={String(row.levels)} />
-          <Small width={110} align="right" color={row.mutated ? "#d79cff" : "#9fb9bd"} text={`${row.from === "both" ? "both parents" : `from ${row.from}`}${row.mutated ? " +mutation" : ""}`} />
+          <Small width={110} align="right" color={row.mutated ? "#d79cff" : "#9fb9bd"} text={`${row.from === "both" ? "both parents" : `from the ${row.from === "mother" ? "cathode" : "anode"}`}${row.mutated ? " +mutation" : ""}`} />
         </Row>
       ))}
     </RuneView>
   );
 }
 
-/** Breeding on the creature screen: the mating switch, mating and pregnancy, or a baby's growing, food and imprint. */
+/** Forging on the bot screen: the pairing switch, pairing and the forge, or a newbuild's growing, charge and calibration. */
 function BreedingPanel({ mating }: { mating: boolean }): ReactNode {
   const ctx = useGameContext();
   const card = useGameStore((c) => { const b = viewedBreeding(c); return b === null ? null : { baby: b.baby !== null, breeds: b.breeds, mode: b.mode, incubation: b.incubation, mating: b.mating !== null, pregnancy: b.pregnancy !== null, cooldown: b.cooldown > 0 }; }, same);
@@ -121,10 +122,10 @@ function BreedingPanel({ mating }: { mating: boolean }): ReactNode {
     const baby = () => live()?.baby ?? null;
     return (
       <RuneView gap={4}>
-        <Meter label={() => { const b = baby(); return b === null ? "" : `${b.stage[0]!.toUpperCase()}${b.stage.slice(1)} · grown in ${clock(b.secondsLeft)}`; }} value={() => Math.round((baby()?.matured ?? 0) * 100)} max={() => 100} color="#6fb7c9" />
-        <Meter label="Imprinting" value={() => Math.round((baby()?.imprint ?? 0) * 100)} max={() => 100} color="#e58fd0" />
+        <Meter label={() => { const b = baby(); return b === null ? "" : `${STAGE_WORD[b.stage] ?? b.stage} · built in ${clock(b.secondsLeft)}`; }} value={() => Math.round((baby()?.matured ?? 0) * 100)} max={() => 100} color="#6fb7c9" />
+        <Meter label="Calibration" value={() => Math.round((baby()?.imprint ?? 0) * 100)} max={() => 100} color="#e58fd0" />
         <Small color={INK} text={bind(() => { const b = baby(); return b === null ? "" : b.wants === null ? `Next wants care in ${clock(b.nextCare)}` : `Wants: ${b.wants}`; })} />
-        <Small text="It eats biogel or pods you put in its inventory, faster while small." />
+        <Small text="It draws charge from biogel or pods you put in its inventory, faster while small." />
       </RuneView>
     );
   }
@@ -132,27 +133,27 @@ function BreedingPanel({ mating }: { mating: boolean }): ReactNode {
   return (
     <RuneView gap={4}>
       <Row gap={8}>
-        <Small color={INK} grow={1} shrink text={`Mating: ${mating ? "on" : "off"}${card.incubation !== null ? ` · eggs need ${card.incubation[0]}–${card.incubation[1]} °C` : card.mode === "carry" ? " · carries its young" : ""}`} />
-        <Button command={{ name: "toggleMating" }}>{mating ? "Disable mating" : "Enable mating"}</Button>
+        <Small color={INK} grow={1} shrink text={`Pairing: ${mating ? "on" : "off"}${card.incubation !== null ? ` · cores cure at ${card.incubation[0]}–${card.incubation[1]} °C` : card.mode === "carry" ? " · forges its newbuild inside" : ""}`} />
+        <Button command={{ name: "toggleMating" }}>{mating ? "Disable pairing" : "Enable pairing"}</Button>
       </Row>
-      {card.mating ? <Meter label="Mating" value={() => Math.round((live()?.mating ?? 0) * 100)} max={() => 100} color="#e58fd0" /> : null}
-      {card.pregnancy ? <Meter label={() => `Gestation · born in ${clock(live()?.pregnancy?.secondsLeft ?? 0)}`} value={() => Math.round((live()?.pregnancy?.progress ?? 0) * 100)} max={() => 100} color="#e58fd0" /> : null}
-      {card.cooldown ? <Small color={INK} text={bind(() => `Can mate again in ${clock(live()?.cooldown ?? 0)}`)} /> : null}
+      {card.mating ? <Meter label="Pairing" value={() => Math.round((live()?.mating ?? 0) * 100)} max={() => 100} color="#e58fd0" /> : null}
+      {card.pregnancy ? <Meter label={() => `Forging · boots in ${clock(live()?.pregnancy?.secondsLeft ?? 0)}`} value={() => Math.round((live()?.pregnancy?.progress ?? 0) * 100)} max={() => 100} color="#e58fd0" /> : null}
+      {card.cooldown ? <Small color={INK} text={bind(() => `Can pair again in ${clock(live()?.cooldown ?? 0)}`)} /> : null}
     </RuneView>
   );
 }
 
-/** Its favourite first (ARK's firmware tier), then the plain foods it also takes; the other firmware tiers go unsaid. */
+/** Its favourite first (its firmware tier), then the plain foods it also takes; the other firmware tiers go unsaid. */
 function hungryLine(foods: readonly string[]): string {
   const [best, ...rest] = foods;
-  if (best === undefined) return "It eats nothing you can give it.";
+  if (best === undefined) return "It runs on nothing you can give it.";
   const plain = rest.filter((item) => !item.startsWith("firmware_"));
   return plain.length === 0 ? `Jacked in, waiting for feed: give it ${itemLabel(best)}.` : `Jacked in, waiting for feed: it uploads best on ${itemLabel(best)}; it also takes ${plain.map(itemLabel).join(", ")}.`;
 }
 
 const STANCE_LINE = { passive: "Passive chip: never fights, even when hit", neutral: "Escort chip: fights what threatens you or itself", aggressive: "Aggressive chip: goes for any wild machine it sees" } as const;
 
-/** ARK's remote inventory: the creature's own items, taming state, saddle and orders. Take puts an item back in your bag. */
+/** The bot's remote inventory: its own items, taming state, saddle and orders. Take puts an item back in your bag. */
 export function CreaturePanel(): ReactNode {
   const ctx = useGameContext();
   const card = useGameStore((c) => {
@@ -168,9 +169,9 @@ export function CreaturePanel(): ReactNode {
       <CreatureReadout card={card} read={read} />
       {taming !== null ? (
         <RuneView gap={2}>
-          <Small color={INK} text={bind(() => { const t = read()?.taming; return t == null ? "" : t.eating === null ? hungryLine(t.foods) : `Eats ${itemLabel(t.eating)} in ${t.nextMeal}s.`; })} />
+          <Small color={INK} text={bind(() => { const t = read()?.taming; return t == null ? "" : t.eating === null ? hungryLine(t.foods) : `Takes ${itemLabel(t.eating)} in ${t.nextMeal}s.`; })} />
           {taming.unconscious ? <Small color={INK} text={bind(() => `Reboots wild in ${clock(read()?.taming?.wakesIn ?? 0)} unless you keep its battery flat.`)} /> : null}
-          <Small text="Keep its discharge up with Narcoberries or Drain Spikes: put them in, then Feed." />
+          <Small text="Keep its discharge up with Drainpods or Drain Spikes: put them in, then Feed." />
         </RuneView>
       ) : null}
       {card.saddle !== null && card.tamed ? (
@@ -230,7 +231,7 @@ export function CreaturePanel(): ReactNode {
             <Row key={index} gap={8}>
               <ItemIcon itemId={slot.itemId} size={28} />
               <Text size={13} grow={1} shrink text={`${itemLabel(slot.itemId)} × ${slot.count}`} />
-              {NARCOTIC.has(slot.itemId) && taming !== null ? <Button command={{ name: "feedNarcotic", input: { itemId: slot.itemId } }}>Feed</Button> : null}
+              {DRAINERS.has(slot.itemId) && taming !== null ? <Button command={{ name: "feedDrain", input: { itemId: slot.itemId } }}>Feed</Button> : null}
               <Button label={`Take ${itemLabel(slot.itemId)}`} command={{ name: "takeCreature", input: { slot: index } }}>Take</Button>
             </Row>
           ),

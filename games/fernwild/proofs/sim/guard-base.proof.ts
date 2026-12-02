@@ -3,7 +3,7 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 import { game } from "../../src/game.config";
 
 // A tame left on guard fights what comes to it while you are away. Setup puts a level 30 tame lodestone in
-// front of the technician (fresh tames stay where they woke, neutral), then sets a wild mowbot down beside the guard
+// front of the technician (fresh uploads stay where they rebooted, neutral), then sets a wild mowbot down beside the guard
 // and backs the technician off nearly 30 m. Play whistles the far guard aggressive.
 export default defineProof(game, {
   proves: ["creatures.guard-base"],

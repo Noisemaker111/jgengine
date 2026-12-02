@@ -4,7 +4,7 @@ import { game } from "../../src/game.config";
 export default defineFlow(game, {
   async run(f) {
     await f.expect((p) => p.health > 0 && p.structures === 0, "arrival on the beach, nothing built");
-    // ARK's admin console: a few levels and the foil, timber and filament a hut costs
+    // cheat console: a few levels and the foil, timber and filament a hut costs
     await f.command("cheat", {"xp":2000,"give":{"foil":100,"timber":30,"filament":60}});
     await f.command("learn", {"schematicId":"foil_foundation"});
     await f.command("learn", {"schematicId":"foil_doorframe"});
@@ -16,14 +16,14 @@ export default defineFlow(game, {
     await f.command("craft", {"recipeId":"foil_doorframe"});
     await f.command("craft", {"recipeId":"foil_wall","count":3});
     await f.command("craft", {"recipeId":"foil_door"});
-    // craft the hut: 80 foil, 22 timber, 56 filament at ARK's prices
+    // craft the hut: 80 foil, 22 scrap timber and 56 filament
     await f.command("craft", {"recipeId":"foil_ceiling"});
     await f.expect((p) => (p.crafting) === 7, "__jg.probe().crafting");
     // the crafting queue runs down
     await f.waitFor((p) => p.crafting === 0, { timeoutMs: 40000 });
     // the pieces onto the hotbar, keys 1 to 5
     await f.command("cheat", {"toHotbar":["foil_foundation","foil_doorframe","foil_wall","foil_door","foil_ceiling"]});
-    // step onto open sand, clear of the palm by the spawn
+    // step onto open sand, clear of the mast palm by the spawn
     await f.hold("KeyD", { ms: 700 });
     // face inland, where the camera looks
     await f.hold("KeyW", { ms: 250 });

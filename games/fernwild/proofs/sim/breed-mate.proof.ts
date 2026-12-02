@@ -7,7 +7,7 @@ export default defineProof(game, {
   proves: ["breeding.pair-mate"],
   setup: (s) => lodestonePair(s),
   async play(p) {
-    await p.waitFor((r) => r.mating === 1, { timeoutMs: 5000, note: "the pair mates" });
-    await p.waitFor((r) => r.eggs >= 1, { timeoutMs: 75_000, note: "an egg is laid" });
+    await p.waitFor((r) => r.mating === 1, { timeoutMs: 5000, note: "the pair forges" });
+    await p.waitFor((r) => r.eggs >= 1, { timeoutMs: 75_000, note: "a forged core drops" });
   },
 });

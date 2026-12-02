@@ -41,16 +41,16 @@ const technician = (runner: HeadlessRunner) => defined(runner.ctx.scene.entity.g
 const here = (runner: HeadlessRunner) => technician(runner).position;
 const step = (onboarding: OnboardingRuntime) => onboarding.run().current()?.step.id ?? null;
 
-test("the technician's path walks a new technician from a punched tree to a tamed mowbot, pointing at each thing", () => {
+test("the technician's path walks a new technician from a punched cable tree to an uploaded mowbot, pointing at each thing", () => {
   const { runner, onboarding } = firstDayRunner();
   tick(runner, 0.3);
 
-  // Step 1 points at the nearest tree, arrow and minimap star both.
+  // Step 1 points at the nearest cable tree, arrow and minimap star both.
   expect(step(onboarding)).toBe("foil");
   const tree = defined(nearestHarvestable(runner.ctx, here(runner), 120, "strike", "foil"));
   expect(onboarding.pointing()).toEqual(tree);
   expect(onboarding.waypoints.tracked()?.position).toEqual([tree[0], tree[2]]);
-  expect(onboarding.markers.get(ONBOARDING_MARK)?.label).toBe("Punch a tree for foil");
+  expect(onboarding.markers.get(ONBOARDING_MARK)?.label).toBe("Punch a cable tree for foil");
 
   // Schematic learning waits for the pick.
   expect(onboardingLock(runner.ctx, "learn")).toBe("Craft a Stone Pick");
@@ -63,7 +63,7 @@ test("the technician's path walks a new technician from a punched tree to a tame
   }
   expect(onboarding.run().isDone("foil")).toBe(true);
 
-  // Step 2 points at loose stones, not a tree, and stars them on the minimap.
+  // Step 2 points at loose stones, not a cable tree, and stars them on the minimap.
   expect(step(onboarding)).toBe("stone");
   tick(runner, 0.3);
   const stones = defined(nearestHarvestable(runner.ctx, here(runner), 120, "pick", "stone"));
@@ -91,7 +91,7 @@ test("the technician's path walks a new technician from a punched tree to a tame
   runner.ctx.player.inventory.put(BAG, "stone_hatchet", 1);
   tick(runner, 0.3);
 
-  // Step 5 points at a pod bush; step 6 at the shallows.
+  // Step 5 points at a pod shrub; step 6 at the shallows.
   expect(step(onboarding)).toBe("pods");
   expect(onboarding.pointing()).toEqual(nearestHarvestable(runner.ctx, here(runner), 120, "pick", "glowpod"));
   runner.ctx.player.inventory.put(BAG, "glowpod", 12);
@@ -106,7 +106,7 @@ test("the technician's path walks a new technician from a punched tree to a tame
   runner.ctx.scene.entity.setPose(runner.userId, { position: atStones, rotationY: facing });
   tick(runner, 0.3);
 
-  // Step 7 points at a mowbot (or the mowbot herd's grounds), and a tame finishes the beach.
+  // Step 7 points at a mowbot (or the mowbot herd's grounds), and an upload finishes the beach.
   expect(step(onboarding)).toBe("tame");
   tick(runner, 0.3);
   const mowbot = defined(nearestWild(runner.ctx, "mowbot", here(runner), 250));
@@ -116,7 +116,7 @@ test("the technician's path walks a new technician from a punched tree to a tame
   expect(onboarding.run().isFinished()).toBe(false);
   expect(creaturesView(runner.ctx).tamed).toBe(0);
 
-  // A mowbot right in front, tamed: the pointer moves onto it, then the day is done.
+  // A mowbot right in front, uploaded: the pointer moves onto it, then the day is done.
   const me = here(runner);
   const yaw = technician(runner).rotationY;
   const id = defined(spawnCreature(runner.ctx, "mowbot", [me[0] + Math.sin(yaw) * 2.5, me[2] + Math.cos(yaw) * 2.5]));

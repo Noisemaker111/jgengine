@@ -17,7 +17,7 @@ import { StormSky } from "./StormSky";
 import { SupplyDrops } from "./SupplyDrops";
 import { WildEggs } from "./WildEggs";
 
-/** What the game draws into the world: the technician's base (pieces by tier colour, the build ghost), the spires, the caves, fallen technicians' bodies, supply crates, fertilized eggs and the Hivemind's lair. */
+/** What the game draws into the world: the technician's base (pieces by tier colour, the build ghost), the spires, the caves, technicians' wrecks, supply crates, forged cores and the Hivemind's lair. */
 export function BaseWorld({ ctx }: WorldOverlayProps): ReactNode {
   return (
     <>

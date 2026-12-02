@@ -107,7 +107,7 @@ export interface BotProfile {
   /** Pack: melee multiplier per packmate within `radius`, up to `max` packmates. */
   pack?: { radius: number; per: number; max: number };
   aura?: Aura;
-  /** Disguised as a tree: stands dormant until someone chops within `radius`, then the forest stands up. */
+  /** Disguised as a cable tree: stands dormant until someone chops within `radius`, then the forest stands up. */
   dormantUntilChop?: { radius: number };
   /** Hunts other machines and grows: melee gained per machine it scraps, up to `max` times its own. */
   scraps?: { perKill: number; max: number };
@@ -148,16 +148,16 @@ const P = (temperament: Temperament, targets: readonly TargetRule[], role: strin
 /** Every machine species: temperament, targeting, tricks. Bosses run on their own encounter. */
 export const BOTS: Readonly<Record<string, BotProfile>> = {
   // The roster: the island's signature machines.
-  mowbot: P("passive", [], "A lawnmower that wandered off. Trims grass into filament; the first bot most technicians upload."),
+  mowbot: P("passive", [], "A lawnmower that wandered off. Trims wire grass into filament; the first bot most technicians upload."),
   ticklet: P("pack", ["loudest", "weakest"], "Palm-sized spider drones in swarms. They latch on and drain your stamina; an uploaded one rides on your shoulder and patches you up.", { trick: { kind: "drainStamina", amount: 12 }, pack: { radius: 8, per: 0.15, max: 6 }, patches: 6, shoulder: true }),
   craneback: P("skittish", [], "A long-necked forklift. Spooks easily; rigged, it hauls more than anything its size. Uploaded and near you, its crane lifts your building pieces higher.", { crane: { radius: 10, reach: 2.5, lift: 3 } }),
-  bulldozaur: P("territorial", ["attacker", "loudest"], "A territorial tank that charges intruders. Ridden, its blade bulk-harvests timber and stone."),
+  bulldozaur: P("territorial", ["attacker", "loudest"], "A territorial tank that charges intruders. Ridden, its blade bulk-harvests scrap timber and stone."),
   lodestone: P("pack", ["loudest", "attacker"], "Magnetic wolves. Packmates charge each other's coils, and a bite can yank a metal tool from your hand.", { trick: { kind: "disarm", chance: 0.2 }, pack: { radius: 12, per: 0.2, max: 4 } }),
   mirrorcat: P("ambush", ["weakest"], "Light-bending hunter that waits unseen and strikes whatever is weakest. Rigged, it hides its rider: an invisible scout.", { cloak: true }),
   watchwing: P("skittish", [], "An owl-shaped sentry drone, out at night and perched still by day. Perched at your base on Guard Zone, it pings hostiles.", { sentry: { radius: 40 }, nocturnal: true }),
   arcwire: P("aggressive", ["loudest"], "River eel whose bite arcs through everything nearby, twice as hard through water. Uploaded on Guard Zone, it powers your stations.", { trick: { kind: "chain", radius: 6, share: 0.5 }, powers: { radius: 12 }, terrain: "amphibious", swimDepth: 0.35 }),
   klepto: P("aggressive", ["richest"], "Glitchy teleporter. Grabs one stack from your bag and blinks away to its nest.", { trick: { kind: "steal", blink: 30 } }),
-  rootkit: P("ambush", ["loudest"], "Robots disguised as trees. Chop near one and the forest stands up.", { dormantUntilChop: { radius: 10 } }),
+  rootkit: P("ambush", ["loudest"], "Robots disguised as cable trees. Chop near one and the forest stands up.", { dormantUntilChop: { radius: 10 } }),
   thermite: P("territorial", ["attacker"], "Burrowing beetle that cuts metal ore: only its shell shows until you cross its ground. Uploaded, it mines faster than any pick and smelts the ore into ingots as it cuts.", { burrows: true, smelts: { per: 2 } }),
   homer: P("retaliator", ["richest"], "Carrier-pigeon cargo drone. Rigged, it flies and lifts; load it and it flies the cargo home to your nearest storage box.", { courier: true }),
   echo: P("ambush", ["attacker"], "A mimic. Copies the last trick used near it and turns it on you.", { trick: { kind: "mimic", radius: 20 } }),
@@ -180,7 +180,7 @@ export const BOTS: Readonly<Record<string, BotProfile>> = {
   rollgrinder: P("retaliator", ["attacker"], "A rolling stone crusher; uploaded, it grinds rock into stone by the pile."),
   clawmaul: P("aggressive", ["weakest"], "Clawed hunter that picks off the injured."),
   rhinodrill: P("territorial", ["attacker", "loudest"], "Drill-horned charger."),
-  timberjack: P("territorial", ["attacker"], "Logging walker; uploaded, it fells trees for timber."),
+  timberjack: P("territorial", ["attacker"], "Logging walker; uploaded, it fells cable trees for scrap timber."),
   warhorn: P("aggressive", ["biggest"], "Giant broadcaster that hunts the biggest machine near."),
   fangsaw: P("aggressive", ["weakest"], "Saw-fanged stalker."),
   tuxbot: P("passive", [], "Waddling cold-weather service bot."),
@@ -189,10 +189,10 @@ export const BOTS: Readonly<Record<string, BotProfile>> = {
   coilcobra: P("aggressive", ["brightest"], "Cable snake that strikes at lights in caves."),
   puckbot: P("passive", [], "A floor-cleaning puck. Uploads awake."),
   bumperbot: P("retaliator", ["attacker"], "A dented bumper car on legs; uploads awake."),
-  highrise: P("retaliator", ["attacker"], "A walking scaffold tower; ridden, it browses treetops."),
+  highrise: P("retaliator", ["attacker"], "A walking scaffold tower; ridden, it browses the tops of cable trees."),
   pistonmare: P("skittish", [], "Piston-legged runner, the fastest mount on the plains."),
   zipstrider: P("skittish", [], "Light striding sprinter."),
-  sawbeaver: P("retaliator", ["attacker"], "Buzzsaw-toothed builder bot; uploaded, it cuts timber."),
+  sawbeaver: P("retaliator", ["attacker"], "Buzzsaw-toothed builder bot; uploaded, it cuts scrap timber."),
   hivedrone: P("pack", ["attacker", "brightest"], "The Hivemind's worker drones.", { pack: { radius: 8, per: 0.1, max: 6 } }),
   heatsink: P("territorial", ["attacker"], "Radiator-finned bot that keeps forged cores at temperature."),
   snapjaw: P("aggressive", ["loudest"], "Swamp crusher that waits in the shallows.", { terrain: "amphibious" }),
@@ -285,7 +285,7 @@ export const QUIRKS: readonly TraitDef[] = [
   { id: "loose_wiring", label: "Loose Wiring", kind: "quirk", note: "Signal Storms get into it twice as easily.", stormProne: true },
   { id: "hoarder", label: "Hoarder", kind: "quirk", note: "Packs its frame tight: carries 15% more, moves 5% slower.", weight: 1.15, speed: 0.95 },
   { id: "hothead", label: "Hothead", kind: "quirk", note: "Hits 10% harder and burns charge 20% faster.", melee: 1.1, drain: 1.2 },
-  { id: "devoted", label: "Devoted", kind: "quirk", note: "Imprinted on you: Signal Storms never turn it.", stormProof: true },
+  { id: "devoted", label: "Devoted", kind: "quirk", note: "Calibrated to you: Signal Storms never turn it.", stormProof: true },
 ];
 
 /** Glitches: a forged bot may roll a random mutation, good, bad or just weird. */

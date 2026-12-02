@@ -13,7 +13,7 @@ import { give, grantXp } from "./technician";
  * drones on a timer, faster as it is hurt. Destroying it ends the storms for good and pays out.
  */
 interface RootServerState {
-  /** The live server's creature id, or null while dark. */
+  /** The live server's bot id, or null while dark. */
   id: string | null;
   defeated: boolean;
   /** Seconds to its next firewall spin-up. */

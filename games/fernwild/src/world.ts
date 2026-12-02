@@ -8,11 +8,11 @@ import { HIVE_LAIR } from "./game/data/bosses";
 
 /** Sea level; the survey's shores ease the land down to the sand just above it. */
 export const SEA_LEVEL = 0;
-/** The map square: ARK's Island at 3/8 scale (30 m a grid unit) with sea all round. */
+/** The map square: the island at 30 m a grid unit, with sea all round. */
 const SIZE = 3300;
 
 /**
- * the island lives in editor.scene.json: shores, summits, mountain chains, hills, cliffs, rivers, biome outlines,
+ * The island lives in editor.scene.json: shores, summits, mountain chains, hills, cliffs, rivers, biome outlines,
  * spawn zones and foliage (F2+E). This file only says how the plains roll and how ground, sea and
  * sky are drawn.
  */
@@ -33,7 +33,7 @@ export const world = environment({
     material: "grass",
     colors: { low: "#4f7f35", high: "#7d9a4a" },
     waterLevel: SEA_LEVEL,
-    // ARK's beaches: a strip of sand about 25 m deep before the ground climbs into the jungle. Snow is painted by the snow biomes.
+    // Beaches: a strip of sand about 25 m deep before the ground climbs into the jungle. Snow is painted by the snow biomes.
     detail: {
       waterLevel: 1.6,
       snowHeight: 10_000,
@@ -46,7 +46,7 @@ export const world = environment({
       },
     },
   }),
-  // ARK keeps a long blue day; dawn and dusk are short. The high cumulus deck that drifts over it and
+  // A long blue day; dawn and dusk are short. The high cumulus deck that drifts over it and
   // fills in with the weather is authored in editor.scene.json's environment (Lighting panel).
   sky: sky({
     preset: "day",
@@ -78,5 +78,5 @@ export const world = environment({
   clearings: authored.clearings,
 });
 
-/** ARK's default day is about an hour of play; the technician wakes late morning. */
+/** A day is about an hour of play; the technician wakes late morning. */
 export const time = { dayLength: 3600, start: (11 / 24) * 3600 };

@@ -15,9 +15,9 @@ export default defineProof(game, {
   },
   async play(p) {
     const before = await p.probe();
-    // Spear the lodestone that comes at you, then keep striking the body it leaves.
+    // Spear the lodestone that comes at you, then keep striking the wreck it leaves.
     await p.hold("mouse0", { until: (r) => r.carcassDist >= 0, ms: 200, timeoutMs: 20_000 });
     await p.hold("mouse0", { until: (r) => r.biogel > before.biogel && r.salvage > before.salvage, ms: 200, timeoutMs: 20_000 });
-    await p.expect((r) => r.biogel > before.biogel && r.salvage > before.salvage, "the lodestone's body gave meat and hide");
+    await p.expect((r) => r.biogel > before.biogel && r.salvage > before.salvage, "the lodestone's wreck gave biogel and salvage");
   },
 });

@@ -1,7 +1,7 @@
 import { defineFlow } from "@jgengine/core/play/flow";
 import { game } from "../../src/game.config";
 
-/** First person at spawn: punch the nearest tree, then pick up stones, and shoot what the HUD says about each. */
+/** First person at spawn: punch the nearest cable tree, then pick up stones, and shoot what the HUD says about each. */
 export default defineFlow(game, {
   browser: true,
   async run(f) {
@@ -12,7 +12,7 @@ export default defineFlow(game, {
     await f.hold("KeyW", { until: (p) => p.treeDist <= 1.4, timeoutMs: 10000 });
     await f.heading((await f.probe()).treeYaw);
     await f.hold("mouse0", { ms: 2600 });
-    await f.expect((p) => p.foil > 0, "punching the tree gave foil");
+    await f.expect((p) => p.foil > 0, "punching the cable tree gave foil");
     await f.shot("pickup-punch");
     // The path now points at loose stones: walk up, look at them and pick them up.
     await f.heading((await f.probe()).pointYaw);

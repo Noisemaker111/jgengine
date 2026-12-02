@@ -6,7 +6,7 @@ import { game } from "../../src/game.config";
 const FOOT = [12, 275] as const;
 const UPHILL = 3.93;
 
-// A flying tame lifts a smaller creature and carries it. Setup puts a tamed Watchwing and its saddle beside
+// A flying tame lifts a smaller bot and carries it. Setup puts a tamed Watchwing and its saddle beside
 // the technician at the foot of the rise and a wild mowbot a few metres on. Play saddles and mounts it, walks it up
 // to the mowbot, lifts it in the talons with F, flies it high and away, comes down and lets go.
 export default defineProof(game, {

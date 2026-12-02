@@ -8,6 +8,6 @@ export default defineProof(game, {
     s.command("cheat", { give: { biogel: 1 } });
   },
   async play(p) {
-    await p.waitFor((r) => r.souredGel >= 1, { timeoutMs: 620_000, note: "carried raw meat spoils" });
+    await p.waitFor((r) => r.souredGel >= 1, { timeoutMs: 620_000, note: "carried raw biogel sours" });
   },
 });

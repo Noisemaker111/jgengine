@@ -4,8 +4,8 @@ import type { VitalDose } from "@jgengine/core/stats/vitals";
 const burns = (seconds: number): readonly VitalDose[] => [{ vital: "fuel", amount: seconds }];
 
 /**
- * What each fuel gives a station that burns, in seconds of burning, in the order it is reached for (ARK's
- * campfire, flash pot and smelter: timber lasts longest, foil is kindling; seconds approx). A station with a row
+ * What each fuel gives a station that burns, in seconds of burning, in the order it is reached for (campfire,
+ * flash pot and smelter: scrap timber lasts longest, foil is kindling; seconds approx). A station with a row
  * here burns: its fire is a fuel meter that drains a second a second, and while it is empty the station
  * cooks nothing and warms nobody.
  */

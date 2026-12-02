@@ -45,14 +45,14 @@ test("settings tabs switch categories and a row press sets its value", async () 
   }
 }, 60000);
 
-test("New game opens the creator; a name, a body and a region chosen there start the run as that technician", async () => {
+test("New game opens the creator; a name, a chassis and a region chosen there start the run as that technician", async () => {
   for (const [width, height] of SIZES) {
     const ui = await mountRuneUi("title", width, height);
     try {
       await ui.press("New game");
       expect(ui.text()).toContain("Choose where you wake");
       await ui.press("Next name");
-      await ui.press("Woman 1");
+      await ui.press("Chassis 3");
       await ui.press("Wake at North Landing 1");
       expect(ui.text()).toContain("Ada");
       await ui.press("Wake up");
@@ -98,7 +98,7 @@ test("the inventory screen crafts, levels a stat, moves an item, switches tabs a
   }
 }, 180000);
 
-test("a tame's inventory takes orders and closes; a storage box takes and returns items", async () => {
+test("an uploaded bot's inventory takes orders and closes; a storage box takes and returns items", async () => {
   const tame = await mountRuneUi("creature");
   try {
     expect(openScreen(tame.ctx)).toBe("creature");

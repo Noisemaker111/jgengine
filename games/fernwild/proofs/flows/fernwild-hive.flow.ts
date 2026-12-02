@@ -7,7 +7,7 @@ export default defineFlow(game, {
     await f.waitFor((p) => p.creatures > 0, { timeoutMs: 60000 });
     // noon; a level-30 technician, every point in health to take her bites, 20 m south of the Green Spire, facing it
     await f.command("cheat", {"clock":1800,"xp":5000,"spend":{"health":30},"teleport":[669,247,0]});
-    // a tamed Scrapper Rex beside the technician
+    // an uploaded Scrapper Tyrant beside the technician
     await f.command("cheat", {"summon":{"species":"scrapper","level":30,"distance":9,"side":-7,"tamed":true}});
     // and a tamed Lodestone
     await f.command("cheat", {"summon":{"species":"lodestone","level":20,"distance":6,"side":5,"tamed":true}});
@@ -58,10 +58,10 @@ export default defineFlow(game, {
     await f.shot("fernwild-hive-phase");
     // the killing blow
     await f.command("cheat", {"hiveHealth":0});
-    // won: Hive Alloy, the Spider Flag and her trophy
+    // won: Hive Alloy, the Hive Banner and her trophy
     await f.waitFor((p) => p.hive === 3 && p.alloy === 20, { timeoutMs: 3000 });
     await f.wait(1200);
-    // victory: her body, the minute's countdown home, the rewards in the notice
+    // victory: her wreck, the minute's countdown home, the rewards in the notice
     await f.shot("fernwild-hive-won");
     // past the minute
     await f.command("cheat", {"clock":1920});

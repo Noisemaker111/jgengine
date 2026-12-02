@@ -174,7 +174,7 @@ const rootServer: RobotBody = {
 };
 
 /**
- * Under this standing height a land bot is lost in the grass at 20 m, so it wears a beacon in its eye
+ * Under this standing height a land bot is lost in the wire grass at 20 m, so it wears a beacon in its eye
  * glow and a livery stripe: the small ones read as a coloured light that says what they mean to do.
  */
 const SMALL_READS_BELOW = 1.2;

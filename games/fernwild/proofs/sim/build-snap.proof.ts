@@ -6,7 +6,7 @@ export default defineProof(game, {
   proves: ["building.place-snap"],
   setup(s) {
     s.command("cheat", { give: { foil_foundation: 1, foil_doorframe: 1 }, toHotbar: ["foil_foundation", "foil_doorframe"] });
-    // Onto open sand, clear of the palm by the spawn, facing inland.
+    // Onto open sand, clear of the mast palm by the spawn, facing inland.
     s.hold("KeyD", { ms: 700 });
     s.hold("KeyW", { ms: 250 });
   },

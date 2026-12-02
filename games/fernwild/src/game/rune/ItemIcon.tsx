@@ -7,7 +7,7 @@ import { RuneGlyph, RuneLabel, RuneView } from "@jgengine/core/ui/rune/primitive
 import { itemDef, itemLabel } from "../data/items";
 import { itemIconKey } from "../data/itemIcons";
 
-/** Our own item tiles: a colour per kind under a game-icons.net glyph (ARK's painted icons are theirs). */
+/** Our own item tiles: a colour per kind under a game-icons.net glyph. */
 const KIND_COLOR: Record<string, string> = {
   resource: "#8a6a3c",
   consumable: "#a33b4a",

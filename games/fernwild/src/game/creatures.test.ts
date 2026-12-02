@@ -59,7 +59,7 @@ test("every species any spawn zone lists has stats and a body, so no zone stays 
 test("only the herds near the technician are awake, and they follow the technician across the island", () => {
   const runner = islandRunner();
   tick(runner, 0.1);
-  // The south beach wakes with ARK's beach herds: mowbots and cranebacks, nothing from the far side of the island.
+  // The south beach wakes with its beach herds: mowbots and cranebacks, nothing from the far side of the island.
   const beach = new Set(wildNames(runner));
   expect(beach.has("mowbot")).toBe(true);
   expect(beach.has("craneback")).toBe(true);
@@ -81,7 +81,7 @@ test("only the herds near the technician are awake, and they follow the technici
   expect(farthest(runner)).toBeLessThan(320);
 });
 
-test("club a lodestone unconscious, tame it on raw meat, saddle it and ride it", () => {
+test("club a lodestone until it shuts down, upload it on raw biogel, rig it and ride it", () => {
   const runner = islandRunner();
   tick(runner, 0.1);
   // A technician who levelled health and stamina, as anyone taking on a lodestone with a club must: it
@@ -96,7 +96,7 @@ test("club a lodestone unconscious, tame it on raw meat, saddle it and ride it",
     hits += 1;
     tick(runner, 0.95);
   }
-  // A club hit lands 20 torpor on a level-1 lodestone's 180; its torpor drains a little between swings.
+  // A club hit lands 20 discharge on a level-1 lodestone's 180; its discharge bleeds off a little between swings.
   expect(hits).toBeGreaterThanOrEqual(9);
   expect(hits).toBeLessThanOrEqual(10);
   expect(creaturesView(runner.ctx).aimed?.taming?.unconscious).toBe(true);
@@ -112,7 +112,7 @@ test("club a lodestone unconscious, tame it on raw meat, saddle it and ride it",
   for (let t = 0; t < 40 && creaturesView(runner.ctx).tamed === 0; t += 1) tick(runner, 1);
   const tame = creaturesView(runner.ctx).viewing!;
   expect(tame.tamed).toBe(true);
-  // Seven raw meat at level 1; the other three stay in its inventory.
+  // Seven raw biogel at level 1; the other three stay in its inventory.
   expect(tame.inventory.filter((slot) => slot?.itemId === "biogel").reduce((sum, slot) => sum + slot!.count, 0)).toBe(3);
 
   runner.ui.tryInvoke("giveCreature", { inventoryId: BAG, slot: bagSlot(runner, "lodestone_rig") });
@@ -136,7 +136,7 @@ test("club a lodestone unconscious, tame it on raw meat, saddle it and ride it",
   expect(runner.ctx.player.possession.active(runner.userId)).toBe(runner.userId);
 });
 
-test("a tame levels on ARK's curve from kills, spends points into its stats, and a ridden sprint costs its stamina", () => {
+test("a tame levels on its own curve from kills, spends points into its stats, and a ridden sprint costs its stamina", () => {
   const runner = islandRunner();
   tick(runner, 0.1);
   runner.ui.tryInvoke("cheat", { give: { lodestone_rig: 1 }, summon: { species: "lodestone", level: 1, distance: 2.5 } });
@@ -155,7 +155,7 @@ test("a tame levels on ARK's curve from kills, spends points into its stats, and
   expect(sheet.level).toBe(3);
   expect(sheet.growth).toMatchObject({ gained: 2, unspent: 2, xp: 5, xpNext: 30 });
 
-  // Each health point adds ARK's 5.4% of the 200 it was tamed with, to the max and to what it has.
+  // Each health point adds 5.4% of the 200 it was tamed with, to the max and to what it has.
   runner.ui.tryInvoke("levelTame", { stat: "health" });
   runner.ui.tryInvoke("levelTame", { stat: "health" });
   runner.ui.tryInvoke("levelTame", { stat: "stamina" });
@@ -164,7 +164,7 @@ test("a tame levels on ARK's curve from kills, spends points into its stats, and
   expect(sheet.growth!.unspent).toBe(0);
   expect(sheet.growth!.stats.find((stat) => stat.id === "health")!.points).toBe(2);
 
-  // A kill by the tame gives it the kill's XP: a level-1 mowbot is worth ARK's 2.
+  // A kill by the tame gives it the kill's XP: a level-1 mowbot is worth 2.
   runner.ui.tryInvoke("giveCreature", { inventoryId: BAG, slot: bagSlot(runner, "lodestone_rig") });
   runner.ui.tryInvoke("closeCreature", {});
   runner.ui.tryInvoke("creatureUse", {});
@@ -173,7 +173,7 @@ test("a tame levels on ARK's curve from kills, spends points into its stats, and
   const mount = runner.ctx.scene.entity.get(lodestone.id)!;
   const mowbot = runner.ctx.scene.entity.list().filter((entity) => entity.name === "mowbot").sort((a, b) => Math.hypot(a.position[0] - mount.position[0], a.position[2] - mount.position[2]) - Math.hypot(b.position[0] - mount.position[0], b.position[2] - mount.position[2]))[0]!;
   runner.ctx.scene.entity.setPose(mowbot.id, { position: [mount.position[0] + Math.sin(mount.rotationY) * 2.4, mount.position[1], mount.position[2] + Math.cos(mount.rotationY) * 2.4], rotationY: 0 });
-  // A hurt mowbot runs; leave it one bite from death so the kill lands before it can.
+  // A hurt mowbot runs; leave it one bite from being wrecked so the kill lands before it can.
   runner.ctx.scene.entity.stats.set(mowbot.id, "health", { current: 5 });
   const xpBefore = creaturesView(runner.ctx).riding!.growth!.xp;
   runner.ui.tryInvoke("fire", {});
@@ -181,7 +181,7 @@ test("a tame levels on ARK's curve from kills, spends points into its stats, and
   expect(runner.ctx.scene.entity.stats.get(mowbot.id, "health")!.current).toBeLessThanOrEqual(0);
   expect(creaturesView(runner.ctx).riding!.growth!.xp - xpBefore).toBeCloseTo(2, 1);
 
-  // Sprinting on its back burns ARK's 6 stamina a second; walking spends none.
+  // Sprinting on its back burns 6 stamina a second; walking spends none.
   runner.aim({ heading: runner.ctx.scene.entity.get(lodestone.id)!.rotationY });
   const fresh = creaturesView(runner.ctx).riding!.stamina.value;
   for (let t = 0; t < 2; t += 0.05) runner.step(0.05, { held: ["moveForward", "sprint"] });
@@ -190,7 +190,7 @@ test("a tame levels on ARK's curve from kills, spends points into its stats, and
   expect(spent).toBeLessThan(13);
 });
 
-test("bare fists knock out as well as hurt: a punch puts ARK's 1.75x its damage into torpor", () => {
+test("bare fists discharge as well as hurt: a punch puts 1.75x its damage into discharge", () => {
   const runner = islandRunner();
   tick(runner, 0.1);
   runner.ui.tryInvoke("cheat", { summon: { species: "craneback", level: 1, distance: 1.2 } });
@@ -200,7 +200,7 @@ test("bare fists knock out as well as hurt: a punch puts ARK's 1.75x its damage 
   tick(runner, 0.1);
   const card = creaturesView(runner.ctx).aimed!;
   expect(card.health.value).toBe(card.health.max - 8);
-  // 8 damage x 1.75 = 14 torpor, all of it on the creature.
+  // 8 damage x 1.75 = 14 discharge, all of it on the bot.
   expect(card.taming?.torpor).toBe(14);
 });
 
@@ -210,7 +210,7 @@ test("danger rises with distance: the beach herds are level 5 at most, the far s
   const technician = runner.ctx.scene.entity.get(runner.userId);
   if (technician === null) throw new Error("no technician on the beach");
   const start = technician.position;
-  // A herd's zone is 40 m across, so a creature may stand up to 40 m nearer the start than its zone's centre.
+  // A herd's zone is 40 m across, so a bot may stand up to 40 m nearer the start than its zone's centre.
   const wild = runner.ctx.scene.entity.list().filter((entity) => entity.id !== runner.userId);
   expect(wild.length).toBeGreaterThan(5);
   for (const entity of wild) {
@@ -227,7 +227,7 @@ test("danger rises with distance: the beach herds are level 5 at most, the far s
   expect(wildLevelCap(2000)).toBe(30);
 });
 
-test("fists put a mowbot to sleep before they kill it, at any wild level", () => {
+test("fists shut a mowbot down before they wreck it, at any wild level", () => {
   for (const level of [1, 15, 30]) {
     const runner = islandRunner();
     tick(runner, 0.1);
@@ -258,7 +258,7 @@ test("fists put a mowbot to sleep before they kill it, at any wild level", () =>
   }
 });
 
-test("a mowbot runs when hit, and its body carves into meat and hide", () => {
+test("a mowbot runs when hit, and its wreck strips into biogel and salvage", () => {
   const runner = islandRunner();
   tick(runner, 0.1);
   runner.ui.tryInvoke("cheat", { give: { spear: 1, stone_pick: 1 }, summon: { species: "mowbot", level: 1, distance: 1.6 } });
@@ -273,7 +273,7 @@ test("a mowbot runs when hit, and its body carves into meat and hide", () => {
   tick(runner, 0.2);
   expect(creaturesView(runner.ctx).aimed?.dead).toBe(true);
 
-  // Walk up to the body and carve it with a pick: meat first, as ARK's pick favours.
+  // Walk up to the wreck and strip it with a pick: biogel first, as the pick favours.
   const body = runner.ctx.scene.entity.get(creaturesView(runner.ctx).aimed!.id)!;
   const me = runner.ctx.scene.entity.get(runner.userId)!;
   const away = Math.atan2(body.position[0] - me.position[0], body.position[2] - me.position[2]);
@@ -385,7 +385,7 @@ test("a ridden Watchwing lifts a mowbot beside it and lets it go, but is too sma
   expect(airliftView(runner.ctx).holding).toBeNull();
 });
 
-test("a Mowbot running its Harvest chip on Guard Zone trims the bushes around its post into its own inventory", () => {
+test("a Mowbot running its Harvest chip on Guard Zone trims the coil shrubs around its post into its own inventory", () => {
   const runner = islandRunner();
   tick(runner, 0.1);
   const me = runner.ctx.scene.entity.get(runner.userId)!.position;

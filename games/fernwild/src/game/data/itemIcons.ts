@@ -5,11 +5,11 @@ import { structureDef } from "./structures";
 
 /** game-icons.net icon per item id. */
 const BY_ITEM: Readonly<Record<string, string>> = {
-  foil: "gameicons:delapouite/round-straw-bale",
-  timber: "gameicons:delapouite/log",
+  foil: "gameicons:delapouite/metal-plate",
+  timber: "gameicons:delapouite/i-beam",
   stone: "gameicons:delapouite/stone-pile",
   flint: "gameicons:delapouite/flint-spark",
-  filament: "gameicons:delapouite/high-grass",
+  filament: "gameicons:delapouite/wire-coil",
   salvage: "gameicons:lorc/gear-hammer",
   metal: "gameicons:faithtoken/minerals",
   metal_ingot: "gameicons:lorc/metal-bar",
@@ -20,7 +20,7 @@ const BY_ITEM: Readonly<Record<string, string>> = {
   crystal: "gameicons:lorc/crystal-cluster",
   oil: "gameicons:delapouite/barrel",
   spark_grit: "gameicons:lorc/powder",
-  glowpod_chip: "gameicons:lorc/seedling",
+  glowpod_chip: "gameicons:delapouite/electrical-socket",
   fertilizer: "gameicons:delapouite/fertilizer-bag",
   circuit_bed: "gameicons:delapouite/field",
   homer_beacon: "gameicons:lorc/radar-dish",
@@ -66,7 +66,7 @@ const BY_ITEM: Readonly<Record<string, string>> = {
 /** Families sharing one icon, by id prefix or suffix. */
 const ARTIFACT = "gameicons:lorc/circuitry";
 const TROPHY = "gameicons:lorc/trophy";
-const POD = "gameicons:lorc/elderberry";
+const POD = "gameicons:lorc/bottled-bolt";
 const SADDLE = "gameicons:lorc/gear-hammer";
 const EGG = "gameicons:delapouite/power-generator";
 const FIRMWARE = "gameicons:lorc/microchip";
@@ -85,14 +85,14 @@ const BY_SHAPE: Readonly<Record<string, string>> = {
   pillar: "gameicons:delapouite/wood-beam",
 };
 
-/** ARK's vital icons on the HUD, one game-icons.net glyph per pool. */
+/** The vital icons on the HUD, one game-icons.net glyph per pool. */
 export const VITAL_ICON = {
   health: "gameicons:sbed/health-normal",
   stamina: "gameicons:badges/bolt",
-  food: "gameicons:lorc/chicken-leg",
+  food: "gameicons:delapouite/car-battery",
   water: "gameicons:sbed/water-drop",
   weight: "gameicons:delapouite/weight",
-  torpor: "gameicons:lorc/sleepy",
+  torpor: "gameicons:lorc/electrical-crescent",
   oxygen: "gameicons:lorc/bubbles",
   xp: "gameicons:delapouite/upgrade",
   temperature: "gameicons:lorc/thermometer-scale",

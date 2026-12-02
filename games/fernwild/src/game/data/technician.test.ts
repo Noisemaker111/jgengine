@@ -3,7 +3,7 @@ import { createVitals } from "@jgengine/core/stats/vitals";
 
 import { TECHNICIAN, technicianVitals } from "./technician";
 
-test("held under, breath lasts its seconds, then drowning takes health; at the surface it refills", () => {
+test("held under, the seal lasts its seconds, then shorting out takes health; at the surface it refills", () => {
   const body = createVitals(technicianVitals());
   const under = { extra: [{ vital: "oxygen", rate: -TECHNICIAN.oxygen / TECHNICIAN.breathSeconds }], regen: { oxygen: 0 } };
   const flags: string[] = [];

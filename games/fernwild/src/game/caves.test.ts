@@ -38,7 +38,7 @@ test("the island's eight caves each run into dry land and guard an artifact that
   for (const cave of caves) {
     expect(itemDef(cave.artifact)?.kind).toBe("resource");
     const [x, z] = cave.layout.chamber.center;
-    // The chamber floor is above the sea, so nobody swims to an artifact.
+    // The chamber floor is above the sea, so nobody swims to a shard.
     expect(game.ctx.world.groundHeightAt(x, z)).toBeGreaterThan(0.5);
     expect(caveAt(game.ctx, x, z)?.cave.id).toBe(cave.id);
   }

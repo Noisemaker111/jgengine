@@ -11,7 +11,7 @@ import { editorLayers } from "../../editorLayers";
 
 /** Glow colour of each spire by its `meta.color`. */
 const GLOW: Record<string, string> = { red: "#ff3b30", green: "#34ff6a", blue: "#3b8cff" };
-/** ARK's spires tower over the island; at the map's 3/8 scale they still stand this tall. */
+/** The spires tower over the island; even at the map's scale they stand this tall. */
 const HEIGHT = 60;
 const WIDTH = 7;
 /** They hover clear of the ground they mark. */

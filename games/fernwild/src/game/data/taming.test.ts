@@ -23,14 +23,14 @@ function pantry(stock: Record<string, number>): DoseSupply {
   };
 }
 
-/** Tick a downed creature second by second, a narcotic every minute keeping it under, until it is tamed or `limit` passes. */
-function feedUntilTamed(run: ReturnType<typeof taming>, id: string, stock: Record<string, number>, limit: number, narcotics = true) {
+/** Tick a shut-down bot second by second, a drain spike every minute keeping it under, until it is uploaded or `limit` passes. */
+function feedUntilTamed(run: ReturnType<typeof taming>, id: string, stock: Record<string, number>, limit: number, drainSpikes = true) {
   const feeder = pantry(stock);
   let seconds = 0;
   let won: Won | null = null;
   const events: TamingEvent[] = [];
   while (won === null && seconds < limit) {
-    if (narcotics && seconds % 60 === 0) run.dose(id, { vital: "torpor", amount: 40, seconds: 16 });
+    if (drainSpikes && seconds % 60 === 0) run.dose(id, { vital: "torpor", amount: 40, seconds: 16 });
     for (const { event } of run.tick(1, () => feeder)) {
       events.push(event);
       if (event.type === "won") won = event;
@@ -40,7 +40,7 @@ function feedUntilTamed(run: ReturnType<typeof taming>, id: string, stock: Recor
   return { won, seconds, events };
 }
 
-test("a level-1 lodestone: 180 torpor in eighteen ten-point hits, then seven raw meat in about six minutes", () => {
+test("a level-1 lodestone: 180 discharge in eighteen ten-point hits, then seven raw biogel in about six minutes", () => {
   const run = taming();
   run.track("r1", "lodestone", 1);
   expect(run.state("r1")?.maxTorpor).toBe(180);
@@ -56,12 +56,12 @@ test("a level-1 lodestone: 180 torpor in eighteen ten-point hits, then seven raw
   expect(stock.biogel).toBe(3);
   expect(seconds).toBeGreaterThan(300);
   expect(seconds).toBeLessThan(360);
-  // Seven meals at 0.03 ineffectiveness each: 1 / (1 + 0.21).
+  // Seven feeds at 0.03 ineffectiveness each: 1 / (1 + 0.21).
   expect(won?.effectiveness).toBeCloseTo(1 / 1.21, 6);
   expect(run.state("r1")).toBeNull();
 });
 
-test("the table grows with level: a level-30 lodestone needs fifteen raw meat and its torpor is 29 levels higher", () => {
+test("the table grows with level: a level-30 lodestone needs fifteen raw biogel and its discharge is 29 levels higher", () => {
   const run = taming();
   run.track("r1", "lodestone", 30);
   expect(run.state("r1")?.maxTorpor).toBeCloseTo(180 + 29 * 10.8);
@@ -71,7 +71,7 @@ test("the table grows with level: a level-30 lodestone needs fifteen raw meat an
   expect(stock.biogel).toBe(5);
 });
 
-test("it eats its favourite first: Simple Firmware over raw meat, and two firmware tame a level-1 lodestone", () => {
+test("it draws its favourite first: Simple Firmware over raw biogel, and two firmware upload a level-1 lodestone", () => {
   const run = taming();
   run.track("r1", "lodestone", 1);
   run.hit("r1", [{ vital: "torpor", amount: 1000 }]);
@@ -82,7 +82,7 @@ test("it eats its favourite first: Simple Firmware over raw meat, and two firmwa
   expect(stock.biogel).toBe(10);
 });
 
-test("waking up loses the tame: left with no narcotics, a lodestone wakes and its affinity is gone", () => {
+test("rebooting loses the upload: left with no drain spikes, a lodestone reboots and its affinity is gone", () => {
   const run = taming();
   run.track("r1", "lodestone", 1);
   run.hit("r1", [{ vital: "torpor", amount: 1000 }]);
@@ -93,18 +93,18 @@ test("waking up loses the tame: left with no narcotics, a lodestone wakes and it
   expect(run.state("r1")?.progress).toBe(0);
 });
 
-test("waking is not instant: it stays out until its torpor and a narcotic still taking effect wear off", () => {
+test("rebooting is not instant: it stays down until its discharge and a drain spike still taking effect wear off", () => {
   const run = taming();
   run.track("r1", "lodestone", 1);
   run.hit("r1", [{ vital: "torpor", amount: 1000 }]);
-  // Full at 180; a level-1 lodestone's torpor wears off 0.3 a second. At 200 s, with 60 of room, a narcotic
-  // adds 40 over 16 s. It wakes at 0.2% of full: (180 + 40 - 0.36) / 0.3 = 732 s, its belly empty throughout.
+  // Full at 180; a level-1 lodestone's discharge wears off 0.3 a second. At 200 s, with 60 of room, a drain spike
+  // adds 40 over 16 s. It reboots at 0.2% of full: (180 + 40 - 0.36) / 0.3 = 732 s, its belly empty throughout.
   const none = pantry({});
   let woke = -1;
   const told: number[] = [];
   for (let second = 1; second <= 1000 && woke < 0; second += 1) {
     if (second === 201) run.dose("r1", { vital: "torpor", amount: 40, seconds: 16 });
-    // What the panel says while the narcotic lands, and after.
+    // What the panel says while the drain spike lands, and after.
     if (second === 205 || second === 400) told.push(second + (run.state("r1")?.wakesIn ?? 0));
     for (const { event } of run.tick(1, () => none)) if (event.type === "released") woke = second;
   }
@@ -113,7 +113,7 @@ test("waking is not instant: it stays out until its torpor and a narcotic still 
   expect(woke).toBeLessThanOrEqual(734);
 });
 
-test("a narcotic fed at full torpor is wasted: torpor never goes past its max", () => {
+test("a drain spike fed at full discharge is wasted: discharge never goes past its max", () => {
   const run = taming();
   run.track("r1", "lodestone", 1);
   run.hit("r1", [{ vital: "torpor", amount: 1000 }]);
@@ -122,7 +122,7 @@ test("a narcotic fed at full torpor is wasted: torpor never goes past its max", 
   expect(run.state("r1")?.torpor).toBeLessThanOrEqual(180);
 });
 
-test("hitting a downed creature costs effectiveness", () => {
+test("hitting a shut-down bot costs effectiveness", () => {
   const run = taming();
   run.track("clean", "lodestone", 1);
   run.track("hit", "lodestone", 1);
@@ -133,7 +133,7 @@ test("hitting a downed creature costs effectiveness", () => {
   expect(run.state("clean")?.effectiveness).toBe(1);
 });
 
-test("bonus levels follow ARK: floor(level × effectiveness / 2)", () => {
+test("bonus levels are floor(level × effectiveness / 2)", () => {
   expect(bonusLevels(90, 0.85)).toBe(38);
   expect(bonusLevels(150, 0.999)).toBe(74);
   expect(bonusLevels(1, 0.8)).toBe(0);
@@ -151,11 +151,11 @@ test("a bola's hold is a dose like any other: it fills the held meter, wears off
   expect(run.state("r1")?.held).toBeCloseTo(20, 9);
   run.tick(25, () => null);
   expect(run.state("r1")?.held).toBe(0);
-  // Torpor and hold are separate meters: being held does not knock it out.
+  // Discharge and hold are separate meters: being held does not shut it down.
   expect(run.state("r1")?.subdued).toBe(false);
 });
 
-test("an Coilsheep tames awake: fed only while hungry, it builds the tame between meals, and one hit scares it all away", () => {
+test("a Coilsheep uploads while running: fed only while low, it builds the upload between feeds, and one hit scares it all away", () => {
   const run = taming();
   run.track("coilsheep", "coilsheep", 1);
   const stock = { glowpod: 400 };
@@ -163,21 +163,21 @@ test("an Coilsheep tames awake: fed only while hungry, it builds the tame betwee
   expect(run.state("coilsheep")).toMatchObject({ awakeTame: true, subdued: false, progress: 0 });
   expect(run.offer("coilsheep", pantry({ biogel: 5 }))).toEqual({ type: "refuses" });
   expect(run.offer("coilsheep", feeder)).toEqual({ type: "ate", itemId: "glowpod" });
-  // Full: it will not take another until it has digested the first.
+  // Full: it will not take another until it has drawn down the first.
   expect(run.offer("coilsheep", feeder).type).toBe("full");
   run.tick(1, () => null);
   const once = run.state("coilsheep")!.progress;
   expect(once).toBeGreaterThan(0);
 
-  // Awake, the progress stays between meals.
+  // Running, the progress stays between feeds.
   for (let s = 0; s < 5; s += 1) run.tick(1, () => null);
   expect(run.state("coilsheep")!.progress).toBe(once);
 
-  // A blow scares it off: the tame so far is gone.
+  // A blow scares it off: the upload so far is gone.
   run.hit("coilsheep", []);
   expect(run.state("coilsheep")!.progress).toBe(0);
 
-  // Fed every time it is hungry, it tames without ever going down.
+  // Fed every time it is low, it uploads without ever going down.
   let won: Won | null = null;
   for (let s = 0; s < 3600 && won === null; s += 1) {
     run.offer("coilsheep", feeder);
@@ -188,7 +188,7 @@ test("an Coilsheep tames awake: fed only while hungry, it builds the tame betwee
   expect(won!.effectiveness).toBeGreaterThan(0.5);
 });
 
-test("a knockout tame takes nothing by hand", () => {
+test("a shutdown upload takes nothing by hand", () => {
   const run = taming();
   run.track("lodestone", "lodestone", 1);
   expect(run.state("lodestone")!.awakeTame).toBe(false);

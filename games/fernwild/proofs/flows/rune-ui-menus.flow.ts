@@ -56,7 +56,7 @@ export default defineFlow(game, {
     await tap("New game");
     await f.see("Choose where you wake", SLOW);
     await tap("Next name");
-    await tap("Woman 1");
+    await tap("Chassis 3");
     await f.see("Ada", SLOW);
     await snap("creator");
     await tap("Wake up");

@@ -25,7 +25,7 @@ export const islandBake = perContext((ctx: GameContext) =>
   }),
 );
 
-/** What the map marks beyond the first-day goal: notes not yet read, spires, cave mouths and your tames. */
+/** What the map marks beyond the first-day goal: notes not yet read, spires, cave mouths and your uploaded bots. */
 export const ISLAND_MARKS: Record<string, MarkerKindStyle> = {
   ...DEFAULT_MARKER_KINDS,
   note: { id: "note", color: "#f4e3a1", glyph: "✎", priority: 75 },

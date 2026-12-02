@@ -12,6 +12,6 @@ export default defineProof(game, {
   async play(p) {
     const before = (await p.probe()).food;
     for (let bite = 0; bite < 4; bite += 1) await p.press("Digit1");
-    await p.expect((r) => r.food > before, "pods from the hotbar raise food");
+    await p.expect((r) => r.food > before, "pods from the hotbar raise charge");
   },
 });

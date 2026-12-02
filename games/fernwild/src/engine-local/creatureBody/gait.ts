@@ -14,7 +14,7 @@ export interface GaitLimb {
   scale: number;
 }
 
-/** The moving parts of a creature rig, by node index, that {@link gaitClips} animates. */
+/** The moving parts of a bot rig, by node index, that {@link gaitClips} animates. */
 export interface GaitRig {
   /** The trunk node; it bobs on the stride and falls over on death. */
   body: number;

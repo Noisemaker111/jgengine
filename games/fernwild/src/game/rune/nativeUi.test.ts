@@ -11,14 +11,14 @@ const EXPECT: Partial<Record<(typeof FIXTURES)[number], string>> = {
   hud: "Island",
   inventory: "Crafting",
   schematics: "schematic points",
-  logbook: "Explorer notes",
+  logbook: "Field notes",
   creature: "· Uploaded",
   storage: " slots",
   spire: "Green Spire",
   paused: "Quit to title",
 };
 
-test("every Fernwild UI state serializes native elements at desktop and phone widths", async () => {
+test("every Wildwire UI state serializes native elements at desktop and phone widths", async () => {
   const sizes = [[1280, 720], [390, 844]] as const;
   for (const state of FIXTURES) {
     const specs = await runeUiFixtureSizes(state, sizes);

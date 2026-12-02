@@ -15,21 +15,21 @@ export function lodestoneAhead(s: ProofSetup<Probe>, give: Record<string, number
   s.wait(700);
 }
 
-/** {@link lodestoneAhead}, clubbed unconscious, its inventory open. */
+/** {@link lodestoneAhead}, clubbed into discharge, its inventory open. */
 export function lodestoneDown(s: ProofSetup<Probe>, give: Record<string, number> = {}): void {
   lodestoneAhead(s, give);
   s.hold("mouse0", { until: (p) => p.aimedDown === 1, timeoutMs: 30_000 });
   s.hold("KeyE", { until: (p) => p.screen === 1, timeoutMs: 3000 });
 }
 
-/** {@link lodestoneDown}, fed and tamed, its inventory still open. */
+/** {@link lodestoneDown}, fed and uploaded, its inventory still open. */
 export function lodestoneTamed(s: ProofSetup<Probe>, give: Record<string, number> = {}): void {
   lodestoneDown(s, give);
   s.command("giveCreature", { inventoryId: "inventory", slot: s.probe().foodSlot });
   s.waitFor((p) => p.tamed === 1, { timeoutMs: 45_000 });
 }
 
-/** A tamed female and male lodestone beside the technician, mating on, at night on the cold south coast. */
+/** An uploaded cathode and anode lodestone beside the technician, pairing on, at night on the cold south coast. */
 export function lodestonePair(s: ProofSetup<Probe>): void {
   s.waitFor((p) => p.creatures > 0, { timeoutMs: 60_000 });
   s.command("cheat", { clock: 3500, teleport: [-1005, 566, 0] });
@@ -39,8 +39,8 @@ export function lodestonePair(s: ProofSetup<Probe>): void {
 }
 
 /**
- * Two lodestones asleep (level 1 unless `level` says), one three metres ahead of the technician and one three behind, taming twenty
- * times faster, with `give` in the bag: the side-by-side for comparing two foods.
+ * Two lodestones discharged (level 1 unless `level` says), one three metres ahead of the technician and one three behind, taming twenty
+ * times faster, with `give` in the bag: the side-by-side for comparing two feeds.
  */
 export function twoRaptorsDown(s: ProofSetup<Probe>, give: Record<string, number>, level = 1): void {
   s.waitFor((p) => p.creatures > 0, { timeoutMs: 60_000 });
@@ -54,7 +54,7 @@ export function twoRaptorsDown(s: ProofSetup<Probe>, give: Record<string, number
 }
 
 /**
- * Feed the sleeping lodestone in front from bag slot `slot` of the probe and time it to the tame. Opens its
+ * Feed the discharged lodestone in front from bag slot `slot` of the probe and time it to the upload. Opens its
  * inventory with E first. Resolves with the game seconds it took, the effectiveness it ended on and its bonus levels.
  */
 export async function timeTame(p: ProofPlay<Probe>, slotOf: (r: Probe) => number, tamesBefore: number): Promise<{ seconds: number; effectiveness: number; bonus: number }> {

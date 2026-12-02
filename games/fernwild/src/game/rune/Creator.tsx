@@ -37,8 +37,8 @@ function HeightSlider({ value, set }: { value: number; set: (height: number) => 
 }
 
 /**
- * ARK's technician creation, then its spawn screen, on one page over the island: name, body and height on the left,
- * the spawn regions on the island map and in a list on the right. Body and height show on the technician at once;
+ * Technician creation, then the spawn screen, on one page over the island: name, chassis and height on the left,
+ * the spawn regions on the island map and in a list on the right. Chassis and height show on the technician at once;
  * Wake up applies the choices and starts the run.
  */
 export function Creator({ begin, back }: { begin: () => void; back: () => void }): ReactNode {
@@ -87,7 +87,7 @@ export function Creator({ begin, back }: { begin: () => void; back: () => void }
               <HeightSlider value={look.height} set={(h) => choose({ height: h })} />
               <Small width={40} align="right" color={INK} text={`${Math.round(look.height * 100)}%`} />
             </Row>
-            <Small text="Body and height show on your technician in the world as you choose." />
+            <Small text="Chassis and height show on your technician in the world as you choose." />
           </Panel>
           <Panel width={phone ? Math.min(370, width - 16) : 470} gap={10}>
             <Tag text="Choose where you wake" />

@@ -54,7 +54,7 @@ interface Technician {
   comfort: BodyComfort;
   /** The air and weather where the technician stood last tick. */
   climate: ClimateHere | null;
-  /** Head under water this step: breath drains. */
+  /** Head under water this step: the seal drains. */
   underwater: boolean;
   /** The hostile air the technician stands in (a cave's gas, heat or cold), by name. */
   hazards: readonly string[];
@@ -63,11 +63,11 @@ interface Technician {
   dead: boolean;
   /** Webbed (the Hivemind's spit): moving at this share of speed until this game time. */
   web: { slow: number; until: number } | null;
-  /** Lifetime tallies: gathers that took something, items crafted, drinks from water. */
+  /** Lifetime tallies: gathers that took something, items crafted, coolant top-ups from water. */
   tally: Tally;
-  /** Meat going off in the bag and on the hotbar. Timers restart on load. */
+  /** Gel going off in the bag and on the hotbar. Timers restart on load. */
   spoilage: Spoilage;
-  /** Armour worn in ARK's five body slots. */
+  /** Armour worn in the five chassis slots. */
   gear: Equipment;
   /** Each worn tool's durability, by item id: one carried pick or bow shares its kind's wear. Absent is like new. */
   wear: Record<string, DurabilityState>;
@@ -81,7 +81,7 @@ interface Tally {
 
 const NO_TALLY: Tally = { gathered: 0, crafted: 0, drinks: 0 };
 
-/** ARK's technician stats: pools start at the technician's base, percentages at 100%, fortitude at 0. */
+/** The technician's stats: pools start at the technician's base, percentages at 100%, fortitude at 0. */
 const POINTS = createStatPoints({
   stats: Object.fromEntries(
     LEVEL_STATS.map((stat) => [stat.id, { base: stat.id === "melee" || stat.id === "speed" || stat.id === "crafting" ? 100 : stat.id === "fortitude" ? 0 : TECHNICIAN[stat.id], perPoint: stat.per }]),
@@ -175,7 +175,7 @@ function carried(ctx: GameContext) {
   return [...slotsOf(ctx.player.inventory.state(BAG)), ...slotsOf(ctx.player.inventory.state(HOTBAR))];
 }
 
-/** Worn armour weighs what it does in the bag, as in ARK. */
+/** Worn armour weighs what it does in the bag. */
 function worn(technician: Technician) {
   return technician.gear.worn().map((entry) => ({ itemId: entry.itemId, quantity: 1 }));
 }
@@ -192,7 +192,7 @@ function insulation(technician: Technician): { heat: number; cold: number } {
   return { heat, cold };
 }
 
-/** Fernwild's carrying bands: encumbered from 85% of the weight stat, slowing toward half speed at the limit. */
+/** The carrying bands: encumbered from 85% of the weight stat, slowing toward half speed at the limit. */
 const ENCUMBRANCE = { soft: 0.85, floor: 0.5 } as const;
 
 function encumbrance(ctx: GameContext, technician: Technician) {
@@ -243,7 +243,7 @@ function ensurePlacements(ctx: GameContext, technician: Technician): void {
   technician.placed = true;
 }
 
-/** The nearest standing tree, rock or bush gathered `by` that yields `resource`, within `within` metres of `from`. */
+/** The nearest standing cable tree, rock or coil shrub gathered `by` that yields `resource`, within `within` metres of `from`. */
 export function nearestHarvestable(ctx: GameContext, from: readonly [number, number, number], within: number, by: GatherBy, resource: string): [number, number, number] | null {
   const technician = technicianOf(ctx);
   ensurePlacements(ctx, technician);
@@ -256,7 +256,7 @@ export function nearestHarvestable(ctx: GameContext, from: readonly [number, num
 }
 
 /**
- * A bite or blow from anything but the technician's hand (a ridden tame's bite) on the tree, rock or bush in
+ * A bite or blow from anything but the technician's hand (a ridden bot's bite) on the cable tree, rock or coil shrub in
  * front of `from`: the node gives what `tool` draws from it and loses its budget. What it gives is the
  * caller's to keep; null when nothing stands in reach.
  */
@@ -278,20 +278,20 @@ function grantGather(ctx: GameContext, technician: Technician, granted: readonly
   }
 }
 
-/** What E would pick from where the technician stands and faces: the nearest bush or stones in front, never one behind a tree you face. */
+/** What E would pick from where the technician stands and faces: the nearest coil shrub or stones in front, never one behind a cable tree you face. */
 function pickSpec(position: readonly [number, number, number], yaw: number) {
   return { x: position[0], z: position[2], yaw, reach: PICK_UP.reach, cone: PICK_CONE, accepts: gatheredBy("pick") };
 }
 
-/** Half-angle of what E reaches: what is in front, as ARK picks what the crosshair is on. */
+/** Half-angle of what E reaches: what is in front, near what the crosshair is on. */
 const PICK_CONE = 0.7;
 
 function aimAt(ctx: GameContext, technician: Technician, position: readonly [number, number, number], yaw: number): Technician["aim"] {
   const label = (hit: { item: string } | null) => (hit === null ? null : (HARVESTABLES[hit.item]?.label ?? null));
   const strike = technician.harvest.target({ x: position[0], z: position[2], yaw, reach: heldTool(ctx, technician).tool.reach, accepts: gatheredBy("strike") });
   let pick = technician.harvest.target(pickSpec(position, yaw));
-  // A trunk or boulder nearer than the stones and nearer the middle of the view is what the technician faces, as
-  // ARK's crosshair lands on the tree: E names only what it would take. A bush off to the side of a trunk stays picked.
+  // A trunk or boulder nearer than the stones and nearer the middle of the view is what the technician faces, where
+  // the crosshair lands: E names only what it would take. A coil shrub off to the side of a trunk stays picked.
   const away = (hit: { x: number; z: number }) => Math.hypot(hit.x - position[0], hit.z - position[2]);
   const offAim = (hit: { x: number; z: number }) => {
     const turn = Math.atan2(hit.x - position[0], hit.z - position[2]) - yaw;
@@ -393,7 +393,7 @@ export function swing(ctx: GameContext, yaw?: number): void {
   }
   technician.swingReady = now + tool.cooldown;
   ctx.game.playEntityAnimation(ctx.player.userId, heldTool(ctx, technician).id === null ? "attack" : "swing");
-  // Like ARK's third-person swing: the technician turns to where the camera aims before striking.
+  // In third person the technician turns to where the camera aims before striking.
   if (yaw !== undefined && yaw !== me.rotationY) ctx.scene.entity.setPose(me.id, { position: me.position, rotationY: yaw });
   const melee = statValue(technician, "melee") / 100;
   makeNoise(ctx, ctx.player.userId, 0.5, 3);
@@ -421,12 +421,12 @@ export function swing(ctx: GameContext, yaw?: number): void {
   if (hit === null) return;
   grantGather(ctx, technician, hit.granted);
   wearHeld(ctx, technician);
-  // Chopping wakes the Rootkits standing among the trees.
+  // Chopping wakes the Rootkits standing among the cable trees.
   if (hit.granted.some((grant) => grant.kind === "timber" || grant.kind === "foil")) disturbForest(ctx, me.position);
 }
 
 /**
- * The E prompts, one source for the key and the HUD: harvest what is in reach by hand, or drink when
+ * The E prompts, one source for the key and the HUD: harvest what is in reach by hand, or top up coolant when
  * standing in water. The engine routes E to whichever prompt is active.
  */
 export function technicianPrompts(ctx: GameContext): PositionedPrompt[] {
@@ -438,12 +438,12 @@ export function technicianPrompts(ctx: GameContext): PositionedPrompt[] {
     prompts.push({ id: "harvest", position: technician.aim.pickAt, priority: 1, prompt: proximityPrompt({ radius: PICK_UP.reach + 2, display: keybind("interact", `Harvest ${technician.aim.pick}`), invoke: command("harvest") }) });
   }
   if (technician.aim.water) {
-    prompts.push({ id: "drink", position: { x: me.position[0], z: me.position[2] }, prompt: proximityPrompt({ radius: 1, display: keybind("interact", "Drink"), invoke: command("harvest") }) });
+    prompts.push({ id: "drink", position: { x: me.position[0], z: me.position[2] }, prompt: proximityPrompt({ radius: 1, display: keybind("interact", "Top up coolant"), invoke: command("harvest") }) });
   }
   return prompts;
 }
 
-/** E: pick a bush or stones within reach, or drink when standing in water. */
+/** E: pick a coil shrub or stones within reach, or top up coolant when standing in water. */
 export function use(ctx: GameContext): void {
   const technician = technicianOf(ctx);
   const me = ctx.scene.entity.get(ctx.player.userId);
@@ -464,7 +464,7 @@ export function use(ctx: GameContext): void {
 }
 
 
-// --- eating ------------------------------------------------------------------------------
+// --- consumables -------------------------------------------------------------------------
 
 export function consume(ctx: GameContext, inventoryId: string, slot: number): boolean {
   const technician = technicianOf(ctx);
@@ -484,7 +484,7 @@ export function consume(ctx: GameContext, inventoryId: string, slot: number): bo
   return true;
 }
 
-/** Number key: equip the tool there (again to put it away), or eat what is there. */
+/** Number key: equip the tool there (again to put it away), or slot the cell that is there. */
 export function selectSlot(ctx: GameContext, slot: number): void {
   const technician = technicianOf(ctx);
   const stack = ctx.player.inventory.state(HOTBAR).slots[slot] ?? null;
@@ -497,7 +497,7 @@ export function selectSlot(ctx: GameContext, slot: number): void {
   technician.activeSlot = technician.activeSlot === slot || !holdable ? null : slot;
 }
 
-/** Double-click in the inventory: armour is worn, tools and food go to the hotbar, hotbar items come back. */
+/** Double-click in the inventory: armour is worn, tools and consumables go to the hotbar, hotbar items come back. */
 export function shuttle(ctx: GameContext, from: string, slot: number): void {
   if (wearArmour(ctx, from, slot)) return;
   const to = from === BAG ? HOTBAR : BAG;
@@ -509,7 +509,7 @@ export function shuttle(ctx: GameContext, from: string, slot: number): void {
 
 // --- armour ------------------------------------------------------------------------------
 
-/** Wear the armour in this slot; whatever its body slot held goes back where it came from. */
+/** Wear the armour in this slot; whatever its chassis slot held goes back where it came from. */
 export function wearArmour(ctx: GameContext, inventoryId: string, slot: number): boolean {
   const stack = ctx.player.inventory.state(inventoryId).slots[slot] ?? null;
   if (stack === null || itemDef(stack.itemId)?.wear === undefined) return false;
@@ -522,7 +522,7 @@ export function wearArmour(ctx: GameContext, inventoryId: string, slot: number):
   return true;
 }
 
-/** Take off what a body slot holds, into the bag; refused when the bag is full. */
+/** Take off what a chassis slot holds, into the bag; refused when the bag is full. */
 export function takeOff(ctx: GameContext, slotId: string): void {
   const gear = technicianOf(ctx).gear;
   const entry = gear.worn().find((worn) => worn.slotId === slotId);
@@ -535,7 +535,7 @@ export function takeOff(ctx: GameContext, slotId: string): void {
   dress(ctx);
 }
 
-/** The technician's body wears what its gear slots hold. */
+/** The technician's chassis wears what its gear slots hold. */
 function dress(ctx: GameContext): void {
   const me = ctx.scene.entity.get(ctx.player.userId);
   if (me === null) return;
@@ -618,7 +618,7 @@ function finishCraft(ctx: GameContext, spec: CraftSpec): void {
   if (recipe === null) return;
   for (const output of recipe.outputs) {
     const def = itemDef(output.itemId);
-    // ARK slots a freshly made tool onto the hotbar when there is room.
+    // A freshly made tool goes onto the hotbar when there is room.
     const toHotbar = def?.tool !== undefined && ctx.player.inventory.put(HOTBAR, output.itemId, output.count).status === "ok";
     if (toHotbar) feedAdded(ctx, output.itemId, output.count);
     else give(ctx, output.itemId, output.count);
@@ -645,13 +645,13 @@ export function tickTechnician(ctx: GameContext, dt: number): void {
   const id = ctx.player.userId;
   const me = ctx.scene.entity.get(id);
   if (me === null) return;
-  // Building, feeding, crafting, ammo and wear all take from the hotbar; whichever emptied the slot in
+  // Building, slotting cells, crafting, ammo and wear all take from the hotbar; whichever emptied the slot in
   // hand, the hands are empty. A number key only reaches a filled slot, so an empty one held would
   // never be put away.
   if (technician.activeSlot !== null && (ctx.player.inventory.state(HOTBAR).slots[technician.activeSlot] ?? null) === null) technician.activeSlot = null;
   const health = ctx.scene.entity.stats.get(id, "health");
   if (health !== null) technician.vitals.change("health", health.current - technician.vitals.value("health"));
-  // A blow that empties health kills before this step's healing can paper over it.
+  // A blow that empties health wrecks the unit before this step's healing can paper over it.
   if (technician.vitals.value("health") <= 0 && !technician.dead) {
     die(ctx, technician);
     return;
@@ -674,15 +674,15 @@ export function tickTechnician(ctx: GameContext, dt: number): void {
     ...(technician.comfort.damagePerSecond > 0 ? [{ vital: "health", rate: -technician.comfort.damagePerSecond }] : []),
     ...air.rates,
   ];
-  // An empty stomach or dry throat stops healing, as in ARK, so the 1 HP per 5 s actually lands.
+  // Running flat or running hot stops self-repair, so the 1 HP per 5 s actually lands.
   const wasting = technician.vitals.has("starving") || technician.vitals.has("dehydrated");
   const regen = { health: wasting ? 0 : 1, stamina: moving ? 0.5 : 1, oxygen: underwater ? 0 : 1 };
   const changes = technician.vitals.tick(dt, { drain: technician.comfort.drain, regen, extra });
   for (const change of changes) {
-    if (change.id === "unconscious" && change.raised) ctx.game.notices.push({ text: "You passed out", tone: "deny" });
-    if (change.id === "starving" && change.raised) ctx.game.notices.push({ text: "You are starving", tone: "deny" });
-    if (change.id === "dehydrated" && change.raised) ctx.game.notices.push({ text: "You are dehydrated", tone: "deny" });
-    if (change.id === "drowning" && change.raised) ctx.game.notices.push({ text: "You are drowning: surface!", tone: "deny" });
+    if (change.id === "unconscious" && change.raised) ctx.game.notices.push({ text: "You shut down", tone: "deny" });
+    if (change.id === "starving" && change.raised) ctx.game.notices.push({ text: "You are running flat", tone: "deny" });
+    if (change.id === "dehydrated" && change.raised) ctx.game.notices.push({ text: "Your coolant is dry: running hot", tone: "deny" });
+    if (change.id === "drowning" && change.raised) ctx.game.notices.push({ text: "Your seal is flooding: surface!", tone: "deny" });
   }
   ctx.scene.entity.stats.set(id, "health", { current: technician.vitals.value("health") });
 
@@ -711,7 +711,7 @@ export function tickTechnician(ctx: GameContext, dt: number): void {
   ctx.touch();
 }
 
-/** Carried meat goes off: each spoiled unit leaves its stack and spoiled meat (or nothing) takes its place. */
+/** Carried gel goes off: each soured unit leaves its stack and soured gel (or nothing) takes its place. */
 function spoil(ctx: GameContext, technician: Technician, dt: number): void {
   const stacks = [BAG, HOTBAR].flatMap((inventoryId) =>
     ctx.player.inventory.state(inventoryId).slots.flatMap((slot, index) => (slot === null ? [] : [{ key: `${inventoryId}:${index}`, itemId: slot.itemId, count: slot.count }])),
@@ -724,9 +724,9 @@ function spoil(ctx: GameContext, technician: Technician, dt: number): void {
 }
 
 /**
- * Death, as in ARK: everything carried stays with the body where the technician fell, and they wake on the beach (or
- * the last sleeping bag they placed, which it uses up) with empty hands and full vitals, keeping their level and
- * schematics. The body lasts an hour.
+ * A wrecked unit: everything carried stays with the wreck where the technician fell, and it is rebuilt on the beach
+ * (or the last recharge cradle it placed, which it uses up) with empty hands and full vitals, keeping its level and
+ * schematics. The wreck lasts an hour.
  */
 function die(ctx: GameContext, technician: Technician): void {
   technician.dead = true;
@@ -734,8 +734,8 @@ function die(ctx: GameContext, technician: Technician): void {
   const left = me === null ? 0 : leaveBody(ctx, me.position, technician.gear.worn().map((entry) => entry.itemId));
   technician.gear.reset();
   const bed = takeBed(ctx);
-  const wake = bed === null ? "You wake on the beach." : "You wake on your sleeping bag.";
-  ctx.game.notices.push({ text: left > 0 ? `You died. Your things lie with your body where you fell. ${wake}` : `You died. ${wake}`, tone: "deny" });
+  const wake = bed === null ? "You are rebuilt on the beach." : "You are rebuilt on your recharge cradle.";
+  ctx.game.notices.push({ text: left > 0 ? `Your unit was wrecked. Your things lie with the wreck where it fell. ${wake}` : `Your unit was wrecked. ${wake}`, tone: "deny" });
   respawn(ctx, technician, bed);
 }
 
@@ -748,7 +748,7 @@ function respawn(ctx: GameContext, technician: Technician, bed: readonly [number
   technician.dead = false;
 }
 
-/** Webbed: the technician moves at `slow` of their speed for `seconds`. */
+/** Webbed: the technician moves at `slow` of its speed for `seconds`. */
 export function webTechnician(ctx: GameContext, slow: number, seconds: number): void {
   technicianOf(ctx).web = { slow, until: ctx.time.now() + seconds };
 }
@@ -764,7 +764,7 @@ export function drainTechnicianStamina(ctx: GameContext, amount: number): void {
   technicianOf(ctx).vitals.change("stamina", -amount);
 }
 
-/** Torpor from venom or acid: enough of it and the technician passes out. */
+/** Discharge from venom or acid: enough of it and the technician shuts down. */
 export function drugTechnician(ctx: GameContext, torpor: number): void {
   technicianOf(ctx).vitals.change("torpor", torpor);
 }
@@ -777,13 +777,13 @@ export function canRun(ctx: GameContext): boolean {
   return technician.vitals.value("stamina") > 1 && encumbrance(ctx, technician).canSprint && !technician.vitals.has("unconscious");
 }
 
-/** First spawn: the technician's pools from their level. */
+/** First spawn: the technician's pools from its level. */
 export function setUpTechnician(ctx: GameContext): void {
   const technician = technicianOf(ctx);
   ctx.scene.entity.stats.set(ctx.player.userId, "level", { current: 1, max: MAX_LEVEL });
   ctx.scene.entity.stats.set(ctx.player.userId, "xp", { current: 0, max: track.xpForLevel(2) });
   applyMaxes(ctx, technician, true);
-  // Place the island's 33k trees and rocks while the title loads, not on the Play click: the
+  // Place the island's 33k cable trees and rocks while the title loads, not on the Play click: the
   // renderer's foliage reads the same shared resolve, so Play no longer spends ~0.4 s on it.
   ensurePlacements(ctx, technician);
 }
@@ -900,7 +900,7 @@ export function technicianView(ctx: GameContext) {
 
 export type TechnicianView = ReturnType<typeof technicianView>;
 
-/** Recipes the crafting tab lists: learned schematics plus cooking. */
+/** Recipes the crafting tab lists: learned schematics plus station recipes. */
 export function craftable(ctx: GameContext) {
   return CRAFTING_RECIPES.filter((recipe) => recipe.requires === undefined || technicianOf(ctx).schematics.isUnlocked(recipe.id)).map((recipe) => ({
     id: recipe.id,

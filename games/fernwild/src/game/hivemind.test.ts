@@ -127,7 +127,7 @@ test("tribute at the Green Spire: the portal takes you and your tames to her lai
   expect(hiveView(game.ctx).boss).toBeNull();
 });
 
-test("die in her lair and the fight is lost: the tames you brought die there", () => {
+test("get wrecked in her lair and the fight is lost: the tames you brought are wrecked there", () => {
   const game = atSpire();
   cheat(game, { give: { shard_logic: 1, shard_tracker: 1, shard_bulk: 1 } });
   cheat(game, { summon: { species: "lodestone", level: 20, distance: 5, tamed: true } });
@@ -152,11 +152,11 @@ test("nobody at the spire when the portal opens: it closes and the tribute is sp
   expect(carried(game, "shard_logic")).toBe(0);
 });
 
-test("the Hivemind is never knocked out: a punch puts no torpor on her, as it does on an Hive Drone", () => {
+test("the Hivemind is never shut down: a punch puts no discharge on her, as it does on a Hive Drone", () => {
   const torporAfterPunches = (species: string) => {
     const game = runner();
     tick(game, 0.1);
-    // A technician with the health to take a bite of hers (180), or she kills them before the punch lands.
+    // A technician with the health to take a bite of hers (180), or she wrecks them before the punch lands.
     cheat(game, { xp: 200_000, spend: { health: 40 } });
     cheat(game, { teleport: [HIVE_LAIR.center[0] - 20, HIVE_LAIR.center[1], Math.PI / 2] });
     cheat(game, { summon: { species, level: 1, distance: speciesDef(species)!.radius + 0.8 } });
@@ -169,7 +169,7 @@ test("the Hivemind is never knocked out: a punch puts no torpor on her, as it do
   expect(torporAfterPunches("hivemind_gamma")).toBe(0);
 });
 
-test("a dead Homer carries its talon: E on the body opens it, and the talon comes out", () => {
+test("a wrecked Homer carries its talon: E on the wreck opens it, and the talon comes out", () => {
   const game = runner();
   tick(game, 0.1);
   cheat(game, { teleport: [HIVE_LAIR.center[0] - 20, HIVE_LAIR.center[1], Math.PI / 2] });

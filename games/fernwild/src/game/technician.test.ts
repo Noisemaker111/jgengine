@@ -28,13 +28,13 @@ const tick = (runner: HeadlessRunner, seconds: number) => {
 };
 const count = (runner: HeadlessRunner, item: string) => runner.ctx.player.inventory.count(BAG, item) + runner.ctx.player.inventory.count(HOTBAR, item);
 
-test("wake on the beach, punch a tree, pick stones, craft a Stone Pick, level up", () => {
+test("boot on the beach, punch a cable tree, pick stones, craft a Stone Pick, level up", () => {
   const runner = technicianRunner();
   tick(runner, 0.1);
   const facing = runner.ctx.scene.entity.get(runner.userId)!.rotationY;
   expect(technicianView(runner.ctx).aim.strike).not.toBeNull();
 
-  // Fists strip foil fast and timber slowly, like ARK's bare hands.
+  // Fists strip foil fast and scrap timber slowly.
   for (let swing = 0; swing < 30 && (count(runner, "foil") < 10 || count(runner, "timber") < 1); swing += 1) {
     runner.ui.tryInvoke("fire", { yaw: facing });
     tick(runner, 0.6);
@@ -43,7 +43,7 @@ test("wake on the beach, punch a tree, pick stones, craft a Stone Pick, level up
   expect(count(runner, "timber")).toBeGreaterThanOrEqual(1);
   expect(count(runner, "foil")).toBeGreaterThan(count(runner, "timber") * 2);
 
-  // E takes only what the technician looks at: facing the tree it picks nothing; turned to the stones it picks them.
+  // E takes only what the technician looks at: facing the cable tree it picks nothing; turned to the stones it picks them.
   runner.ui.tryInvoke("harvest", {});
   expect(count(runner, "stone")).toBe(0);
   const me = runner.ctx.scene.entity.get(runner.userId);
@@ -59,7 +59,7 @@ test("wake on the beach, punch a tree, pick stones, craft a Stone Pick, level up
   expect(count(runner, "stone_pick")).toBe(1);
   expect(runner.ctx.player.inventory.count(HOTBAR, "stone_pick")).toBe(1);
 
-  // A few more swings with the pick cross ARK's level-2 threshold: one stat point, eight schematic points.
+  // A few more swings with the pick cross the level-2 threshold: one stat point, eight schematic points.
   runner.ctx.item.use.use({ from: runner.userId, itemId: runner.ctx.player.inventory.state(HOTBAR).slots[0]!.itemId, inventoryId: HOTBAR });
   for (let swing = 0; swing < 12 && technicianView(runner.ctx).level < 2; swing += 1) {
     runner.ui.tryInvoke("fire", { yaw: facing });
@@ -75,11 +75,11 @@ test("wake on the beach, punch a tree, pick stones, craft a Stone Pick, level up
   expect(technicianView(runner.ctx).schematicPoints).toBe(5);
 });
 
-test("a dry throat stops healing and costs about one health every five seconds", () => {
+test("running hot on dry coolant stops self-repair and costs about one health every five seconds", () => {
   const runner = technicianRunner();
   tick(runner, 0.1);
-  // ARK's water lasts about 40 minutes untouched; food outlasts it. The vitals are plain save data,
-  // so the wait is skipped: prove the drain rate over a minute, then land the technician at a dry throat.
+  // Coolant lasts about 40 minutes untouched; charge outlasts it. The vitals are plain save data,
+  // so the wait is skipped: prove the drain rate over a minute, then land the technician with dry coolant.
   const save = technicianSave(runner.ctx);
   const setWater = (water: number) => {
     const data = save.snapshot();
@@ -95,7 +95,7 @@ test("a dry throat stops healing and costs about one health every five seconds",
   expect(drained).toBeLessThan(4);
   const drainedFood = foodBefore - minute.food.value;
   expect(drainedFood).toBeGreaterThan(0);
-  // ARK's food outlasts its water: at the measured drain rates a full stomach lasts longer than a full canteen.
+  // Charge outlasts coolant: at the measured drain rates a full battery lasts longer than a full coolant tank.
   expect((60 * minute.food.max) / drainedFood).toBeGreaterThan((60 * minute.water.max) / drained);
   setWater(0.2);
   for (let second = 0; second < 30 && !technicianView(runner.ctx).flags.includes("dehydrated"); second += 1) runner.step(1);
@@ -128,7 +128,7 @@ test("the HUD's health is the pool hits land on, the moment they land", () => {
   expect(pool().current).toBeCloseTo(before - 15, 5);
 });
 
-test("raw meat goes off in the bag: a unit every 10 minutes turns to spoiled meat, the narcotic's base", () => {
+test("raw biogel goes off in the bag: a unit every 10 minutes turns to soured gel, the drain spike's base", () => {
   const runner = technicianRunner();
   tick(runner, 0.1);
   runner.ctx.player.inventory.put(BAG, "biogel", 2);
@@ -140,7 +140,7 @@ test("raw meat goes off in the bag: a unit every 10 minutes turns to spoiled mea
   expect(count(runner, "soured_gel")).toBe(1);
 });
 
-test("a save keeps how far the meat has gone off", () => {
+test("a save keeps how far the biogel has gone off", () => {
   const before = technicianRunner();
   tick(before, 0.1);
   before.ctx.player.inventory.put(BAG, "biogel", 2);
@@ -156,7 +156,7 @@ test("a save keeps how far the meat has gone off", () => {
   expect(count(after, "soured_gel")).toBe(1);
 });
 
-test("double-clicked cloth is worn in its slot, insulates and weighs, swaps, comes off and survives a save", () => {
+test("double-clicked thermal cloth is worn in its slot, insulates and weighs, swaps, comes off and survives a save", () => {
   const runner = technicianRunner();
   tick(runner, 0.1);
   const { ctx } = runner;
@@ -177,7 +177,7 @@ test("double-clicked cloth is worn in its slot, insulates and weighs, swaps, com
   const body = () => ctx.scene.entity.get(ctx.player.userId)?.worn ?? [];
   expect([...body()].sort()).toEqual(["thermal_hood", "thermal_vest"]);
 
-  // The second shirt replaces the first, which goes back into the bag.
+  // The second vest replaces the first, which goes back into the bag.
   shuttle(ctx, BAG, slotOf("thermal_vest"));
   expect(ctx.player.inventory.count(BAG, "thermal_vest")).toBe(1);
   expect(technicianView(ctx).gear.find((slot) => slot.id === "torso")?.item).toBe("thermal_vest");
@@ -202,7 +202,7 @@ test("a held slot that empties some other way leaves the hands empty, so the nex
   const slot = inventory.state(HOTBAR).slots.findIndex((stack) => stack?.itemId === "stone_pick");
   selectSlot(runner.ctx, slot);
   expect(technicianView(runner.ctx).activeSlot).toBe(slot);
-  // Not the pick's own wear: a take from the hotbar, as building, feeding and crafting do.
+  // Not the pick's own wear: a take from the hotbar, as building, slotting cells and crafting do.
   inventory.take(HOTBAR, "stone_pick", 1);
   tick(runner, 0.1);
   expect(technicianView(runner.ctx).activeSlot).toBeNull();

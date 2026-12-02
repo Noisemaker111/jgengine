@@ -11,13 +11,13 @@ import { STARVE_HEALTH_SHARE, TAME_DIET, TAME_FOOD_DRAIN_SECONDS } from "./data/
 
 /**
  * Every bot's charge, a body of one vital (`food`): it runs down, faster in rain (rust) and hard sun (heat)
- * and by its traits, the bot refuels from what its diet takes from its own inventory whenever a meal fits
- * ({@link eatWhileRoom} over {@link TAME_DIET}), and an empty cell shuts it down for good. A growing bot's
- * faster draw is a pace on the same drain, set by breeding.
+ * and by its traits, the bot refuels from what its diet takes from its own inventory whenever a cell fits
+ * ({@link eatWhileRoom} over {@link TAME_DIET}), and an empty cell wrecks it for good. A newbuild's
+ * faster draw is a pace on the same drain, set by forging.
  */
 interface Hunger {
   bodies: Map<string, Vitals>;
-  /** Drain multiplier per tame; 1 when unset. */
+  /** Drain multiplier per uploaded bot; 1 when unset. */
   pace: Map<string, number>;
   /** What is wearing each bot down where it stands right now: rust, heat or nothing. */
   cause: Map<string, "rust" | "heat" | null>;
@@ -27,7 +27,7 @@ const hungerOf = perContext((): Hunger => ({ bodies: new Map(), pace: new Map(),
 
 const foodBody = (max: number, start: number): Vitals => createVitals([{ id: "food", max, start, rate: -max / TAME_FOOD_DRAIN_SECONDS }]);
 
-/** The tame's body, made full the first time it is asked for, its max kept to the food stat. */
+/** The uploaded bot's body, made full the first time it is asked for, its max kept to the charge stat. */
 function bodyOf(ctx: GameContext, id: string): Vitals | null {
   const max = foodMaxOf(ctx, id);
   if (!(max > 0)) return null;
@@ -83,19 +83,19 @@ function showCharge(ctx: GameContext, id: string, share: number): void {
   if (ctx.scene.entity.get(id)?.glow !== glow) ctx.scene.entity.update(id, { glow });
 }
 
-/** A tame's food and max, or null when it is not a tame. */
+/** An uploaded bot's charge and max, or null when it is not uploaded. */
 export function tameFood(ctx: GameContext, id: string): { value: number; max: number } | null {
   const body = hungerOf(ctx).bodies.get(id) ?? (tames(ctx).some((tame) => tame.id === id) ? bodyOf(ctx, id) : null);
   return body === null || body === undefined ? null : { value: body.value("food"), max: body.max("food") };
 }
 
-/** Set a tame's food to a share of its max (a newborn starts with a tenth). */
+/** Set an uploaded bot's charge to a share of its max (a newbuild starts with a tenth). */
 export function setTameFood(ctx: GameContext, id: string, share: number): void {
   const body = bodyOf(ctx, id);
   if (body !== null) body.change("food", body.max("food") * Math.max(0, Math.min(1, share)) - body.value("food"));
 }
 
-/** How fast a tame's food drains, as a multiple of a grown tame's (a growing baby eats faster). */
+/** How fast an uploaded bot's charge drains, as a multiple of a finished bot's (a newbuild draws faster). */
 export function setFoodPace(ctx: GameContext, id: string, pace: number): void {
   const hunger = hungerOf(ctx);
   if (pace === 1) hunger.pace.delete(id);

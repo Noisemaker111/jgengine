@@ -17,7 +17,7 @@ export function logbookProbe(ctx: GameContext, { here, sight }: ProbeFrame) {
     notesTotal: logbook.notes.total,
     tamesSeen: logbook.tames.seen,
     tamesTotal: logbook.tames.total,
-    // The nearest explorer note not yet read.
+    // The nearest field note not yet read.
     ...sight("note", nearestUnreadNote(ctx, here, 4000)),
   };
 }

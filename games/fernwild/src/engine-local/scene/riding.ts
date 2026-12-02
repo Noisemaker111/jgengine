@@ -10,7 +10,7 @@ export type SeatOffset = readonly [number, number, number];
 export type RideResult = { ok: true } | { ok: false; reason: string };
 
 /**
- * Riding a creature or vehicle: the player's controls and camera move to the mount (through
+ * Riding a bot or vehicle: the player's controls and camera move to the mount (through
  * possession), the rider is frozen and carried on the seat every simulation step, and getting off
  * hands control back and sets the rider down beside it. Seat bookkeeping is `scene/mount`'s.
  *

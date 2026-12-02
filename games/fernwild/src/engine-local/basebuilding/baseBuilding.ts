@@ -188,7 +188,7 @@ export interface BaseBuilding {
    * given, is ground a piece can stand on; pieces built there keep their place on it as it walks and turns.
    */
   setFrame(id: string, pose: StructureFramePose, deck?: StructureFrameDeck): void;
-  /** The frame is gone (the carrier died or was released): everything built on it falls. */
+  /** The frame is gone (the carrier was wrecked or released): everything built on it falls. */
   removeFrame(id: string): StructureRemoval;
   /** Bumps on every change; a cheap cache key. */
   version(): number;

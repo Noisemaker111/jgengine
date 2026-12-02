@@ -68,7 +68,7 @@ test("a hunter charges to where its body reaches, whatever range its temperament
 
 test("a hunter blocked head-on by a trunk veers around it instead of standing behind it", () => {
   const ctx = world();
-  // A tree trunk right between the ripsaw and the technician, square to its line of approach.
+  // A cable tree trunk right between the ripsaw and the technician, square to its line of approach.
   ctx.world.solids.set("trees", [{ center: [0, 1, 4], halfExtents: [0.6, 1, 0.6] }]);
   ctx.scene.entity.spawn("ripsaw", { id: "r1", position: [0, 0, 12], role: "npc" });
   const driver = createCreatureDriver();
@@ -80,7 +80,7 @@ test("a hunter blocked head-on by a trunk veers around it instead of standing be
   expect(bites).toBeGreaterThan(0);
 });
 
-test("a tame follows its owner and holds still when told to stay or knocked out", () => {
+test("a tame follows its owner and holds still when told to stay or shut down", () => {
   const ctx = world();
   ctx.scene.entity.spawn("ripsaw", { id: "r1", position: [20, 0, 0], role: "npc" });
   const driver = createCreatureDriver();
@@ -101,7 +101,7 @@ test("a tame follows its owner and holds still when told to stay or knocked out"
 
 test("a skittish grazer runs from a technician who comes close, and its den round-trips", () => {
   const ctx = world();
-  ctx.scene.entity.spawn("phiomia", { id: "ph", position: [5, 0, 0], role: "npc" });
+  ctx.scene.entity.spawn("mowbot", { id: "ph", position: [5, 0, 0], role: "npc" });
   const driver = createCreatureDriver();
   driver.add("ph", [5, 0, 0]);
   const skittish = { kind: "wild" as const, temperament: { kind: "passive" as const, fleeRange: 10 } };
@@ -153,7 +153,7 @@ test("a light-drawn grazer walks toward a lit technician the driver is told abou
   expect(driver.step(ctx, "m1", { ...drawn, lightOf: () => 0 }, GRAZER, 0.1).mode).not.toBe("investigate");
 });
 
-test("terrain: a land creature keeps off blocked ground, a water creature never leaves the water and swims under its surface, an amphibious one goes both ways", () => {
+test("terrain: a land bot keeps off blocked ground, a water bot never leaves the water and swims under its surface, an amphibious one goes both ways", () => {
   // Water east of x = 10, a surface at height 0 over a seabed at -3; dry land west of it at height 1.
   const definition = defineGameDefinition({ name: "Shore", multiplayer: "off" });
   const ctx = createGameContext({ definition, content: {}, player: { userId: "p1", isNew: true } });

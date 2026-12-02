@@ -38,7 +38,7 @@ export function sessionProbe(ctx: GameContext, { me }: ProbeFrame) {
     // The run's phase (0 title, 1 playing, 2 paused, 3 ended) and the menu's pane (0 its default, 1 controls, 2 settings, 3 credits).
     phase: ["menu", "playing", "paused", "ended"].indexOf(gamePhase(ctx)),
     menuPane: ["controls", "settings", "credits"].indexOf(menuPane(ctx) ?? "") + 1,
-    // The game clock in seconds, to time a tame or a craft; the last tame's effectiveness in percent (-1 before any).
+    // The game clock in seconds, to time an upload or a craft; the last upload's effectiveness in percent (-1 before any).
     clock: Math.round(ctx.time.now() * 10) / 10,
     // Metres the technician stands right of where it woke, across the spawn facing.
     acrossSpawn: acrossSpawn(me?.position, SPAWN_AT),

@@ -5,7 +5,7 @@ export default defineFlow(game, {
   async run(f) {
     // arrival on the beach
     await f.waitFor((p) => p.pedestals === 8, { timeoutMs: 60000 });
-    // ARK's admin give: stone, timber and a pick on the hotbar
+    // cheat give: stone, scrap timber and a pick on the hotbar
     await f.command("cheat", {"give":{"stone":20,"timber":10,"stone_pick":1},"toHotbar":["stone_pick"]});
     // three stacks carried
     await f.waitFor((p) => p.carrying === 3, { timeoutMs: 3000 });
@@ -19,21 +19,21 @@ export default defineFlow(game, {
     await f.waitFor((p) => p.health < p.healthMax * 0.7, { timeoutMs: 20000 });
     // the lodestone on the technician, health falling
     await f.shot("fernwild-death-lodestone");
-    // killed: awake back on the beach, the body far behind
+    // wrecked: rebuilt back on the beach, the wreck far behind
     await f.waitFor((p) => p.bodyDistance > 50, { timeoutMs: 60000 });
     await f.expect((p) => (p.carrying) === 0, "empty-handed");
-    await f.expect((p) => (p.bodyStacks) === 3, "all three stacks lie with the body");
-    // awake on the beach; the HUD says how far the body is and how long it lasts
+    await f.expect((p) => (p.bodyStacks) === 3, "all three stacks lie with the wreck");
+    // rebuilt on the beach; the HUD says how far the wreck is and how long it lasts
     await f.shot("fernwild-death-beach");
-    // ARK's admin DestroyWildDinos, so the lodestone isn't waiting
+    // cheat: clear the wild bots, so the lodestone isn't waiting
     await f.command("cheat", {"destroyWild":true});
-    // back where the technician fell
+    // back where the technician was wrecked
     await f.command("cheat", {"goto":{"cave":"cave_breathing_hollow","back":30}});
-    // the body is in reach
+    // the wreck is in reach
     await f.waitFor((p) => p.atBody === 1, { timeoutMs: 5000 });
-    // the body's bundle and the beam of light over it
+    // the wreck's bundle and the beam of light over it
     await f.shot("fernwild-death-body");
-    // E: take everything back; the body is gone
+    // E: take everything back; the wreck is gone
     await f.hold("KeyE", { until: (p) => p.bodyDistance === -1, timeoutMs: 3000 });
     await f.expect((p) => (p.carrying) === 3, "all three stacks carried again");
     // things taken back

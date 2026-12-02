@@ -8,7 +8,7 @@ export default defineProof(game, {
   setup(s) {
     s.command("onboarding.skip");
     s.command("cheat", { xp: 2000, give: { flint: 4, stone: 2, grinder: 1 }, toHotbar: ["grinder"] });
-    // Onto open sand, clear of the palm by the spawn.
+    // Onto open sand, clear of the mast palm by the spawn.
     s.hold("KeyD", { ms: 700 });
   },
   async play(p) {

@@ -21,7 +21,7 @@ export default defineProof(game, {
     const fistFoil = fist.foil - atTree.foil;
     await p.expect(
       (r) => fistFoil > fistTimber && r.timber - fist.timber > fistTimber && r.timber - fist.timber > r.foil - fist.foil,
-      "a fist gets foil from the tree, a hatchet gets timber",
+      "a fist gets foil from the cable tree, a hatchet gets scrap timber",
     );
   },
 });

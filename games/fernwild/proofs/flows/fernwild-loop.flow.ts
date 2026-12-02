@@ -6,10 +6,10 @@ export default defineFlow(game, {
   async run(f) {
     await f.waitFor((p) => p.health > 0, { timeoutMs: 60000 });
     await f.expect((p) => p.health === 100 && p.level === 1, "arrival: a fresh level-1 technician washed up on the south beach");
-    // spawn on the beach, looking inland at a palm
+    // spawn on the beach, looking inland at a mast palm
     await f.shot("fernwild-beach");
-    await f.expect((p) => p.aimStrike === 1 && p.aimPick === 1, "arrival: a palm is in punching reach and beach stones lie at your feet");
-    // punch the palm: foil and a little timber, like ARK's bare hands
+    await f.expect((p) => p.aimStrike === 1 && p.aimPick === 1, "arrival: a mast palm is in punching reach and beach stones lie at your feet");
+    // punch the mast palm: bare hands get foil and a little scrap timber
     await f.hold("mouse0", { ms: 4000 });
     await f.waitFor((p) => p.foil >= 10 && p.timber >= 1, { timeoutMs: 6000 });
     // the gather feed and float text show what the fist got

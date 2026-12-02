@@ -2,7 +2,7 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 
 import { game } from "../../src/game.config";
 
-// A hundred stone weighs 50 in the technician's bag. Moved into a tamed Rollgrinder, ARK's stone carrier, the
+// A hundred stone weighs 50 in the technician's bag. Moved into an uploaded Rollgrinder, the stone carrier, the
 // same stack weighs a quarter of that on it.
 export default defineProof(game, {
   proves: ["creatures.work.lighter-loads"],

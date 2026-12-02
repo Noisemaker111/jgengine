@@ -27,7 +27,7 @@ export const FIRST_SPIT = 3;
 
 interface Hive {
   arena: SummonedEncounter<SummonCandidate>;
-  /** The Hivemind's creature id while she is in the lair. */
+  /** The Hivemind's bot id while she is in the lair. */
   boss: string | null;
   phase: PhaseClockState | null;
   /** The Hive Drone she has called. */
@@ -37,7 +37,7 @@ interface Hive {
   spit: { at: number; from: readonly [number, number, number]; to: readonly [number, number, number] } | null;
   /** The phase tell on screen and until when. */
   tell: { text: string; until: number } | null;
-  /** Her health as a share of her species' (1, ARK's; a server's boss difficulty, or a proof, turns it down). */
+  /** Her health as a share of her species' (1 by default; a server's boss difficulty, or a proof, turns it down). */
   strength: number;
 }
 
@@ -172,7 +172,7 @@ function clearLair(ctx: GameContext, hive: Hive): void {
 
 function enter(ctx: GameContext, hive: Hive, tierId: string, admitted: readonly SummonCandidate[], refused: number): void {
   const tier = hiveTier(tierId)!;
-  // ARK's portal pulls riders off their mounts; both go through.
+  // The portal pulls riders off their mounts; both go through.
   ridingOf(ctx).dismount(ctx.player.userId);
   const start = lairSpot(0.75, Math.PI);
   teleportPlayer(ctx, ctx.player.userId, { x: start[0], z: start[1], yaw: Math.PI / 2 });
@@ -189,14 +189,14 @@ function enter(ctx: GameContext, hive: Hive, tierId: string, admitted: readonly 
   hive.nextSpit = ctx.time.now() + FIRST_SPIT;
   callHive(ctx, hive, HIVE_PHASES[0]!.hive);
   const left = refused > 0 ? ` ${refused} could not come through.` : "";
-  ctx.game.notices.push({ text: `The ${tier.label} Hivemind's lair. Kill her!${left}`, tone: "deny" });
+  ctx.game.notices.push({ text: `The ${tier.label} Hivemind's lair. Take her down!${left}`, tone: "deny" });
 }
 
 function fight(ctx: GameContext, hive: Hive, dt: number): void {
   const now = ctx.time.now();
   const arena = hive.arena;
   const me = ctx.scene.entity.get(ctx.player.userId);
-  // A technician no longer in the lair (dead, back on the beach) has left the fight; so has a tame that died.
+  // A technician no longer in the lair (wrecked, back on the beach) has left the fight; so has a tame that was wrecked.
   if (arena.inside(ctx.player.userId) && (me === null || !inLair(me.position))) arena.leave(ctx.player.userId);
   for (const id of arena.state().party["companion"] ?? []) if (!creatureAlive(ctx, id)) arena.leave(id);
   const health = hive.boss === null ? null : creatureHealth(ctx, hive.boss);
@@ -240,9 +240,9 @@ export function tickHivemind(ctx: GameContext, dt: number): void {
     else if (event.type === "closed") ctx.game.notices.push({ text: "The portal closed with nobody near the spire. The tribute is spent.", tone: "deny" });
     else if (event.type === "won") {
       if ((event.party["technician"] ?? []).includes(ctx.player.userId)) for (const [item, count] of Object.entries(tier.rewards)) give(ctx, item, count);
-      // Her hive dies with her.
+      // Her hive goes dark with her.
       for (const id of hive.hive) slayCreature(ctx, id);
-      ctx.game.notices.push({ text: `The ${tier.label} Hivemind is dead! ${Object.entries(tier.rewards).map(([item, count]) => `${count} ${itemLabel(item)}`).join(", ")}. Back to the spire in a minute.`, tone: "success" });
+      ctx.game.notices.push({ text: `The ${tier.label} Hivemind is wrecked! ${Object.entries(tier.rewards).map(([item, count]) => `${count} ${itemLabel(item)}`).join(", ")}. Back to the spire in a minute.`, tone: "success" });
     } else if (event.type === "lost") {
       const companions = event.party["companion"] ?? [];
       for (const id of companions) slayCreature(ctx, id);
@@ -291,7 +291,7 @@ export function spitInFlight(ctx: GameContext): readonly [number, number, number
   return [lerp(0), lerp(1) + Math.sin(t * Math.PI) * 4, lerp(2)];
 }
 
-/** ARK's admin SetHealth on the Hivemind: her health to this share of its max, for proofs. */
+/** Admin set-health on the Hivemind: her health to this share of its max, for proofs. */
 export function setHiveHealth(ctx: GameContext, share: number): void {
   const boss = hiveOf(ctx).boss;
   const health = boss === null ? null : ctx.scene.entity.stats.get(boss, "health");
@@ -299,7 +299,7 @@ export function setHiveHealth(ctx: GameContext, share: number): void {
   ctx.scene.entity.stats.set(boss, "health", { current: Math.max(0, Math.min(1, share)) * health.max });
 }
 
-/** ARK's server boss difficulty: each Hivemind summoned from now on has this share of her health. */
+/** Server boss difficulty: each Hivemind summoned from now on has this share of her health. */
 export function setHiveStrength(ctx: GameContext, share: number): void {
   hiveOf(ctx).strength = Math.max(0.0001, Math.min(1, share));
 }

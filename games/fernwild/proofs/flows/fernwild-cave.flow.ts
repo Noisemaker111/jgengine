@@ -5,7 +5,7 @@ export default defineFlow(game, {
   async run(f) {
     // arrival: all eight caves laid out, each artifact on its pedestal
     await f.waitFor((p) => p.pedestals === 8, { timeoutMs: 60000 });
-    // ARK's admin teleport: stand six metres outside the Breathing Hollow's mouth, facing in, the camera swung round behind
+    // cheat teleport: stand six metres outside the Breathing Hollow's mouth, facing in, the camera swung round behind
     await f.command("cheat", {"goto":{"cave":"cave_breathing_hollow","back":6}});
     // short steps until the technician faces where the camera, swung round by the teleport on its next frame, looks: down the tunnel
     await f.hold("KeyW", { until: (p) => Math.abs(p.yaw - 2.75) < 0.15, ms: 60, timeoutMs: 3000 });

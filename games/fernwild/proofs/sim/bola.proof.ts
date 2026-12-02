@@ -2,7 +2,7 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 
 import { game } from "../../src/game.config";
 
-// A lodestone charges from fifteen metres. A thrown bola wraps its legs: it stays where it is while the bola
+// A lodestone charges from fifteen metres. A thrown Mag Bola locks its legs: it stays where it is while the bola
 // holds, then the hold wears off and it comes on again.
 export default defineProof(game, {
   proves: ["taming.trap"],

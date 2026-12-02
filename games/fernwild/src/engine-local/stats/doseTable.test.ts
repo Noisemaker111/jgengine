@@ -6,17 +6,17 @@ import { createVitals } from "@jgengine/core/stats/vitals";
 describe("doses", () => {
   test("a dose over time lands evenly and stops when its seconds are up", () => {
     const body = createVitals([{ id: "torpor", max: 200, start: 0 }]);
-    body.dose({ vital: "torpor", amount: 40, seconds: 16, source: "narcotic" });
+    body.dose({ vital: "torpor", amount: 40, seconds: 16, source: "drain_spike" });
     expect(body.value("torpor")).toBe(0);
     body.tick(8);
     expect(body.value("torpor")).toBeCloseTo(20, 9);
-    expect(body.doses()).toEqual([{ vital: "torpor", amount: 20, seconds: 8, source: "narcotic" }]);
+    expect(body.doses()).toEqual([{ vital: "torpor", amount: 20, seconds: 8, source: "drain_spike" }]);
     body.tick(10);
     expect(body.value("torpor")).toBeCloseTo(40, 9);
     expect(body.doses()).toEqual([]);
   });
 
-  test("small shield potions fill only to 50; a big one goes to 100 (Fortnite's rule as data)", () => {
+  test("small shield potions fill only to 50; a big one goes to 100 (a shooter's rule as data)", () => {
     const player = createVitals([{ id: "shield", max: 100, start: 0 }]);
     const small = { vital: "shield", amount: 25, seconds: 1, upTo: 50 };
     player.dose(small);
@@ -61,7 +61,7 @@ describe("dose table", () => {
     expect(foods.pick("mowbot", (food) => held.has(food))).toBeNull();
   });
 
-  test("a creature eats once its food meter has room for the meal", () => {
+  test("a bot draws once its charge meter has room for the cell", () => {
     const ripsaw = createVitals([{ id: "food", max: 100, start: 70 }, { id: "affinity", max: 7, start: 0 }, { id: "ineffectiveness", max: 10, start: 0 }]);
     const fits = (food: string, doses: readonly { vital: string; amount: number }[]) => food === "biogel" && hasRoomFor(ripsaw, doses, "food");
     expect(foods.pick("ripsaw", fits)).toBeNull();
@@ -81,14 +81,14 @@ describe("dose table", () => {
     expect(sim.value("fun")).toBe(55);
   });
 
-  test("eating from a supply while there is room: a tame's inventory, a sim's fridge", () => {
+  test("eating from a supply while there is room: an uploaded bot's inventory, a sim's fridge", () => {
     const stock: Record<string, number> = { biogel: 5, firmware_basic: 1 };
     const pantry: DoseSupply = {
       count: (item) => stock[item] ?? 0,
       take: (item) => ((stock[item] ?? 0) > 0 ? ((stock[item] = (stock[item] ?? 0) - 1), true) : false),
     };
     const ripsaw = createVitals([{ id: "food", max: 200, start: 10 }, { id: "affinity", max: 99, start: 0 }, { id: "ineffectiveness", max: 99, start: 0 }]);
-    // Kibble first (80), then raw meat (50) twice: 190. A third meat would overfill, so it stops.
+    // Firmware first (80), then raw biogel (50) twice: 190. A third biogel would overfill, so it stops.
     expect(eatWhileRoom(ripsaw, foods, "ripsaw", pantry, "food")).toEqual(["firmware_basic", "biogel", "biogel"]);
     expect(ripsaw.value("food")).toBe(190);
     expect(stock).toEqual({ biogel: 3, firmware_basic: 0 });

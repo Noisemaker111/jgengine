@@ -2,9 +2,9 @@ import type { BaseBuildingConfig, StructureShapeDef } from "../../engine-local/b
 import type { SocketDef } from "@jgengine/core/placement/buildSockets";
 
 /**
- * ARK's building kit on its 3 m grid: foil, timber and stone foundations, walls, doorframes, doors and
- * ceilings, timber and stone pillars, the timber ramp, and the two stations. Health, level, schematic
- * points and costs are each piece's ark.wiki.gg page; shapes are ours (placeholder boxes).
+ * The building kit on its 3 m grid: foil, timber and stone foundations, walls, doorframes, doors and
+ * ceilings, timber and stone pillars, the timber ramp, and the stations. Each piece sets its health,
+ * level, schematic points and cost; shapes are placeholder boxes.
  */
 export interface StructureDef {
   id: string;
@@ -133,7 +133,7 @@ const RULES: BaseBuildingConfig["rules"] = [
 ];
 
 /**
- * ARK's tier rules: foil takes anything but plain ranged shots; timber shrugs off fists, stone tools and
+ * Tier rules: foil takes anything but plain ranged shots; timber shrugs off fists, stone tools and
  * plain ranged shots; stone only takes metal tools and explosives.
  */
 const TIERS: BaseBuildingConfig["tiers"] = [
@@ -148,25 +148,25 @@ export const TIER_COLORS: Record<TierId, string> = { foil: "#c9a85a", timber: "#
 const piece = (id: string, label: string, shape: string, tier: TierId, health: number, level: number, points: number, cost: Record<string, number>, weight: number, note: string): StructureDef => ({ id, label, shape, tier, health, level, points, cost, weight, note });
 
 export const STRUCTURES: readonly StructureDef[] = [
-  piece("campfire", "Campfire", "campfire", "station", 100, 2, 3, { foil: 12, flint: 1, stone: 16, timber: 2 }, 4, "Cooks biogel and keeps you warm."),
-  // ARK's Small Storage Box: fifteen slots of things kept at home.
+  piece("campfire", "Campfire", "campfire", "station", 100, 2, 3, { foil: 12, flint: 1, stone: 16, timber: 2 }, 4, "Cures biogel into gel rations and keeps you from freezing up."),
+  // The Storage Box: fifteen slots of things kept at home.
   piece("storage_box", "Storage Box", "storage_box", "station", 400, 4, 6, { timber: 25, foil: 20, filament: 10 }, 4, "Holds 15 stacks. E opens it."),
-  // ARK's Circuit Bed (level and cost approx): a seed, water and fertilizer grow a crop picked again and again.
-  piece("circuit_bed", "Circuit Bed", "circuit_bed", "station", 400, 15, 12, { foil: 40, filament: 50, stone: 50 }, 10, "Plant a seed, keep it watered and fertilized, and pick its crop. E tends it."),
-  // ARK's Cold Locker: food kept in it goes off far slower (level and cost approx).
-  piece("cold_locker", "Cold Locker", "cold_locker", "station", 400, 9, 9, { stone: 30, timber: 30, foil: 30, filament: 20 }, 10, "Keeps 6 stacks of food fresh four times as long. E opens it."),
-  // ARK's Hide Sleeping Bag: wake on it once after death, and it is used up.
-  piece("recharge_cradle", "Recharge Cradle", "recharge_cradle", "station", 100, 4, 3, { salvage: 15, filament: 15 }, 2, "A one-time respawn point: die and you wake here, once."),
+  // The Circuit Bed (level and cost approx): a seed chip, water and fertilizer grow circuitry picked again and again.
+  piece("circuit_bed", "Circuit Bed", "circuit_bed", "station", 400, 15, 12, { foil: 40, filament: 50, stone: 50 }, 10, "Plant a seed chip, keep it watered and fertilized, and pick its circuitry. E tends it."),
+  // The Cold Locker: gel kept in it goes off far slower (level and cost approx).
+  piece("cold_locker", "Cold Locker", "cold_locker", "station", 400, 9, 9, { stone: 30, timber: 30, foil: 30, filament: 20 }, 10, "Keeps 6 stacks of gel and cores fresh four times as long. E opens it."),
+  // The Recharge Cradle: a wrecked unit is rebuilt on it once, and it is used up.
+  piece("recharge_cradle", "Recharge Cradle", "recharge_cradle", "station", 100, 4, 3, { salvage: 15, filament: 15 }, 2, "A one-time rebuild point: if your unit is wrecked, it is rebuilt here, once."),
   piece("foil_foundation", "Foil Foundation", "foundation", "foil", 2400, 4, 3, { foil: 20, timber: 6, filament: 15 }, 6, "The floor every hut starts from."),
   piece("foil_wall", "Foil Wall", "wall", "foil", 1600, 4, 3, { foil: 10, timber: 2, filament: 7 }, 4, "Snaps to a foundation edge."),
   piece("foil_doorframe", "Foil Doorframe", "doorframe", "foil", 2400, 4, 3, { foil: 8, timber: 6, filament: 6 }, 4, "A wall with a door gap."),
   piece("foil_door", "Foil Door", "door", "foil", 1600, 4, 3, { foil: 7, filament: 4 }, 4, "Fits a doorframe. E opens it."),
   piece("foil_ceiling", "Foil Ceiling", "ceiling", "foil", 1600, 4, 3, { foil: 15, timber: 4, filament: 10 }, 4, "A roof over walls."),
-  piece("grinder", "Grinder", "grinder", "station", 1000, 6, 6, { stone: 65, salvage: 15 }, 12, "Grinds spark_grit and drain spikes."),
-  // ARK's Flash Pot (level and points approximate): where eggs become firmware.
-  piece("flash_pot", "Flash Pot", "flash_pot", "station", 1000, 10, 9, { stone: 75, foil: 15, timber: 10, flint: 8 }, 20, "Cooks firmware from an core and food: the bait bots bot fastest on."),
-  // ARK's Smelter (level, points and cost approx): fed timber, it smelts metal ore into ingots.
-  piece("smelter", "Smelter", "smelter", "station", 1000, 16, 12, { stone: 125, flint: 5, salvage: 65, timber: 20, filament: 40 }, 30, "Smelts metal ore into ingots while it burns. E feeds it timber."),
+  piece("grinder", "Grinder", "grinder", "station", 1000, 6, 6, { stone: 65, salvage: 15 }, 12, "Grinds spark grit, drain spikes and slag fertilizer."),
+  // The Flash Pot (level and points approximate): where cores are flashed into firmware.
+  piece("flash_pot", "Flash Pot", "flash_pot", "station", 1000, 10, 9, { stone: 75, foil: 15, timber: 10, flint: 8 }, 20, "Flashes firmware from a core and gel: the bait bots upload fastest on."),
+  // The Smelter (level, points and cost approx): fed scrap timber, it smelts metal ore into ingots.
+  piece("smelter", "Smelter", "smelter", "station", 1000, 16, 12, { stone: 125, flint: 5, salvage: 65, timber: 20, filament: 40 }, 30, "Smelts metal ore into ingots while it burns. E feeds it scrap timber."),
   piece("timber_foundation", "Timber Foundation", "foundation", "timber", 15000, 11, 6, { timber: 80, foil: 20, filament: 15 }, 4, "Fists and stone tools can't break it."),
   piece("timber_wall", "Timber Wall", "wall", "timber", 10000, 11, 7, { timber: 40, foil: 10, filament: 7 }, 4, "Fists and stone tools can't break it."),
   piece("timber_doorframe", "Timber Doorframe", "doorframe", "timber", 10000, 11, 6, { timber: 30, foil: 8, filament: 6 }, 4, "A timber wall with a door gap."),
@@ -200,7 +200,7 @@ export const BASE_BUILDING: BaseBuildingConfig = {
 /** Stations a recipe can need, by piece id. */
 export const STATIONS: ReadonlySet<string> = new Set(["campfire", "grinder", "flash_pot", "smelter"]);
 
-/** Pieces a dead technician wakes on instead of the beach; each is used up by it. */
+/** Pieces a wrecked technician is rebuilt on instead of the beach; each is used up by it. */
 export const BEDS: ReadonlySet<string> = new Set(["recharge_cradle"]);
 
 /** A piece that holds items: how many stacks, how fast what it holds goes off (1 is as fast as carried), and whether it takes only perishables. */
@@ -213,6 +213,6 @@ export interface ContainerSpec {
 /** Pieces that hold items: E opens them beside your own inventory. */
 export const CONTAINERS: Readonly<Record<string, ContainerSpec>> = {
   storage_box: { slots: 15, spoil: 1 },
-  // A quarter of the carried rate, so food lasts four times as long (approx).
+  // A quarter of the carried rate, so gel lasts four times as long (approx).
   cold_locker: { slots: 6, spoil: 0.25, foodOnly: true },
 };

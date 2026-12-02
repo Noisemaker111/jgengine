@@ -8,7 +8,7 @@ const SPIRE = [669, 258, 0] as const;
 // Summon the Hivemind, beat her, and make what only her trophy makes. Setup brings a level-100 technician, their
 // points in health and melee (her bite takes 180), to the Green Spire with the Gamma tribute (the Clever, Hunter and
 // Massive artifacts), a spear in hand, and what hive greaves take besides her trophy and flag; and turns the
-// server's boss difficulty down to a thousandth of her health, so one spear finishes her. Play opens the terminal, pays the tribute, goes through the portal, kills her in her
+// server's boss difficulty down to a thousandth of her health, so one spear finishes her. Play opens the terminal, pays the tribute, goes through the portal, wrecks her in her
 // lair, takes the trophy, Hive Alloy and flag she leaves, then learns hive greaves and makes them round the trophy.
 export default defineProof(game, {
   proves: ["boss.summon-arena-reward", "boss.unlocks-progression"],
@@ -32,7 +32,7 @@ export default defineProof(game, {
       await p.heading(now.hiveYaw);
       await p.hold(now.hiveDist > 3 ? ["KeyW", "mouse0"] : ["mouse0"], { ms: 250 });
     }
-    await p.expect((r) => r.hive === 3, "she dies");
+    await p.expect((r) => r.hive === 3, "she is wrecked");
     await p.expect((r) => r.hiveTrophies === 1 && r.alloy >= 20, "her trophy and Hive Alloy are in the bag");
     await p.act("learn", { schematicId: "hive_greaves" });
     await p.act("craft", { recipeId: "hive_greaves" });

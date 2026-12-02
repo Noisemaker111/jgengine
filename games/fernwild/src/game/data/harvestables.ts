@@ -47,7 +47,7 @@ const ore = (label: string, kind: string, budget: number, radius: number): Harve
   ],
 });
 
-/** Plants picked by hand for filament. */
+/** Wire growth picked by hand for filament. */
 const weed = (label: string): Harvestable => ({ by: "pick", label, budget: 2, radius: 0.6, respawn: REGROW / 2, resources: [{ kind: "filament", amount: [1, 3] }] });
 
 const bush = (label: string, pods: Record<string, number>): Harvestable => ({
@@ -63,23 +63,23 @@ const bush = (label: string, pods: Record<string, number>): Harvestable => ({
   ],
 });
 
-/** Scatter palette item → what it yields. Items not listed (grass) are scenery. */
+/** Scatter palette item → what it yields. Items not listed (wire grass) are scenery. */
 export const HARVESTABLES: Readonly<Record<string, Harvestable>> = {
-  palm: tree("Tree", 30, 0.5),
-  fanpalm: tree("Tree", 20, 0.4),
-  treefern: tree("Tree", 15, 0.3),
-  jungletree: tree("Tree", 60, 0.7),
-  youngtree: tree("Tree", 25, 0.35),
-  tree: tree("Tree", 40, 0.6),
-  tree2: tree("Tree", 40, 0.6),
-  tree3: tree("Tree", 50, 0.7),
-  meadowtree: tree("Tree", 40, 0.6),
-  meadowtree2: tree("Tree", 40, 0.6),
-  meadowtree3: tree("Tree", 50, 0.7),
-  pine: tree("Pine", 40, 0.6),
-  pine2: tree("Pine", 35, 0.5),
-  redwood: tree("Redwood", 120, 1.4),
-  deadtree: tree("Dead Tree", 20, 0.5),
+  palm: tree("Mast Palm", 30, 0.5),
+  fanpalm: tree("Mast Palm", 20, 0.4),
+  treefern: tree("Cable Tree", 15, 0.3),
+  jungletree: tree("Canopy Pylon", 60, 0.7),
+  youngtree: tree("Cable Tree", 25, 0.35),
+  tree: tree("Cable Tree", 40, 0.6),
+  tree2: tree("Cable Tree", 40, 0.6),
+  tree3: tree("Cable Tree", 50, 0.7),
+  meadowtree: tree("Cable Tree", 40, 0.6),
+  meadowtree2: tree("Cable Tree", 40, 0.6),
+  meadowtree3: tree("Cable Tree", 50, 0.7),
+  pine: tree("Pylon Pine", 40, 0.6),
+  pine2: tree("Pylon Pine", 35, 0.5),
+  redwood: tree("Giant Pylon", 120, 1.4),
+  deadtree: tree("Dead Cable Tree", 20, 0.5),
   boulder: rock("Boulder", 30, 1.4),
   boulder2: rock("Boulder", 30, 1.3),
   seaboulder: rock("Boulder", 45, 2.6),
@@ -89,16 +89,16 @@ export const HARVESTABLES: Readonly<Record<string, Harvestable>> = {
   obsidian_rock: ore("Obsidian", "obsidian", 30, 1.1),
   crystal: { ...ore("Crystal", "crystal", 12, 0.7), resources: [{ kind: "crystal", amount: [1, 3] }] },
   oil_rock: ore("Oil Rock", "oil", 25, 1),
-  flowers: weed("Flowers"),
-  tallgrass: weed("Tall Grass"),
-  plant: weed("Plant"),
-  mushroom: weed("Mushrooms"),
-  bush: bush("Bush", { glowpod: 2, rustpod: 2, cobaltpod: 2, amberpod: 2, drainpod: 1, joltpod: 1 }),
-  berrybush: bush("Pod Bush", { glowpod: 4, rustpod: 3, cobaltpod: 3, amberpod: 3, drainpod: 2, joltpod: 2 }),
-  fern: bush("Fern", { amberpod: 1 }),
-  bracken: bush("Fern", { amberpod: 1 }),
-  cycad: bush("Bush", { rustpod: 1 }),
-  shrub: bush("Bush", { glowpod: 2, rustpod: 2, cobaltpod: 2, amberpod: 2 }),
+  flowers: weed("Wire Blooms"),
+  tallgrass: weed("Wire Grass"),
+  plant: weed("Wire Sprout"),
+  mushroom: weed("Fuse Caps"),
+  bush: bush("Coil Shrub", { glowpod: 2, rustpod: 2, cobaltpod: 2, amberpod: 2, drainpod: 1, joltpod: 1 }),
+  berrybush: bush("Pod Shrub", { glowpod: 4, rustpod: 3, cobaltpod: 3, amberpod: 3, drainpod: 2, joltpod: 2 }),
+  fern: bush("Foil Fern", { amberpod: 1 }),
+  bracken: bush("Foil Fern", { amberpod: 1 }),
+  cycad: bush("Coil Shrub", { rustpod: 1 }),
+  shrub: bush("Coil Shrub", { glowpod: 2, rustpod: 2, cobaltpod: 2, amberpod: 2 }),
   pebble2: { by: "pick", label: "Stones", budget: 1, radius: 0.5, respawn: REGROW, resources: [{ kind: "stone", amount: 1 }, { kind: "flint", amount: [0, 1] }] },
   pebble: { by: "pick", label: "Stones", budget: 1, radius: 0.5, respawn: REGROW, resources: [{ kind: "stone", amount: 1 }, { kind: "flint", amount: [0, 1] }] },
 };

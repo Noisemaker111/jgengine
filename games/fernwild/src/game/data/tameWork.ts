@@ -4,14 +4,14 @@ const BERRIES = ["glowpod", "rustpod", "cobaltpod", "amberpod", "drainpod", "jol
 const pods = (bias: number): Record<string, number> => Object.fromEntries(BERRIES.map((kind) => [kind, bias]));
 
 /**
- * A tame's bite as a gathering tool, by species: ARK's gatherers, each far better at its specialty than any
- * hand tool (a Rollgrinder at stone, an Thermite Beetle at metal and flint, a Sawbeaver or Timberjack at timber, the
- * big grazers at pods). A species with no row bites for meat and hide only. Biases are approximate,
+ * An uploaded bot's bite as a gathering tool, by species: the gatherers, each far better at its specialty than any
+ * hand tool (a Rollgrinder at stone, a Thermite Beetle at metal and flint, a Sawbeaver or Timberjack at scrap timber,
+ * the big grazers at pods). A species with no row bites for biogel and salvage only. Biases are approximate,
  * set so a specialist out-gathers the best hand tool on its specialty by well over two to one (a stone
  * hatchet draws stone at 2.2 every 0.9 s; a Rollgrinder at 12 every 1.4 s).
  */
 export const TAME_GATHER: Readonly<Record<string, ToolProfile>> = {
-  // A Mowbot trims bushes and grass for filament and foil: its Harvest chip's whole job.
+  // A Mowbot trims coil shrubs and wire grass for filament and foil: its Harvest chip's whole job.
   mowbot: { power: 1, biases: { filament: 6, foil: 3, glowpod: 0.5 }, defaultBias: 0 },
   thermite: { power: 1.5, biases: { metal: 10, flint: 10, crystal: 6, obsidian: 6, stone: 0.5 }, defaultBias: 0 },
   rollgrinder: { power: 1.5, biases: { stone: 12, flint: 0.3 }, defaultBias: 0 },
@@ -23,22 +23,22 @@ export const TAME_GATHER: Readonly<Record<string, ToolProfile>> = {
   highrise: { power: 1.5, biases: { ...pods(5), foil: 4, timber: 2 }, defaultBias: 0 },
 };
 
-/** The meat-and-hide bite every species has on a body, by diet (a scavenger cuts more meat). */
+/** The biogel-and-salvage bite every species has on a wreck, by diet (a scavenger cuts more biogel). */
 export const DIET_BITE: Readonly<Record<"scavenger" | "grazer", Readonly<Record<string, number>>>> = {
   scavenger: { biogel: 2, salvage: 1 },
   grazer: { biogel: 0.5, salvage: 1.5 },
 };
 
-/** A species' whole bite: its gathering specialty, plus its diet's cut from a body. */
+/** A species' whole bite: its gathering specialty, plus its diet's cut from a wreck. */
 export function biteProfile(species: string, diet: "scavenger" | "grazer"): ToolProfile {
   const special = TAME_GATHER[species];
   return { power: special?.power ?? 1, biases: { ...DIET_BITE[diet], ...special?.biases }, defaultBias: 0 };
 }
 
 /**
- * What a specialist carries lighter: the share of an item's weight it feels, by species (ARK's weight
- * reductions; the Rollgrinder and Thermite Beetle carry their ores at a quarter, the timber gatherers timber at half,
- * the Homer meat at half). Approximate where the wiki gives no figure.
+ * What a specialist carries lighter: the share of an item's weight it feels, by species (the Rollgrinder and
+ * Thermite Beetle carry their ores at a quarter, the timber gatherers scrap timber at half, the Homer biogel at half;
+ * approximate).
  */
 export const LIGHTER_LOADS: Readonly<Record<string, Readonly<Record<string, number>>>> = {
   thermite: { metal: 0.25, metal_ingot: 0.25, flint: 0.25, crystal: 0.25, obsidian: 0.25 },

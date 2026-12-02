@@ -14,7 +14,7 @@ export interface HiveTier extends SummonTier {
   requirement: Predicate;
   /** The species she spawns as. */
   species: string;
-  /** Item id → count every technician in the arena gets when she dies. */
+  /** Item id → count every technician in the arena gets when she is wrecked. */
   rewards: Readonly<Record<string, number>>;
 }
 
@@ -23,9 +23,9 @@ const trophies = (each: number) => ({ homer_beacon: each, arcwire_coil: each, ho
 const levelAtLeast = (level: number): Predicate => ({ gte: ["level", level] });
 
 /**
- * The Hivemind Prime at the Green Spire (ARK wiki, the island): the technician level each difficulty asks, its
+ * The Hivemind Prime at the Green Spire: the technician level each difficulty asks, its
  * cost (the Clever, Hunter and Massive artifacts, plus five or ten of each of four trophies past Gamma), and what
- * each technician takes home: Hive Alloy, a Spider Flag and her trophy.
+ * each technician takes home: Hive Alloy, a Hive Banner and her trophy.
  */
 export const HIVE_TIERS: readonly HiveTier[] = [
   { id: "gamma", at: 0, label: "Gamma", minLevel: 30, cost: { ...ARTIFACTS }, requirement: levelAtLeast(30), species: "hivemind_gamma", rewards: { alloy: 20, hive_flag: 1, hivemind_trophy_gamma: 1 } },
@@ -38,7 +38,7 @@ export function hiveTier(id: string): HiveTier | null {
 }
 
 /**
- * Her lair: ARK sends the fight to a jungle arena of its own. Here it is a walled islet raised from the sea in the
+ * Her lair: a walled islet raised from the sea in the
  * map's far south-east corner, out of sight of the island, where only the spire's portal leads. Approximate size.
  */
 export const HIVE_LAIR = {
@@ -50,9 +50,9 @@ export const HIVE_LAIR = {
   wallHeight: 28,
 };
 
-/** How far from the spire the portal takes technicians and their tames (ARK: the spire's platform). */
+/** How far from the spire the portal takes technicians and their tames (the spire's platform). */
 export const PORTAL_RANGE = 30;
-/** ARK lets nothing heavier than its drag weight through the portal. */
+/** Nothing heavier than this drag weight goes through the portal. */
 export const DRAG_WEIGHT = 560;
 /** Technicians, and companions, one fight admits. */
 export const HIVE_CAPS = { technician: 10, companion: 20 } as const;
@@ -60,11 +60,11 @@ export const HIVE_CAPS = { technician: 10, companion: 20 } as const;
 export const HIVE_CLOCK = { portalSeconds: 25, victorySeconds: 60 } as const;
 
 /**
- * Her phases: she calls Hive Drone out of the walls as she weakens, and spits and webs faster. The wiki names the
- * Hive Drone, the web that slows and the acid; how many come and when, and the spit's timing, are approximate.
+ * Her phases: she calls Hive Drones out of the walls as she weakens, and spits and webs faster. How many
+ * come and when, and the spit's timing, are approximate.
  */
 export interface HivePhase extends PhaseLike {
-  /** Hive Drone that crawl out when this phase starts. */
+  /** Hive Drones that crawl out when this phase starts. */
   hive: number;
   /** Seconds between her web-and-acid spits. */
   spitEvery: number;
@@ -80,10 +80,10 @@ export const HIVE_PHASES: readonly HivePhase[] = [
   { id: "frenzy", at: 0.33, tell: { id: "The Hivemind is enraged: her signal turns your bots against you", seconds: 3 }, hive: 8, spitEvery: 6, puppet: 15, turn: true },
 ];
 
-/** Her spit: how far it reaches (across her whole lair), the acid's damage and torpor, and how long and how hard the web slows. Approximate. */
+/** Her spit: how far it reaches (across her whole lair), the acid's damage and discharge, and how long and how hard the web slows. Approximate. */
 export const SPIT = { range: 80, damage: 40, torpor: 15, webSeconds: 6, webSlow: 0.4 };
 
-/** Trophies the tribute asks for, and the creatures whose bodies they are found in (one each, approximate odds). */
+/** Trophies the tribute asks for, and the bots whose wrecks they are found in (one each, approximate odds). */
 export const TROPHY_DROPS: Readonly<Record<string, string>> = {
   homer: "homer_beacon",
   arcwire: "arcwire_coil",

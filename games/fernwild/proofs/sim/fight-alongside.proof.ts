@@ -3,7 +3,7 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 import { game } from "../../src/game.config";
 
 // A tame turns on what attacks you, unless it is passive. Setup toughens the technician so a lodestone's bites
-// cannot kill them during the wait, puts a level 30 tame lodestone at their side, following and set passive,
+// cannot wreck them during the wait, puts a level 30 tame lodestone at their side, following and set passive,
 // then a wild level 1 lodestone a little way off that comes for the technician. The technician never swings.
 export default defineProof(game, {
   proves: ["creatures.fight-alongside"],

@@ -1,23 +1,23 @@
 /**
- * ARK's flyers on the island, ridden: how fast each flies (metres a second, ARK's tamed flying speed over
- * 100, approximate), the stamina it burns a second while off the ground, and the biggest body it can lift in
- * its talons (a creature's radius, metres: ARK's drag weight, approximate). Out of stamina in the air, it
+ * The island's flyers, ridden: how fast each flies (metres a second, approximate), the stamina it burns a
+ * second while off the ground, and the biggest body it can lift in its talons (a bot's radius, metres,
+ * approximate). Out of stamina in the air, it
  * cannot hold itself up and drops.
  */
 export const FLYERS: Readonly<Record<string, { speed: number; stamina: number; liftRadius: number }>> = {
   // A Watchwing lifts the smallest: a mowbot, a klepto, a sparkspitter.
   watchwing: { speed: 16, stamina: 4, liftRadius: 0.6 },
-  // An Homer lifts up to a lodestone, a craneback or a ramjack.
+  // A Homer lifts up to a lodestone, a craneback or a ramjack.
   homer: { speed: 11, stamina: 3, liftRadius: 1 },
 };
 
 /**
- * How far a flyer's talons reach for a creature to lift, metres: around it to the creature's edge, down below it,
+ * How far a flyer's talons reach for a bot to lift, metres: around it to the bot's edge, down below it,
  * and up, for one standing a little uphill of a flyer on the ground.
  */
 export const LIFT_REACH = { around: 3, below: 6, above: 2 } as const;
 
-/** How far under its flyer a lifted creature hangs, metres. */
+/** How far under its flyer a lifted bot hangs, metres. */
 export const LIFT_HANG = 1.4;
 
 /** Climb and dive speed, metres a second: Space climbs, C dives, letting go holds height. */

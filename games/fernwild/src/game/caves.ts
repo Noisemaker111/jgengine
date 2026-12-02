@@ -15,7 +15,7 @@ import { give, grantXp } from "./technician";
 const SOLIDS_LAYER = "fernwild:caves";
 /** How near the artifact's pedestal E reaches, metres. */
 const TAKE_REACH = 3;
-/** ARK's artifacts come back about half an hour after they are taken. */
+/** Data shards come back about half an hour after they are taken. */
 const ARTIFACT_RESPAWN = 1800;
 /** XP for bringing one out. */
 const ARTIFACT_XP = 200;
@@ -25,16 +25,16 @@ export interface IslandCave {
   id: string;
   label: string;
   artifact: string;
-  /** ARK's hard caves: deeper, more dwellers. */
+  /** Hard caves: deeper, more dwellers. */
   hard: boolean;
-  /** The guardian that sleeps in its chamber, if any (the Root Server). */
+  /** The guardian idling in its chamber, if any (the Root Server). */
   boss?: string;
   layout: CaveLayout;
 }
 
 /**
  * The caves are `cave` paths in editor.scene.json, mouth to chamber, each with the artifact its chamber
- * holds; the creatures inside are ordinary spawn zones in the chamber.
+ * holds; the bots inside are ordinary spawn zones in the chamber.
  */
 export function islandCaves(ground: (x: number, z: number) => number): IslandCave[] {
   return editorLayers.paths

@@ -2,7 +2,7 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 
 import { game } from "../../src/game.config";
 
-// The Mire Vault's gas eats at the technician standing in it; stepping back out to the mouth, the air is clean.
+// The Mire Vault's gas corrodes the technician standing in it; stepping back out to the mouth, the air is clean.
 export default defineProof(game, {
   proves: ["cave.hazards"],
   setup(s) {

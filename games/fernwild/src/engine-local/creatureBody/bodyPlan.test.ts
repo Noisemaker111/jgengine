@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { bodyGlbModel, bodyModel, type BodyPlan } from "./bodyPlan";
 import { encodeGlb } from "./glbWrite";
 
-const TRIKE: BodyPlan = {
+const HORNED: BodyPlan = {
   torso: { length: 3, height: 1.4, width: 1.5 },
   legs: { pairs: 2, length: 0.9, thickness: 0.22 },
   head: { length: 1.1, height: 0.7, width: 0.7, snout: 0.3 },
@@ -55,14 +55,14 @@ function readGlb(bytes: Uint8Array) {
 
 describe("bodyModel", () => {
   test("a plan becomes a GLB with the five clips the engine's clip roles read", () => {
-    const json = readGlb(encodeGlb(bodyGlbModel(TRIKE)));
+    const json = readGlb(encodeGlb(bodyGlbModel(HORNED)));
     expect(json.animations.map((clip: { name: string }) => clip.name)).toEqual(["Idle", "Walk", "Run", "Attack", "Death"]);
     for (const clip of json.animations) for (const channel of clip.channels) expect(channel.target.node).toBeLessThan(json.nodes.length);
   });
 
   test("legs follow the plan: four for a quadruped, two plus arms for a biped, eight splayed for a spider, none for a snake", () => {
     const legs = (plan: BodyPlan) => bodyGlbModel(plan).nodes.filter((node) => node.name.startsWith("leg_")).length;
-    expect(legs(TRIKE)).toBe(4);
+    expect(legs(HORNED)).toBe(4);
     expect(legs(LODESTONE)).toBe(4);
     expect(legs(SPIDER)).toBe(8);
     expect(legs(SNAKE)).toBe(0);
@@ -74,11 +74,11 @@ describe("bodyModel", () => {
       bodyGlbModel(plan)
         .nodes.find((node) => node.name === "head")!
         .primitives.reduce((sum, part) => sum + part.indices.length / 3, 0);
-    expect(headTriangles(TRIKE)).toBeGreaterThan(headTriangles({ ...TRIKE, features: {} }) + 100);
+    expect(headTriangles(HORNED)).toBeGreaterThan(headTriangles({ ...HORNED, features: {} }) + 100);
   });
 
   test("the body stands on the ground: feet reach down to it and nothing sinks far below", () => {
-    const model = bodyGlbModel(TRIKE);
+    const model = bodyGlbModel(HORNED);
     const world = (index: number): [number, number, number] => {
       const node = model.nodes[index]!;
       const at = node.translation;

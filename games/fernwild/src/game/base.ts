@@ -16,13 +16,13 @@ import { itemLabel, itemTraits, SPOILS } from "./data/items";
 import { setScreen } from "./screens";
 import { carrierFrames, craneNear } from "./creatures";
 
-/** ARK's build reach: the ghost sits this far in front of the technician. */
+/** Build reach: the ghost sits this far in front of the technician. */
 const BUILD_REACH = 3.5;
 /** Cursor height above the feet: between floor edges and wall tops, since no camera pitch reaches the sim. */
 const CURSOR_HEIGHT = 1.2;
 /** How far E and G reach a piece in front. */
 const USE_REACH = 4;
-/** Share of a piece's cost a demolish hands back. Ours: ark.wiki.gg's structure pages don't state one. */
+/** Share of a piece's cost a demolish hands back. */
 const DEMOLISH_REFUND = 0.5;
 const SOLIDS_LAYER = "fernwild:base";
 
@@ -78,12 +78,12 @@ function takeOne(ctx: GameContext, itemId: string): void {
 
 type PlotStep = { kind: "harvest"; crop: string } | { kind: "plant"; seed: string } | { kind: "fertilize" } | { kind: "water" } | { kind: "none"; why: string };
 
-/** What E does at a plot: pick it when ripe, else plant, fertilize or water it with what the technician carries. */
+/** What E does at a circuit bed: pick it when ripe, else plant, fertilize or water it with what the technician carries. */
 function plotStep(ctx: GameContext, plot: Plot): PlotStep {
   if (plot.seed !== null && plot.growth >= 1) return { kind: "harvest", crop: SEEDS[plot.seed] ?? plot.seed };
   if (plot.seed === null) {
     const seed = Object.keys(SEEDS).find((id) => carried(ctx, id) > 0);
-    return seed === undefined ? { kind: "none", why: "needs a seed" } : { kind: "plant", seed };
+    return seed === undefined ? { kind: "none", why: "needs a seed chip" } : { kind: "plant", seed };
   }
   if (plot.fertilizer <= PLOT.fertilizerMax - PLOT.fertilizerEach && carried(ctx, "fertilizer") > 0) return { kind: "fertilize" };
   if (plot.water <= PLOT.waterMax - PLOT.pour && carried(ctx, "coolant_flask") > 0) return { kind: "water" };
@@ -94,9 +94,9 @@ function plotStep(ctx: GameContext, plot: Plot): PlotStep {
 function plotLabel(step: PlotStep): string {
   if (step.kind === "harvest") return `Harvest ${itemLabel(step.crop)}`;
   if (step.kind === "plant") return `Plant ${itemLabel(step.seed)}`;
-  if (step.kind === "fertilize") return "Add Fertilizer";
+  if (step.kind === "fertilize") return "Add Slag Fertilizer";
   if (step.kind === "water") return "Pour Coolant Flask";
-  return `Crop Plot: ${step.why}`;
+  return `Circuit Bed: ${step.why}`;
 }
 
 function usePlot(ctx: GameContext, base: Base, piece: BasePiece): boolean {
@@ -258,7 +258,7 @@ function planFor(ctx: GameContext, base: Base, pieceId: string, yaw: number): St
 
 /**
  * An uploaded Hoover's back is ground to build on: pose each platform bot's frame where it walked to, so
- * what stands on its deck walks with it; a platform bot that is gone (died, released) drops what it carried.
+ * what stands on its deck walks with it; a platform bot that is gone (wrecked, released) drops what it carried.
  */
 function syncFrames(ctx: GameContext, base: Base): void {
   const live = new Set<string>();
@@ -296,7 +296,7 @@ export function tickBase(ctx: GameContext, heldItemId: string | null, dt: number
   for (const id of [...base.stores.keys()]) if (base.building.get(id) === null) base.stores.delete(id);
   for (const piece of base.building.list()) {
     if (!isPlot(piece.pieceId)) continue;
-    // A roof over the plot keeps the rain off it, as it does off the technician.
+    // A roof over the bed keeps the rain off it, as it does off the technician.
     const covered = base.building.list().some((other) => other.id !== piece.id && other.position[1] > piece.position[1] + 1 && Math.hypot(other.position[0] - piece.position[0], other.position[2] - piece.position[2]) < 2.5);
     base.plots.set(piece.id, growPlot(plotOf(base, piece), dt, covered ? 0 : ctx.environment.sample(piece.position[0], piece.position[2]).rain));
   }
@@ -311,7 +311,7 @@ export function tickBase(ctx: GameContext, heldItemId: string | null, dt: number
   base.fire = facingPiece(base, me.position, yaw, burns);
   base.store = base.fire === null ? facingPiece(base, me.position, yaw, (pieceId) => CONTAINERS[pieceId] !== undefined) : null;
   base.plot = base.fire === null && base.store === null ? facingPiece(base, me.position, yaw, isPlot) : null;
-  // A fire, a box or a plot sits under the eye-height ray, so the one faced is the one aimed at when the ray finds nothing.
+  // A fire, a box or a circuit bed sits under the eye-height ray, so the one faced is the one aimed at when the ray finds nothing.
   base.aimed = base.building.raycast(eye(me.position), forward(yaw), USE_REACH)?.id ?? base.fire ?? base.store ?? base.plot;
   ctx.touch();
 }
@@ -462,7 +462,7 @@ export function storePut(ctx: GameContext, from: string, slot: number): void {
   const stack = ctx.player.inventory.state(from).slots[slot] ?? null;
   if (open === null || stack === null) return;
   if (CONTAINERS[open.piece.pieceId]!.foodOnly === true && SPOILS[stack.itemId] === undefined) {
-    ctx.game.notices.push({ text: `The ${itemLabel(open.piece.pieceId)} only keeps food`, tone: "deny" });
+    ctx.game.notices.push({ text: `The ${itemLabel(open.piece.pieceId)} only keeps gel and cores`, tone: "deny" });
     return;
   }
   const put = putItem(open.items, { slots: open.slots }, itemTraits, stack.itemId, stack.count);
@@ -476,7 +476,7 @@ export function storePut(ctx: GameContext, from: string, slot: number): void {
 }
 
 /**
- * The storage box nearest `from` that takes general goods (not the food-only bin), with where it stands;
+ * The storage box nearest `from` that takes general goods (not the cold locker), with where it stands;
  * null when none is built. A courier bot's home.
  */
 export function homeBox(ctx: GameContext, from: readonly [number, number]): { id: string; at: readonly [number, number, number] } | null {
@@ -653,7 +653,7 @@ export function baseView(ctx: GameContext) {
 export type BaseView = ReturnType<typeof baseView>;
 
 /** How many pieces whose id starts with `prefix` stand in the base (`foil_wall`, or `foil_` for every foil piece). */
-/** Where a dead technician wakes: the last bed placed, used up as they wake on it; null with none. */
+/** Where a wrecked technician is rebuilt: the last cradle placed, used up as it is rebuilt on it; null with none. */
 export function takeBed(ctx: GameContext): BaseVec3 | null {
   const base = baseOf(ctx);
   const bed = base.building.list().filter((piece) => BEDS.has(piece.pieceId)).at(-1);

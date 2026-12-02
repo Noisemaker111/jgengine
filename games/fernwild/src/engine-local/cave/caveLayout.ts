@@ -30,7 +30,7 @@ export interface CaveLayout {
   chamber: { center: readonly [number, number]; radius: number };
   /** Collision: the rock (`cover` thick) along both sides of the tunnel and round the chamber, open where the tunnel joins it. */
   solids: WorldSolid[];
-  /** Spots for creatures or loot: down the tunnel, then around the chamber. The last is the chamber's centre. */
+  /** Spots for bots or loot: down the tunnel, then around the chamber. The last is the chamber's centre. */
   spots: readonly (readonly [number, number])[];
   /** Whether a point is under the cave's roof. */
   inside(x: number, z: number): boolean;
@@ -80,7 +80,7 @@ function slab(a: Point, b: Point, thickness: number, height: number, ground: Cav
 
 /**
  * Lay out a cave along an authored centreline: wall collision down both sides of the tunnel, a round chamber
- * at the end walled all round except where the tunnel comes in, spots to put creatures and loot, and tests for
+ * at the end walled all round except where the tunnel comes in, spots to put bots and loot, and tests for
  * whether a point is inside. Pair with `caveMesh` to draw it.
  * @capability cave-layout a walkable cave (tunnel and chamber) from a centreline: collision, spawn spots, inside test
  */

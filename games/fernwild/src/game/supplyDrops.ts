@@ -15,8 +15,7 @@ import { SUPPLY_TIERS, supplyTier } from "./data/supplyDrops";
 import { technicianLevel } from "./technician";
 
 /**
- * ARK's crates fall slowly for "a few minutes" from high above and last a while once down; the wiki gives no exact
- * numbers, so these are approximate.
+ * Crates fall slowly for a few minutes from high above and last a while once down (approximate).
  */
 export const DROP_HEIGHT = 150;
 export const FALL_SECONDS = 120;
@@ -260,7 +259,7 @@ export function tickSupplyDrops(ctx: GameContext): void {
   dropsOf(ctx).tick(ctx.time.now(), ctx.rng);
 }
 
-/** ARK's admin drop, for proofs: send a crate of `tier` from the drop site nearest the technician. Returns its site. */
+/** An admin drop, for proofs: send a crate of `tier` from the drop site nearest the technician. Returns its site. */
 export function callSupplyDrop(ctx: GameContext, tier?: string): string | null {
   const me = ctx.scene.entity.get(ctx.player.userId);
   if (me === null) return null;

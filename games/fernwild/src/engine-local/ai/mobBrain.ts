@@ -38,7 +38,7 @@ export interface MobBrainDeps {
   home: MobVec3;
   /** The mob's current position; `null` pauses the brain (despawned). */
   position(): MobVec3 | null;
-  /** A target's current position; `null` drops it from the threat table (despawned, dead). */
+  /** A target's current position; `null` drops it from the threat table (despawned, wrecked). */
   targetPosition(targetId: string): MobVec3 | null;
   /** Potential aggro targets near the mob — the brain distance-filters against `aggroRadius`. */
   candidates(): readonly string[];

@@ -144,19 +144,19 @@ export const game = defineGame({
   input: {
     ...DEFAULT_WALK_CODES,
     sprint: ["ShiftLeft"],
-    // ARK's crouch, which under water swims down; Space swims up.
+    // Crouch, which under water swims down; Space swims up.
     crouch: ["KeyC"],
     fire: { hold: ["mouse0"], repeatMs: 250 },
     interact: ["KeyE"],
-    // ARK's whistles: T for follow, U for stay.
+    // Whistles: T for follow, U for stay.
     whistleFollow: ["KeyT"],
     whistleStay: ["KeyU"],
-    // ARK's flyer grab: F lifts the creature below in the talons, and lets it go.
+    // Flyer grab: F lifts the bot below in its clamps, and lets it go.
     airlift: ["KeyF"],
     inventory: ["KeyI", "Tab"],
-    // ARK's extended HUD: the numbers under the vital icons.
+    // Extended HUD: the numbers under the vital icons.
     hudDetail: ["KeyH"],
-    // ARK's third/first-person swap.
+    // Third/first-person swap.
     view: ["KeyV"],
     // Building: R turns the ghost, G demolishes the piece in front.
     rotateBuild: ["KeyR"],
@@ -201,12 +201,12 @@ export const game = defineGame({
     entityModels,
     objectModels,
     ambientLife: { fauna: ambientFauna },
-    // Grass, flowers and plants step down to the levels `games:provision build` wrote, chunk by chunk,
+    // Wire grass, flowers and growth step down to the levels `games:provision build` wrote, chunk by chunk,
     // once they span 6% and then 2% of the screen.
     visibility: { meshLods: { screenSizes: [0.045, 0.015], hysteresis: 0.15 }, hlod: { distance: 250, hysteresis: 30, cluster: 1 } },
   },
   sceneScatterModels: scatterModels,
-  // The whole Island's forests, rocks and ore plus the dense south beach: about 48k placements, all drawn.
+  // The whole island's cable forests, rocks and ore plus the dense south beach: about 48k placements, all drawn.
   sceneScatterBudget: 60_000,
   sceneScatterSolids: rockSolids,
   persist: { mode: "manual" },

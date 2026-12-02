@@ -5,7 +5,7 @@ import { game } from "../../src/game.config";
 type Reading = { x: number; z: number };
 const moved = (from: Reading, to: Reading) => Math.hypot(to.x - from.x, to.z - from.z);
 
-// A tame carries what the technician cannot. Setup loads the bag past the technician's limit beside a tame
+// An uploaded bot carries what the technician cannot. Setup loads the bag past the technician's limit beside an uploaded
 // Craneback. Play cannot move, hands the Craneback a stack of stone, and walks off with the rest.
 export default defineProof(game, {
   proves: ["creatures.work.haul"],

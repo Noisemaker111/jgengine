@@ -5,7 +5,7 @@ import { game } from "../../src/game.config";
 const SECONDS = 5_000;
 
 // The same rock for the same five seconds, two ways: a stone hatchet, the best hand tool on stone, then a
-// ridden Rollgrinder, ARK's stone gatherer. The Rollgrinder bites out more than twice the stone.
+// ridden Rollgrinder, the stone gatherer. The Rollgrinder bites out more than twice the stone.
 export default defineProof(game, {
   proves: ["creatures.work.gather"],
   setup(s) {
@@ -24,7 +24,7 @@ export default defineProof(game, {
     const byHand = (await p.probe()).stone - atRock.stone;
     await p.expect(() => byHand > 0, `the hatchet broke ${byHand} stone`);
 
-    // On the Rollgrinder: walk to it, saddle it, ride it back to the rock and bite.
+    // On the Rollgrinder: walk to it, rig it, ride it back to the rock and bite.
     await p.heading((await p.probe()).rollgrinderYaw);
     await p.hold("KeyW", { until: (r) => r.rollgrinderDist < 3.5, ms: 100, timeoutMs: 10_000 });
     await p.heading((await p.probe()).rollgrinderYaw);

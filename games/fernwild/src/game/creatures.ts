@@ -28,7 +28,7 @@ import { IMPRINT_BONUS, IMPRINTED_STATS, MUTATIONS } from "./data/breeding";
 import { TROPHY_DROPS } from "./data/bosses";
 import { botProfile, HOSTILE, packBonus, revertChance, rollQuirk, SIGNAL_STORM, stormAt, targetScore, traitDef, traitMultiplier, type StrikeTrick, type TargetFacts } from "./data/bots";
 import { killXp, SPECIES, speciesDef, statAt, TAME_LEVELS, TAME_STATS, temperamentOf, WILD_LEVELS, wildLevelCap,WILD_STATS, type SpeciesDef, type TameStat, type WildStat } from "./data/species";
-import { bonusLevels, NARCOTICS } from "./data/taming";
+import { bonusLevels, DRAIN_DOSES } from "./data/taming";
 import { createKnockoutTaming, type KnockoutTaming, type TamingRead, type TamingSave } from "./knockoutTaming";
 import { setScreen } from "./screens";
 import { drainTechnicianStamina, heldItem, nearestHarvestable, patchTechnician, strikeHarvestable } from "./technician";
@@ -40,26 +40,26 @@ import { AIRBORNE, FLYERS, LIFT_HANG, LIFT_REACH } from "./data/flight";
 import { SWIM_DEPTH, SWIM_SLOW, SWIMMERS } from "./data/swim";
 import { SEA_LEVEL } from "../world";
 
-/** Slots in a creature's own inventory (ARK caps it by weight; slots are the simple stand-in). */
+/** Slots in a bot's own inventory. */
 const CREATURE_SLOTS = 30;
-/** Seconds a body lies before it rots away. */
+/** Seconds a wreck lies before it rusts away. */
 const CARCASS_SECONDS = 300;
-/** Seconds before a killed or tamed creature's slot in its herd refills. */
+/** Seconds before a wrecked or uploaded bot's slot in its herd refills. */
 const RESPAWN_SECONDS = 240;
 /** How far a whistle carries to your tames. */
 const WHISTLE_RANGE = 30;
-/** How far an aggressive tame looks for a wild creature to pick a fight with (approx ARK's aggro radius). */
+/** How far an aggressive tame looks for a wild bot to pick a fight with (approx). */
 const AGGRESSIVE_RANGE = 15;
-/** How far E and a swing reach a creature, past its body. */
+/** How far E and a swing reach a bot, past its body. */
 const USE_REACH = 3;
-/** A bola wraps nothing bigger than this body radius, metres (ARK: big creatures shrug it off; approx). */
+/** A Mag Bola wraps nothing bigger than this body radius, metres (big bots shrug it off; approx). */
 const BOLA_MAX_RADIUS = 1.6;
-/** Sea and shallows creatures will not walk into. */
+/** Sea and shallows bots will not walk into. */
 const SHORE = 0.4;
 /** A tame's carrying bands, as the technician's: slowed from 85% of its weight stat, stuck at the limit. */
 const TAME_ENCUMBRANCE = { soft: 0.85, floor: 0.5 } as const;
 
-/** A creature as the world remembers it. */
+/** A bot as the world remembers it. */
 interface Creature {
   id: string;
   species: string;
@@ -69,7 +69,7 @@ interface Creature {
   tamed: boolean;
   saddled: boolean;
   dead: boolean;
-  /** Seconds until a body rots away. */
+  /** Seconds until its wreck rusts away. */
   rot: number;
   /** Who last hurt it, for the kill's XP. */
   lastHitBy: string | null;
@@ -78,27 +78,27 @@ interface Creature {
   /** A tame's own levels; null while wild. */
   growth: TameGrowth | null;
   sex: "female" | "male";
-  /** Its levels past the first, stat by stat, as ARK hands them out wild and passes them to babies. */
+  /** Its levels past the first, stat by stat, rolled wild and passed on to newbuilds. */
   wild: Record<WildStat, number>;
   /** Mutations in its line. */
   mutations: number;
-  /** A bred creature's lineage: which parent each wild stat came from, and which a mutation raised; null for one born wild. */
+  /** A forged bot's lineage: which parent each wild stat came from, and which a mutation raised; null for one built wild. */
   lineage: Lineage | null;
-  /** A tame left to mate with tames of its kind nearby (ARK's Enable Mating). */
+  /** A tame left to pair with tames of its kind nearby (pairing on). */
   mating: boolean;
-  /** How much of its imprint it had as a baby, 0 to 1: every stat but stamina, oxygen and speed up to 20% more. */
+  /** How much calibration it had as a newbuild, 0 to 1: every stat but stamina, seal and speed up to 20% more. */
   imprint: number;
   /** Quirks from a sloppy upload and glitches from forging (bots.ts), for good. */
   traits: string[];
-  /** Machines it has torn apart (a Scrapper Rex grows on them). */
+  /** Machines it has torn apart (a Scrapper Tyrant grows on them). */
   scrapped: number;
-  /** A Rootkit standing still as a tree until the forest is disturbed. */
+  /** A Rootkit standing still as a cable tree until the forest is disturbed. */
   dormant: boolean;
   /** Its Harvest chip is in: on Guard Zone it works the nearest node of its specialty into its own inventory. */
   harvesting: boolean;
 }
 
-/** ARK's tamed levelling: the level it was tamed at, levels gained since, XP into the next, points spent. */
+/** Uploaded levelling: the level it was tamed at, levels gained since, XP into the next, points spent. */
 interface TameGrowth {
   tamedAt: number;
   gained: number;
@@ -112,7 +112,7 @@ const TAME_POINTS = createStatPoints<TameStat>({
 });
 /** Levels gained after taming: the n-th costs 10 x n XP. */
 const TAME_TRACK = leveling({ xpForLevel: { kind: "linear", base: 0, per: TAME_LEVELS.xpStep }, maxLevel: TAME_LEVELS.max + 1 });
-/** Stamina a creature gets back each second, as a share of its max (approx). */
+/** Stamina a bot gets back each second, as a share of its max (approx). */
 const STAMINA_REGEN = 0.05;
 
 /** Things that happened this tick that the technician's side reacts to (XP, notices). */
@@ -134,7 +134,7 @@ interface World {
   director: PopulationDirector;
   regions: Map<string, { center: [number, number, number]; radius: number; maxLevel: number }>;
   steps: Map<string, CreatureStep>;
-  /** Seconds a distant wild creature has waited for its next, coarser step. */
+  /** Seconds a distant wild bot has waited for its next, coarser step. */
   idle: Map<string, number>;
   seq: number;
   populated: boolean;
@@ -142,20 +142,20 @@ interface World {
   sinceHerdCheck: number;
   /** Where the technician stood at that check: moving far from it (a teleport, a fast mount) checks at once. */
   herdCheckedAt: readonly [number, number, number] | null;
-  /** The creature in front of the technician (or their mount), within reach. */
+  /** The bot in front of the technician (or their mount), within reach. */
   aimed: string | null;
-  /** The creature whose inventory screen is open. */
+  /** The bot whose inventory screen is open. */
   viewing: string | null;
   /** What the technician last hit, so a following tame joins the fight. */
   lastTarget: { id: string; until: number } | null;
-  /** ARK's TamingSpeedMultiplier: meals come this much sooner. */
+  /** Upload speed multiplier: meals come this much sooner. */
   tamingSpeed: number;
   mountReady: number;
   /** The last tame's taming effectiveness and bonus levels, for the HUD and proofs. */
   lastTame: { effectiveness: number; bonus: number } | null;
-  /** The creature each flyer holds in its talons, by flyer. */
+  /** The bot each flyer holds in its talons, by flyer. */
   carried: Map<string, string>;
-  /** The last creature a flyer lifted and where it was lifted from, for the HUD and proofs. */
+  /** The last bot a flyer lifted and where it was lifted from, for the HUD and proofs. */
   lastLift: { id: string; from: [number, number] } | null;
   /** Who is making noise and until when (game seconds): swings, shots and sprints draw the loud-seekers. */
   noise: Map<string, { amount: number; until: number }>;
@@ -178,7 +178,7 @@ interface World {
   puppeted: Map<string, { until: number; hostile: boolean }>;
   /** Uploaded platform bots (the Hoover): their backs carry whoever stands on them. */
   carriers: CarrierField;
-  /** Each spawn zone's own random stream for the creatures it spawns (sex, levels, facing). */
+  /** Each spawn zone's own random stream for the bots it spawns (polarity, levels, facing). */
   streams: Map<string, RandomSeed>;
   /** The camera is pulled back for a ride on a platform's back. */
   aboardCamera: boolean;
@@ -188,7 +188,7 @@ interface World {
 
 const TAMING = Object.fromEntries(Object.values(SPECIES).map((def) => [def.id, def.taming]));
 
-/** Wild creatures farther than this from the technician think in coarse steps of {@link FAR_STEP} seconds. */
+/** Wild bots farther than this from the technician think in coarse steps of {@link FAR_STEP} seconds. */
 const NEAR_RANGE = 60;
 const FAR_STEP = 0.25;
 /** Herds wake when the technician comes this close to their zone and sleep (wild ones vanish) past it. */
@@ -204,7 +204,7 @@ const HERD_CHECK = 0.5;
 /** ...or as soon as the technician is this far (m) from where herds were last checked. */
 const HERD_CHECK_MOVE = 10;
 
-/** One species in a spawn zone: ARK's relative weight there. */
+/** One species in a spawn zone: its relative weight there. */
 interface ZoneSpecies {
   species: string;
   weight: number;
@@ -223,8 +223,8 @@ function shareOut(count: number, listed: readonly ZoneSpecies[]): { species: str
 }
 
 /**
- * Each creature_spawn marker in editor.scene.json is one of ARK's spawn zones: the species that live
- * there with their weights, how many at once, how far they roam. A zone holds what ARK puts there and
+ * Each creature_spawn marker in editor.scene.json is one spawn zone: the species that live
+ * there with their weights, how many at once, how far they roam. A zone holds what its marker lists and
  * no more; a species with no stats would be left out (creatures.test checks none is).
  */
 function herds() {
@@ -244,7 +244,7 @@ function herds() {
 
 const worldOf = perContext((ctx: GameContext): World => {
   const authored = herds();
-  // After movement, as riding seats its rider: a lifted creature hangs under its flyer wherever it flew.
+  // After movement, as riding seats its rider: a lifted bot hangs under its flyer wherever it flew.
   ctx.sim.addStage({ id: "airlift", phase: "afterMovement", run: () => holdLifted(ctx) });
   // After movement too: whoever stands on a walking platform's back rides along with it.
   ctx.sim.addStage({ id: "carriers", phase: "afterMovement", run: () => worldOf(ctx).carriers.step(ctx) });
@@ -298,7 +298,7 @@ const worldOf = perContext((ctx: GameContext): World => {
 
 /**
  * The dice a spawn rolls: a herd zone's own stream, so a zone added to the world (or one waking first)
- * never shifts the creatures another zone spawns; anything spawned outside a zone (a summon, a baby)
+ * never shifts the bots another zone spawns; anything spawned outside a zone (a summon, a newbuild)
  * rolls the game's shared dice.
  */
 function spawnDice(ctx: GameContext, region: string): () => number {
@@ -323,7 +323,7 @@ function defOf(creature: Creature): SpeciesDef {
 }
 
 /**
- * A stat a creature has: from its wild levels in that stat, then a tame's points on top, then a bred tame's imprint.
+ * A stat a bot has: from its wild levels in that stat, then a tame's points on top, then a forged tame's calibration.
  */
 function statOf(creature: Creature, stat: TameStat): number {
   const def = defOf(creature);
@@ -334,7 +334,7 @@ function statOf(creature: Creature, stat: TameStat): number {
   return stat === "health" || stat === "melee" || stat === "speed" || stat === "weight" ? imprinted * traitMultiplier(creature.traits, stat) : imprinted;
 }
 
-/** What a creature carries against its weight stat: its specialty items weigh what it feels them at (`LIGHTER_LOADS`). */
+/** What a bot carries against its weight stat: its specialty items weigh what it feels them at (`LIGHTER_LOADS`). */
 function loadOf(creature: Creature): EncumbranceState {
   const stacks = creature.inventory.slots.flatMap((slot) => (slot === null ? [] : [{ itemId: slot.itemId, quantity: slot.count }]));
   return resolveEncumbrance(totalLoad(stacks, (itemId) => (itemDef(itemId)?.weight ?? 0) * loadShare(creature.species, itemId)), statOf(creature, "weight"), TAME_ENCUMBRANCE);
@@ -363,7 +363,7 @@ function body(ctx: GameContext, world: World, creature: Creature): CreatureBody 
 
 /**
  * A wild bot's melee on top of its stats: a pack's buff for packmates close by, a Choir's song from any
- * singer near it, and the parts a Scrapper Rex has torn from other machines.
+ * singer near it, and the parts a Scrapper Tyrant has torn from other machines.
  */
 function wildMelee(ctx: GameContext, world: World, creature: Creature): number {
   const profile = botProfile(creature.species);
@@ -467,7 +467,7 @@ export function makeNoise(ctx: GameContext, id: string, amount: number, seconds 
 // --- spawning -----------------------------------------------------------------------------
 
 function rollLevel(dice: () => number, max: number): number {
-  // Low levels are common and high ones rare, as on ARK's Island.
+  // Low levels are common and high ones rare.
   return WILD_LEVELS.min + Math.floor(Math.pow(dice(), 1.6) * (max - WILD_LEVELS.min + 1));
 }
 
@@ -504,7 +504,7 @@ function waterSurface(ctx: GameContext, x: number, z: number): number | null {
   return ctx.world.groundHeightAt(x, z) < SEA_LEVEL - 0.3 ? SEA_LEVEL : null;
 }
 
-/** What a creature is born with: a wild one rolls it, a bred one inherits it. */
+/** What a bot is built with: a wild one rolls it, a forged one inherits it. */
 export interface CreatureGenes {
   sex: "female" | "male";
   wild: Record<WildStat, number>;
@@ -512,10 +512,10 @@ export interface CreatureGenes {
   lineage: Lineage | null;
 }
 
-/** Which parent a bred creature's wild levels in one stat came from: "both" when they had the same. */
+/** Which parent a forged bot's wild levels in one stat came from: "both" when they had the same. */
 export type StatSource = "mother" | "father" | "both";
 
-/** A bred creature's lineage, as ARK's stat screen shows it: its parents, each stat's parent, and each mutation's stat. */
+/** A forged bot's lineage, as its stat screen shows it: its parents, each stat's parent, and each mutation's stat. */
 export interface Lineage {
   mother: string;
   father: string;
@@ -525,8 +525,8 @@ export interface Lineage {
 }
 
 /**
- * A bred creature's stats that match neither parent, its mutations taken off: 0 when it inherited every stat whole;
- * -1 for one born wild or whose parents are gone.
+ * A forged bot's stats that match neither parent, its mutations taken off: 0 when it inherited every stat whole;
+ * -1 for one built wild or whose parents are gone.
  */
 export function lineageStrays(ctx: GameContext, id: string): number {
   const creatures = worldOf(ctx).creatures;
@@ -617,7 +617,7 @@ function tickHerds(ctx: GameContext, world: World, here: readonly [number, numbe
   world.populated = true;
 }
 
-/** Wild creatures nobody has touched leave when their zone falls asleep; the zone refills when it wakes. */
+/** Wild bots nobody has touched leave when their zone falls asleep; the zone refills when it wakes. */
 function sleepFarHerds(ctx: GameContext, world: World, at: readonly [number, number, number] | null): void {
   for (const creature of [...world.creatures.values()]) {
     if (creature.tamed || creature.dead || creature.region === "" || awake(world, creature.region, at)) continue;
@@ -637,13 +637,13 @@ function removeCreature(ctx: GameContext, world: World, creature: Creature, dela
   if (creature.region !== "") world.director.notifyRemoved(creature.region, creature.species, creature.id, { delay });
 }
 
-/** ARK's admin DestroyWildDinos: every living wild creature is gone; their zones refill as usual later. */
+/** Admin wipe of the wild: every working wild bot is gone; their zones refill as usual later. */
 export function destroyWild(ctx: GameContext): void {
   const world = worldOf(ctx);
   for (const creature of [...world.creatures.values()]) if (!creature.tamed && !creature.dead) removeCreature(ctx, world, creature, RESPAWN_SECONDS);
 }
 
-/** How many live wild creatures stand within `within` metres of `from`. */
+/** How many live wild bots stand within `within` metres of `from`. */
 export function wildCountNear(ctx: GameContext, from: readonly [number, number, number], within: number): number {
   let count = 0;
   for (const creature of worldOf(ctx).creatures.values()) {
@@ -661,13 +661,13 @@ function actor(ctx: GameContext): string {
   return ridingOf(ctx).mountOf(ctx.player.userId) ?? ctx.player.userId;
 }
 
-/** The creature in front of `fromId`, within `reach` of its body, nearest first. */
+/** The bot in front of `fromId`, within `reach` of its body, nearest first. */
 function creatureInFront(ctx: GameContext, fromId: string, yaw: number, reach: number, accept: (creature: Creature) => boolean): Creature | null {
   const from = ctx.scene.entity.get(fromId);
   if (from === null) return null;
   const world = worldOf(ctx);
   // A body the aim line passes through wins, the nearest along the line, as a crosshair picks; a smaller body inside
-  // a bigger one's reach along the line (a baby standing in its parent) wins over it. With the line through nothing,
+  // a bigger one's reach along the line (a newbuild standing in its parent) wins over it. With the line through nothing,
   // the nearest within 60° of it, or so close the body fills the view.
   let hit: Creature | null = null;
   let hitAlong = Infinity;
@@ -702,20 +702,20 @@ function creatureInFront(ctx: GameContext, fromId: string, yaw: number, reach: n
   return hit ?? near;
 }
 
-/** What a swing at a creature did. */
+/** What a swing at a bot did. */
 export interface CreatureStrike {
   label: string;
-  /** Meat and hide cut from a body. */
+  /** Biogel and salvage cut from a wreck. */
   granted: readonly ResourceGrant[];
   killed: boolean;
-  /** ARK's kill XP when this strike killed it, else 0. */
+  /** Kill XP when this strike wrecked it, else 0. */
   xp: number;
   knockedOut: boolean;
 }
 
 /**
- * Swing `tool` at the creature in front of `attackerId`: live ones take damage and torpor, bodies
- * give meat and hide by the tool's bias. Null when nothing is there.
+ * Swing `tool` at the bot in front of `attackerId`: live ones take damage and discharge, wrecks
+ * give biogel and salvage by the tool's bias. Null when nothing is there.
  */
 export function strikeCreature(ctx: GameContext, attackerId: string, yaw: number, tool: { gather: ToolProfile; damage: number; hits?: readonly VitalDose[]; reach: number }, melee: number): CreatureStrike | null {
   const world = worldOf(ctx);
@@ -725,13 +725,13 @@ export function strikeCreature(ctx: GameContext, attackerId: string, yaw: number
   if (target.dead) {
     const cut = world.carcasses.harvest(target.id, tool.gather, { multiplier: melee });
     if (cut.depleted) target.rot = Math.min(target.rot, 2);
-    return { label: `${def.label} body`, granted: cut.granted, killed: false, knockedOut: false, xp: 0 };
+    return { label: `${def.label} wreck`, granted: cut.granted, killed: false, knockedOut: false, xp: 0 };
   }
   return landHit(ctx, attackerId, target, tool.damage * melee, (tool.hits ?? []).map((dose) => ({ ...dose, amount: dose.amount * melee })));
 }
 
 /**
- * The first live wild creature along the aim within `range` metres: a shot passes a body whose radius
+ * The first live wild bot along the aim within `range` metres: a shot passes a body whose radius
  * (plus a little slack for aiming) reaches the line, the nearest such body taking it.
  */
 function creatureAlongAim(ctx: GameContext, fromId: string, yaw: number, range: number): Creature | null {
@@ -760,18 +760,18 @@ function creatureAlongAim(ctx: GameContext, fromId: string, yaw: number, range: 
   return best;
 }
 
-/** A shot from a ranged weapon: the first wild creature along the aim takes the ammo's damage and doses. */
+/** A shot from a ranged weapon: the first wild bot along the aim takes the ammo's damage and doses. */
 export function shootCreature(ctx: GameContext, attackerId: string, yaw: number, range: number, shot: { damage: number; doses: readonly VitalDose[] }): CreatureStrike | null {
   const target = creatureAlongAim(ctx, attackerId, yaw, range);
   return target === null ? null : landHit(ctx, attackerId, target, shot.damage, shot.doses);
 }
 
-/** What a creature's body takes from a hit: no torpor for one immune to it, no hold for one too big for a bola. */
+/** What a bot's body takes from a hit: no discharge for one immune to it, no hold for one too big for a Mag Bola. */
 function dosesFor(def: SpeciesDef, doses: readonly VitalDose[]): VitalDose[] {
   return doses.filter((dose) => !(dose.vital === "torpor" && def.torporImmune === true) && !(dose.vital === "held" && def.radius > BOLA_MAX_RADIUS));
 }
 
-/** One blow or shot on a live creature: damage, aggro, its doses (torpor knocking it out, a bola's hold), and death. */
+/** One blow or shot on a live bot: damage, aggro, its doses (discharge shutting it down, a Mag Bola's hold), and wrecking. */
 function landHit(ctx: GameContext, attackerId: string, target: Creature, dealt: number, doses: readonly VitalDose[]): CreatureStrike {
   const world = worldOf(ctx);
   const def = defOf(target);
@@ -795,7 +795,7 @@ function landHit(ctx: GameContext, attackerId: string, target: Creature, dealt: 
 
 /**
  * Left click on a mount: it turns to where the camera aims (`yaw`), as the technician's swing does, and bites
- * what is in front: a creature, a body (meat for its rider), or a tree, rock or bush (into its own inventory).
+ * what is in front: a bot, a wreck (biogel for its rider), or a cable tree, rock or coil shrub (into its own inventory).
  */
 export function mountBite(ctx: GameContext, yaw?: number): CreatureStrike | "riding" | null {
   const world = worldOf(ctx);
@@ -819,8 +819,8 @@ export function mountBite(ctx: GameContext, yaw?: number): CreatureStrike | "rid
     }
     return hit;
   }
-  // Nothing alive in front: the bite works the tree, rock or bush there, into the mount's own inventory, as
-  // ARK's gatherers do. One loaded to its limit stops working.
+  // Nothing alive in front: the bite works the cable tree, rock or coil shrub there, into the mount's own
+  // inventory. One loaded to its limit stops working.
   if (loadOf(mount).immobile) {
     ctx.game.notices.push({ text: `Your ${def.label} is carrying too much to gather`, tone: "deny" });
     return "riding";
@@ -837,7 +837,7 @@ export function mountBite(ctx: GameContext, yaw?: number): CreatureStrike | "rid
   return "riding";
 }
 
-// --- knock out, wake, die, tame ---------------------------------------------------------------
+// --- discharge, reboot, wreck, upload -----------------------------------------------------------
 
 function lie(ctx: GameContext, id: string, down: boolean): void {
   const entity = ctx.scene.entity.get(id);
@@ -863,11 +863,11 @@ function kill(ctx: GameContext, creature: Creature): void {
   world.driver.forget(creature.id);
   if (creature.tamed) {
     world.roster.release(creature.id);
-    ctx.game.notices.push({ text: `Your ${defOf(creature).label} was killed`, tone: "deny" });
+    ctx.game.notices.push({ text: `Your ${defOf(creature).label} was wrecked`, tone: "deny" });
   } else if (creature.region !== "") {
     world.director.notifyRemoved(creature.region, creature.species);
   }
-  // The wild ones the Hivemind's tribute asks for carry their trophy, to take from the body.
+  // The wild ones the Hivemind's tribute asks for carry their trophy, to take from the wreck.
   const trophy = creature.tamed ? undefined : TROPHY_DROPS[creature.species];
   if (trophy !== undefined) {
     const put = putItem(creature.inventory, { slots: CREATURE_SLOTS }, itemTraits, trophy, 1);
@@ -876,14 +876,14 @@ function kill(ctx: GameContext, creature: Creature): void {
   lie(ctx, creature.id, true);
   const killer = creature.lastHitBy === null ? undefined : world.creatures.get(creature.lastHitBy);
   if (killer?.growth != null && !killer.dead) grantTameXp(ctx, killer, killXp(defOf(creature), creature.level));
-  // A Scrapper Rex tears the wreck apart and bolts the parts onto itself.
+  // A Scrapper Tyrant tears the wreck apart and bolts the parts onto itself.
   if (killer !== undefined && !killer.dead && botProfile(killer.species)?.scraps !== undefined) {
     killer.scrapped += 1;
     ctx.scene.entity.floatText({ instanceId: killer.id, text: "Scrapped!", kind: "pickup" });
   }
 }
 
-/** XP for a tame: ARK levels it on its own curve and gives a point per level to spend. */
+/** XP for a tame: it levels on its own curve and gives a point per level to spend. */
 function grantTameXp(ctx: GameContext, creature: Creature, amount: number): void {
   const growth = creature.growth;
   if (growth === null || amount <= 0) return;
@@ -895,13 +895,13 @@ function grantTameXp(ctx: GameContext, creature: Creature, amount: number): void
   ctx.game.notices.push({ text: `Your ${defOf(creature).label} reached level ${creature.level}. A point to spend in its inventory.`, tone: "success" });
 }
 
-/** How high a creature stands above the ground under it, metres. */
+/** How high a bot stands above the ground under it, metres. */
 function heightAboveGround(ctx: GameContext, id: string): number {
   const entity = ctx.scene.entity.get(id);
   return entity === null ? 0 : entity.position[1] - ctx.world.groundHeightAt(entity.position[0], entity.position[2]);
 }
 
-/** Whether a creature stands in water deep enough to swim. */
+/** Whether a bot stands in water deep enough to swim. */
 function inDeepWater(ctx: GameContext, id: string): boolean {
   const entity = ctx.scene.entity.get(id);
   return entity !== null && SEA_LEVEL - ctx.world.groundHeightAt(entity.position[0], entity.position[2]) > SWIM_DEPTH;
@@ -924,7 +924,7 @@ function tickTame(ctx: GameContext, creature: Creature, ridden: boolean, dt: num
   const swimming = ridden && swimmer !== undefined && inDeepWater(ctx, creature.id);
   // Loaded past its weight the mount slows, and at the limit it cannot move. In the air a flyer flies at its flying speed.
   const walk = (flying ? flyer.speed : swimming ? swimmer.speed / SWIM_SLOW : def.walk * statOf(creature, "speed")) * loadOf(creature).moveMultiplier;
-  // Ridden, the mount sprints at its own ARK ratio (a tamed lodestone 11.04 / 4.8 m/s), not the technician's.
+  // Ridden, the mount sprints at its own ratio (a tamed lodestone 11.04 / 4.8 m/s), not the technician's.
   const run = (def.tamedSprint ?? def.sprint) / def.walk;
   const moved = entity === null ? null : entity.movement;
   if (ridden && moved !== null && (Math.abs((moved.walkSpeed ?? 0) - walk) > 0.01 || moved.runMultiplier !== run)) ctx.scene.entity.update(creature.id, { movement: { ...moved, walkSpeed: walk, runMultiplier: run } });
@@ -951,7 +951,7 @@ export function mountCanSprint(ctx: GameContext): boolean | null {
   return mount === undefined ? null : mount.stamina > 1;
 }
 
-/** Spend one of the viewed tame's points: its stat grows, and a pool's current value with it, as in ARK. */
+/** Spend one of the viewed tame's points: its stat grows, and a pool's current value with it. */
 export function levelTame(ctx: GameContext, stat: TameStat): void {
   const creature = viewed(ctx);
   const growth = creature?.growth ?? null;
@@ -969,7 +969,7 @@ export function levelTame(ctx: GameContext, stat: TameStat): void {
 function tame(ctx: GameContext, creature: Creature, effectiveness: number, bonus: number): void {
   worldOf(ctx).lastTame = { effectiveness, bonus };
   creature.level += bonus;
-  // ARK's taming bonus levels land on random stats like wild ones, and pass to babies the same way.
+  // Upload bonus levels land on random stats like wild ones, and pass to newbuilds the same way.
   const extra = scatterPoints(bonus, WILD_STATS, ctx.rng);
   for (const stat of WILD_STATS) creature.wild[stat] += extra[stat];
   makeTame(ctx, creature);
@@ -985,7 +985,7 @@ function tame(ctx: GameContext, creature: Creature, effectiveness: number, bonus
   }
 }
 
-/** A creature becomes the technician's: its tame levels start, full health, and it waits where it stands. */
+/** A bot becomes the technician's: its tame levels start, full health, and it waits where it stands. */
 function makeTame(ctx: GameContext, creature: Creature): void {
   const world = worldOf(ctx);
   creature.tamed = true;
@@ -996,7 +996,7 @@ function makeTame(ctx: GameContext, creature: Creature): void {
   lie(ctx, creature.id, false);
   const entity = ctx.scene.entity.get(creature.id);
   const home = entity === null ? null : ([entity.position[0], entity.position[1], entity.position[2]] as const);
-  // ARK's fresh tame waits where it woke, not following until whistled.
+  // A fresh upload waits where it rebooted, not following until whistled.
   world.roster.adopt(ctx.player.userId, { id: creature.id, command: "stay", home, leash: 40, level: creature.level });
   if (home !== null) world.driver.setHome(creature.id, home);
   if (creature.region !== "") world.director.notifyRemoved(creature.region, creature.species);
@@ -1049,7 +1049,7 @@ export function kleptoNests(ctx: GameContext): { id: string; at: readonly [numbe
  */
 const DECK_HEADROOM = 4.5;
 
-/** An uploaded platform bot gets a deck on its back; a wild one, or a dead one, has none. */
+/** An uploaded platform bot gets a deck on its back; a wild one, or a wrecked one, has none. */
 function mountDeck(world: World, creature: Creature): void {
   const deck = botProfile(creature.species)?.platform === true ? backDeck(creature.species) : null;
   if (deck !== null && creature.tamed && !creature.dead) world.carriers.add(creature.id, { ...deck, standTolerance: DECK_HEADROOM });
@@ -1089,14 +1089,14 @@ export function aboard(ctx: GameContext): string | null {
   return null;
 }
 
-/** A bred baby: hatched or born beside `at`, the technician's from the first moment. Returns its id. */
+/** A forged newbuild: booted beside `at`, the technician's from the first moment. Returns its id. */
 export function spawnBaby(ctx: GameContext, species: string, at: readonly [number, number], genes: CreatureGenes, size: number, traits: readonly string[] = []): string | null {
   const id = spawnCreature(ctx, species, at, { genes, size, traits });
   if (id !== null) tameSummoned(ctx, id, false);
   return id;
 }
 
-/** ARK's GMSummon: the creature just spawned is the technician's at once, mating on or off. */
+/** Admin summon: the bot just spawned is the technician's at once, pairing on or off. */
 export function tameSummoned(ctx: GameContext, id: string, mating: boolean): void {
   const creature = worldOf(ctx).creatures.get(id);
   if (creature === undefined) return;
@@ -1105,7 +1105,7 @@ export function tameSummoned(ctx: GameContext, id: string, mating: boolean): voi
   creature.mating = mating;
 }
 
-/** Every living tame of the technician's, for breeding: where it stands, its kind, sex and whether it may mate. */
+/** Every living tame of the technician's, for breeding: where it stands, its kind, polarity and whether it may pair. */
 export function tames(ctx: GameContext): { id: string; species: string; sex: "female" | "male"; mating: boolean; at: readonly [number, number, number]; radius: number; following: boolean }[] {
   const world = worldOf(ctx);
   const out = [];
@@ -1118,7 +1118,7 @@ export function tames(ctx: GameContext): { id: string; species: string; sex: "fe
   return out;
 }
 
-/** The most taming progress (0..1) any awake wild creature still carries: 0 when waking loses the tame. */
+/** The most taming progress (0..1) any awake wild bot still carries: 0 when waking loses the tame. */
 export function awakeTamingProgress(ctx: GameContext): number {
   const world = worldOf(ctx);
   let most = 0;
@@ -1129,12 +1129,12 @@ export function awakeTamingProgress(ctx: GameContext): number {
   return most;
 }
 
-/** The last creature tamed: its taming effectiveness (0-1) and the bonus levels it gave; null before any. */
+/** The last bot tamed: its taming effectiveness (0-1) and the bonus levels it gave; null before any. */
 export function lastTame(ctx: GameContext): { effectiveness: number; bonus: number } | null {
   return worldOf(ctx).lastTame;
 }
 
-/** For proofs and admins: put a wild creature straight to sleep, as if clubbed under. */
+/** For proofs and admins: shut a wild bot straight down, as if clubbed flat. */
 export function knockOutNow(ctx: GameContext, id: string): boolean {
   const world = worldOf(ctx);
   const creature = world.creatures.get(id);
@@ -1144,7 +1144,7 @@ export function knockOutNow(ctx: GameContext, id: string): boolean {
   return true;
 }
 
-/** Wild females awake and alive, where they stand: the ones that lay eggs. */
+/** Wild cathodes awake and running, where they stand: the ones that drop spare cores. */
 export function wildFemales(ctx: GameContext): { id: string; species: string; at: readonly [number, number, number]; radius: number }[] {
   const world = worldOf(ctx);
   const out = [];
@@ -1156,13 +1156,13 @@ export function wildFemales(ctx: GameContext): { id: string; species: string; at
   return out;
 }
 
-/** A creature's genes, for its babies; null when it is gone. */
+/** A bot's genes, for its newbuilds; null when it is gone. */
 export function genesOf(ctx: GameContext, id: string): CreatureGenes | null {
   const creature = worldOf(ctx).creatures.get(id);
   return creature === undefined ? null : { sex: creature.sex, wild: { ...creature.wild }, mutations: creature.mutations, lineage: creature.lineage };
 }
 
-/** Set a bred tame's imprint: its imprinted stats grow, and its health with them. */
+/** Set a forged tame's calibration: its calibrated stats grow, and its health with them. */
 export function setImprint(ctx: GameContext, id: string, imprint: number): void {
   const creature = worldOf(ctx).creatures.get(id);
   if (creature === undefined || creature.dead) return;
@@ -1173,19 +1173,19 @@ export function setImprint(ctx: GameContext, id: string, imprint: number): void 
   ctx.scene.entity.stats.set(id, "health", { max, current: Math.max(0, (health?.current ?? max) + max - before) });
 }
 
-/** The max food a creature holds (ARK's food stat). */
+/** The max charge a bot holds (its charge stat). */
 export function foodMaxOf(ctx: GameContext, id: string): number {
   const creature = worldOf(ctx).creatures.get(id);
   return creature === undefined ? 0 : statOf(creature, "food");
 }
 
-/** A creature's own inventory as something it eats from; null when there is no such creature. */
+/** A bot's own inventory as something it draws charge from; null when there is no such bot. */
 export function creatureSupply(ctx: GameContext, id: string): DoseSupply | null {
   const creature = worldOf(ctx).creatures.get(id);
   return creature === undefined ? null : feeder(creature);
 }
 
-/** Starving: it loses `share` of its max health, and dies when that runs out. */
+/** Running flat: it loses `share` of its max health, and is wrecked when that runs out. */
 export function starveCreature(ctx: GameContext, id: string, share: number): void {
   const creature = worldOf(ctx).creatures.get(id);
   const health = ctx.scene.entity.stats.get(id, "health");
@@ -1195,13 +1195,13 @@ export function starveCreature(ctx: GameContext, id: string, share: number): voi
   if (current <= 0) kill(ctx, creature);
 }
 
-/** Whether a creature is alive. */
+/** Whether a bot is alive. */
 export function creatureAlive(ctx: GameContext, id: string): boolean {
   const creature = worldOf(ctx).creatures.get(id);
   return creature !== undefined && !creature.dead;
 }
 
-/** Set a creature down at `at` (a portal took it): it stands there, and a tame told to stay now waits there. */
+/** Set a bot down at `at` (a portal took it): it stands there, and a tame told to stay now waits there. */
 export function moveCreature(ctx: GameContext, id: string, at: readonly [number, number]): void {
   const world = worldOf(ctx);
   const creature = world.creatures.get(id);
@@ -1214,42 +1214,42 @@ export function moveCreature(ctx: GameContext, id: string, at: readonly [number,
   world.steps.delete(id);
 }
 
-/** A creature dies where it stands (the tames left behind in a lost boss fight). */
+/** A bot is wrecked where it stands (the tames left behind in a lost boss fight). */
 export function slayCreature(ctx: GameContext, id: string): void {
   const creature = worldOf(ctx).creatures.get(id);
   if (creature !== undefined) kill(ctx, creature);
 }
 
-/** A creature, alive or a body, is gone from the world at once (a boss lair clearing out). */
+/** A bot, running or a wreck, is gone from the world at once (a boss lair clearing out). */
 export function removeCreatureNow(ctx: GameContext, id: string): void {
   const world = worldOf(ctx);
   const creature = world.creatures.get(id);
   if (creature !== undefined) removeCreature(ctx, world, creature, 0);
 }
 
-/** A live creature's health, as a share of its max; null when it is gone or dead. */
+/** A live bot's health, as a share of its max; null when it is gone or wrecked. */
 export function creatureHealth(ctx: GameContext, id: string): number | null {
   const creature = worldOf(ctx).creatures.get(id);
   const health = creature === undefined || creature.dead ? null : ctx.scene.entity.stats.get(id, "health");
   return health === null || health.max <= 0 ? null : Math.max(0, health.current / health.max);
 }
 
-/** The creature the technician is aimed at, or null. */
+/** The bot the technician is aimed at, or null. */
 export function aimedCreature(ctx: GameContext): string | null {
   return worldOf(ctx).aimed;
 }
 
-/** The creature whose inventory screen is open, or null. */
+/** The bot whose inventory screen is open, or null. */
 export function viewedCreature(ctx: GameContext): string | null {
   return viewed(ctx)?.id ?? null;
 }
 
-/** ARK's Enable Mating, on the tame whose inventory is open. */
+/** Pairing on or off, on the tame whose inventory is open. */
 export function toggleMating(ctx: GameContext): void {
   const creature = viewed(ctx);
   if (creature === null || !creature.tamed) return;
   creature.mating = !creature.mating;
-  ctx.game.notices.push({ text: `${defOf(creature).label}: mating ${creature.mating ? "on" : "off"}`, tone: "success" });
+  ctx.game.notices.push({ text: `${defOf(creature).label}: pairing ${creature.mating ? "on" : "off"}`, tone: "success" });
 }
 
 function feeder(creature: Creature): DoseSupply {
@@ -1266,7 +1266,7 @@ function feeder(creature: Creature): DoseSupply {
 
 // --- the tick ------------------------------------------------------------------------------
 
-/** Living wild creatures within `within` metres of `from`: what an aggressive tame picks fights with. */
+/** Living wild bots within `within` metres of `from`: what an aggressive tame picks fights with. */
 function wildAround(ctx: GameContext, world: World, from: readonly [number, number, number] | undefined, within: number): string[] {
   if (from === undefined) return [];
   const out: string[] = [];
@@ -1309,7 +1309,7 @@ export function tickCreatures(ctx: GameContext, dt: number): CreatureEvent[] {
       ctx.scene.entity.floatText({ instanceId: id, text: "REBOOTED", kind: "damage" });
       events.push({ type: "woke", id, label });
     } else if (event.type === "ate") {
-      ctx.scene.entity.floatText({ instanceId: id, text: `Ate ${itemLabel(event.itemId)}`, kind: "pickup" });
+      ctx.scene.entity.floatText({ instanceId: id, text: `Fed ${itemLabel(event.itemId)}`, kind: "pickup" });
     } else if (event.type === "won") {
       tame(ctx, creature, event.effectiveness, bonusLevels(creature.level, event.effectiveness));
       events.push({ type: "tamed", id, label, level: creature.level, effectiveness: event.effectiveness });
@@ -1345,10 +1345,10 @@ export function tickCreatures(ctx: GameContext, dt: number): CreatureEvent[] {
       continue;
     }
     const taming = world.taming.state(creature.id);
-    // Out cold, or tangled in a bola: it stays where it is.
+    // Shut down, or tangled in a Mag Bola: it stays where it is.
     const down = taming !== null && (taming.subdued || taming.held > 0);
     const ridden = riding.riderOf(creature.id) !== null || lifted.has(creature.id);
-    // Out past the technician's notice a wild creature only grazes, so it can think a few times a second.
+    // Out past the technician's notice a wild bot only grazes, so it can think a few times a second.
     const self = ctx.scene.entity.get(creature.id);
     const far = !creature.tamed && owner !== null && self !== null && Math.hypot(self.position[0] - owner.position[0], self.position[2] - owner.position[2]) > NEAR_RANGE;
     let stepDt = dt;
@@ -1472,7 +1472,7 @@ function burrow(ctx: GameContext, creature: Creature, mode: string): void {
   const self = ctx.scene.entity.get(creature.id);
   if (self === null) return;
   const ground = ctx.world.groundHeightAt(self.position[0], self.position[2]);
-  // Knocked out, held or ridden ("still"), it lies on the surface where you can reach it.
+  // Shut down, held or ridden ("still"), it lies on the surface where you can reach it.
   const calm = mode === "idle" || mode === "wander" || mode === "guard";
   const y = calm ? ground - defOf(creature).radius * BURROW_DEPTH : ground;
   if (Math.abs(self.position[1] - y) > 0.01) ctx.scene.entity.setPose(creature.id, { position: [self.position[0], y, self.position[2]] });
@@ -1506,7 +1506,7 @@ export function disturbForest(ctx: GameContext, at: readonly [number, number, nu
     world.driver.hurt(ctx, creature.id, ctx.player.userId);
     woke += 1;
   }
-  if (woke > 0) ctx.game.notices.push({ text: woke === 1 ? "A tree stands up: Rootkit!" : `The forest stands up: ${woke} Rootkits!`, tone: "deny" });
+  if (woke > 0) ctx.game.notices.push({ text: woke === 1 ? "A cable tree stands up: Rootkit!" : `The forest stands up: ${woke} Rootkits!`, tone: "deny" });
   return woke;
 }
 
@@ -1855,19 +1855,19 @@ function tickHarvesters(ctx: GameContext, world: World, dt: number): void {
   }
 }
 
-/** What a creature decided on its last step (mode and target), for the HUD and tests; null when it has not stepped. */
+/** What a bot decided on its last step (mode and target), for the HUD and tests; null when it has not stepped. */
 export function creatureStep(ctx: GameContext, id: string): { mode: string; targetId: string | null } | null {
   const step = worldOf(ctx).steps.get(id);
   return step === undefined ? null : { mode: step.mode, targetId: step.targetId };
 }
 
-/** The technician lands a plain hit of `damage` on a creature by id (a console and test hook; shields and knockouts apply). */
+/** The technician lands a plain hit of `damage` on a bot by id (a console and test hook; shields and knockouts apply). */
 export function hitCreature(ctx: GameContext, id: string, damage: number): CreatureStrike | null {
   const creature = worldOf(ctx).creatures.get(id);
   return creature === undefined || creature.dead ? null : landHit(ctx, ctx.player.userId, creature, damage, []);
 }
 
-/** A creature's traits (quirks and glitches), empty for none or an unknown id. */
+/** A bot's traits (quirks and glitches), empty for none or an unknown id. */
 export function traitsOf(ctx: GameContext, id: string): readonly string[] {
   return worldOf(ctx).creatures.get(id)?.traits ?? [];
 }
@@ -1879,7 +1879,7 @@ export function sentryPings(ctx: GameContext): Record<string, number> {
 
 // --- E, orders, riding --------------------------------------------------------------------------
 
-/** E on a creature: dismount, ride a saddled tame, or open the inventory of a downed or tamed one. */
+/** E on a bot: dismount, ride a saddled tame, or open the inventory of a downed or tamed one. */
 export function useCreature(ctx: GameContext): void {
   const world = worldOf(ctx);
   const riding = ridingOf(ctx);
@@ -1896,7 +1896,7 @@ export function useCreature(ctx: GameContext): void {
   const creature = world.aimed === null ? undefined : world.creatures.get(world.aimed);
   if (creature === undefined) return;
   if (creature.dead) {
-    // A body still holding something (a trophy, a tame's things) opens like a live one's inventory.
+    // A wreck still holding something (a trophy, a tame's things) opens like a live one's inventory.
     if (holdsItems(creature)) {
       world.viewing = creature.id;
       setScreen(ctx, "creature");
@@ -1916,7 +1916,7 @@ export function useCreature(ctx: GameContext): void {
   if (world.taming.state(creature.id)?.awakeTame === true) handFeed(ctx, creature);
 }
 
-/** The technician's bag, then hotbar, as something to take food from. */
+/** The technician's bag, then hotbar, as something to draw charge from. */
 function technicianSupply(ctx: GameContext): DoseSupply {
   const inv = ctx.player.inventory;
   return {
@@ -1925,17 +1925,17 @@ function technicianSupply(ctx: GameContext): DoseSupply {
   };
 }
 
-/** E on an awake tame: hand it a food it likes from the bag, if it is hungry. */
+/** E on an awake tame: hand it a cell it likes from the bag, if it is low on charge. */
 function handFeed(ctx: GameContext, creature: Creature): void {
   const world = worldOf(ctx);
   const def = defOf(creature);
   const result = world.taming.offer(creature.id, technicianSupply(ctx));
   if (result.type === "ate") {
-    ctx.scene.entity.floatText({ instanceId: creature.id, text: `Ate ${itemLabel(result.itemId)}`, kind: "pickup" });
+    ctx.scene.entity.floatText({ instanceId: creature.id, text: `Fed ${itemLabel(result.itemId)}`, kind: "pickup" });
   } else if (result.type === "full") {
-    ctx.game.notices.push({ text: `The ${def.label} is not hungry yet (${Math.ceil(result.seconds / world.tamingSpeed)} s)`, tone: "deny" });
+    ctx.game.notices.push({ text: `The ${def.label} is not low on charge yet (${Math.ceil(result.seconds / world.tamingSpeed)} s)`, tone: "deny" });
   } else if (result.type === "refuses") {
-    ctx.game.notices.push({ text: `The ${def.label} eats ${world.taming.foods(creature.species).slice(0, 3).map(itemLabel).join(", ")}`, tone: "deny" });
+    ctx.game.notices.push({ text: `The ${def.label} runs on ${world.taming.foods(creature.species).slice(0, 3).map(itemLabel).join(", ")}`, tone: "deny" });
   }
 }
 
@@ -1947,7 +1947,7 @@ export function closeCreature(ctx: GameContext): void {
 const HEARD: Record<CompanionCommand | CompanionStance, string> = { follow: "following", stay: "staying", passive: "passive", neutral: "neutral", aggressive: "aggressive" };
 
 /**
- * ARK's whistles: every tame of yours in earshot follows you or stays where it stands, or takes a stance:
+ * Whistles: every tame of yours in earshot follows you or stays where it stands, or takes a stance:
  * passive never fights, neutral fights what attacks it or you and joins your fights, aggressive also starts them.
  */
 export function whistle(ctx: GameContext, order: CompanionCommand | CompanionStance): void {
@@ -1967,7 +1967,7 @@ export function whistle(ctx: GameContext, order: CompanionCommand | CompanionSta
   ctx.game.notices.push({ text: heard === 0 ? "No bots in earshot" : `${heard} ${HEARD[order]}`, tone: heard === 0 ? "deny" : "success" });
 }
 
-/** The E prompt for creatures, outranking a bush behind them. */
+/** The E prompt for bots, outranking a coil shrub behind them. */
 /** Whether the technician is in a saddle. */
 export function isMounted(ctx: GameContext): boolean {
   return ridingOf(ctx).mountOf(ctx.player.userId) !== null;
@@ -2002,7 +2002,7 @@ export function creaturePrompts(ctx: GameContext): PositionedPrompt[] {
   if (taming?.subdued === true) return prompt(creature.id, "Access inventory");
   if (taming?.awakeTame === true) {
     const food = world.taming.nextFood(creature.species, technicianSupply(ctx));
-    const label = taming.belly > 0 ? `Not hungry (${Math.ceil(taming.belly / world.tamingSpeed)} s)` : food === null ? `Wants ${itemLabel(world.taming.foods(creature.species)[0] ?? "food")}` : `Feed ${itemLabel(food)}`;
+    const label = taming.belly > 0 ? `Charged (${Math.ceil(taming.belly / world.tamingSpeed)} s)` : food === null ? `Wants ${itemLabel(world.taming.foods(creature.species)[0] ?? "food")}` : `Feed ${itemLabel(food)}`;
     return prompt(creature.id, `${label} · uploaded ${Math.round(taming.progress * 100)}%`);
   }
   return [];
@@ -2016,7 +2016,7 @@ const labelOf = (world: World, id: string): string => {
 };
 
 /**
- * The creature a flyer can lift: the nearest living one under or beside its talons, not ridden or held;
+ * The bot a flyer can lift: the nearest living one under or beside its talons, not ridden or held;
  * "too big" when the nearest is heavier than it lifts, null with none in reach.
  */
 function liftable(ctx: GameContext, world: World, flyer: Creature, liftRadius: number): Creature | "too big" | null {
@@ -2044,7 +2044,7 @@ function holdStill(ctx: GameContext, id: string, frozen: boolean): void {
 }
 
 /**
- * F on a flyer (ARK's grab): lift the creature under or beside its talons, if it is small enough for this
+ * F on a flyer (a grab): lift the bot under or beside its talons, if it is small enough for this
  * flyer, or let go of the one it holds, which drops to the ground beneath and stays there.
  */
 export function airlift(ctx: GameContext): void {
@@ -2083,7 +2083,7 @@ function letGo(ctx: GameContext, world: World, flyerId: string): void {
   if (world.roster.get(id) !== null) world.roster.setHome(id, position);
 }
 
-/** Hang each lifted creature under its flyer; a flyer left unridden, or gone, lets go. */
+/** Hang each lifted bot under its flyer; a flyer left unridden, or gone, lets go. */
 function holdLifted(ctx: GameContext): void {
   const world = worldOf(ctx);
   for (const [flyerId, id] of [...world.carried]) {
@@ -2098,7 +2098,7 @@ function holdLifted(ctx: GameContext): void {
   }
 }
 
-/** The creature the technician's flyer holds, its height above the ground, and how far the last lifted creature now is from where it was lifted. */
+/** The bot the technician's flyer holds, its height above the ground, and how far the last lifted bot now is from where it was lifted. */
 export function airliftView(ctx: GameContext): { holding: string | null; heldAlt: number; liftMoved: number } {
   const world = worldOf(ctx);
   const flyerId = ridingOf(ctx).mountOf(ctx.player.userId);
@@ -2112,20 +2112,20 @@ export function airliftView(ctx: GameContext): { holding: string | null; heldAlt
   };
 }
 
-// --- the creature's inventory ---------------------------------------------------------------------
+// --- the bot's inventory ---------------------------------------------------------------------
 
 function holdsItems(creature: Creature): boolean {
   return creature.inventory.slots.some((slot) => slot !== null);
 }
 
-/** The creature whose inventory is open: a live one, or a body with something left in it. */
+/** The bot whose inventory is open: a live one, or a wreck with something left in it. */
 function viewed(ctx: GameContext): Creature | null {
   const world = worldOf(ctx);
   const creature = world.viewing === null ? undefined : world.creatures.get(world.viewing);
   return creature === undefined || (creature.dead && !holdsItems(creature)) ? null : creature;
 }
 
-/** Move a stack from the technician's bag or hotbar into the creature; a matching saddle goes on its back. */
+/** Move a stack from the technician's bag or hotbar into the bot; a matching saddle goes on its back. */
 export function giveToCreature(ctx: GameContext, from: string, slot: number): void {
   const creature = viewed(ctx);
   const stack = ctx.player.inventory.state(from).slots[slot] ?? null;
@@ -2151,7 +2151,7 @@ export function giveToCreature(ctx: GameContext, from: string, slot: number): vo
   creature.inventory = put.state;
 }
 
-/** Take a stack back out of the creature into the technician's bag. */
+/** Take a stack back out of the bot into the technician's bag. */
 export function takeFromCreature(ctx: GameContext, slot: number): void {
   const creature = viewed(ctx);
   const stack = creature?.inventory.slots[slot] ?? null;
@@ -2173,10 +2173,10 @@ export function unsaddle(ctx: GameContext): void {
   creature.saddled = false;
 }
 
-/** Force-feed one narcotic (or jumpstart) the creature holds: ARK's "use" on a downed creature. */
-export function feedNarcotic(ctx: GameContext, itemId: string): void {
+/** Force-feed one drain item (or jumpstart) the bot holds: "use" on a shut-down bot. */
+export function feedDrain(ctx: GameContext, itemId: string): void {
   const creature = viewed(ctx);
-  const doses = NARCOTICS.of("any", itemId);
+  const doses = DRAIN_DOSES.of("any", itemId);
   if (creature === null || doses === null) return;
   const taken = takeItem(creature.inventory, itemId, 1);
   if (taken.status !== "ok") return;
@@ -2184,12 +2184,12 @@ export function feedNarcotic(ctx: GameContext, itemId: string): void {
   worldOf(ctx).taming.dose(creature.id, ...doses);
 }
 
-/** Admin cheats as ARK's console has them, for proofs and testing: taming speed and a forced tame. */
+/** Admin cheats, for proofs and testing: taming speed and a forced tame. */
 export function setTamingSpeed(ctx: GameContext, multiplier: number): void {
   worldOf(ctx).tamingSpeed = Math.max(0, multiplier);
 }
 
-/** ARK's `forcetame`: the wild creature in front is yours at once, at full effectiveness. */
+/** Force upload: the wild bot in front is yours at once, at full effectiveness. */
 export function forceTame(ctx: GameContext): void {
   const world = worldOf(ctx);
   const creature = world.aimed === null ? undefined : world.creatures.get(world.aimed);
@@ -2198,7 +2198,7 @@ export function forceTame(ctx: GameContext): void {
   tame(ctx, creature, 1, 0);
 }
 
-/** ARK's dino XP cheat: XP for the mount under you, or else the tame whose inventory is open. */
+/** XP cheat: XP for the mount under you, or else the tame whose inventory is open. */
 export function giveTameXp(ctx: GameContext, amount: number): void {
   const world = worldOf(ctx);
   const id = ridingOf(ctx).mountOf(ctx.player.userId) ?? world.viewing;
@@ -2238,7 +2238,7 @@ function tamingView(world: World, creature: Creature, state: TamingRead | null) 
       };
 }
 
-/** ARK's tame stat sheet: level, XP to the next, points to spend, and each stat with what a point adds. */
+/** The tame stat sheet: level, XP to the next, points to spend, and each stat with what a point adds. */
 function growthView(creature: Creature) {
   const growth = creature.growth;
   if (growth === null) return null;
@@ -2294,7 +2294,7 @@ export function creatureCard(ctx: GameContext, id: string | null) {
     dormant: creature.dormant,
     overclocked: !creature.tamed && world.storm,
     conductor: conductorOf(ctx, world, creature) === creature.id,
-    // Each wild stat's levels, the parent they came from and whether a mutation raised them; null for one born wild.
+    // Each wild stat's levels, the parent they came from and whether a mutation raised them; null for one built wild.
     lineage:
       creature.lineage === null
         ? null
@@ -2343,7 +2343,7 @@ const HERD_HOMES: readonly { region: string; species: readonly string[]; center:
   center: herd.center,
 }));
 
-/** The species of every live creature, wild or tamed, within `within` metres of `from`. */
+/** The species of every live bot, wild or tamed, within `within` metres of `from`. */
 export function speciesNear(ctx: GameContext, from: readonly [number, number, number], within: number): Set<string> {
   const near = new Set<string>();
   for (const creature of worldOf(ctx).creatures.values()) {
@@ -2354,8 +2354,8 @@ export function speciesNear(ctx: GameContext, from: readonly [number, number, nu
   return near;
 }
 
-/** The highest level among the live wild creatures within `within` metres of `from`; 0 with none there. */
-/** Wild creatures within `within` metres of `from` that have been hurt, the dead among them. */
+/** The highest level among the live wild bots within `within` metres of `from`; 0 with none there. */
+/** Wild bots within `within` metres of `from` that have been hurt, the wrecked among them. */
 export function wildHurtNear(ctx: GameContext, from: readonly [number, number, number], within: number): number {
   let hurt = 0;
   for (const creature of worldOf(ctx).creatures.values()) {
@@ -2449,12 +2449,12 @@ export function nearestTame(ctx: GameContext, from: readonly [number, number, nu
   return best;
 }
 
-/** The nearest wild body still holding meat and hide within `within` metres of `from`, or null. */
+/** The nearest wild wreck still holding biogel and salvage within `within` metres of `from`, or null. */
 export function nearestCarcass(ctx: GameContext, from: readonly [number, number, number], within: number): [number, number, number] | null {
   let best: [number, number, number] | null = null;
   let bestDistance = within;
   for (const creature of worldOf(ctx).creatures.values()) {
-    // A body carved bare is left two seconds to rot.
+    // A wreck stripped bare is left two seconds to rust.
     if (!creature.dead || creature.tamed || creature.rot <= 2) continue;
     const at = ctx.scene.entity.get(creature.id)?.position;
     if (at === undefined) continue;
@@ -2584,5 +2584,5 @@ export function resetCreatures(ctx: GameContext): void {
   world.streams.clear();
 }
 
-/** Hotbar too: ARK lets you drag from either. Exposed for the screen. */
+/** Hotbar too: you can drag from either. Exposed for the screen. */
 export const CREATURE_SOURCES = [BAG, HOTBAR] as const;

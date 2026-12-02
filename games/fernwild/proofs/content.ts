@@ -14,7 +14,7 @@ import { START } from "../src/game/data/start";
 import { STRUCTURES } from "../src/game/data/structures";
 import { SUPPLY_TIERS } from "../src/game/data/supplyDrops";
 import { MAX_LEVEL } from "../src/game/data/technician";
-import { NARCOTICS } from "../src/game/data/taming";
+import { DRAIN_DOSES } from "../src/game/data/taming";
 
 /** What a tool gets from a node: every resource it has a bias for. */
 function yields(tool: ToolDef, kinds: readonly string[]): string[] {
@@ -39,7 +39,7 @@ const carcasses: ContentProgressionRule[] = Object.values(SPECIES).map((species)
   return { id: `carcass:${species.id}`, path: `src/game/data/species.ts/${species.id}`, requires: [], provides: ["biogel", "salvage", ...(trophy === undefined ? [] : [trophy])] };
 });
 
-// Wild females of every egg-laying species drop an egg of their size (src/game/eggs.ts).
+// Wild cathodes of every core-bearing species drop a spare core of their size (src/game/eggs.ts).
 const laying: ContentProgressionRule[] = Object.values(SPECIES).flatMap((species) =>
   species.firmware === null || incubationBand(species.id) === null ? [] : [{ id: `lay:${species.id}`, path: "src/game/eggs.ts", requires: [], provides: [eggItem(eggSizeFor(species.radius))] }]);
 
@@ -57,8 +57,8 @@ const uses: SuiteContentUse[] = [
   { id: "eat", path: "src/game/data/items.ts", items: ITEMS.filter((item) => item.consume !== undefined).map((item) => item.id) },
   { id: "equip", path: "src/game/data/items.ts", items: ITEMS.filter((item) => item.tool !== undefined || item.wear !== undefined || item.kind === "saddle").map((item) => item.id) },
   { id: "tame-food", path: "src/game/data/species.ts", items: [...new Set(Object.values(SPECIES).flatMap((species) => Object.keys(species.taming.foods)))] },
-  { id: "keep-under", path: "src/game/data/taming.ts", items: Object.keys(NARCOTICS) },
-  // A circuit bed takes a seed to plant and fertilizer to grow it (src/game/base.ts).
+  { id: "keep-under", path: "src/game/data/taming.ts", items: Object.keys(DRAIN_DOSES) },
+  // A circuit bed takes a seed chip to plant and slag fertilizer to grow it (src/game/base.ts).
   { id: "plant", path: "src/game/data/farm.ts", items: [...Object.keys(SEEDS), "fertilizer"] },
   ...HIVE_TIERS.map((tier) => ({ id: `summon:${tier.id}`, path: `src/game/data/bosses.ts/${tier.id}`, items: Object.keys(tier.cost) })),
 ];

@@ -19,7 +19,7 @@ const nature = (file: string, targetHeight: number): ModelConfig => ({ url: `${N
 /** A rock tinted to read as the ore it holds. */
 const ore = (file: string, targetHeight: number, material: NonNullable<ModelConfig["material"]>): ModelConfig => ({ ...nature(file, targetHeight), material });
 
-/** A technician stands 1.8 m, slim beside every creature over mowbot size. */
+/** A technician stands 1.8 m, slim beside every bot over mowbot size. */
 const TECHNICIAN_HEIGHT = 1.8;
 
 /** The packs' own idle, walk and run, plus the engine's authored jump, swim, punch, swing and gather. */
@@ -60,7 +60,7 @@ const HELD: Record<string, ModelAttachment> = Object.fromEntries(Object.entries(
 /** Rough plant-fibre weave: ambientCG's CC0 canvas scan ("ambientcg-fabric007") for the grain, each piece keeping its own dye. */
 const FIBRE = librarySurfaceScan("fabric/canvas", { tint: 0, repeat: 0.35 });
 
-/** ARK's cloth set in undyed tans and browns, each drawn over the body area its slot covers. */
+/** The cloth set in undyed tans and browns, each drawn over the body area its slot covers. */
 const CLOTH_DYES: Record<string, string> = {
   thermal_hood: "#8a6a43",
   thermal_vest: "#a3845a",
@@ -99,7 +99,7 @@ export const objectModels: Record<string, ModelConfig> = {};
 /** A palette item grown by an engine nature generator: a few seeded variants of one species. */
 const grown = (generator: string, preset: string, params: Record<string, unknown> = {}, variants = 6): ScatterGeneratorItem => ({ generator, preset, params, variants });
 
-/** The island's tree look: textured leaf cards over the grown timber, lit, a touch more saturated than life. */
+/** The island's cable tree look: textured leaf cards over the grown timber, lit, a touch more saturated than life. */
 const TREE_LOOK = { foliage: "leaves", shading: "lit", saturation: 1.15, brightness: 1.05, barkGrain: true };
 
 /**
@@ -135,7 +135,7 @@ const shrub = (species: string, age: number, params: Record<string, unknown> = {
 const FOREST = { stand: 0.25 };
 
 /**
- * Scatter palette item (the island's forests, rocks and bushes in editor.scene.json) → what it draws.
+ * Scatter palette item (the island's forests, rocks and coil shrubs in editor.scene.json) → what it draws.
  * Every plant is grown by the engine's plant simulation: sugar maple and white pine (dead trees are
  * maple snags left standing 8 years), highbush blueberry bushes, coconut and cabbage palms, Hawaiian
  * tree ferns, sword fern and bracken. Rocks, pebbles and driftwood grow from its nature generators,
@@ -201,7 +201,7 @@ const ROCK_HEIGHTS: Readonly<Record<string, number>> = {
 };
 
 /**
- * The rocks the technician walks around instead of through, as in ARK: each blocks with a box as wide
+ * The rocks the technician walks around instead of through: each blocks with a box as wide
  * as its harvest radius and as tall as the rock. Pebbles, plants and trees stay walk-through.
  */
 export const rockSolids: Record<string, ScatterSolidSpec> = Object.fromEntries(

@@ -43,14 +43,14 @@ const near = (game: HeadlessRunner, radius: number) => {
   return eggsOnGround(game.ctx).filter((egg) => Math.hypot(egg.at[0] - me.position[0], egg.at[2] - me.position[2]) <= radius);
 };
 
-test("egg-laying species lay eggs sized to their bodies; mammals lay none", () => {
+test("core-shedding species shed cores sized to their chassis; in-chassis builders shed none", () => {
   expect(layerEgg("mowbot", SPECIES.mowbot!.radius)).toBe("egg_xs");
   expect(layerEgg("lodestone", SPECIES.lodestone!.radius)).toBe("egg_s");
   expect(layerEgg("craneback", SPECIES.craneback!.radius)).toBeNull();
   for (const size of EGG_SIZES) expect(itemDef(eggItem(size))).not.toBeNull();
 });
 
-test("every tameable species eats its firmware tier and up before anything else, and lower tiers last", () => {
+test("every uploadable species takes its firmware tier and up before anything else, and lower tiers last", () => {
   for (const def of Object.values(SPECIES)) {
     if (def.firmware === null) continue;
     const foods = Object.keys(def.taming.foods);
@@ -60,7 +60,7 @@ test("every tameable species eats its firmware tier and up before anything else,
   }
   expect(SPECIES.lodestone!.firmware).toBe("simple");
   expect(SPECIES.scrapper!.firmware).toBe("exceptional");
-  // Each tier cooks in the pot from an egg of its size.
+  // Each tier flashes in the pot from a core of its size.
   FIRMWARE_TIERS.forEach((tier, index) => {
     const recipe = recipeDef(`cook_${firmwareItem(tier)}`)!;
     expect(recipe.station).toBe("flash_pot");
@@ -68,7 +68,7 @@ test("every tameable species eats its firmware tier and up before anything else,
   });
 });
 
-test("a wild female mowbot lays eggs beside her, a couple at most, and E takes one into the bag", () => {
+test("a wild cathode mowbot sheds cores beside it, a couple at most, and E takes one into the bag", () => {
   const game = runner();
   tick(game, 0.2);
   game.ui.tryInvoke("cheat", { destroyWild: true });
@@ -78,12 +78,12 @@ test("a wild female mowbot lays eggs beside her, a couple at most, and E takes o
   expect(near(game, 20)).toHaveLength(0);
   for (let n = 0; n < 8; n += 1) skip(game, EGG_LAY_SECONDS * 1.6);
   const laid = near(game, 20);
-  // Only the mowbot lays, and she stops at two lying near her.
+  // Only the mowbot sheds, and it stops at two lying near it.
   expect(laid.length).toBeGreaterThanOrEqual(1);
   expect(laid.length).toBeLessThanOrEqual(2);
   expect(laid.every((egg) => egg.item === "egg_xs")).toBe(true);
 
-  // Saved and restored, the eggs are still there.
+  // Saved and restored, the cores are still there.
   const save = eggsSave(game.ctx);
   const snap = JSON.parse(JSON.stringify(save.snapshot()));
   save.hydrate(snap);
