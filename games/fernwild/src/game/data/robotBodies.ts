@@ -235,4 +235,3 @@ export const AMBIENT_BODIES = {
   microdrone: { height: 0.25, plan: PLANS["choir"]!.plan },
   watchwing: PLANS["watchwing"]!,
 } as const satisfies Record<string, RobotBody>;
-

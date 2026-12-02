@@ -52,4 +52,3 @@ describe("robot bodies", () => {
     expect(tracksOn("choir", "Death", "rotor")).toBe(0);
   });
 });
-
