@@ -10,8 +10,6 @@ export const GAME_SKELETON_REQUIRED_FILES = [
   "game.config.ts",
   "index.tsx",
   "main.tsx",
-  "index.css",
-  "style.css",
 ] as const;
 
 /**

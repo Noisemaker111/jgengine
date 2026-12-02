@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -51,10 +51,9 @@ describe("diagnoseProject", () => {
       expect(missing.find(entry => entry.label === "@jgengine/* catalogs resolve")?.fix).toContain(manifest);
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
-  test("a generated 2D game has no unused editor dependency or editor styling error", () => {
+  test("a generated 2D game has no unused editor dependency", () => {
     const dir = join(mkdtempSync(join(tmpdir(), "jgengine-doctor-board-")), "board");
     writeGame(dir, "board", "Board", "standalone", undefined, { dimension: "2d" });
-    expect(failingLabels(dir)).not.toContain("Tailwind @source covers @jgengine/editor (F2+E summon)");
     expect(JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).dependencies["@jgengine/editor"]).toBeUndefined();
   });
   test("compares the running CLI's SDK target with installed SDK versions, independently of declared ranges", () => {
@@ -79,11 +78,12 @@ describe("diagnoseProject", () => {
     expect(failingLabels(dir)).toContain("@jgengine/* versions aligned");
   });
 
-  test("flags missing Tailwind @source coverage (the silently-unstyled HUD)", () => {
+  test("a scaffolded game passes without index.css and no Tailwind finding exists", () => {
     const dir = scaffold();
-    const cssPath = join(dir, "src", "index.css");
-    writeFileSync(cssPath, readFileSync(cssPath, "utf8").replaceAll(/@source [^\n]+\n/g, ""));
-    expect(failingLabels(dir)).toContain("Tailwind @source covers the engine UI and shell");
+    expect(existsSync(join(dir, "src", "index.css"))).toBe(false);
+    const labels = diagnoseProject(dir).map(entry => entry.label);
+    expect(labels.filter(label => /tailwind|index\.css/i.test(label))).toEqual([]);
+    expect(failingLabels(dir)).not.toContain("vite.config.ts present");
   });
 
   test("flags a silent game until it declares or plays audio cues", () => {
@@ -91,27 +91,6 @@ describe("diagnoseProject", () => {
     expect(failingLabels(dir)).toContain("game has sound (declares audio cues)");
     writeFileSync(join(dir, "src", "game", "sfx.ts"), 'export const cue = (ctx: { game: { audio: { play(id: string): void } } }) => ctx.game.audio.play("build");\n');
     expect(failingLabels(dir)).not.toContain("game has sound (declares audio cues)");
-  });
-
-  test("flags an aliased component folder that index.css never scans", () => {
-    const dir = scaffold();
-    const tsconfigPath = join(dir, "tsconfig.json");
-    const tsconfig = JSON.parse(readFileSync(tsconfigPath, "utf8")) as { compilerOptions: Record<string, unknown> };
-    tsconfig.compilerOptions.paths = { "@/components/ui/*": ["../registry/ui/*"] };
-    writeFileSync(tsconfigPath, JSON.stringify(tsconfig));
-    writeFileSync(join(dir, "src", "game", "Hud.tsx"), 'import { WaveIndicator } from "@/components/ui/wave-indicator";\nexport const Hud = WaveIndicator;\n');
-    expect(failingLabels(dir)).toContain("Tailwind @source covers aliased component folders");
-    const cssPath = join(dir, "src", "index.css");
-    writeFileSync(cssPath, `${readFileSync(cssPath, "utf8")}@source "../../registry/ui";\n`);
-    expect(failingLabels(dir)).not.toContain("Tailwind @source covers aliased component folders");
-  });
-
-  test("flags missing editor @source when the F2+E summon is wired (the all-white editor)", () => {
-    const dir = scaffold();
-    const cssPath = join(dir, "src", "index.css");
-    // Drop only the editor @source, leaving react/shell coverage intact.
-    writeFileSync(cssPath, readFileSync(cssPath, "utf8").replaceAll(/@source [^\n]*@jgengine\/editor[^\n]*\n/g, ""));
-    expect(failingLabels(dir)).toContain("Tailwind @source covers @jgengine/editor (F2+E summon)");
   });
 
   test("flags workspace:* deps outside a workspace (escaped-monorepo copy)", () => {

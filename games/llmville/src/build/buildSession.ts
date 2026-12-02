@@ -1,5 +1,5 @@
-import type { TerritoryOverlay } from "../engine-local/placement/TerritoryOverlay.view";
-type ClaimHint = Pick<Parameters<typeof TerritoryOverlay>[0], "cells" | "cost" | "affordable">;
+import type { TerritoryPreviewCell } from "../engine-local/placement/territoryPreview";
+type ClaimHint = { cells: readonly TerritoryPreviewCell[]; cost: number; affordable: boolean };
 /**
  * Build session — placement draft, confirm/cancel/sell/pickup, storage selection,
  * and preview dispatch for one play session.
