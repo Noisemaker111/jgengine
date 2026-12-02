@@ -12,8 +12,10 @@ import { findDuplicateShots } from "./shotProvenance";
  * The archive lives outside jgengine because every clone downloads every blob a branch ever held:
  * as a jgengine branch it was ~1.6 GiB of a 2.2 GiB clone. Uploading PNGs through the GitHub
  * contents API means hand-carrying ~80 KB of base64 as a tool argument, which mangles reliably, so
- * this builds the commit in a throwaway bare repository on top of a depth-1 fetch of the archive
- * and pushes it. Prints the raw.githubusercontent URLs to paste into a PR body.
+ * this builds the commit in a throwaway bare repository on top of a depth-1, blob-less fetch of the
+ * archive (trees only, a few MB) and pushes it. The push uses your global git credentials and
+ * identity, since the scratch repository has no config of its own. `PR_SHOTS_REMOTE` overrides the
+ * archive URL. Prints the raw.githubusercontent URLs to paste into a PR body.
  *
  *   bun run pr:shots shots/foo-play.png shots/foo-ui.png
  *   bun run pr:shots --branch claude/123-thing --dir claude/123-thing shots/*.png
@@ -21,7 +23,7 @@ import { findDuplicateShots } from "./shotProvenance";
  */
 
 const ARCHIVE_REPO = "Noisemaker111/jgengine-pr-shots";
-const ARCHIVE_URL = `https://github.com/${ARCHIVE_REPO}.git`;
+const ARCHIVE_URL = process.env["PR_SHOTS_REMOTE"] ?? `https://github.com/${ARCHIVE_REPO}.git`;
 const ARCHIVE_BRANCH = "pr-shots";
 
 interface Args {
@@ -154,23 +156,26 @@ if (parsed.dry) {
 }
 
 const scratch = mkdtempSync(join(tmpdir(), "pr-shots-"));
-const scratchEnv: NodeJS.ProcessEnv = { ...process.env, GIT_DIR: scratch, GIT_INDEX_FILE: join(scratch, "index") };
-delete scratchEnv["GIT_WORK_TREE"];
-delete scratchEnv["GIT_COMMON_DIR"];
+const scratchEnv: NodeJS.ProcessEnv = { ...process.env, GIT_DIR: scratch, GIT_INDEX_FILE: join(scratch, "index"), GIT_NO_LAZY_FETCH: "1" };
+for (const name of ["GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE"]) delete scratchEnv[name];
 
 let commit: string;
 try {
-  git(["init", "-q", "--bare", scratch]);
-  git(["fetch", "-q", "--depth=1", ARCHIVE_URL, ARCHIVE_BRANCH], scratchEnv);
+  git(["init", "-q", "--bare", scratch], scratchEnv);
+  git(["remote", "add", "archive", ARCHIVE_URL], scratchEnv);
+  git(["config", "remote.archive.promisor", "true"], scratchEnv);
+  git(["config", "remote.archive.partialclonefilter", "blob:none"], scratchEnv);
+  git(["fetch", "-q", "--depth=1", "--filter=blob:none", "archive", ARCHIVE_BRANCH], scratchEnv);
   const baseCommit = git(["rev-parse", "FETCH_HEAD"], scratchEnv);
   git(["read-tree", baseCommit], scratchEnv);
   for (const { file, path } of uploads) {
     const blob = git(["hash-object", "-w", "--path", path, file], scratchEnv);
     git(["update-index", "--add", "--cacheinfo", `100644,${blob},${path}`], scratchEnv);
   }
-  const tree = git(["write-tree"], scratchEnv);
+  // The archive's blobs were never fetched; plain write-tree would download all of them to check they exist.
+  const tree = git(["write-tree", "--missing-ok"], scratchEnv);
   commit = git(["commit-tree", tree, "-p", baseCommit, "-m", parsed.message ?? `Add PR shots for ${subdir}`], scratchEnv);
-  git(["push", "-q", ARCHIVE_URL, `${commit}:refs/heads/${ARCHIVE_BRANCH}`], scratchEnv);
+  git(["push", "-q", "archive", `${commit}:refs/heads/${ARCHIVE_BRANCH}`], scratchEnv);
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }

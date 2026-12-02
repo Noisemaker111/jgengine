@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -42,10 +42,35 @@ describe("pr-shots", () => {
     expect(afterSym).toBe(beforeSym);
   });
 
-  test("absolute-git-dir is a real path string", () => {
-    const abs = git(["rev-parse", "--absolute-git-dir"]);
-    expect(abs.length).toBeGreaterThan(3);
-    // On Windows may be C:\...; on Unix /...
-    expect(abs.includes("git") || abs.endsWith(".git") || abs.includes("worktrees")).toBe(true);
+  test("publishes onto the archive branch of PR_SHOTS_REMOTE without touching this checkout", () => {
+    const dir = mkdtempSync(join(tmpdir(), "pr-shots-remote-"));
+    const remote = join(dir, "archive.git");
+    const seed = join(dir, "seed");
+    git(["init", "-q", "--bare", remote]);
+    git(["config", "--file", join(remote, "config"), "uploadpack.allowFilter", "true"]);
+    git(["init", "-q", seed]);
+    writeFileSync(join(seed, "old.png"), "old");
+    git(["-C", seed, "add", "old.png"]);
+    git(["-C", seed, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "seed"]);
+    git(["-C", seed, "push", "-q", remote, "HEAD:refs/heads/pr-shots"]);
+    const before = git(["--git-dir", remote, "rev-parse", "pr-shots"]);
+    const head = git(["rev-parse", "HEAD"]);
+    const png = join(dir, "new.png");
+    writeFileSync(png, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]));
+
+    const out = execFileSync("bun", ["run", join(import.meta.dir, "pr-shots.ts"), "--branch", "t", "--dir", "t/x", png], {
+      encoding: "utf8",
+      cwd: join(import.meta.dir, ".."),
+      timeout: 60_000,
+      env: { ...process.env, PR_SHOTS_REMOTE: `file://${remote}`, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" },
+    });
+
+    expect(out).toContain("https://raw.githubusercontent.com/Noisemaker111/jgengine-pr-shots/pr-shots/pr-shots/t/x/new.png");
+    expect(git(["--git-dir", remote, "rev-parse", "pr-shots^"])).toBe(before);
+    expect(git(["--git-dir", remote, "cat-file", "-e", "pr-shots:old.png"])).toBe("");
+    const stored = execFileSync("git", ["--git-dir", remote, "cat-file", "blob", "pr-shots:pr-shots/t/x/new.png"]);
+    expect(Buffer.compare(stored, readFileSync(png))).toBe(0);
+    expect(git(["rev-parse", "HEAD"])).toBe(head);
+    expect(() => git(["cat-file", "-e", git(["--git-dir", remote, "rev-parse", "pr-shots"])])).toThrow();
   });
 });
