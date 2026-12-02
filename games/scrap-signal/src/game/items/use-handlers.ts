@@ -113,7 +113,7 @@ const fireGun: ItemUseHandler<GameContext> = {
       if (!startReload(ctx, gun)) warn(ctx, input.from, `NO ${AMMO_LABELS[gun.ammo].toUpperCase()} AMMO`);
       return { state: ctx };
     }
-    // Perk shot events read the magazine before the round leaves it (Opening Shot wants a full mag).
+    // Perk shot events read the magazine before the round leaves it (First Round wants a full mag).
     const shot = perkShot(ctx, gun, input.aim);
     // Free-shot refund: roll before spending so a refunded shot leaves the mag untouched. The
     // `combatRngOf(ctx)()` draw stays gated behind `ammoRefund > 0` and happens once per fired shot, so

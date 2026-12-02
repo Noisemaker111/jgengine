@@ -12,6 +12,9 @@ import { createScrapSave } from "./save";
 import { combatState, restoreCombat } from "./combat/hitModel";
 import { reserveSave, restoreReserve } from "./handroll/reserve";
 import { quests } from "./quests/catalog";
+import { derivePerks, gunById, registerGun, rollGun, withCurrentGunNames, type GunDef } from "./handroll";
+import { discoveryStore, noteGunHeld } from "./progression/discovery";
+import { seededRng } from "@jgengine/core/random/rng";
 
 afterEach(() => resetCharacterState());
 
@@ -157,5 +160,50 @@ describe("scrap-signal mid-wave documents", () => {
   });
 });
 
+describe("scrap-signal saved gun names", () => {
+  test("old saved guns load under the current maker prefixes and legendary names, perks and stats intact", async () => {
+    const backend = memorySaveBackend();
+    const live = bootContext(backend);
+    const base = rollGun(seededRng("legacy-prefix"), 3, { family: "pistol", rarity: "common" });
+    const aged = (name: string, manufacturer: string, patch: Partial<GunDef> = {}): GunDef => ({ ...base, id: "legacy_" + name.replace(/\W/g, "_"), name, manufacturer, ...patch });
+    const legendary = rollGun(seededRng("legacy-names"), 12, { legendary: "Gabber" });
+    const oldChatterbox: GunDef = { ...legendary, name: "Chatterbox", model: "legendary:Chatterbox" };
+    const vandal = rollGun(seededRng("legacy-vandal"), 12, { legendary: "Tollkeeper" });
+    const oldVandal: GunDef = { ...vandal, name: "Burning Vandal", element: "incendiary", model: "legendary:Vandal" };
+    const blackwood = aged("Cowboy Gatehammer", "Blackwood", { element: "none" });
+    const ironworks = aged("Rabid Chainfeed", "Ironworks");
+    const detonic = aged("EXPLOSIVE Foundry Tube", "Detonic", { element: "explosive" });
+    const guns = [oldChatterbox, oldVandal, blackwood, ironworks, detonic];
+    for (const gun of guns) registerGun(gun);
+    const perksBefore = guns.map((gun) => gun.perks);
+    await createScrapSave(live, { backend, slot: "names" }).save();
 
+    const reboot = bootContext(backend);
+    expect((await createScrapSave(reboot, { backend, slot: "names" }).load())?.kind).toBe("loaded");
+    const name = (gun: GunDef): string | undefined => gunById(gun.id)?.name;
+    expect(name(oldChatterbox)).toBe("Gabber");
+    expect(gunById(oldChatterbox.id)!.model).toBe("legendary:Gabber");
+    expect(name(oldVandal)).toBe("Burning Tollkeeper");
+    expect(gunById(oldVandal.id)!.model).toBe("legendary:Tollkeeper");
+    expect(name(blackwood)).toBe("Homestead Gatehammer");
+    expect(name(ironworks)).toBe("Clanging Chainfeed");
+    expect(name(detonic)).toBe("Blasting Foundry Tube");
+    expect(gunById(oldChatterbox.id)!.weapon).toEqual(oldChatterbox.weapon);
+    expect(guns.map((gun) => gunById(gun.id)!.perks)).toEqual(perksBefore);
+    expect(gunById(oldChatterbox.id)!.perks).toContain("sig_chatterbox");
+    expect(gunById(oldVandal.id)!.perks).toContain("sig_vandal");
+    expect(derivePerks(gunById(oldChatterbox.id)!)).toContain("sig_chatterbox");
+  });
 
+  test("a saved row with no string name is left alone and never breaks the restore", () => {
+    expect(withCurrentGunNames({ id: "x" })).toEqual({ id: "x" });
+    expect(withCurrentGunNames({ name: "constructor", manufacturer: "constructor" }).name).toBe("constructor");
+  });
+
+  test("old discovery keys collapse onto the current ones", () => {
+    const ctx = bootContext(memorySaveBackend());
+    discoveryStore.write(ctx, { ...discoveryStore.read(ctx), guns: ["legendary:Chatterbox", "legendary:Gabber", "Blackwood:pistol"] });
+    noteGunHeld(ctx, { model: "legendary:Gabber", manufacturer: "Apex", family: "smg" });
+    expect(discoveryStore.read(ctx).guns).toEqual(["legendary:Gabber", "Blackwood:pistol"]);
+  });
+});

@@ -3,10 +3,10 @@
 A sun-blasted desert planet drawn like a comic: ink outlines, hard cel shadows, rust mesas under a deep blue sky, scrap settlements and loot that glows by rarity. Loud and graphic, readable at a sprint through iron sights.
 
 ## Reference images
-- Borderlands 2 for the ink-outlined cel look, the desert scrap settlements and rarity glow.
-- Destiny 2 for clean combat readability and enemy silhouettes against open sky.
-- Diablo III for loot beams and the joy of a drop.
-- Film: *Mad Max: Fury Road* (2015) Wasteland for a deep blue sky over orange desert.
+- The genre's comic look: ink outlines, hard cel shadows, desert scrap settlements and rarity glow.
+- Clean combat readability: enemy silhouettes that stand out against open sky.
+- Loot beams and the joy of a drop.
+- A deep blue sky over orange desert.
 
 ## World palette
 - `#dba869` mesa sand: open desert and high rock.

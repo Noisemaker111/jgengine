@@ -24,7 +24,7 @@ function questFinished(ctx: GameContext, userId: string, questId: string): boole
 }
 
 /**
- * Borderlands' crash site as hints: each says what one new thing is the first time it matters, in the
+ * The crash site as hints: each says what one new thing is the first time it matters, in the
  * mission log beside Bolt's quests. Blended, so nothing is locked and nothing pops over the view; the
  * quest marker does the pointing.
  */
