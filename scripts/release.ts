@@ -293,7 +293,7 @@ const KNOWN_FLAGS = ["--dry-run", "--no-gen", "--patch", "--no-fetch", "--wait",
 export function goRefusal(go: string | undefined): string | null {
   const how = 'pass Jon\'s words and when he said them: --go "2026-12-02 21:18 UTC: release 0.61"';
   if (go === undefined || go.trim() === "" || go.startsWith("--")) return `release: a release needs Jon's go for this one release; ${how}. Nothing was changed.`;
-  if (!/releas|publish|ship|\bmain\b|\bnpm\b/i.test(go)) return `release: "${go}" does not say to release (release, publish, ship, main, npm); ask Jon. Nothing was changed.`;
+  if (!/\b(?:releas\w*|publish\w*|ship|main|npm)\b/i.test(go)) return `release: "${go}" does not say to release (release, publish, ship, main, npm); ask Jon. Nothing was changed.`;
   return null;
 }
 
@@ -316,6 +316,10 @@ function main(): void {
     process.exit(2);
   }
   const go = goArg(args);
+  if (args.includes("--dry-run") && args.includes("--wait")) {
+    console.error("release: --wait finishes a release, so it has no --dry-run");
+    process.exit(2);
+  }
   if (!args.includes("--dry-run")) {
     const refused = goRefusal(go);
     if (refused !== null) {
@@ -506,6 +510,16 @@ async function finishRelease(root: string, version: string, sha: string, go: str
   const gh = ghIn(root);
   const log = (line: string) => console.log(line);
   const tag = `v${version}`;
+  git(["fetch", "--quiet", "origin", "v0", "main"]);
+  if (git(["merge-base", "--is-ancestor", sha, "origin/v0"]).status !== 0) {
+    console.error(`release: ${sha.slice(0, 8)} is not on origin/v0; a release is a v0 commit. Nothing was pushed.`);
+    return 1;
+  }
+  const cutVersion = git(["show", `${sha}:packages/core/package.json`]).stdout;
+  if (!cutVersion.includes(`"version": "${version}"`)) {
+    console.error(`release: ${sha.slice(0, 8)} does not carry version ${version} in packages/core/package.json. Nothing was pushed.`);
+    return 1;
+  }
   const existing = git(["rev-parse", "--verify", "--quiet", `refs/tags/${tag}^{commit}`]).stdout.trim();
   if (existing !== "" && existing !== sha) {
     console.error(`release: ${tag} already names ${existing.slice(0, 8)}, not ${sha.slice(0, 8)}; a published tag is never moved`);
@@ -521,19 +535,13 @@ async function finishRelease(root: string, version: string, sha: string, go: str
       return 1;
     }
   }
-  // A plain push only fast-forwards: main never holds a commit v0 does not, and never moves back.
-  const stable = git(["push", "origin", `${sha}:refs/heads/main`]);
-  if (stable.status !== 0) {
-    console.error(`release: main did not fast-forward to ${sha.slice(0, 8)} (${stable.stderr.trim()}); nothing was tagged or published`);
-    return 1;
-  }
-  console.log(`release: main is on ${sha.slice(0, 8)}`);
-  const pushed = git(["push", "origin", `refs/tags/${tag}`]);
+  // One atomic push: main fast-forwards (a plain push never moves it back) and the tag lands, or neither does.
+  const pushed = git(["push", "--atomic", "origin", `${sha}:refs/heads/main`, `refs/tags/${tag}`]);
   if (pushed.status !== 0) {
-    console.error(`release: pushing ${tag} failed: ${pushed.stderr.trim()}`);
+    console.error(`release: main and ${tag} were not pushed (${pushed.stderr.trim()}); nothing was published. The local tag stays; run --wait ${version} again.`);
     return 1;
   }
-  console.log(`release: pushed ${tag} on ${sha.slice(0, 8)}; publish.yml runs on it`);
+  console.log(`release: main is on ${sha.slice(0, 8)} and ${tag} is pushed; publish.yml runs on it`);
   return publishThenDeploy(
     () => awaitPublish({ version, sha, gh, log }),
     () => deploySite(root, runStep, sha),

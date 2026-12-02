@@ -102,6 +102,7 @@ export function parseArgs(argv: readonly string[]): LandArgs {
     else if (arg === "-m" || arg === "--message") args.messages.push(value(argv, (i += 1), arg));
     else throw new Error(`unknown argument ${arg}`);
   }
+  if (args.base === "main") throw new Error("--base main: main is the released line and moves only through bun run release");
   return args;
 }
 

@@ -7,7 +7,7 @@ import type { Route } from "./games.$id";
 
 test("the game page links its source to games/<id> in this repo", () => {
   const source = readFileSync(join(import.meta.dir, "games.$id.tsx"), "utf8");
-  expect(source).toContain("github.com/Noisemaker111/jgengine/tree/beta/games/");
+  expect(source).toContain("github.com/Noisemaker111/jgengine/tree/v0/games/");
   expect(source).not.toContain("JGengine-games");
   expect(null as unknown as typeof Route | null).toBeNull();
 });

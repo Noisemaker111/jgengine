@@ -12,6 +12,7 @@ describe("--go", () => {
     expect(goRefusal("2026-12-02: looks good")).toContain("does not say to release");
     expect(goRefusal("2026-12-02 21:18 UTC: release 0.61")).toBeNull();
     expect(goRefusal("2026-12-02: merge v0 to main")).toBeNull();
+    expect(goRefusal("2026-12-02: shipwreck level looks good")).toContain("does not say to release");
   });
 });
 

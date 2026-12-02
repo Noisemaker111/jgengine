@@ -83,6 +83,7 @@ export function parseArgs(argv: readonly string[]): BatchArgs {
     else if (arg.startsWith("--")) throw new Error(`unknown argument ${arg}`);
     else args.branches.push(arg);
   }
+  if (args.base === "main") throw new Error("--base main: main is the released line and moves only through bun run release");
   return args;
 }
 
