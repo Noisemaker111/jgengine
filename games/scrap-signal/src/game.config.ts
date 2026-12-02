@@ -252,7 +252,7 @@ export const game = defineGame({
   },
   name: "Scrap Signal",
   features: { quest: true, trade: true, unlocks: true },
-  // Borderlands' opening: no gun, no cash, nothing unlocked. Bolt and the crash chest hand out the rest.
+  // The opening: no gun, no cash, nothing unlocked. Bolt and the crash chest hand out the rest.
   newGame: { state: { cash: {}, kit: [], unlocked: [], pieces: [], running: [] } },
   assets,
   audio: { ...audio, objectSounds },

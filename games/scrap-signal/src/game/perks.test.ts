@@ -102,14 +102,14 @@ function perkGun(perks: string[], overrides: Partial<GunDef> = {}): GunDef {
 const hit = (crit: boolean): HitOutcome => ({ damage: 10, crit, resistance: "flesh", multiplier: 1 });
 
 describe("perk rules on the triggered-rules seam", () => {
-  test("Rampage stacks +12% per kill, caps at 3, and lapses after its 4s window", () => {
+  test("Pile-On stacks +12% per kill, caps at 3, and lapses after its 4s window", () => {
     const { ctx, advance, floats } = makeCtx();
     const gun = perkGun(["rampage"]);
     expect(perkDamageScale(ctx, gun)).toBe(1);
     for (let kill = 0; kill < 4; kill += 1) perkKill(ctx, gun, "p1", "x", false);
     expect(perkDamageScale(ctx, gun)).toBeCloseTo(1.36, 5);
-    expect(floats).toContain("RAMPAGE x2");
-    expect(floats).toContain("RAMPAGE x3");
+    expect(floats).toContain("PILE-ON x2");
+    expect(floats).toContain("PILE-ON x3");
     advance(3000);
     perkKill(ctx, gun, "p1", "x", false); // a kill inside the window re-arms it
     advance(3500);
@@ -128,7 +128,7 @@ describe("perk rules on the triggered-rules seam", () => {
     expect(sixes.map((crit, index) => (crit ? index + 1 : 0)).filter((n) => n > 0)).toEqual([6, 12]);
   });
 
-  test("Opening Shot crits only from a full magazine", () => {
+  test("First Round crits only from a full magazine", () => {
     const { ctx } = makeCtx();
     const gun = perkGun(["opening_shot"]);
     expect(perkShot(ctx, gun).forceCrit).toBe(true);
@@ -136,7 +136,7 @@ describe("perk rules on the triggered-rules seam", () => {
     expect(perkShot(ctx, gun).forceCrit).toBe(false);
   });
 
-  test("refunds clamp to the magazine: Subsistence, Bottomless and Triple Tap", () => {
+  test("refunds clamp to the magazine: Brass Return, Bottomless and Third Strike", () => {
     const { ctx } = makeCtx();
     const subsistence = perkGun(["subsistence"]);
     gunMagazine(ctx, subsistence).fire(subsistence.ammoPerShot);
@@ -159,7 +159,7 @@ describe("perk rules on the triggered-rules seam", () => {
     expect(magLoaded(ctx, tripleTap)).toBe(9);
   });
 
-  test("Kill Clip pays off only for a reload inside 3s of a kill", () => {
+  test("Reload Rush pays off only for a reload inside 3s of a kill", () => {
     const { ctx, advance } = makeCtx();
     const gun = perkGun(["kill_clip"]);
     perkKill(ctx, gun, "p1", "x", false);
@@ -178,7 +178,7 @@ describe("perk rules on the triggered-rules seam", () => {
     expect(perkDamageScale(ctx, fresh)).toBe(1);
   });
 
-  test("Outlaw speeds reloads only after a crit kill; Leech and Shield Siphon refill", () => {
+  test("Bolt Hand speeds reloads only after a crit kill; Leech and Shield Siphon refill", () => {
     const { ctx } = makeCtx();
     const outlaw = perkGun(["outlaw"]);
     perkKill(ctx, outlaw, "p1", "x", false);

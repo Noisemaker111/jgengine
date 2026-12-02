@@ -2,7 +2,7 @@ import type { Surface } from "../../handroll";
 import type { MACHINE } from "../../palette";
 
 /**
- * A zone's local breed of a common enemy: Borderlands' badass and elemental cousins. It borrows its
+ * A zone's local breed of a common enemy: the elite and elemental cousins of the common breeds. It borrows its
  * base's rig, attack and drops, and changes what a player reads off it: its body (the element chart),
  * a shield, how tough and quick it is, and the colour of its plate.
  */
@@ -49,7 +49,7 @@ export const ENEMY_VARIANTS: readonly EnemyVariant[] = [
   { id: "core_crawler", name: "Core Crawler", base: "crawler_soldier", zone: "cores_blight", shield: 100, health: 1.2, damage: 1.2, xp: 1.5, plate: "opticElite" },
   { id: "blight_husk", name: "Blight Husk", base: "elite_husk", zone: "cores_blight", elite: true, shield: 120, health: 1.5, damage: 1.3, xp: 1.8, plate: "joint" },
 
-  // Named targets: Borderlands' wanted posters. Each is hunted by one side quest, which puts it in the world.
+  // Named targets: bounty-board targets. Each is hunted by one side quest, which puts it in the world.
   { id: "scald", name: "Scald", base: "scorch_husk", zone: "breakwater_shelf", named: true, elite: true, health: 6, damage: 1.4, scale: 1.25, xp: 6, plate: "opticElite" },
   { id: "gunner_vex", name: "Gunner Vex", base: "shelf_raider", zone: "breakwater_shelf", named: true, elite: true, shield: 120, health: 5, damage: 1.3, scale: 1.15, xp: 6, plate: "hazard" },
   { id: "gristle", name: "Gristle", base: "dust_ripper", zone: "arid_badlands", named: true, elite: true, health: 6, damage: 1.5, scale: 1.4, xp: 6, plate: "opticElite" },

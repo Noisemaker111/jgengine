@@ -103,7 +103,7 @@ function objectivePoint(ctx: GameContext, objective: ScrapObjective, from: Point
 }
 
 /**
- * The quest marker, Borderlands-style: the tracked quest's next unfinished objective, its giver once
+ * The quest marker: the tracked quest's next unfinished objective, its giver once
  * every objective is done, or, with no quest running, the nearest person with one to give.
  */
 export function questWaypoint(ctx: GameContext): QuestWaypoint | null {

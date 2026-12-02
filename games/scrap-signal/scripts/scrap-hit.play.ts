@@ -1,5 +1,5 @@
 /**
- * Scrap Signal — prove Noisemaker111/JGengine-games#123 headlessly.
+ * Scrap Signal — prove headlessly that a shot hurts an enemy and the enemy closes on the player.
  *
  * The world's own rustflat crew is already spawned when the run bootstraps. The script picks the
  * nearest live Bruiser Frame, stands the player six metres from it facing −z, and holds fire. In
@@ -10,7 +10,7 @@
  *
  * The starter pistol rolls the explosive element, which carries `weapon.explosion`; the engine's
  * projectile classifier reads any explosion as a lobbed round and settles it at a ballistic landing
- * point ~40 m away, so a hitscan shot from that gun hits nothing (see the lane report). The script
+ * point ~40 m away, so a hitscan shot from that gun hits nothing. The script
  * equips a deterministic non-explosive gun so the proof measures the enemy, not that bug.
  */
 

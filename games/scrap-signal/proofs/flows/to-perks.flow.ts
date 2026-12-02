@@ -10,13 +10,13 @@ export default defineFlow(game, {
     await f.waitForPage("window.__jg?.agent.handle({ method: 'player_pose' }).ok === true");
     // capture the pointer; the first shot also tells the dev capture where the crosshair points
     await f.clickAt(800, 450);
-    await f.expectPage("(() => { window.__jg?.agent.handle({ method: 'run_command', name: 'perks.capture', input: { legendary: 'Chatterbox', husks: 0 } }); return true; })()", "dev-only capture: a Chatterbox (red-text Won't Shut Up: kills stack +10% damage, 5 high) goes into the held slot");
+    await f.expectPage("(() => { window.__jg?.agent.handle({ method: 'run_command', name: 'perks.capture', input: { legendary: 'Gabber', husks: 0 } }); return true; })()", "dev-only capture: a Gabber (red-text Won't Shut Up: kills stack +10% damage, 5 high) goes into the held slot");
     // arrival: the pickup scan shows the signature perk, its flavor line and the boss that drops it
     await f.waitForPage("/Pickup scan[\\s\\S]*Won't Shut Up/i.test(window.__jg?.nativeUi?.text() ?? '')");
     await f.shot("perk-card");
     // one more aimed shot, so the husks stand down the live crosshair
     await f.clickAt(800, 450);
-    await f.expectPage("(() => { window.__jg?.agent.handle({ method: 'run_command', name: 'perks.capture', input: { legendary: 'Chatterbox', husks: 3 } }); return true; })()", "three husks walk in down the line of fire, staggered");
+    await f.expectPage("(() => { window.__jg?.agent.handle({ method: 'run_command', name: 'perks.capture', input: { legendary: 'Gabber', husks: 3 } }); return true; })()", "three husks walk in down the line of fire, staggered");
     // hold the trigger until two kills have stacked the perk: the buff stamp under the magazine reads CHATTER x2
     const stacked = "/CHATTER x[2-5]/i.test(window.__jg?.nativeUi?.text() ?? '')";
     for (let second = 0; second < 15 && (await f.page(stacked)) !== true; second += 1) await f.hold("mouse0", { ms: 1000 });

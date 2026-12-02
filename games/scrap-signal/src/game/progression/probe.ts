@@ -2,7 +2,7 @@ import { onboardingOf } from "@jgengine/core/onboarding/onboardingSystem";
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
 
 import { activeCharacter, CHARACTERS } from "../characters";
-import { FAMILY_BASES, gunById, LEGENDARY_NAMES, magLoaded, MANUFACTURERS, UNIQUE_GUNS } from "../handroll";
+import { currentGunModel, FAMILY_BASES, gunById, LEGENDARY_NAMES, magLoaded, MANUFACTURERS, UNIQUE_GUNS } from "../handroll";
 import { session } from "../session";
 import { AMMO_STAT_IDS } from "../ammo";
 import { roundsLeft } from "../items/ammoCrates";
@@ -113,7 +113,7 @@ export function depthProbe(ctx: GameContext) {
   const loot = me === null ? null : nearestWorthTaking(ctx, me.position);  return {
     taught: onboardingOf(ctx)?.run(userId).snapshot().done.length ?? 0,
     unlocks: unlockCount(ctx),
-    gunsSeen: seen.guns.length,
+    gunsSeen: new Set(seen.guns.map(currentGunModel)).size,
     gunsTotal: GUN_MODEL_COUNT,
     questsSeen: ctx.game.quest?.list(userId).length ?? 0,
     questsTotal: scrapQuests.length,

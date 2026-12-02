@@ -2,7 +2,7 @@ import type { LootTableDef } from "@jgengine/core/loot/lootTable";
 
 /**
  * What a kill drops besides guns and ammo: each roll may give cash and may give a health vial. Ammo
- * is rolled by the game for the guns the player carries (`ammoDrops.ts`), Borderlands' rule, so a
+ * is rolled by the game for the guns the player carries (`ammoDrops.ts`), so a
  * pistol-only start never drowns in rockets while its own pool runs dry.
  */
 interface Profile {

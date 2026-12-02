@@ -7,7 +7,7 @@ import { gearItems } from "./gear/catalog";
 
 /**
  * How many ammo packs a kill drops and how often: bosses always pay, elites usually, the rest
- * sometimes, and every kill pays while you are starved for ammo (Borderlands weights ammo drops
+ * sometimes, and every kill pays while you are starved for ammo (drops lean
  * toward what you are short of).
  */
 export function ammoRollsFor(enemy: Pick<EnemyDef, "family" | "elite">, roll: number, starved: boolean): number {
@@ -40,8 +40,8 @@ export function ammoStarved(ctx: GameContext): boolean {
 }
 
 /**
- * Ammo packs for the guns you carry, emptiest pool first, one per pool, at most `count`: Borderlands
- * drops ammo for what you are holding.
+ * Ammo packs for the guns you carry, emptiest pool first, one per pool, at most `count`: drops
+ * follow the guns you are holding.
  */
 export function ammoPacksFor(ctx: GameContext, count: number): string[] {
   return carriedPools(ctx)
