@@ -2,12 +2,12 @@ import { effectiveModelServingStats, BENCHMARK_DEMAND_REFERENCE } from "@llmvill
 import { computeFrontierBenchmark, computeDemandSaturation } from "@llmville/game/economy/frontier";
 
 /**
- * Sub-linear TFLOP scaling for serving throughput. Calibrated so a starter build (2× GTX 1060, one
+ * Sub-linear TFLOP scaling for serving throughput. Calibrated so a starter build (2× Sprout 60, one
  * serving a Llamma 3 fine-tune) clears its electricity and rent bills by ~$35/hr.
  */
 export const SERVING_TFLOP_THROUGHPUT_FACTOR = 0.0125;
 
-/** Tokens/sec cap per GB/s of installed memory bandwidth (~17 tok/s at Mac Studio 819 GB/s). */
+/** Tokens/sec cap per GB/s of installed memory bandwidth (~17 tok/s at Orchard Studio Tower 819 GB/s). */
 const BANDWIDTH_TPS_FACTOR = 0.02076;
 
 function computeBandwidthCapTps(totalMemoryBandwidthGbps: number): number {
@@ -68,7 +68,7 @@ export function computeModelServingContribution(
   };
 }
 
-/** One starter GPU (GTX 1060) — the yardstick for previewing income of a model with no cards on it. */
+/** One starter GPU (Sprout 60) — the yardstick for previewing income of a model with no cards on it. */
 export const REFERENCE_SERVING_TFLOPS = 11;
 export const REFERENCE_SERVING_BANDWIDTH_GBPS = 192;
 

@@ -59,7 +59,7 @@ function profile(editing: boolean): ProfileVm {
     isLoading: false, isOwnProfile: true, isEditing: editing, setIsEditing: noop, username: editing ? "ada-lovelace" : "ada", setUsername: noop,
     saving: false, error: null, setUsernameCheck: noop, usernameTaken: editing, checkingUsername: false, handleSave: async () => undefined,
     handleCancel: noop, logout: async () => undefined, disableSave: editing, usernameCheck: "",
-    publicProfile: { username: "ada", avatarId: "mentor-1", lab: { name: "Ada's Garage Lab", cash: 128400, dataTokens: 2_450_000, modelsServing: 2, modelsTrained: 5, topBenchmark: 71.4 } },
+    publicProfile: { username: "ada", lab: { name: "Ada's Garage Lab", cash: 128400, dataTokens: 2_450_000, modelsServing: 2, modelsTrained: 5, topBenchmark: 71.4 } },
   } as unknown as ProfileVm; // type-escape: a stand-in for the Convex profile query's result
 }
 

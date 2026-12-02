@@ -5,7 +5,7 @@ export const DEFAULT_SCRAPE_TIER: ScrapeTierId = "books";
 
 export const SCRAPE_TICK_INTERVAL_MS = 10_000;
 
-/** FP16 TFLOPs of one starter card (GTX 1060): the yield curve's unit input. */
+/** FP16 TFLOPs of one starter card (Sprout 60): the yield curve's unit input. */
 export const STARTER_SCRAPE_TFLOPS = 11;
 
 /** Data-per-token of the free starter base model: the yield curve's unit source quality. */

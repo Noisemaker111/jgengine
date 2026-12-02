@@ -22,10 +22,6 @@ import {
   type ResearchUnlocks,
 } from "@llmville/game/research/researchUnlocks";
 
-export function applyShopPriceMultiplier(basePrice: number, shopPriceMultiplier: number): number {
-  return basePrice <= 0 ? 0 : Math.max(1, Math.floor(basePrice * shopPriceMultiplier));
-}
-
 /** Full-activity draw of installed hardware plus cooler overhead — what the grid feed must carry. */
 export function computeInstalledPowerDrawKw(racks: readonly RackSnapshot[]): number {
   const hw = computeRackHardwareStats(racks);

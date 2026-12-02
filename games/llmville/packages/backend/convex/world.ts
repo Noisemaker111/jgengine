@@ -171,7 +171,6 @@ const DELETE_WORLD_BATCH = 350;
 const bootstrapContinuationValidator = v.object({
   kind: v.literal("bootstrap"),
   displayName: v.string(),
-  avatarId: v.string(),
 });
 
 /**
@@ -208,7 +207,7 @@ export const deleteWorldGraphChunk = internalMutation({
         return;
       }
       if (args.continuation?.kind === "bootstrap") {
-        await ensureUserRecord(ctx, args.externalId, args.continuation.displayName, args.continuation.avatarId);
+        await ensureUserRecord(ctx, args.externalId, args.continuation.displayName);
         await createWorld(ctx, args.externalId);
       }
     };
@@ -279,7 +278,7 @@ function enqueueWorldGraphDelete(
   ctx: MutationCtx,
   externalId: string,
   gameIds: Id<"games">[],
-  continuation?: { displayName: string; avatarId: string },
+  continuation?: { displayName: string },
 ) {
   const [first, ...rest] = gameIds;
   if (first === undefined) return;
@@ -337,7 +336,7 @@ async function bootstrapUserWorld(
   ctx: MutationCtx,
   externalId: string,
   forceNew: boolean,
-  profile: { displayName: string; avatarId: string } | null,
+  profile: { displayName: string } | null,
 ) {
   const worlds = await getUserGamesNewestFirst(ctx, externalId);
   const decision = decideWorldBootstrap({ forceNew, worlds });
@@ -356,31 +355,28 @@ async function bootstrapUserWorld(
 }
 
 export const bootstrapWorld = mutation({
-  args: { displayName: v.string(), avatarId: v.string(), forceNew: v.optional(v.boolean()) },
+  args: { displayName: v.string(), forceNew: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error(ERRORS.unauthorized);
-    await ensureUserRecord(ctx, identity.subject, args.displayName, args.avatarId);
+    await ensureUserRecord(ctx, identity.subject, args.displayName);
     const forceNew = args.forceNew === true;
     return await bootstrapUserWorld(
       ctx,
       identity.subject,
       forceNew,
-      forceNew ? { displayName: args.displayName, avatarId: args.avatarId } : null,
+      forceNew ? { displayName: args.displayName } : null,
     );
   },
 });
 
 export const startOverWorld = mutation({
-  args: { displayName: v.string(), avatarId: v.string() },
+  args: { displayName: v.string() },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new Error(ERRORS.unauthorized);
-    await ensureUserRecord(ctx, identity.subject, args.displayName, args.avatarId);
-    return await bootstrapUserWorld(ctx, identity.subject, true, {
-      displayName: args.displayName,
-      avatarId: args.avatarId,
-    });
+    await ensureUserRecord(ctx, identity.subject, args.displayName);
+    return await bootstrapUserWorld(ctx, identity.subject, true, { displayName: args.displayName });
   },
 });
 
@@ -520,12 +516,6 @@ export const state = query({
     const game = await ctx.db.get(args.gameId);
     const serverNow = Date.now();
     if (!access || !game) return { access: { canView: false, canEdit: false, isOwner: false }, game: null };
-    const ownerUser = game.createdBy
-      ? await ctx.db
-          .query("users")
-          .withIndex("by_external_id", (q) => q.eq("externalId", game.createdBy))
-          .unique()
-      : null;
     const balances = await currencyBalances(ctx, game);
     // Inventories are the owner's private stock — only expose them to actors
     // with edit access; visitors get empty bags.
@@ -555,7 +545,6 @@ export const state = query({
         ),
         activeScrapeTier: game.activeScrapeTier,
         servingMode: game.servingMode,
-        ownerAvatarId: ownerUser?.avatarId ?? null,
       },
     };
   },

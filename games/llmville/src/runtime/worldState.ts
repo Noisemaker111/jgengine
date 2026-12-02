@@ -33,7 +33,7 @@ import { STARTER_RACK_CATALOG_ID } from "@llmville/game/infrastructure/catalog";
 import { useWorldDataMutations, useWorldDataQueries } from "../world/worldData";
 import { api } from "@llmville/backend/convex/_generated/api";
 import type { Id } from "@llmville/backend/convex/_generated/dataModel";
-import { getAvatarById, normalizeAvatarId, normalizePlayerProfile } from "../user/user";
+import { normalizePlayerProfile } from "../user/user";
 import { useQuery } from "convex/react";
 import { useCallback, useEffect, useMemo } from "@jgengine/core/ui/jsx";
 
@@ -54,7 +54,7 @@ const EMPTY_RACKS: readonly PlacedRack[] = [];
 
 interface WorldParams {
   user: { id: string; name: string | null };
-  convexUser: { displayName: string; avatarId?: string | null } | null;
+  convexUser: { displayName: string } | null;
   gameId: Id<"games">;
   onExitToMenu?: () => void;
   touchControlsEnabled?: boolean;
@@ -68,7 +68,6 @@ export function useWorldState({
   touchControlsEnabled = false,
 }: WorldParams) {
   const playerId = user.id;
-  const avatarId = normalizeAvatarId(convexUser?.avatarId);
   const activeSlot = 0;
   const engine = useGameEngineSession({ activeSlot, gameId, playerId });
   const connectionError = useGameEngineState(engine, (current) => current.session.connection.error);
@@ -212,7 +211,6 @@ export function useWorldState({
         hardwareInventory,
         computeAssignments: game?.computeAssignments,
         servingMode: game?.servingMode,
-        ownerAvatarId: game?.ownerAvatarId,
         dataTokens: gameDataTokens,
         modelCatalog: game?.modelCatalog,
         gameCreatedAt: game?.createdAt,
@@ -226,7 +224,6 @@ export function useWorldState({
       hardwareInventory,
       game?.computeAssignments,
       game?.servingMode,
-      game?.ownerAvatarId,
       gameDataTokens,
       game?.modelCatalog,
       game?.createdAt,
@@ -407,7 +404,6 @@ export function useWorldState({
     onSaveProgress,
     onDismissTweet,
     playerProfile: normalizedPlayerProfile,
-    selectedAvatarName: getAvatarById(avatarId).name,
     gameTime,
     interactionHint,
     interactionTarget,
@@ -424,7 +420,6 @@ export function useWorldState({
     worldRacks,
     worldPlacedBuildItems,
   }), [
-    avatarId,
     buildInventory,
     canEditGame,
     canViewGame,

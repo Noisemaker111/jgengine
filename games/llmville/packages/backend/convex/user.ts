@@ -1,7 +1,6 @@
 import { v } from "convex/values";
 import type { MutationCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
-import { normalizeAvatarId } from "@llmville/game/user/founder";
 import { computeUpgradeEffects } from "@llmville/game/user/personalUpgrades";
 import { deriveUsernameFromEmail } from "@llmville/game/auth/loginIdentifier";
 import { currencyBalances } from "./currency";
@@ -21,11 +20,10 @@ interface UserPatch {
 
 const generateRandomUsername =() => `modelmaker${Math.floor(100000 + Math.random() * 900000)}`;
 
-export async function ensureUserRecord(ctx: MutationCtx, externalId: string, displayName: string, avatarId: string) {
+export async function ensureUserRecord(ctx: MutationCtx, externalId: string, displayName: string) {
   const ex = await ctx.db.query("users").withIndex("by_external_id", q => q.eq("externalId", externalId)).first();
   const now = Date.now();
-  const normalizedAvatarId = normalizeAvatarId(avatarId);
-  if (ex) return await ctx.db.patch(ex._id, { displayName, avatarId: normalizedAvatarId, updatedAt: now });
+  if (ex) return await ctx.db.patch(ex._id, { displayName, updatedAt: now });
 
   let username = generateRandomUsername();
   for (let attempt = 0; attempt < 20; attempt++) {
@@ -36,7 +34,6 @@ export async function ensureUserRecord(ctx: MutationCtx, externalId: string, dis
     externalId,
     displayName,
     username,
-    avatarId: normalizedAvatarId,
     ownedUpgrades: {},
     createdAt: now,
     updatedAt: now,
@@ -99,7 +96,6 @@ export const getPublicProfileByUsername = query({
       return {
         username: user.username ?? null,
         displayName: user.displayName,
-        avatarId: user.avatarId,
         memberSince: user.createdAt,
         lab: null,
       };
@@ -116,7 +112,6 @@ export const getPublicProfileByUsername = query({
     return {
       username: user.username ?? null,
       displayName: user.displayName,
-      avatarId: user.avatarId,
       memberSince: user.createdAt,
       lab: {
         name: world.name,
@@ -187,7 +182,6 @@ export const createOrUpdate = mutation({
       externalId,
       displayName: args.displayName,
       username,
-      avatarId: normalizeAvatarId("sam_altman"),
       ownedUpgrades: {},
       createdAt: Date.now(),
       updatedAt: Date.now(),
@@ -229,18 +223,6 @@ export const updateProfile = mutation({
     if (renamed) {
       await renameClaimOwner(ctx, renamed.externalId, renamed.username?.trim() || renamed.displayName.trim() || "Player");
     }
-    return u._id;
-  },
-});
-
-export const updateAvatar = mutation({
-  args: { avatarId: v.string() },
-  handler: async (ctx, args) => {
-    const id = await ctx.auth.getUserIdentity();
-    if (!id) throw new Error(AUTH_ERRORS.notAuthenticated);
-    const u = await ctx.db.query("users").withIndex("by_external_id", q => q.eq("externalId", id.subject)).first();
-    if (!u) throw new Error(AUTH_ERRORS.userNotFound);
-    await ctx.db.patch(u._id, { avatarId: normalizeAvatarId(args.avatarId), updatedAt: Date.now() });
     return u._id;
   },
 });

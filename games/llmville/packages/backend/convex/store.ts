@@ -11,7 +11,6 @@ import {
   type RackCoolingUnitId,
 } from "@llmville/game/infrastructure/catalog";
 import {
-  applyShopPriceMultiplier,
   buildShopItems,
   canAffordPowerForHardware,
   canAffordPowerForHardwareQuantity,
@@ -25,8 +24,6 @@ import { getEditorAccess } from "./permissions";
 import { readStock, writeStock, STOCK_ID } from "./inventory";
 import { grantUnlock, readResearchUnlocks, researchUnlockId } from "./unlocks";
 import { addCurrency, currencyBalance, deductCurrency } from "./currency";
-import { getFounderMultipliers } from "@llmville/game/user/founder";
-import { getFounderMultipliersForGameId } from "./founderContext";
 import { getHardwareInventoryCount, normalizeHardwareInventory, setHardwareInventoryCount } from "@llmville/game/infrastructure/infrastructure";
 import { isResearchCatalogItem, isResearchUnlocked, type ResearchUnlocks } from "@llmville/game/research/researchUnlocks";
 import { getBaseModelDefinition } from "@llmville/game/models/baseModels";
@@ -91,13 +88,7 @@ export const catalog = query({
       const game = await ctx.db.get("games", args.gameId);
       researchUnlocks = game === null ? undefined : await readResearchUnlocks(ctx, game);
     }
-    const shopMult = args.gameId
-      ? (await getFounderMultipliersForGameId(ctx, args.gameId)).shopPriceMultiplier
-      : getFounderMultipliers(undefined).shopPriceMultiplier;
-    return buildShopItems(researchUnlocks).map((row) => ({
-      ...row,
-      cost: applyShopPriceMultiplier(row.cost, shopMult),
-    }));
+    return buildShopItems(researchUnlocks);
   },
 });
 
@@ -118,8 +109,7 @@ async function buyHardwareSingle(
   if (!canAffordPowerForHardware(hdw, currentPowerDrawKw, await getPowerCapacityKw(ctx, owned.game))) {
     return { ok: false, reason: ERRORS.powerCapacity };
   }
-  const shopMult = (await getFounderMultipliersForGameId(ctx, gameId)).shopPriceMultiplier;
-  const price = applyShopPriceMultiplier(hdw.buyPrice, shopMult);
+  const price = hdw.buyPrice;
   const res = await deductCurrency(ctx, owned.game._id, "money", price);
   if (!res.success) return { ok: false, reason: res.reason };
   const inv = normalizeHardwareInventory(await readStock(ctx, owned.game, STOCK_ID.hardware)), q = getHardwareInventoryCount(inv, hardwareModelId);
@@ -145,8 +135,7 @@ async function buyHardwareBulk(
   if (!canAffordPowerForHardwareQuantity(hdw, currentPowerDrawKw, await getPowerCapacityKw(ctx, owned.game), q)) {
     return { ok: false, reason: ERRORS.powerCapacity, itemCount: 0, totalCost: 0 };
   }
-  const shopMult = (await getFounderMultipliersForGameId(ctx, gameId)).shopPriceMultiplier;
-  const cost = applyShopPriceMultiplier(hdw.buyPrice, shopMult) * q;
+  const cost = hdw.buyPrice * q;
   const res = await deductCurrency(ctx, owned.game._id, "money", cost);
   if (!res.success) return { ok: false, reason: res.reason, itemCount: 0, totalCost: cost };
   let inv = normalizeHardwareInventory(await readStock(ctx, owned.game, STOCK_ID.hardware));
@@ -170,8 +159,7 @@ async function buyCooling(
     return { ok: false, reason: ERRORS.locked };
   }
   const unit = getRackCoolingUnitDefinition(coolingUnitId);
-  const shopMult = (await getFounderMultipliersForGameId(ctx, gameId)).shopPriceMultiplier;
-  const price = applyShopPriceMultiplier(unit.buyPrice, shopMult);
+  const price = unit.buyPrice;
   const res = await deductCurrency(ctx, owned.game._id, "money", price);
   if (!res.success) return { ok: false, reason: res.reason };
   const inv = normalizeRackCoolingInventory(await readStock(ctx, owned.game, STOCK_ID.cooling));
@@ -196,8 +184,7 @@ async function orderBuild(
     return { ok: false, reason: ERRORS.locked };
   }
   const q = quantity;
-  const shopMult = (await getFounderMultipliersForGameId(ctx, gameId)).shopPriceMultiplier;
-  const cost = applyShopPriceMultiplier(getBuildItem(itemId).price, shopMult) * q;
+  const cost = getBuildItem(itemId).price * q;
   const res = await deductCurrency(ctx, owned.game._id, "money", cost);
   if (!res.success) return { ok: false, reason: res.reason };
   const inventory = adjustBuildInventoryCount(normalizeBuildInventory(await readStock(ctx, owned.game, STOCK_ID.build)), itemId, q);

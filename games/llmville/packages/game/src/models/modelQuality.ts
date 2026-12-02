@@ -1,4 +1,3 @@
-import type { FounderMultipliers } from "@llmville/game/user/founder";
 
 import { getBaseModelDefinition } from "./baseModels";
 
@@ -58,7 +57,7 @@ export interface PostTrainingStatMultipliers {
   tokensPerToken: number;
 }
 
-/** Server-only completion path: founder perks apply to baselines before tier jitter; `qualityTier` must match the tier used to roll `statMultipliers`. */
+/** Server-only completion path: `qualityTier` must match the tier used to roll `statMultipliers`. */
 export function generatePostTrainingModelStats(params: {
   baseModelId: string;
   tflopsUsed: number;
@@ -69,7 +68,6 @@ export function generatePostTrainingModelStats(params: {
   overtrainBracket: number;
   qualityTier: ModelQualityTierId;
   statMultipliers: PostTrainingStatMultipliers;
-  founder: FounderMultipliers;
 }) {
   const baseModel = getBaseModelDefinition(params.baseModelId);
   const ot = overtrainStatMultiplier(params.overtrainBracket);
@@ -80,19 +78,18 @@ export function generatePostTrainingModelStats(params: {
   const devBoost = params.hasDevelopmentWorkstation ? 1.05 : 1;
   const moneyPerToken = Math.max(
     1e-12,
-    baseMpt * params.founder.servingMoneyIncomeMultiplier * params.statMultipliers.moneyPerToken,
+    baseMpt * params.statMultipliers.moneyPerToken,
   );
   const tokensPerSecond = Math.max(
     0.01,
     baseTps
       * penaltyFactor
       * devBoost
-      * params.founder.servingThroughputMultiplier
       * params.statMultipliers.tokensPerSecond,
   );
   const tokensPerToken = Math.max(
     0,
-    baseTpt * params.founder.servingDataTokensIncomeMultiplier * params.statMultipliers.tokensPerToken,
+    baseTpt * params.statMultipliers.tokensPerToken,
   );
 
   return {

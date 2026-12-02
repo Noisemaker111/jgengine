@@ -21,7 +21,6 @@ import type * as crons from "../crons.js";
 import type * as currency from "../currency.js";
 import type * as dailyMarket from "../dailyMarket.js";
 import type * as datacenter from "../datacenter.js";
-import type * as founderContext from "../founderContext.js";
 import type * as frontier from "../frontier.js";
 import type * as http from "../http.js";
 import type * as inference from "../inference.js";
@@ -68,7 +67,6 @@ declare const fullApi: ApiFromModules<{
   currency: typeof currency;
   dailyMarket: typeof dailyMarket;
   datacenter: typeof datacenter;
-  founderContext: typeof founderContext;
   frontier: typeof frontier;
   http: typeof http;
   inference: typeof inference;
