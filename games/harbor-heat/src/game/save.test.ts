@@ -10,7 +10,7 @@ import { game } from "../game.config";
 import { normalizeAfterRestore } from "../loop";
 import { grantCred } from "./progression/cred";
 import { cityOf } from "./cityRuntime";
-import { HARBOR_WORLD_SAVE, loadSavedProgress } from "./saveCompatibility";
+import { HARBOR_WORLD_SAVE, loadSavedProgress, migrateIds, migrateJournal, migrateText } from "./saveCompatibility";
 
 function bootContext(backend: SaveBackend, key = "jgengine:save:harbor-heat"): GameContext {
   return createGameContext({
@@ -71,19 +71,8 @@ describe("harbor-heat whole-world save", () => {
     expect(reboot.game.store.get("harbor.stashes")).toEqual(["harbor_stash", "pistol_harbor", "shop_brine_arms"]);
   });
 
-  const OLD_CITY = {
-    world: {
-      facts: { "jobs.hot_wheels": "done", "jobs.borrowed_wheels": "active", constructor: "kept" },
-      missions: { hot_wheels: { objective: "deliver", title: "Hot Wheels" } },
-      log: [{ text: "Officer down in Downtown Vice.", at: 12 }, { text: "Finished Hot Wheels." }],
-      contacts: [{ name: "Marco Vance" }],
-    },
-    cash: { accounts: {}, entries: [{ reason: "shop-purchase", ref: "vest_kevlar" }, { reason: "job-reward", ref: "hot_wheels" }] },
-    inventory: { items: ["pistol_vice", "vest_kevlar"], shop: "shop_ammunation" },
-  };
-
   function persistedBoot(backend: SaveBackend): GameContext {
-    const persist = game.game.persist as { version?: number; migrate?: unknown };
+    const persist = game.game.persist as { version?: number };
     expect(persist.version).toBe(2);
     return createGameContext({
       definition: { ...game.game, persist: { ...(game.game.persist as object), storage: backend, mode: "manual" } } as typeof game.game,
@@ -92,38 +81,70 @@ describe("harbor-heat whole-world save", () => {
     });
   }
 
-  test("a version-1 current-key slot is translated through the production persist wiring", async () => {
-    const backend = memorySaveBackend();
-    const key = "jgengine:save:harbor-heat:default";
-    await backend.write(key, JSON.stringify({ version: 1, savedAt: 5, value: OLD_CITY }));
+  const SLOT = "jgengine:save:harbor-heat:default";
+
+  /** A real saved game, then rewritten into the shape the previous build wrote: old ids, old titles, a legacy row after the modern one. */
+  async function writeOldBuildSave(backend: SaveBackend, version: number): Promise<void> {
     const ctx = persistedBoot(backend);
-    const migrated = (game.game.persist as { migrate: (d: unknown, v: number) => any }).migrate(OLD_CITY, 1);
-    expect(migrated.world.facts["jobs.borrowed_wheels"]).toBe("active");
-    expect(migrated.world.facts["jobs.hot_wheels"]).toBeUndefined();
-    expect(Object.getPrototypeOf(migrated.world.facts)).toBe(Object.prototype);
-    expect(migrated.world.facts.constructor).toBe("kept");
-    expect(migrated.world.missions.borrowed_wheels.title).toBe("Borrowed Wheels");
-    expect(migrated.world.log.map((entry: { text: string }) => entry.text)).toEqual(["Officer down in Downtown Lantern.", "Finished Borrowed Wheels."]);
-    expect(migrated.world.contacts[0].name).toBe("Marco Dellaro");
-    expect(migrated.cash.entries.map((entry: { ref: string }) => entry.ref)).toEqual(["vest_ballistic", "borrowed_wheels"]);
-    expect(migrated.inventory).toEqual({ items: ["pistol_harbor", "vest_ballistic"], shop: "shop_brine_arms" });
-    expect(ctx.game.save).toBeDefined();
+    ctx.scene.entity.spawn("street_runner", { id: "p1", position: [0, 0, 0], role: "player" });
+    expect(cityOf(ctx).startJob("welcome")?.kind).toBe("job-started");
+    ctx.game.store.set("harbor.stashes", ["modern_row"]);
+    await ctx.game.save!.save();
+    const stored = JSON.parse((await backend.read(SLOT))!);
+    stored.version = version;
+    const rows = stored.value.store as [string, any][];
+    const world = rows.find(([key]) => key === "harbor.world")![1];
+    world.facts["jobs.hot_wheels"] = "done";
+    world.facts["Hot Wheelsmith.mood"] = 3;
+    world.log.push({ at: 1, kind: "cop_down", place: "downtown", text: "Officer down in Downtown Vice." });
+    world.log.push({ at: 2, kind: "job-done", place: null, text: "Hot Wheels" });
+    world.log.push({ at: 3, kind: "note", place: null, text: "Hot Wheelsmith waved." });
+    rows.push(["vice.stashes", ["legacy_row"]]);
+    rows.push(["harbor.shop", "shop_ammunation"]);
+    await backend.write(SLOT, JSON.stringify(stored));
+  }
+
+  test("a version-1 current-key slot loads translated through the production wiring", async () => {
+    const backend = memorySaveBackend();
+    await writeOldBuildSave(backend, 1);
+    const reboot = persistedBoot(backend);
+    expect(await loadSavedProgress(reboot, backend)).toBe(true);
+    expect(reboot.game.store.get("harbor.stashes")).toEqual(["modern_row"]);
+    expect(reboot.game.store.get("harbor.shop")).toBe("shop_brine_arms");
+    const world = cityOf(reboot);
+    const texts = world.log().map((entry) => entry.text);
+    expect(texts).toContain("Officer down in Downtown Lantern.");
+    expect(texts).toContain("Borrowed Wheels");
+    expect(texts).toContain("Hot Wheelsmith waved.");
+    expect(world.fact("jobs.borrowed_wheels")).toBe("done");
+    expect(world.fact("Hot Wheelsmith.mood")).toBe(3);
   });
 
-  test("a version-1 slot loads through the boot path and a version-2 slot is left untouched", async () => {
-    for (const [version, expected] of [[1, ["harbor_stash"]], [2, ["vice_stash"]]] as const) {
-      const backend = memorySaveBackend();
-      const before = persistedBoot(backend);
-      before.game.store.set("harbor.stashes", ["vice_stash"]);
-      await before.game.save!.save();
-      const key = "jgengine:save:harbor-heat:default";
-      const stored = JSON.parse((await backend.read(key))!);
-      stored.version = version;
-      await backend.write(key, JSON.stringify(stored));
-      const reboot = persistedBoot(backend);
-      expect(await loadSavedProgress(reboot, backend)).toBe(true);
-      expect(reboot.game.store.get("harbor.stashes")).toEqual(expected);
-    }
+  test("a version-2 slot is left untouched", async () => {
+    const backend = memorySaveBackend();
+    await writeOldBuildSave(backend, 2);
+    const reboot = persistedBoot(backend);
+    expect(await loadSavedProgress(reboot, backend)).toBe(true);
+    expect(reboot.game.store.get("harbor.shop")).toBe("shop_ammunation");
+    expect(cityOf(reboot).log().map((entry) => entry.text)).toContain("Hot Wheels");
+  });
+
+  test("the cash journal's refs translate and its owners and reasons do not", () => {
+    const journal = { accounts: { "Hot Wheels fan": { cash: 5 } }, entries: [{ owner: "Hot Wheels fan", reason: "job-reward", ref: "hot_wheels" }, { owner: "p1", reason: "shop-purchase", ref: "vest_kevlar" }] };
+    const next = migrateJournal(journal) as typeof journal;
+    expect(next.entries.map((entry) => entry.ref)).toEqual(["borrowed_wheels", "vest_ballistic"]);
+    expect(next.entries[0]!.owner).toBe("Hot Wheels fan");
+    expect(next.accounts).toEqual(journal.accounts);
+  });
+
+  test("migration reads own properties only and keeps a __proto__ key as data", () => {
+    const hostile = JSON.parse('{"constructor":"hot_wheels","__proto__":{"x":1},"ok":["vice_stash"]}');
+    const out = migrateIds(hostile) as Record<string, unknown>;
+    expect(out["constructor"]).toBe("borrowed_wheels");
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+    expect(Object.hasOwn(out, "__proto__")).toBe(true);
+    expect(out["ok"]).toEqual(["harbor_stash"]);
+    expect(migrateText("Hot Wheelsmith and Hot Wheels")).toBe("Hot Wheelsmith and Borrowed Wheels");
   });
 
   test("cash, cred, story jobs, safehouse, and best lap survive a reboot", async () => {

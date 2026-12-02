@@ -380,7 +380,7 @@
       },
       "rotationY": 0,
       "color": "#d64545",
-      "label": "Brawler",
+      "label": "Dockhand",
       "meta": {
         "assetId": "car_muscle"
       }
@@ -425,7 +425,7 @@
       },
       "rotationY": 0,
       "color": "#7a3b3b",
-      "label": "Brawler",
+      "label": "Dockhand",
       "meta": {
         "assetId": "car_muscle"
       }
@@ -485,7 +485,7 @@
       },
       "rotationY": 3.14159,
       "color": "#333844",
-      "label": "Brawler",
+      "label": "Dockhand",
       "meta": {
         "assetId": "car_muscle"
       }

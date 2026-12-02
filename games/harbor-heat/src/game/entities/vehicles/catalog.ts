@@ -136,7 +136,7 @@ function car(spec: CarSpec): VehicleSpec {
  */
 const CAR_SPECS: readonly CarSpec[] = [
   { id: "car_compact", label: "Pico", body: "#f2c14e", cabin: "#26292f", price: 800, massKg: 1150, engineForce: 9800, brakeForce: 11000, tireGrip: 0.92, comHeight: 0.56, trackWidth: 1.48, wheelbase: 2.42, topSpeed: 34, handbrakeGrip: 0.28, collisionRadius: 1.4 },
-  { id: "car_muscle", label: "Brawler", body: "#d64545", cabin: "#26292f", price: 2400, massKg: 1650, engineForce: 15500, brakeForce: 14000, tireGrip: 0.88, comHeight: 0.52, trackWidth: 1.6, wheelbase: 2.75, topSpeed: 42, handbrakeGrip: 0.22, collisionRadius: 1.4, torqueCurve: TORQUE_MUSCLE },
+  { id: "car_muscle", label: "Dockhand", body: "#d64545", cabin: "#26292f", price: 2400, massKg: 1650, engineForce: 15500, brakeForce: 14000, tireGrip: 0.88, comHeight: 0.52, trackWidth: 1.6, wheelbase: 2.75, topSpeed: 42, handbrakeGrip: 0.22, collisionRadius: 1.4, torqueCurve: TORQUE_MUSCLE },
   { id: "car_sport", label: "Cicada GT", body: "#33c1b1", cabin: "#1f2228", price: 6500, massKg: 1350, engineForce: 14200, brakeForce: 17000, tireGrip: 1.08, comHeight: 0.44, trackWidth: 1.62, wheelbase: 2.58, topSpeed: 52, handbrakeGrip: 0.24, collisionRadius: 1.4, downforce: 0.5 },
   // Traffic-only bodies (price 0, never in a shop): the city's other cars, one class each.
   { id: "car_taxi", label: "Dayglow Cab", body: "#ffb020", cabin: "#26292f", price: 0, massKg: 1550, engineForce: 12600, brakeForce: 13500, tireGrip: 0.9, comHeight: 0.58, trackWidth: 1.55, wheelbase: 2.65, topSpeed: 34, handbrakeGrip: 0.28, collisionRadius: 1.4 },
