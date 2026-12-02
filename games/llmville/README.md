@@ -18,14 +18,14 @@ client (the engine UI runtime, its own screen list), `packages/game` is the shar
 Every price, rate and requirement below lives in `packages/game/src/` (catalogs and balance)
 and is enforced by the Convex mutations in `packages/backend/convex/`.
 
-- **Core loop.** Buy a rack ($200) and place it, which founds your plot; buy GPUs (GTX 1060,
+- **Core loop.** Buy a rack ($200) and place it, which founds your plot; buy GPUs (Sprout 60,
   $480) and install them in rack slots; dedicate each GPU to a job - collect data (scrape
   books, +125 data tokens per 10 s per card), train models, or serve a revealed model; a served
   model earns money every tick from tokens/second x money/token over the TFLOPs and VRAM you
   gave it (the first model is about $200 an hour).
 - **Progression.**
-  - [x] Data tokens research better hardware, from the GTX 1070 (75 tokens) to the
-        GB200 NVL72 (27,000 tokens), plus water-cooled racks and rack coolers.
+  - [x] Data tokens research better hardware, from the Sprout 70 (75 tokens) to the
+        Cairn CR72 (27,000 tokens), plus water-cooled racks and rack coolers.
   - [x] Base models unlock by licence or data (Alpaca 1 for $200, Alpaca 2 at 5,000 data);
         each fine-tune commits 1x to 4x the minimum data and rolls the model's stats on reveal.
   - [x] Placing more items grows the plot's tiled footprint; upgrades and store tiers unlock.
@@ -33,7 +33,7 @@ and is enforced by the Convex mutations in `packages/backend/convex/`.
 - **Failure states.** Nothing kills a lab: money is the risk. Utility and rent bills arrive
   daily and monthly with a grace period, then accrue late fees and APR; a model nobody serves
   earns $0, and served income decays as the global frontier benchmark rises (~0.5 a day).
-- **Minute 5 -> hour 5.** At 5:00 one rack holds two GTX 1060s, one scraping and one serving
+- **Minute 5 -> hour 5.** At 5:00 one rack holds two Sprout 60s, one scraping and one serving
   the first fine-tuned model at about $200/hr. By hour 5 research has bought faster cards,
   several models share the TFLOP pool between training and serving, and bills and the daily
   market decide which models are worth keeping on.

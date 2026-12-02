@@ -60,7 +60,6 @@ export interface DailyBillsInputs {
   lastBilledGameDay: number | undefined;
   racks: readonly RackSnapshot[];
   hasActiveCompute: boolean;
-  electricityBillMultiplier: number;
   claimedCellCount: number;
 }
 
@@ -95,13 +94,11 @@ export function computeDailyBills(inputs: DailyBillsInputs): DailyBillsDecision 
   const bills: DailyBillRow[] = [];
 
   const addBill = (type: BillType, desc: string, amt: number) => {
-    let base = amt;
-    if (type === "electricity") base *= inputs.electricityBillMultiplier;
     bills.push({
       billType: type,
       billCategory: "daily",
       description: desc,
-      amount: Math.max(type === "water" ? 5 : type === "electricity" ? 10 : 1, Math.floor(base)),
+      amount: Math.max(type === "water" ? 5 : type === "electricity" ? 10 : 1, Math.floor(amt)),
       dueAt,
       gracePeriodDays: GRACE_PERIOD_DAYS,
       aprRate: APR_RATES[type],

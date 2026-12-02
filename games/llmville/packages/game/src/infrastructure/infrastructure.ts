@@ -385,10 +385,10 @@ export function normalizeHardwareInventory(inv?: Partial<HardwareInventory> | un
   }
 
   const normalized = { ...DEFAULT_HARDWARE_INVENTORY };
-  for (const hardware of HARDWARE_CATALOG) {
-    const count = (inv as Partial<HardwareInventory>)[hardware.id];
-    if (typeof count === "number" && Number.isFinite(count)) {
-      normalized[hardware.id] = Math.max(0, Math.floor(count));
+  for (const [key, count] of Object.entries(inv)) {
+    const id = parseHardwareModelId(key);
+    if (id !== null && typeof count === "number" && Number.isFinite(count)) {
+      normalized[id] += Math.max(0, Math.floor(count));
     }
   }
   return normalized;

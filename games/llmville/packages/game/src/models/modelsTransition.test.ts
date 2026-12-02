@@ -37,13 +37,13 @@ describe("withUpdatedModelCatalogEntry", () => {
 describe("decideUnlockBaseModel", () => {
   test("rejects an unknown base model", () => {
     expect(
-      decideUnlockBaseModel({ baseModelId: "nope", modelCatalog: null, money: 0, dataTokens: 0, shopPriceMultiplier: 1 }),
+      decideUnlockBaseModel({ baseModelId: "nope", modelCatalog: null, money: 0, dataTokens: 0 }),
     ).toEqual({ unlocked: false, reason: "Unknown base model" });
   });
 
   test("treats free open-source base models as already unlocked", () => {
     expect(
-      decideUnlockBaseModel({ baseModelId: "llamma_3", modelCatalog: null, money: 0, dataTokens: 0, shopPriceMultiplier: 1 }),
+      decideUnlockBaseModel({ baseModelId: "llamma_3", modelCatalog: null, money: 0, dataTokens: 0 }),
     ).toEqual({ unlocked: true, alreadyUnlocked: true });
   });
 
@@ -54,33 +54,32 @@ describe("decideUnlockBaseModel", () => {
         modelCatalog: { qwither_2: { isUnlocked: true } },
         money: 0,
         dataTokens: 0,
-        shopPriceMultiplier: 1,
       }),
     ).toEqual({ unlocked: true, alreadyUnlocked: true });
   });
 
   test("blocks a research-locked model without enough data tokens", () => {
     expect(
-      decideUnlockBaseModel({ baseModelId: "alpaca_2", modelCatalog: null, money: 0, dataTokens: 1000, shopPriceMultiplier: 1 }),
+      decideUnlockBaseModel({ baseModelId: "alpaca_2", modelCatalog: null, money: 0, dataTokens: 1000 }),
     ).toEqual({ unlocked: false, reason: "Need 5,000 data tokens to unlock Alpaca 2" });
   });
 
   test("unlocks a research-locked model by spending data tokens", () => {
     expect(
-      decideUnlockBaseModel({ baseModelId: "alpaca_2", modelCatalog: null, money: 0, dataTokens: 5000, shopPriceMultiplier: 1 }),
+      decideUnlockBaseModel({ baseModelId: "alpaca_2", modelCatalog: null, money: 0, dataTokens: 5000 }),
     ).toEqual({ unlocked: true, alreadyUnlocked: false, payment: "data_tokens", amount: 5000 });
   });
 
   test("blocks a licensed model without enough money", () => {
     expect(
-      decideUnlockBaseModel({ baseModelId: "qwither_2", modelCatalog: null, money: 100, dataTokens: 0, shopPriceMultiplier: 1 }),
+      decideUnlockBaseModel({ baseModelId: "qwither_2", modelCatalog: null, money: 100, dataTokens: 0 }),
     ).toEqual({ unlocked: false, reason: "Need $2000 to unlock Qwither 2 32B" });
   });
 
-  test("unlocks a licensed model by paying money, applying the shop price multiplier", () => {
+  test("unlocks a licensed model by paying the license price", () => {
     expect(
-      decideUnlockBaseModel({ baseModelId: "qwither_2", modelCatalog: null, money: 5000, dataTokens: 0, shopPriceMultiplier: 0.9 }),
-    ).toEqual({ unlocked: true, alreadyUnlocked: false, payment: "money", amount: 1800 });
+      decideUnlockBaseModel({ baseModelId: "qwither_2", modelCatalog: null, money: 5000, dataTokens: 0 }),
+    ).toEqual({ unlocked: true, alreadyUnlocked: false, payment: "money", amount: 2000 });
   });
 });
 

@@ -35,7 +35,7 @@ function HostedSession({ scene }: { scene: ReturnType<typeof createWorldSceneFee
   const { playerId, playerName } = usePlayerIdentity();
   const gameId = useMemo(hostedWorldId, []);
   const identity = useMemo(
-    () => ({ user: { id: playerId, name: playerName }, convexUser: null, gameId }),
+    () => ({ user: { id: playerId, name: playerName }, gameId }),
     [playerId, playerName, gameId],
   );
   const { nav, containerRef } = useTabletNav({ gameId });

@@ -1,4 +1,3 @@
-import { applyShopPriceMultiplier } from "@llmville/game/economy/storeTransition";
 import {
   getBaseModelDefinition,
   getResearchUnlockDataTokens,
@@ -48,7 +47,6 @@ export function decideUnlockBaseModel(input: {
   modelCatalog: ModelCatalogMapRow | null | undefined;
   money: number;
   dataTokens: number;
-  shopPriceMultiplier: number;
 }): UnlockBaseModelDecision {
   const baseModel = getBaseModelDefinition(input.baseModelId);
   if (!baseModel) {
@@ -73,7 +71,7 @@ export function decideUnlockBaseModel(input: {
     return { unlocked: true, alreadyUnlocked: true };
   }
 
-  const licensePrice = applyShopPriceMultiplier(baseModel.licenseCost, input.shopPriceMultiplier);
+  const licensePrice = baseModel.licenseCost;
   if (baseModel.licenseCost > 0 && input.money < licensePrice) {
     return { unlocked: false, reason: `Need $${licensePrice} to unlock ${baseModel.name}` };
   }

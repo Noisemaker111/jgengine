@@ -44,7 +44,6 @@ describe("billing", () => {
       lastBilledGameDay: 0,
       racks: [],
       hasActiveCompute: false,
-      electricityBillMultiplier: 1,
     };
 
     const without = computeDailyBills({ ...baseInputs, claimedCellCount: 0 });

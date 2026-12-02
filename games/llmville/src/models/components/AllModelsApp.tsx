@@ -9,8 +9,6 @@ import {
   estimatePostTrainingDurationSeconds,
   previewAvailableTrainingPowerFp16,
 } from "@llmville/game/models/trainingTransition";
-import { getFounderMultipliers } from "@llmville/game/user/founder";
-import { usePlayerIdentity } from "../../auth";
 
 import { BaseModelCard } from "./ModelCard";
 import { ModelDetailView } from "./ModelDetailView";
@@ -76,25 +74,17 @@ export function AllModelsApp({
 }: AllModelsAppProps) {
   const [detailBaseModelId, setDetailBaseModelId] = useState<string | null>(null);
   const [trainCommitModel, setTrainCommitModel] = useState<BaseModelLibraryEntry | null>(null);
-  const { avatarId } = usePlayerIdentity();
   const trainingCountdownSeconds = useTrainingCountdownSeconds(isTraining, trainingEndsAt);
-  const founderTrainingPowerFp16Multiplier = useMemo(
-    () => getFounderMultipliers(avatarId).trainingPowerFp16Multiplier,
-    [avatarId],
-  );
 
   const estimateTrainingDurationSeconds = useMemo(
     () => (model: BaseModelLibraryEntry, overtrainBracket = 1) =>
       estimatePostTrainingDurationSeconds({
         baseModel: model,
-        availableTrainingPowerFp16: previewAvailableTrainingPowerFp16({
-          ...trainingDurationPreview,
-          founderTrainingPowerFp16Multiplier,
-        }),
+        availableTrainingPowerFp16: previewAvailableTrainingPowerFp16(trainingDurationPreview),
         overtrainBracket,
         durationMultiplier: trainingDurationMultiplier,
       }),
-    [founderTrainingPowerFp16Multiplier, trainingDurationMultiplier, trainingDurationPreview],
+    [trainingDurationMultiplier, trainingDurationPreview],
   );
 
   const highlighted = (id: string) => tutorialStarted && !tutorialCompleted

@@ -141,7 +141,6 @@ export function createTabletPreviewWorld(): ReadyWorldViewModel {
     onSaveProgress: noop,
     onDismissTweet: noop,
     playerProfile: { walkSpeedLevel: 1, trainingDurationMultiplier: 1, powerCapacityKw: 1.5 },
-    selectedAvatarName: "Sam Altman",
     gameTime: {
       year: 2025,
       month: 6,

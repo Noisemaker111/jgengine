@@ -11,7 +11,6 @@ import {
 } from "@llmville/game/economy/servingTick";
 import { computeRackHardwareStats } from "@llmville/game/infrastructure/infrastructure";
 import type { RackSnapshot } from "@llmville/game/infrastructure/infrastructure";
-import { getFounderMultipliers } from "@llmville/game/user/founder";
 import type { ComputeAssignmentMap } from "@llmville/game/infrastructure/infrastructure";
 import type { ComputePrecision } from "@llmville/game/infrastructure/catalog";
 import type { ServingModeId } from "@llmville/game/models/servingMode";
@@ -40,7 +39,6 @@ export function buildServingSnapshotFromRows(input: {
   hostedModels: readonly HostedModelSnapshot[];
   hasRunningTrainingJobs: boolean;
   servingStabilityBonus: number;
-  ownerAvatarId: string | null | undefined;
   frontierBenchmark: number;
   powerCapacityKw: number;
 }): ServingSnapshot {
@@ -53,7 +51,6 @@ export function buildServingSnapshotFromRows(input: {
     computeAssignments: input.computeAssignments,
     reputation: input.game.reputation ?? 0,
     servingStabilityBonus: input.servingStabilityBonus,
-    founderMultipliers: getFounderMultipliers(input.ownerAvatarId),
     frontierBenchmark: input.frontierBenchmark,
     dailyModifier: getDailyModifier(),
     powerCapacityKw: input.powerCapacityKw,

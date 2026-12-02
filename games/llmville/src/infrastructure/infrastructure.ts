@@ -18,7 +18,6 @@ import {
   type TutorialWorldSignals,
 } from "@llmville/game/tutorial/tutorialProgress";
 import type { InfrastructureBuildItemId } from "@llmville/game/build/catalog";
-import { getFounderMultipliers } from "@llmville/game/user/founder";
 import {
   getRackInstalledHardware,
   type RackInstalledHardwareSlot,
@@ -139,7 +138,6 @@ interface DeriveWorldSceneSummaryOptions {
   hardwareInventory: HardwareInventory;
   computeAssignments?: ComputeAssignmentMap | null | undefined;
   servingMode?: ServingModeId | null | undefined;
-  ownerAvatarId?: string | null | undefined;
   dataTokens?: number | undefined;
   modelCatalog?: Record<string, { isUnlocked?: boolean }> | null | undefined;
   gameCreatedAt?: number | undefined;
@@ -153,7 +151,6 @@ export function deriveWorldSceneSummary({
   hardwareInventory,
   computeAssignments,
   servingMode,
-  ownerAvatarId,
   dataTokens = 0,
   modelCatalog,
   gameCreatedAt,
@@ -179,7 +176,6 @@ export function deriveWorldSceneSummary({
     computeAssignments,
     reputation: 0,
     servingStabilityBonus: 0,
-    founderMultipliers: getFounderMultipliers(ownerAvatarId),
     frontierBenchmark,
     dailyModifier: getDailyModifier(),
     powerCapacityKw,

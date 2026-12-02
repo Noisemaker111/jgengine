@@ -179,9 +179,9 @@ fan(s), PCIe bracket and connector fingers, soft-beveled edges, readable from a 
   premium shroud, glowing teal accent line, beefy backplate. Hero card.
 - `hardware/gpu-workstation.glb` (gpu_17–19, A-series) — Blower-style single-fan pro card, sleek
   uniform shroud, amber accent. Clean professional.
-- `hardware/gpu-datacenter.glb` (gpu_20–23, A100/H100) — Passive SXM/board-style accelerator, no
+- `hardware/gpu-datacenter.glb` (gpu_20–23, Cairn A1/B1) — Passive SXM/board-style accelerator, no
   fans, dense heatsink fins, gold-ish contacts, teal status dot. Serious silicon.
-- `hardware/gpu-flagship.glb` (gpu_24, B200) — Oversized dual-die accelerator module, heavy vapor
+- `hardware/gpu-flagship.glb` (gpu_24, Cairn C1) — Oversized dual-die accelerator module, heavy vapor
   chamber, premium dark + teal, faint glow. The crown jewel.
 
 ### Power & cooling extras
@@ -263,12 +263,12 @@ Folder: `/models/maps/`. These anchor each tier's identity.
 Folder: `/models/characters/`. Stylized **chibi diorama character** — rounded, 3–4 heads tall,
 simple friendly face, fits the toy-room. Author T-pose, rigged if your tool supports it.
 
-- `characters/founder-human.glb` — Cozy chibi human founder/player avatar, rounded body, simple
+- `characters/player-human.glb` — Cozy chibi human player avatar, rounded body, simple
   warm face, casual hoodie + jeans, cream/amber clothing with a teal accent, friendly. Neutral
   T/A-pose, base at feet.
-- `characters/agent-bot.glb` — Chibi AI-agent character, same proportions as the founder but
+- `characters/agent-bot.glb` — Chibi AI-agent character, same proportions as the player but
   clearly a friendly little robot/android: smooth shell body, soft glowing teal "eyes/visor"
-  (emissive), rounded antenna, cream + teal. Reads as the founder's helper, not a threat.
+  (emissive), rounded antenna, cream + teal. Reads as the player's helper, not a threat.
 - `characters/avatar-base.glb` *(optional)* — A single neutral chibi base body you recolor in
   engine (cream body, swappable accent) to cover both human + agent cheaply.
 

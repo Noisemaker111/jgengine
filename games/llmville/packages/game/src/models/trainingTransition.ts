@@ -35,7 +35,6 @@ import {
   TRAINING_JOB_MIN_DURATION_MS_POST_TRAIN,
   TRAINING_TYPE_VALUES,
 } from "@llmville/game/models/trainingEconomy";
-import type { FounderMultipliers } from "@llmville/game/user/founder";
 import type { ModelCatalogMapRow } from "@llmville/game/schema/rowShapes";
 
 export type TrainingType = (typeof TRAINING_TYPE_VALUES)[number];
@@ -102,7 +101,6 @@ export interface TrainedModelRollInputs {
   trainingEfficiencyBoost: number;
   unresolvedEventPenaltyReduction: number;
   overtrainBracket: number;
-  founder: FounderMultipliers;
   frontierBenchmark: number;
   /** Uniform draws in [0, 1); the first {@link TRAINED_MODEL_RNG_UNIT_COUNT} are consumed. */
   rngUnits: readonly number[];
@@ -137,7 +135,6 @@ export function rollTrainedModel(inputs: TrainedModelRollInputs): TrainedModelRo
     overtrainBracket: inputs.overtrainBracket,
     qualityTier,
     statMultipliers,
-    founder: inputs.founder,
   });
 
   const baseModel = getBaseModelDefinition(inputs.baseModelId);
@@ -209,7 +206,6 @@ export interface TrainingStartInputs {
   hasActiveTraining: boolean;
   racks: readonly RackSnapshot[];
   computeAssignments: ComputeAssignmentMap | null | undefined;
-  founder: FounderMultipliers;
   trainingDurationMultiplier: number;
   powerCapacityKw: number;
   startedBy: string;
@@ -269,8 +265,7 @@ export function decideTrainingStart(inputs: TrainingStartInputs): TrainingStartD
     rackAssignmentInputs(inputs.racks),
     inputs.computeAssignments,
   );
-  const trainingLaneFp16 =
-    assignmentStats.training.tflops * inputs.founder.trainingPowerFp16Multiplier;
+  const trainingLaneFp16 = assignmentStats.training.tflops;
   if (trainingLaneFp16 < 1) {
     return {
       started: false,
@@ -342,7 +337,7 @@ export interface PostTrainingDurationEstimateInput {
     BaseModelDefinition,
     "tokensPerSecond" | "trainingMethod" | "sourceType" | "requiredDataTokens" | "distillPoolTokens"
   >;
-  /** Allocated FP16 TFLOPs for the training cohort (after founder, ratio, and site throttle). */
+  /** Allocated FP16 TFLOPs for the training cohort (after ratio and site throttle). */
   availableTrainingPowerFp16: number;
   /** Open fine-tune: 1×–4× committed tokens (default 1 for base-model card). */
   overtrainBracket?: number;
@@ -368,15 +363,14 @@ export function estimatePostTrainingDurationSeconds(input: PostTrainingDurationE
 
 /** Client preview: same allocation shape as {@link decideTrainingStart} (training-lane cards only). */
 export function previewAvailableTrainingPowerFp16(options: {
-  /** FP16 TFLOPs of GPUs dedicated to the Training lane (before founder buff). */
+  /** FP16 TFLOPs of GPUs dedicated to the Training lane (before the site throttle). */
   trainingLaneTflops: number;
-  founderTrainingPowerFp16Multiplier: number;
   thermalThrottle: number;
   powerThrottle: number;
 }): number {
   const energyThrottle = options.thermalThrottle * options.powerThrottle;
-  const scaledFp16 = options.trainingLaneTflops * options.founderTrainingPowerFp16Multiplier;
-  return scaledFp16 < 1 ? 0 : Math.max(1, Math.floor(scaledFp16 * energyThrottle));
+  const laneFp16 = options.trainingLaneTflops;
+  return laneFp16 < 1 ? 0 : Math.max(1, Math.floor(laneFp16 * energyThrottle));
 }
 
 export const MODEL_SALE_QUALITY_FACTOR: Record<ModelQualityTierId, number> = {

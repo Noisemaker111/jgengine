@@ -49,7 +49,7 @@ test("a new player plays from zero to a served model that earns", async () => {
   };
 
   await as.mutation(api.user.createOrUpdate, { displayName: "Ada" });
-  const { gameId } = await as.mutation(api.world.bootstrapWorld, { displayName: "Ada", avatarId: "default" });
+  const { gameId } = await as.mutation(api.world.bootstrapWorld, { displayName: "Ada" });
   const { serverId } = (await as.mutation(api.runtime.joinServer, { gameId: "llmville", externalId: player })) as { serverId: never };
   await as.mutation(api.multiplayer.worldPresence.ensureHumanPresence, { gameId });
   const game = async () => (await as.query(api.world.state, { gameId }))!.game;

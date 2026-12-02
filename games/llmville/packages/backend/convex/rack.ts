@@ -7,7 +7,8 @@ import {
 import { mutation } from "./_generated/server";
 import { getEditorAccess, ownerExternalIdForActor } from "./permissions";
 import { runWorldCommand } from "./runtime";
-import { coolingUnitIdValidator, hardwareModelIdValidator } from "./schema";
+import { canonicalHardwareId } from "@llmville/game/infrastructure/catalog";
+import { coolingUnitIdValidator } from "./schema";
 
 const COMMAND_REASONS: Record<string, string> = {
   unknown_hardware: "Unknown hardware",
@@ -36,7 +37,7 @@ export const moveHardware = mutation({
     rackId: v.string(),
     externalId: v.optional(v.string()),
     from: v.union(
-      v.object({ kind: v.literal("stock"), hardwareId: hardwareModelIdValidator }),
+      v.object({ kind: v.literal("stock"), hardwareId: v.string() }),
       v.object({ kind: v.literal("slot"), slot: v.number() }),
     ),
     to: v.union(
@@ -50,7 +51,11 @@ export const moveHardware = mutation({
       ctx,
       ownerExternalIdForActor(owned.actorExternalId),
       MOVE_RACK_HARDWARE_COMMAND,
-      { rackInstanceId: args.rackId, from: args.from, to: args.to },
+      {
+        rackInstanceId: args.rackId,
+        from: args.from.kind === "stock" ? { ...args.from, hardwareId: canonicalHardwareId(args.from.hardwareId) } : args.from,
+        to: args.to,
+      },
     );
     if (!outcome.ok) return { moved: false, reason: readableReason(outcome.reason, COMMAND_REASONS) };
     await ctx.db.patch(owned.game._id, { updatedAt: Date.now() });

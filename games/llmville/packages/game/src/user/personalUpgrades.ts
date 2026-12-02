@@ -1,4 +1,3 @@
-import { applyShopPriceMultiplier } from "@llmville/game/economy/storeTransition";
 import { createStats, type StatModifierSet } from "@jgengine/core/stats/statModifiers";
 import { GRID_HOOKUP_CAPACITY_KW, gridHookupCapacityKw } from "@llmville/game/infrastructure/infrastructure";
 
@@ -93,7 +92,6 @@ export type PersonalUpgradePurchaseDecision =
 export function decidePersonalUpgradePurchase(args: {
   upgradeId: PersonalUpgradeId;
   ownedUpgrades: Record<string, number> | undefined;
-  shopPriceMultiplier: number;
 }): PersonalUpgradePurchaseDecision {
   const def = getPersonalUpgradeDef(args.upgradeId);
   if (!def) return { purchased: false, reason: "Unknown upgrade" };
@@ -101,7 +99,7 @@ export function decidePersonalUpgradePurchase(args: {
   if (currentLevel >= def.maxLevel) return { purchased: false, reason: "Upgrade already maxed" };
   return {
     purchased: true,
-    cost: applyShopPriceMultiplier(getUpgradeCost(args.upgradeId, currentLevel), args.shopPriceMultiplier),
+    cost: getUpgradeCost(args.upgradeId, currentLevel),
     nextLevel: currentLevel + 1,
   };
 }

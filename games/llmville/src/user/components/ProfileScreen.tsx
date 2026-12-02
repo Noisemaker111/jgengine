@@ -9,7 +9,7 @@ import { MainMenuLayoutView } from "../../runtime/components/MainMenuLayout";
 import { Button, C, ErrorText, Field, FULL, Heading, Icon, Label, Muted, Panel, Row, Text } from "../../ui/kit";
 import type { IconName } from "../../ui/icons";
 import { DISPLAY } from "../../ui/theme";
-import { getAvatarById, getMentorPerkSummary, sanitizeProfileUsernameKeystroke, useProfileScreen } from "../user";
+import { sanitizeProfileUsernameKeystroke, useProfileScreen } from "../user";
 
 export type ProfileVm = ReturnType<typeof useProfileScreen>;
 
@@ -33,7 +33,6 @@ export function ProfileScreenView({ account, usernameParam, vm }: { account: Mai
     </Panel>
   </MainMenuLayoutView>;
   const handle = publicProfile.username ?? usernameParam;
-  const mentor = getAvatarById(publicProfile.avatarId);
   const lab = publicProfile.lab;
   return <MainMenuLayoutView account={account} backTo="/">
     <Panel width={FULL} gap={20} padding={24} label={`Profile @${handle}`}>
@@ -44,8 +43,6 @@ export function ProfileScreenView({ account, usernameParam, vm }: { account: Mai
         {usernameTaken ? <ErrorText size={12}>Username is already taken</ErrorText> : checkingUsername ? <Muted size={12}>Checking availability…</Muted> : null}
       </RuneView> : <RuneView items="center" gap={4} width={FULL}>
         <Text family={DISPLAY} size={30} weight={800}>{`@${handle}`}</Text>
-        <Text size={14} weight={600} color={C.teal}>{`Mentor: ${mentor.name} · ${mentor.perkTitle}`}</Text>
-        <Muted size={12} align="center" color={C.faint}>{getMentorPerkSummary(publicProfile.avatarId)}</Muted>
       </RuneView>}
       {lab ? <RuneView gap={10} width={FULL}>
         <RuneView items="center" gap={2}><Label>PUBLIC LAB STATS</Label><Text family={DISPLAY} size={14} weight={800} color={C.muted}>{lab.name}</Text></RuneView>

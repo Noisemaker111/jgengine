@@ -16,7 +16,6 @@ import {
   readConvexTokenSubject,
   readPersistedConvexToken,
 } from "./sessionToken";
-import { normalizeAvatarId } from "../user/user";
 import type { ReactNode } from "@jgengine/core/ui/jsx";
 
 type SessionPayload = Awaited<ReturnType<typeof authClient.getSession>>["data"];
@@ -232,7 +231,6 @@ export function usePlayerIdentity() {
     playerId: convexUser?.externalId ?? readConvexTokenSubject() ?? user?.id ?? "anonymous",
     playerName: convexUser?.displayName || user?.name || "Lab Builder",
     isAuthenticated: isConvexAuthenticated,
-    avatarId: normalizeAvatarId(convexUser?.avatarId),
   };
 }
 

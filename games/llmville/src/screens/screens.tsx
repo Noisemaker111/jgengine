@@ -70,7 +70,6 @@ const SCREENS: readonly ScreenEntry[] = [
   },
   { path: "/settings", redirect: () => ({ to: "/", search: { settings: true, tab: "general" } }) },
   { path: "/play", redirect: (location) => ({ to: "/", search: { ...parseHomeRouteSearch(location.search) } }) },
-  { path: "/game/select-founder", redirect: () => ({ to: "/game/create" }) },
   { path: "/create-world/customize", redirect: () => ({ to: "/game/create" }) },
   {
     path: "/game/create",

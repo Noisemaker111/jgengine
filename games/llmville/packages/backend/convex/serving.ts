@@ -2,7 +2,6 @@ import { forEachOnlinePlayer } from "@jgengine/convex/server";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
-import { getFounderMultipliers } from "@llmville/game/user/founder";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import {
@@ -116,7 +115,6 @@ function buildServingSnapshot(
     hostedModels: hostedModelSnapshots(hostedModels),
     hasRunningTrainingJobs,
     servingStabilityBonus: upgradeEffects.servingStabilityBonus,
-    ownerAvatarId: ownerUser?.avatarId,
     frontierBenchmark,
     powerCapacityKw: upgradeEffects.powerCapacityKw,
   });
@@ -250,8 +248,6 @@ async function applyScrapingTick(
   }
   const racks = await gameRacks(ctx, game);
   const computeAssignments = assignmentsOf(racks, await gameModelIds(ctx, game._id));
-  const ownerUser = await loadGameOwnerUser(ctx, game.createdBy);
-  const founderMultipliers = getFounderMultipliers(ownerUser?.avatarId);
   const [modelCatalog, ownedModels] = await Promise.all([
     readModelCatalog(ctx, game),
     ctx.db.query("models").withIndex("by_game_id", (q) => q.eq("gameId", game._id)).collect(),
@@ -262,7 +258,6 @@ async function applyScrapingTick(
     activeScrapeTier: game.activeScrapeTier,
     sourceTokensPerToken: bestScrapingTokensPerToken(modelCatalog, ownedModels),
     lastScrapingTickAt: game.lastScrapingTickAt,
-    trainingPowerFp16Multiplier: founderMultipliers.trainingPowerFp16Multiplier,
     now,
   });
 
@@ -345,11 +340,9 @@ export const tickServingIncomeBatch = internalMutation({
 export async function scrapeLaneTflopsForGame(ctx: MutationCtx, game: Doc<"games">): Promise<number> {
   const racks = await gameRacks(ctx, game);
   const computeAssignments = assignmentsOf(racks, await gameModelIds(ctx, game._id));
-  const ownerUser = await loadGameOwnerUser(ctx, game.createdBy);
   return scrapeLaneTflops({
     racks: rackSnapshots(racks),
     computeAssignments,
-    trainingPowerFp16Multiplier: getFounderMultipliers(ownerUser?.avatarId).trainingPowerFp16Multiplier,
   });
 }
 
