@@ -1,7 +1,7 @@
 name: Publish
 
-# A release is a `v<version>` tag on a beta commit whose CI is already green: `bun run release`
-# pushes the tag only after that verdict, so this workflow reads it instead of running the 10,574
+# A release is a `v<version>` tag on a main commit whose CI is already green: `bun run release`
+# (Jon's go only) pushes the tag only after that verdict, so this workflow reads it instead of running the 10,574
 # tests again (one environment-sensitive test used to block a release the PR had passed, #2279).
 # Re-run a release with `gh workflow run publish.yml --ref v<version>`.
 #
@@ -57,8 +57,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: bun scripts/check-release-ci.ts --sha "$(git rev-parse HEAD)"
-      - name: Refuse to publish a commit that is not on beta
-        # A release commit on beta landed through it; beta moving on since is not a stale cut.
+      - name: Refuse to publish a commit that is not on main
+        # A release commit on main landed through it; main moving on since is not a stale cut.
         run: bun scripts/check-release-ancestor.ts --landed
       # One copy of the changelog (core) and of the skills (the CLI, which installs them), not one per package.
       - name: Stage the changelog into core
