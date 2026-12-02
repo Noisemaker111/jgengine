@@ -40,6 +40,17 @@ function focus(ctx: GameContext): StreamFocus {
   return { x, z };
 }
 
+/** This player plus every other connected player in the scene, so a block near anyone stays loaded. */
+function focuses(ctx: GameContext): StreamFocus[] {
+  const all = [focus(ctx)];
+  for (const id of ctx.game.players?.ids() ?? []) {
+    if (id === ctx.player.userId) continue;
+    const position = ctx.scene.entity.get(id)?.position;
+    if (position !== undefined) all.push({ x: position[0], z: position[2] });
+  }
+  return all;
+}
+
 /**
  * Stream the city by 128 m blocks once it is laid: props and their bodies past the keep radius leave
  * the scene (saved, same ids) and the fixed cast there freezes, both coming back a few per tick as
@@ -61,13 +72,13 @@ export function setupStreaming(ctx: GameContext): void {
     content: [objects, cast],
   });
   const release = ctx.scene.object.retain(() => objects.parkedRecords().map((record) => record.object));
-  streaming.start(focus(ctx));
+  streaming.start(focuses(ctx));
   bindCellStreaming(ctx, streaming);
   streamingOf(ctx).value = { streaming, objects, cast, release };
 }
 
 export function tickStreaming(ctx: GameContext): void {
-  streamingOf(ctx).value?.streaming.tick(focus(ctx));
+  streamingOf(ctx).value?.streaming.tick(focuses(ctx));
 }
 
 /** Bring every block back before the city is re-laid, then stream the new layout. */
@@ -79,7 +90,7 @@ export function relayStreamed(ctx: GameContext, relay: () => void): void {
   }
   live.streaming.stop();
   relay();
-  live.streaming.start(focus(ctx));
+  live.streaming.start(focuses(ctx));
 }
 
 /**
@@ -99,7 +110,7 @@ export function restartStreaming(ctx: GameContext): void {
     if (entity !== null && entity.movement.frozen === true) ctx.scene.entity.update(id, { movement: { ...entity.movement, frozen: false }, hidden: false });
   }
   live.cast.reset();
-  live.streaming.start(focus(ctx));
+  live.streaming.start(focuses(ctx));
 }
 
 export function disposeStreaming(ctx: GameContext): void {

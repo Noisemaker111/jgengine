@@ -48,6 +48,24 @@ describe("Harbor Heat streams the city by block", () => {
     expect(ctx.scene.object.snapshot().length).toBe(before);
   });
 
+  test("a block near another connected player stays loaded while the local player is far away", () => {
+    const ctx = createGameContext({
+      definition: { ...game.game, features: { ...game.game.features, players: true } },
+      content,
+      player: { userId: "stream-test", isNew: true },
+    });
+    loop.onInit(ctx);
+    loop.onNewPlayer(ctx);
+    const streaming = streamingOf(ctx);
+    const corner = streaming.cellAt(250, -250);
+    expect(streaming.state(corner)).toBe("unloaded");
+    ctx.game.players!.join("guest", true);
+    ctx.scene.entity.spawn("hero", { id: "guest", position: [250, 2, -250] });
+    for (let i = 0; i < 200 && streaming.state(corner) !== "ready"; i += 1) tickStreaming(ctx);
+    expect(streaming.state(corner)).toBe("ready");
+    expect(streaming.state(streaming.cellAt(-190, 40))).not.toBe("unloaded");
+  });
+
   test("a restored snapshot streams again from where the player stands", () => {
     const ctx = boot();
     const all = ctx.scene.object.snapshot();
