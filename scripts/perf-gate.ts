@@ -198,7 +198,7 @@ async function main(): Promise<void> {
   }
 
   const known = readKnownSlow(repoRoot);
-  const added = knownSlowAdded(known, readBaseKnownSlow(repoRoot, "origin/beta"));
+  const added = knownSlowAdded(known, readBaseKnownSlow(repoRoot, "origin/main"));
 
   // Every server this run started, stopped at the end. Each game asks for one under the lock: a server
   // obtained before a long wait for it can be gone after it.

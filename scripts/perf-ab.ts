@@ -41,10 +41,10 @@ import { provisionCapturedGame } from "./provisionCapture";
  * took about 55 pairs against 13. `--path walk` starts every window's walk from one spot, for a change
  * whose cost only shows in motion.
  *
- * Why not the four-run fps-gap A/B threads wrote by hand (beta, branch, branch, beta): each run
+ * Why not the four-run fps-gap A/B threads wrote by hand (main, branch, branch, main): each run
  * reloads the page, profiles and times the GPU, which a verdict does not need, and the same commit's
  * frame p50 moved 13-30% between runs minutes apart on this PC (fps-gap records, 2026-11-08), so two
- * runs a side could not resolve a 5% change. A beta number cached from an earlier run cannot either,
+ * runs a side could not resolve a 5% change. A main number cached from an earlier run cannot either,
  * for the same reason, so the base is always measured beside the branch.
  */
 
@@ -123,7 +123,7 @@ const USAGE = `usage: bun run perf ab [--games a,b] [--base <ref|dir>] [--window
 
   --games    comma-separated ids (default: the games the diff from the base can change: a game's own
              folder, or every game when packages/, apps/dev or the lockfile changed)
-  --base     a git ref (default: the merge-base with origin/beta) measured from a detached worktree
+  --base     a git ref (default: the merge-base with origin/main) measured from a detached worktree
              beside the main checkout (made once per commit, reused), or a checkout directory
   --window   seconds per window (default ${DEFAULT_WINDOW_SECONDS})
   --blocks   fewest and most pairs per game (default ${DEFAULT_MIN_BLOCKS},${DEFAULT_MAX_BLOCKS})
@@ -356,7 +356,7 @@ function baseCheckout(spec: string | null): { dir: string; commit: string; label
     const dir = resolve(spec);
     return { dir, commit: git(dir, ["rev-parse", "HEAD"]).out, label: `${basename(dir)} (${git(dir, ["rev-parse", "--short=9", "HEAD"]).out})` };
   }
-  const ref = spec ?? git(repoRoot, ["merge-base", "HEAD", "origin/beta"]).out;
+  const ref = spec ?? git(repoRoot, ["merge-base", "HEAD", "origin/main"]).out;
   const commit = git(repoRoot, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).out;
   if (commit === "") throw new Error(`--base ${ref} is neither a directory nor a commit this checkout knows`);
   const main = mainCheckout();

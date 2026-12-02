@@ -73,7 +73,7 @@ function releaseRepo() {
   const main = join(dir, "main");
   mkdirSync(join(main, "apps", "web"), { recursive: true });
   writeFileSync(join(main, "apps", "web", "package.json"), "{}\n");
-  git(main, ["init", "-q", "-b", "beta"]);
+  git(main, ["init", "-q", "-b", "main"]);
   git(main, ["add", "-A"]);
   git(main, ["commit", "-q", "-m", "release"]);
   const sha = git(main, ["rev-parse", "HEAD"]).stdout.trim();

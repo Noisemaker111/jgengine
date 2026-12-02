@@ -4,7 +4,7 @@
  *   bun run worktree new <name> [branch]
  *
  * Path: <main checkout>/.claude/worktrees/<name> (gitignored), even when run from
- * inside another worktree. Branch: agent/<name> or the second argument, from origin/beta.
+ * inside another worktree. Branch: agent/<name> or the second argument, from origin/main.
  *
  * Ready means: dependencies linked from the main checkout when bun.lock matches
  * (otherwise `bun install --frozen-lockfile`), the gitignored public assets of the
@@ -332,8 +332,8 @@ if (import.meta.main) {
   }
   const target = resolved.path;
 
-  git(mainRoot, ["fetch", "origin", "beta", "--prune"]);
-  const base = git(mainRoot, ["rev-parse", "origin/beta"]);
+  git(mainRoot, ["fetch", "origin", "main", "--prune"]);
+  const base = git(mainRoot, ["rev-parse", "origin/main"]);
   mkdirSync(dirname(target), { recursive: true });
 
   if (existsSync(target)) {
@@ -341,13 +341,13 @@ if (import.meta.main) {
   } else {
     const branchExists =
       Bun.spawnSync(["git", "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], { cwd: mainRoot }).exitCode === 0;
-    console.log(`agent-worktree: adding ${target} on ${branch}${branchExists ? "" : ` from origin/beta (${base.slice(0, 8)})`}`);
-    git(mainRoot, branchExists ? ["worktree", "add", target, branch] : ["worktree", "add", "-b", branch, target, "origin/beta"], 180_000);
+    console.log(`agent-worktree: adding ${target} on ${branch}${branchExists ? "" : ` from origin/main (${base.slice(0, 8)})`}`);
+    git(mainRoot, branchExists ? ["worktree", "add", target, branch] : ["worktree", "add", "-b", branch, target, "origin/main"], 180_000);
   }
 
   // A lane that ended without `lane:close` still leaves its worktree behind, so a
   // new lane takes the merged ones with it. Unmerged and dirty trees stay. The reap
-  // runs from the new tree, which is origin/beta: the main checkout can sit on any
+  // runs from the new tree, which is origin/main: the main checkout can sit on any
   // branch, and its older copy of the reaper kept what the current one removes.
   const reaped = Bun.spawnSync(["bun", join(target, "scripts", "worktree-reap.ts"), "--skip", target], {
     cwd: target,

@@ -45,7 +45,7 @@ Clicks match visible text or an exact aria-label even when a button has icon tex
 
 ## Anonymous authority HUD proof
 
-The Relay Courtyard host uses `scripts/authority-fixture-server.ts`. Its validated `JG_FIXTURE_FRONTEND_PORT` and `JG_FIXTURE_REALM_PORT` default to the managed 4624/4625 listeners. An owned development proof can use 4634/4635 with separate `JG_FIXTURE_ARTIFACT` and `JG_FIXTURE_DATA` directories. Build the runner with `VITE_JG_AUTHORITY_WS_URL=ws://127.0.0.1:4635/ws` and the actual `VITE_JG_COMPILED_REVISION`; compile the realm with the same `JG_COMPILED_REVISION`. Read its startup JSON once and retain the process handle for cleanup. A development proof may explicitly label dirty source; beta service activation still requires the exact landed revision.
+The Relay Courtyard host uses `scripts/authority-fixture-server.ts`. Its validated `JG_FIXTURE_FRONTEND_PORT` and `JG_FIXTURE_REALM_PORT` default to the managed 4624/4625 listeners. An owned development proof can use 4634/4635 with separate `JG_FIXTURE_ARTIFACT` and `JG_FIXTURE_DATA` directories. Build the runner with `VITE_JG_AUTHORITY_WS_URL=ws://127.0.0.1:4635/ws` and the actual `VITE_JG_COMPILED_REVISION`; compile the realm with the same `JG_COMPILED_REVISION`. Read its startup JSON once and retain the process handle for cleanup. A development proof may explicitly label dirty source; main service activation still requires the exact landed revision.
 
 ## Aiming, spawn, and named views
 

@@ -128,7 +128,7 @@ function installProblems(): string[] {
 
 /** Changed text files, committed or not, that still hold a conflict marker. */
 function conflictProblems(): string[] {
-  const listed = spawnSync("git", ["diff", "--name-only", "--diff-filter=ACMR", "origin/beta"], { cwd: root, encoding: "utf8" });
+  const listed = spawnSync("git", ["diff", "--name-only", "--diff-filter=ACMR", "origin/main"], { cwd: root, encoding: "utf8" });
   const untracked = spawnSync("git", ["ls-files", "--others", "--exclude-standard"], { cwd: root, encoding: "utf8" });
   const files = `${listed.stdout ?? ""}\n${untracked.stdout ?? ""}`
     .split("\n")

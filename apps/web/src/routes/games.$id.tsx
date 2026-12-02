@@ -126,7 +126,7 @@ function GamePage() {
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-faint">
           <p>
             Runs in your browser on jgengine. Source:{" "}
-            <a href={`https://github.com/Noisemaker111/jgengine/tree/beta/games/${id}`} className="link">
+            <a href={`https://github.com/Noisemaker111/jgengine/tree/main/games/${id}`} className="link">
               games/{id}
             </a>
           </p>

@@ -1,5 +1,5 @@
 // Session start on this PC: say whether the checkout is cold, whether this branch has unpushed
-// commits, and whether beta's AGENTS.md moved since it branched. Nothing else: the flow, worktrees
+// commits, and whether main's AGENTS.md moved since it branched. Nothing else: the flow, worktrees
 // and landing live in AGENTS.md.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -18,18 +18,18 @@ const git = (...args) => {
 const notes = [];
 
 const branch = git("rev-parse", "--abbrev-ref", "HEAD");
-if (branch && branch !== "HEAD" && branch !== "beta") {
+if (branch && branch !== "HEAD" && branch !== "main") {
   const unpushed = Number(git("rev-list", "--count", "HEAD", "--not", "--remotes")) || 0;
   if (unpushed > 0) notes.push(`"${branch}" has ${unpushed} commit(s) not pushed yet.`);
   // A lane resumed days later reads the rules as they were when it branched: one such lane still followed
-  // the landing queue removed on Nov 7. lane:close already runs beta's landing code; this tells the agent
-  // the rules moved too. It reads the last fetched origin/beta, so it never waits on the network.
-  const forked = git("merge-base", "HEAD", "origin/beta");
+  // the landing queue removed on Nov 7. lane:close already runs main's landing code; this tells the agent
+  // the rules moved too. It reads the last fetched origin/main, so it never waits on the network.
+  const forked = git("merge-base", "HEAD", "origin/main");
   const rules = ["AGENTS.md", "games/AGENTS.md"];
-  if (forked && git("diff", "--quiet", forked, "origin/beta", "--", ...rules) === null) {
+  if (forked && git("diff", "--quiet", forked, "origin/main", "--", ...rules) === null) {
     notes.push(
-      `AGENTS.md changed on beta since "${branch}" branched, so the copy in this checkout is out of date. ` +
-        "Beta's rules win: read what changed with `git diff HEAD...origin/beta -- AGENTS.md games/AGENTS.md`.",
+      `AGENTS.md changed on main since "${branch}" branched, so the copy in this checkout is out of date. ` +
+        "main's rules win: read what changed with `git diff HEAD...origin/main -- AGENTS.md games/AGENTS.md`.",
     );
   }
 }
