@@ -159,10 +159,10 @@ const matrixOf = (member: ImportPlacement, out: THREE.Matrix4): THREE.Matrix4 =>
  */
 export async function loadImportedScene(sceneUrl: string, options: LoadImportedSceneOptions = {}): Promise<ImportedScene> {
   const started = performance.now();
-  const doneWork = trackSceneWork(`scene-import:${sceneUrl}`);
-  const fetchImpl = options.fetch ?? fetch;
   const base = typeof location === "undefined" ? undefined : location.href;
   const sceneHref = new URL(resolveAssetBaseUrl(sceneUrl), base).href;
+  const doneWork = trackSceneWork(`scene-import:${sceneUrl}`);
+  const fetchImpl = options.fetch ?? fetch;
   // Asset paths resolve against the folder `scene.json` was finally served from, after any redirect.
   let assetBase = sceneHref;
   const at = (path: string) => new URL(path, assetBase).href;

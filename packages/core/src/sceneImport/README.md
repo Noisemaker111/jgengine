@@ -2,7 +2,8 @@
 
 `loadImportedScene(url)` loads a folder an outside tool exported: `scene.json`, `meshes/*.obj` and
 `textures/*.png`. It resolves to a `root` group to add to a scene, the load's `stats`, and `dispose()`.
-Paths resolve against the folder `scene.json` was served from, after redirects. The draws under
+Paths resolve against the folder `scene.json` was served from, after redirects; an absolute URL or a
+`../` path is fetched as written, so load only scene files you trust. The draws under
 `root` are frozen; adding `root` to a parent re-bakes them there, and moving that parent later
 needs `refreshStaticTransforms(root)`.
 

@@ -59,6 +59,10 @@ interface Pending<Job, Result> {
   reject: (error: Error) => void;
 }
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function replyId(value: unknown): number | null {
   return typeof value === "object" && value !== null && "id" in value && typeof value.id === "number" ? value.id : null;
 }
@@ -119,11 +123,23 @@ export function createWorkerPool<Job, Result>(options: WorkerPoolOptions<Result>
 
   function pump(): void {
     while (queue.length > 0) {
-      const worker = freeWorker();
+      let worker: Worker | null;
+      try {
+        worker = freeWorker();
+      } catch (error) {
+        queue.shift()!.reject(new Error(`${options.name} could not start: ${messageOf(error)}`));
+        continue;
+      }
       if (worker === null) return;
       const pending = queue.shift()!;
-      running.get(worker)!.set(pending.message.id, pending);
-      worker.postMessage(pending.message, { transfer: pending.transfer });
+      const jobs = running.get(worker)!;
+      jobs.set(pending.message.id, pending);
+      try {
+        worker.postMessage(pending.message, { transfer: pending.transfer });
+      } catch (error) {
+        jobs.delete(pending.message.id);
+        pending.reject(new Error(`${options.name} could not send a job: ${messageOf(error)}`));
+      }
     }
     let busy = false;
     for (const jobs of running.values()) busy ||= jobs.size > 0;
@@ -177,9 +193,13 @@ export function serveWorkerJobs<Job, Result>(
         reply = { id, result: answer.result };
         transfer = answer.transfer ?? [];
       } catch (error) {
-        reply = { id, error: error instanceof Error ? error.message : String(error) };
+        reply = { id, error: messageOf(error) };
       }
-      postMessage(reply, { transfer });
+      try {
+        postMessage(reply, { transfer });
+      } catch (error) {
+        postMessage({ id, error: `could not send the result: ${messageOf(error)}` } satisfies WorkerPoolReply<Result>);
+      }
     })();
   });
 }
