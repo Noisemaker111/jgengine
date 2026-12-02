@@ -7,8 +7,7 @@ import { MAX_LEVEL } from "../progression/curves";
 /**
  * Overdrive: the Rustflat Front run again with the wreck's signal pushed past the red line. Each tier
  * is the same four-wave fight against crews levelled past the reclaimer, carrying the tier's mutators,
- * on a clock the medal board grades. Borderlands' Mayhem levels, Diablo's Greater Rifts and Destiny's
- * Nightfall modifiers are the references: a ladder that keeps a finished character fighting.
+ * on a clock the medal board grades. The point is a ladder of scaling tiers and mutators that keeps a finished character fighting.
  */
 export const RIFT_TIER_COUNT = 20;
 

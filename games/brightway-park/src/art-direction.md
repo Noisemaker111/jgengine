@@ -3,10 +3,10 @@
 A sunny seaside fair on a postcard: candy-striped rides, cream paths, a busy crowd of little people, the sea always in view. Bright, clean and toy-like, never neon.
 
 ## Reference images
-- Parkitect for the clean low-poly park, readable paths and tidy queue lines.
-- RollerCoaster Tycoon 2 for crowd density and the pleasure of a full park.
-- Planet Coaster for scenery dressing between rides.
-- Film: the pastel seaside of *Moonrise Kingdom* (2012): flat colour, sunlit, a little old-fashioned.
+- A clean low-poly park with readable paths and tidy queue lines.
+- Crowd density and the pleasure of a full park.
+- Scenery dressing between rides.
+- Mood: a pastel seaside, flat colour, sunlit, a little old-fashioned.
 
 ## World palette
 - `#7fb05a` lawn: the park grass.

@@ -108,9 +108,9 @@ describe("gun rolls on the generator contract", () => {
     const rng = seededRng("fp-guns");
     const first = [rollGun(rng, 1, { luck: 4, maxRarity: "rare" }), rollGun(rng, 2, { family: "pistol", rarity: "common" }), rollGun(rng, 3, { luck: 6 })];
     expect(first.map((gun) => [gun.name, gun.rarity, gun.family, gun.weapon.damage, gun.element])).toEqual([
-      ["Burning Pyrotechnic Pocket Relay", "uncommon", "pistol", 15, "incendiary"],
+      ["Burning Arcing Pocket Relay", "uncommon", "pistol", 15, "incendiary"],
       ["Surplus Rivetpress", "common", "pistol", 14, "none"],
-      ["Crowdsourced Tracklayer", "uncommon", "rifle", 15, "none"],
+      ["Precision Tracklayer", "uncommon", "rifle", 15, "none"],
     ]);
     const sixgun = rollGun(seededRng("quest"), 4, { legendary: "Sixgun" });
     expect([sixgun.name, sixgun.rarity, sixgun.weapon.damage]).toEqual(["Sixgun", "legendary", 50]);

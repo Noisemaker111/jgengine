@@ -7,7 +7,7 @@ import { ZONES } from "../world/zones";
 import { ammoPacksFor } from "./ammoDrops";
 import { chestDropSpot } from "./chestDrops";
 
-/** Seconds an emptied ammo crate takes to restock: like Borderlands' crates, they fill up again. */
+/** Seconds an emptied ammo crate takes to restock: they fill up again. */
 export const AMMO_RESTOCK_SECONDS = 60;
 
 /** Every zone's ammo crates, with the object id each is placed under. */

@@ -610,6 +610,8 @@ export interface WorldModel {
   /** Apply changes all-or-nothing: refused (false) when any number would drop below its floor (`min`, else 0). */
   spend(changes: WorldChanges): boolean;
   set(key: string, value: WorldFactValue): void;
+  /** Set several facts in one write: one copy of the fact table and one revision, where `set` per key copies once each. Keys already holding their value are skipped. */
+  setMany(values: Readonly<Record<string, WorldFactValue>>): void;
   test(conditions: WorldConditions | undefined): boolean;
   placeAt(x: number, z: number): string | null;
   position(subject: string): readonly [number, number] | null;
@@ -1437,6 +1439,12 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
       if (Object.hasOwn(current.facts, key) && Object.is(current.facts[key], value)) return;
       write({ ...current, facts: { ...current.facts, [key]: value } }, [key]);
     },
+    setMany(values) {
+      const current = state();
+      const keys = Object.keys(values).filter((key) => !Object.hasOwn(current.facts, key) || !Object.is(current.facts[key], values[key]));
+      if (keys.length === 0) return;
+      write({ ...current, facts: { ...current.facts, ...Object.fromEntries(keys.map((key) => [key, values[key]!])) } }, keys);
+    },
     test: (conditions) => test(conditions),
     placeAt,
     position,
@@ -1809,10 +1817,11 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
   // Every call that can write a fact names itself as the cause a watcher sees. Internal calls (an
   // action's ripple, a tick landing an order) go through these too, and the outermost call wins.
   if (options.watch !== undefined) {
-    const { change, spend, set, emit, tick, advance, startJob, signal, abandonJob, place, remove, act, cancel, restore } = model;
+    const { change, spend, set, setMany, emit, tick, advance, startJob, signal, abandonJob, place, remove, act, cancel, restore } = model;
     model.change = (changes, scale) => caused("change", null, null, () => change(changes, scale));
     model.spend = (changes) => caused("spend", null, null, () => spend(changes));
     model.set = (key, value) => caused("set", null, key, () => set(key, value));
+    model.setMany = (values) => caused("set", null, null, () => setMany(values));
     model.emit = (event) => caused("event", event.kind, event.target ?? null, () => emit(event));
     model.tick = (dt, input) => caused("tick", null, null, () => tick(dt, input));
     model.advance = (seconds, advanceOptions) => caused("advance", null, null, () => advance(seconds, advanceOptions));

@@ -171,7 +171,6 @@
         "three": "catalog:",
       },
       "devDependencies": {
-        "@tailwindcss/vite": "catalog:",
         "@types/three": "catalog:",
         "typescript": "catalog:",
         "vite": "catalog:",
@@ -187,7 +186,6 @@
         "three": "catalog:",
       },
       "devDependencies": {
-        "@tailwindcss/vite": "catalog:",
         "@types/three": "catalog:",
         "typescript": "catalog:",
         "vite": "catalog:",
@@ -204,7 +202,6 @@
       },
       "devDependencies": {
         "@gltf-transform/core": "4.2.1",
-        "@tailwindcss/vite": "catalog:",
         "@types/three": "catalog:",
         "typescript": "catalog:",
         "vite": "catalog:",
@@ -221,7 +218,6 @@
         "three": "catalog:",
       },
       "devDependencies": {
-        "@tailwindcss/vite": "catalog:",
         "@types/three": "catalog:",
         "typescript": "catalog:",
         "vite": "catalog:",
@@ -237,7 +233,6 @@
         "three": "catalog:",
       },
       "devDependencies": {
-        "@tailwindcss/vite": "catalog:",
         "@types/three": "catalog:",
         "typescript": "catalog:",
         "vite": "catalog:",
@@ -253,7 +248,6 @@
         "three": "catalog:",
       },
       "devDependencies": {
-        "@tailwindcss/vite": "catalog:",
         "@types/three": "catalog:",
         "typescript": "catalog:",
         "vite": "catalog:",
@@ -270,7 +264,6 @@
         "three": "catalog:",
       },
       "devDependencies": {
-        "@tailwindcss/vite": "catalog:",
         "@types/three": "catalog:",
         "typescript": "catalog:",
         "vite": "catalog:",
@@ -338,7 +331,6 @@
         "three": "catalog:",
       },
       "devDependencies": {
-        "@tailwindcss/vite": "catalog:",
         "@types/three": "catalog:",
         "typescript": "catalog:",
         "vite": "catalog:",
@@ -354,7 +346,6 @@
         "three": "catalog:",
       },
       "devDependencies": {
-        "@tailwindcss/vite": "catalog:",
         "@types/three": "catalog:",
         "typescript": "catalog:",
         "vite": "catalog:",

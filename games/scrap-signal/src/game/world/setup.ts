@@ -144,7 +144,7 @@ export function respawnForJob(ctx: GameContext, targets: readonly string[]): voi
 }
 
 /**
- * Seconds a dead camp member stays dead. Borderlands refills a camp when you come back to the map, not
+ * Seconds a dead camp member stays dead. A camp refills when you come back to the map, not
  * the moment you turn your back, so a camp you cleared is still clear when the boss behind it wakes.
  */
 export const CAMP_RESPAWN_SECONDS = 240;

@@ -20,7 +20,7 @@ import { BAD, Button, Card, INK, PENCIL, Row, Text } from "./look";
 /** The three numbers a ride is judged by, as a compact line. */
 function ratingsLine(def: BuildableDef): string {
   const ride = def.ride!;
-  return `Excitement ${ride.excitement.toFixed(1)} · Intensity ${ride.intensity.toFixed(1)} · Nausea ${ride.nausea.toFixed(1)}`;
+  return `Thrill ${ride.excitement.toFixed(1)} · Force ${ride.intensity.toFixed(1)} · Queasiness ${ride.nausea.toFixed(1)}`;
 }
 
 /** What the footer says about the picked blueprint: its numbers, or why it can't go here. */

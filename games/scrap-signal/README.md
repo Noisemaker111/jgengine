@@ -25,13 +25,13 @@ Numbers are what the build does now.
   - Gear. Five rarities multiply damage ×1 / 1.15 / 1.35 / 1.6 / 2 at weights 100 / 45 / 18 / 6 / 1.4,
     and item level scales damage ×1.13 per level. Elites drop at 55–65%, bosses at 100%, and the Foundry
     Heart drops three guaranteed legendaries.
-  - Perks. Rare guns roll 1 of 12 behaviour perks (Rampage, Kill Clip, Subsistence, Triple Tap, Outlaw,
-    Firefly, Leech, Shield Siphon, Overcharge, Contagion, Opening Shot, Last Word), epics 1–2. Each of the
+  - Perks. Rare guns roll 1 of 12 behaviour perks (Pile-On, Reload Rush, Brass Return, Third Strike, Bolt Hand,
+    Spark Burst, Leech, Shield Siphon, Overcharge, Contagion, First Round, Final Say), epics 1–2. Each of the
     18 named legendaries carries a red-text signature (Sixgun: every 6th shot crits) plus a 50% rolled
     perk. Perks run on the engine's triggered-rules seam and show on the pickup scan, the field stash
     and as live buff stamps under the magazine.
   - Boss farming. Each of the four bosses has two named legendaries at 22% on top of its normal drop:
-    Captain Rusk (Sixgun, Vandal), Wreck-Maw (Sledgehammer, Chatterbox), The Foreman (Piledriver,
+    Captain Rusk (Sixgun, Tollkeeper), Wreck-Maw (Sledgehammer, Gabber), The Foreman (Piledriver,
     Flakcannon), Foundry Heart (Starfall, Ashfall). The card names the boss under the signature.
   - Overdrive (endgame). Once the Rustflat Front is cleared, the wreck's console runs it again as a
     20-tier ladder. Each tier lifts the crews one level per two tiers plus +6% health and +3% damage, and
@@ -53,13 +53,13 @@ Numbers are what the build does now.
 - **Minute 5 → hour 5.** At 5:00 you are five bruisers into Rustflat Waste with the starter pistol. Hour
   five is around level 8–12 in Coretown, three to six talent points spent, Captain Rusk down and the
   first legendary in the hotbar.
-- **References it is chasing.**
-  - *Borderlands 2* — feel: guns with names, makers and attitudes; density: camps of six to ten, not a
-    battlefield; UI: rarity beams on the ground and a comparison card on pickup.
-  - *Destiny 2* — feel: shooting and ability uptime that carry a fight; density: patrol spaces with
-    occasional event spikes; UI: a mission tracker that never covers the reticle.
-  - *Diablo III* — feel: power growth you can feel per level; density: elite packs with a readable
-    modifier; UI: a skill grid and loot comparison that work with the game still running.
+- **Targets it is chasing.**
+  - Guns with names, makers and attitudes; camps of six to ten, not a battlefield; rarity beams on the
+    ground and a comparison card on pickup.
+  - Shooting and ability uptime that carry a fight; patrol spaces with occasional event spikes; a
+    mission tracker that never covers the reticle.
+  - Power growth you can feel per level; elite packs with a readable modifier; a skill grid and loot
+    comparison that work with the game still running.
 - **Gap to target.** Overdrive scales to your level, so levels 25–30 now have a ladder to climb and
   respec makes a second build worth trying, but the world itself still ends at Cores Blight (level 24),
   the ladder has one arena (the Rustflat wreck), and there is no set gear or leaderboard to chase.
