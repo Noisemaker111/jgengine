@@ -2,6 +2,9 @@
 
 `loadImportedScene(url)` loads a folder an outside tool exported: `scene.json`, `meshes/*.obj` and
 `textures/*.png`. It resolves to a `root` group to add to a scene, the load's `stats`, and `dispose()`.
+Paths resolve against the folder `scene.json` was served from, after redirects. The draws under
+`root` are frozen; adding `root` to a parent re-bakes them there, and moving that parent later
+needs `refreshStaticTransforms(root)`.
 
 ```json
 {
@@ -15,7 +18,8 @@
 }
 ```
 
-- `materials[i]` of an instance draws the object's i-th `usemtl` run. A material with no texture, or
+- `materials[i]` of an instance draws the object's i-th `usemtl` run, counted in file order; an
+  object that switches back to an earlier material starts a new run. A material with no texture, or
   whose texture fails, draws a flat colour picked from its name.
 - `handedness` defaults to `"left"`, a Unity-style export: matrices are left-handed and the OBJ
   writer already negated X (as Unity OBJ exporters do), so each matrix becomes `S·M·S` with

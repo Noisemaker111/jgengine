@@ -8,7 +8,7 @@ import { staticDrawPoolFor, type PooledPlacement, type StaticDrawSlot } from "@j
 import { staticPoolCellAt } from "@jgengine/core/instancing/staticObjectBatches.draw";
 import { ImageTextureLoader } from "@jgengine/core/material/imageTexture.draw";
 import { sharedModelLoadingManager, trackSceneWork } from "@jgengine/core/model/modelLoad.draw";
-import { freezeStaticTransforms } from "@jgengine/core/model/staticTransforms.draw";
+import { freezeStaticTransforms, refreshStaticTransforms } from "@jgengine/core/model/staticTransforms.draw";
 import { nextFrame } from "@jgengine/core/run/nextFrame.view";
 import { SLICE_BUDGET_MS } from "@jgengine/core/run/slicedWork";
 import { createWorkerPool, defaultWorkerCount, type WorkerPool } from "@jgengine/core/run/workerPool";
@@ -56,7 +56,10 @@ export interface ImportedSceneStats {
 
 /** A loaded scene folder. */
 export interface ImportedScene {
-  /** Add to a scene; it sits at the scene's centre and its draws are frozen in place under it. */
+  /**
+   * Add to a scene; it sits at the scene's centre and its draws are frozen in place under it. Adding it
+   * to a parent re-bakes them under that parent; after moving the parent, call `refreshStaticTransforms(root)`.
+   */
   root: THREE.Group;
   stats: ImportedSceneStats;
   /** Remove every draw and free its buffers, materials and textures. */
@@ -160,7 +163,9 @@ export async function loadImportedScene(sceneUrl: string, options: LoadImportedS
   const fetchImpl = options.fetch ?? fetch;
   const base = typeof location === "undefined" ? undefined : location.href;
   const sceneHref = new URL(resolveAssetBaseUrl(sceneUrl), base).href;
-  const at = (path: string) => new URL(path, sceneHref).href;
+  // Asset paths resolve against the folder `scene.json` was finally served from, after any redirect.
+  let assetBase = sceneHref;
+  const at = (path: string) => new URL(path, assetBase).href;
   const root = new THREE.Group();
   root.name = `imported:${sceneUrl}`;
   const geometries = new Map<string, THREE.BufferGeometry>();
@@ -170,6 +175,9 @@ export async function loadImportedScene(sceneUrl: string, options: LoadImportedS
   const slots: StaticDrawSlot[] = [];
   const pool = staticDrawPoolFor(root);
   let workers: WorkerPool<ObjFileJob, ObjFileResult> | null = null;
+  // The draws under `root` are frozen at the pose they were placed in; attaching `root` re-bakes them under its new parent.
+  const rebake = () => refreshStaticTransforms(root);
+  root.addEventListener("added", rebake);
   const dispose = () => {
     workers?.reset();
     for (const slot of slots.splice(0)) slot.release();
@@ -181,12 +189,16 @@ export async function loadImportedScene(sceneUrl: string, options: LoadImportedS
     for (const geometry of geometries.values()) geometry.dispose();
     geometries.clear();
     for (const material of materials.values()) void material.then((built) => built.dispose());
+    materials.clear();
     for (const texture of textures.values()) void texture.then((loaded) => loaded?.dispose());
+    textures.clear();
+    root.removeEventListener("added", rebake);
     root.removeFromParent();
   };
   try {
     const response = await fetchImpl(sceneHref);
     if (!response.ok) throw new Error(`${sceneHref}: HTTP ${response.status}`);
+    if (response.url !== "") assetBase = response.url;
     const file = parseImportedSceneFile(await response.json());
     const plan = planImportedScene(file);
     root.position.set(plan.origin[0], plan.origin[1], plan.origin[2]);

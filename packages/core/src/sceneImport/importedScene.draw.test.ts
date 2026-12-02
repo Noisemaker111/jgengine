@@ -25,12 +25,16 @@ beforeAll(async () => {
   await Bun.write(`${scratch}/scene.json`, JSON.stringify(generated.scene));
   await Promise.all(generated.meshFiles.map((file, mesh) => Bun.write(`${scratch}/${file}`, syntheticObj(mesh))));
   await Promise.all(generated.textureFiles.map((file, texture) => Bun.write(`${scratch}/${file}`, syntheticPng(texture))));
-  server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: (request) => new Response(Bun.file(`${scratch}${new URL(request.url).pathname}`)) });
+  server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: (request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/moved/scene.json") return Response.redirect("/scene.json", 302);
+    return new Response(Bun.file(`${scratch}${pathname}`));
+  } });
   imported = await load({ onProgress: (step) => progress.push(step) });
 });
 
-function load(options: Parameters<typeof loadImportedScene>[1] = {}): Promise<ImportedScene> {
-  return loadImportedScene(`http://127.0.0.1:${server.port}/scene.json`, {
+function load(options: Parameters<typeof loadImportedScene>[1] = {}, scenePath = "/scene.json"): Promise<ImportedScene> {
+  return loadImportedScene(`http://127.0.0.1:${server.port}${scenePath}`, {
     ...options,
     // No image decoder in Bun: the file the texture URL names must exist, and a 1x1 stands in for its
     // pixels. A browser queues image requests per host; 1,500 at once from Bun exhaust the local server.
@@ -127,6 +131,24 @@ describe("imported scene at 20,000 instances", () => {
     expect(meshes.every((mesh) => mesh.frustumCulled)).toBe(true);
     expect(inView).toBeLessThan(meshes.length / 4);
     celled.dispose();
+  });
+
+  test("draws under the parent its root is attached to after loading", () => {
+    const placed = batchedMeshes().map((mesh) => mesh.matrixWorld.elements[12]);
+    const parent = new THREE.Group();
+    parent.position.set(100, 0, 0);
+    parent.add(imported.root);
+    const moved = batchedMeshes().map((mesh) => mesh.matrixWorld.elements[12]);
+    parent.remove(imported.root);
+    expect(moved.length).toBeGreaterThan(0);
+    moved.forEach((x, index) => expect(x! - placed[index]!).toBeCloseTo(100, 3));
+  });
+
+  test("resolves meshes and textures against the folder scene.json redirected to", async () => {
+    const redirected = await load({}, "/moved/scene.json");
+    expect(redirected.stats.missingMeshes).toBe(0);
+    expect(redirected.stats.flatMaterials).toBe(imported.stats.flatMaterials);
+    redirected.dispose();
   });
 
   test("dispose takes every draw out of the scene", () => {

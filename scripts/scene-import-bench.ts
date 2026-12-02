@@ -13,7 +13,7 @@
  */
 import { existsSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { chromium } from "playwright-core";
 
@@ -167,7 +167,10 @@ const server = Bun.serve({
     const path = new URL(request.url).pathname;
     if (path === "/") return new Response(`<!doctype html><html><body style="margin:0"><script type="module">${page}</script></body></html>`, { headers: { "content-type": "text/html" } });
     if (path === "/objMeshWorker.js") return new Response(worker, { headers: { "content-type": "text/javascript" } });
-    const file = Bun.file(join(folder, decodeURIComponent(path)));
+    // Serve only the generated scene folder: a path that resolves outside it is refused.
+    const target = resolve(folder, `.${decodeURIComponent(path)}`);
+    if (!target.startsWith(`${resolve(folder)}${sep}`)) return new Response("forbidden", { status: 403 });
+    const file = Bun.file(target);
     return file.size > 0 ? new Response(file) : new Response("missing", { status: 404 });
   },
 });

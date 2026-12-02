@@ -11,7 +11,7 @@ export interface ObjSubmesh {
   material: string | null;
   positions: Float32Array;
   normals: Float32Array;
-  /** Null when the object wrote no texture coordinates. V runs bottom-up, as OBJ writes it. */
+  /** Null when the run wrote no texture coordinates; a corner without one reads (0, 0). V runs bottom-up, as OBJ writes it. */
   uvs: Float32Array | null;
   indices: Uint32Array;
   /** Bounding box of `positions`: min X, Y, Z then max X, Y, Z. */
@@ -72,7 +72,8 @@ class SubmeshBuilder {
   private readonly cornerNormal: number[] = [];
   private readonly split = new Map<string, number>();
   private count = 0;
-  hasUv = true;
+  /** Whether any corner wrote a texture coordinate; corners that wrote none read (0, 0). */
+  hasUv = false;
   hasNormal = true;
 
   constructor(readonly material: string | null) {}
@@ -94,11 +95,9 @@ class SubmeshBuilder {
     this.positions.push(p[v * 3]!);
     this.positions.push(p[v * 3 + 1]!);
     this.positions.push(p[v * 3 + 2]!);
-    if (t < 0) this.hasUv = false;
-    else {
-      this.uvs.push(source.uvs.data[t * 2] ?? 0);
-      this.uvs.push(source.uvs.data[t * 2 + 1] ?? 0);
-    }
+    if (t >= 0) this.hasUv = true;
+    this.uvs.push(t < 0 ? 0 : source.uvs.data[t * 2] ?? 0);
+    this.uvs.push(t < 0 ? 0 : source.uvs.data[t * 2 + 1] ?? 0);
     if (n < 0) {
       this.hasNormal = false;
       this.normals.push(0);
@@ -117,7 +116,7 @@ class SubmeshBuilder {
     const positions = this.positions.done();
     const indices = this.indices.data.slice(0, this.indices.length);
     const normals = this.hasNormal ? this.normals.done() : smoothNormals(positions, indices);
-    return { material: this.material, positions, normals, uvs: this.hasUv && this.uvs.length > 0 ? this.uvs.done() : null, indices, bounds: boundsOf(positions) };
+    return { material: this.material, positions, normals, uvs: this.hasUv ? this.uvs.done() : null, indices, bounds: boundsOf(positions) };
   }
 }
 
@@ -162,6 +161,8 @@ function smoothNormals(positions: Float32Array, indices: Uint32Array): Float32Ar
   return normals;
 }
 
+const utf8 = new TextDecoder();
+
 const SPACE = 32, TAB = 9, NEWLINE = 10, RETURN = 13, SLASH = 47, MINUS = 45, PLUS = 43, DOT = 46;
 
 /**
@@ -170,8 +171,8 @@ const SPACE = 32, TAB = 9, NEWLINE = 10, RETURN = 13, SLASH = 47, MINUS = 45, PL
  */
 export function parseObj(bytes: Uint8Array): ObjObject[] {
   const source: ObjSource = { positions: new FloatList(4096), uvs: new FloatList(4096), normals: new FloatList(4096) };
-  const objects: { name: string; builders: Map<string | null, SubmeshBuilder> }[] = [];
-  let current: { name: string; builders: Map<string | null, SubmeshBuilder> } | null = null;
+  const objects: { name: string; builders: SubmeshBuilder[] }[] = [];
+  let current: { name: string; builders: SubmeshBuilder[] } | null = null;
   let material: string | null = null;
   let sawO = false;
   const end = bytes.length;
@@ -192,9 +193,7 @@ export function parseObj(bytes: Uint8Array): ObjObject[] {
     while (at < end && bytes[at] !== NEWLINE && bytes[at] !== RETURN) at += 1;
     let stop = at;
     while (stop > start && (bytes[stop - 1] === SPACE || bytes[stop - 1] === TAB)) stop -= 1;
-    let out = "";
-    for (let index = start; index < stop; index += 1) out += String.fromCharCode(bytes[index]!);
-    return out;
+    return utf8.decode(bytes.subarray(start, stop));
   };
   const number = (): number => {
     skipSpaces();
@@ -273,18 +272,19 @@ export function parseObj(bytes: Uint8Array): ObjObject[] {
   };
   const builder = (): SubmeshBuilder => {
     if (current === null) {
-      current = { name: "", builders: new Map() };
+      current = { name: "", builders: [] };
       objects.push(current);
     }
-    let found = current.builders.get(material);
-    if (found === undefined) {
+    // Each material run is its own submesh, so an object that returns to an earlier material keeps its runs apart.
+    let found = current.builders.at(-1);
+    if (found === undefined || found.material !== material) {
       found = new SubmeshBuilder(material);
-      current.builders.set(material, found);
+      current.builders.push(found);
     }
     return found;
   };
   const startObject = (name: string) => {
-    current = { name, builders: new Map() };
+    current = { name, builders: [] };
     objects.push(current);
   };
 
@@ -337,7 +337,7 @@ export function parseObj(bytes: Uint8Array): ObjObject[] {
     } else skipLine();
   }
   return objects.flatMap((object) => {
-    const submeshes = [...object.builders.values()].filter((built) => built.indices.length > 0).map((built) => built.finish());
+    const submeshes = object.builders.filter((built) => built.indices.length > 0).map((built) => built.finish());
     return submeshes.length === 0 ? [] : [{ name: object.name, submeshes }];
   });
 }
