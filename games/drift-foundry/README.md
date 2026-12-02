@@ -98,13 +98,13 @@ Read from `src/game/{run,parts,route,compactor,vehicle}`. Numbers are what the b
   hour five the corridor, the twelve drops and both surges are memorised; what is left to chase is the
   24 calendar medal points, your own ghost on each timed event, the place, and the shift each new run opens with - HOBBS on a tighter line, TALLY honest, the
   crusher already rolling, or the night crew running the surges early.
-- **References it is chasing.**
-  - *Trackmania* — feel: restart is instant and the clock is the only opponent; density: one clean line
-    with no traffic; UI: a live split against your best and a record board at the end.
-  - *Trials HD* — feel: a gauntlet where the machine, not the character, is what upgrades; density: an
-    obstacle every few seconds; UI: barrier silhouettes read before you reach them.
-  - *Mad Max (2015)* — feel: a car getting visibly uglier and faster; density: three distinct yards in
-    one run; UI: pit-radio lines that name what you just bolted on.
+- **What it is chasing.**
+  - Feel: restart is instant and the clock is the only opponent; the machine, not the driver, is what
+    upgrades, and the buggy gets visibly uglier and faster.
+  - Density: one clean line with no traffic, an obstacle every few seconds and three distinct yards in
+    one run.
+  - UI: a live split against your best and a record board at the end; barrier silhouettes read before
+    you reach them; pit-radio lines name what you just bolted on.
 - **Gap to target.** Every track is a single lap: no circuit returns through a different yard.
   Ghosts are local only; there is no shared leaderboard.
 
