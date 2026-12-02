@@ -25,8 +25,8 @@ const tamedA = (ctx: GameContext, species: string): boolean => tames(ctx).some((
 const BERRIES = ["mejoberry", "amarberry", "azulberry", "tintoberry"] as const;
 const ARTIFACTS = ["artifact_clever", "artifact_hunter", "artifact_massive"] as const;
 /** The beach's easy meat: creatures that run rather than fight. */
-export const PREY = ["dodo", "lystrosaurus", "phiomia"] as const;
-const TROPHIES = ["broodmother_trophy_gamma", "broodmother_trophy_beta", "broodmother_trophy_alpha"] as const;
+export const PREY = ["mowbot", "puckbot", "craneback"] as const;
+const TROPHIES = ["hivemind_trophy_gamma", "hivemind_trophy_beta", "hivemind_trophy_alpha"] as const;
 
 /** The nearest shallows from `from`: rings outward until the ground dips under the sea. */
 function nearestWater(ctx: GameContext, from: OnboardingPoint, within: number): OnboardingPoint | null {
@@ -62,15 +62,15 @@ function nearestCave(ctx: GameContext, from: OnboardingPoint, within: number): O
 
 /**
  * The survivor's path, ARK's first hours as steps. On the beach (the teaching area): punch a tree, gather
- * stone, craft the pick, learn and craft the hatchet, pick berries, drink, tame a dodo. Then out across the
+ * stone, craft the pick, learn and craft the hatchet, pick berries, drink, tame a mowbot. Then out across the
  * island, each step opening the next tier the way ARK's levels do: a stat point, a campfire and cooked
- * meat, a spear, a thatch hut, the Phiomia saddle and a ridden Phiomia, an explorer note, narcotics, a
- * club and a raptor, a cave's artifact, then the three artifacts and the Broodmother. Each step points at
+ * meat, a spear, a thatch hut, the Craneback saddle and a ridden Craneback, an explorer note, narcotics, a
+ * club and a lodestone, a cave's artifact, then the three artifacts and the Hivemind. Each step points at
  * the nearest thing to do it with (arrow and minimap star).
  */
 export const FIRST_DAY: OnboardingConfig<GameContext> = {
   id: "first-day",
-  title: "Survivor's path",
+  title: "Technician's path",
   style: "teaching-area",
   area: (ctx) => startArea(ctx),
   steps: [
@@ -99,7 +99,7 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     {
       id: "hatchet",
       text: "Learn and craft a Stone Hatchet",
-      detail: "Levels give engram points. Press I, open Engrams and learn the Stone Hatchet, then craft it: 1 flint, 1 wood, 10 thatch. The pick gets flint from rocks.",
+      detail: "Levels give schematic points. Press I, open Schematics and learn the Stone Hatchet, then craft it: 1 flint, 1 wood, 10 thatch. The pick gets flint from rocks.",
       target: { kind: "rock", within: 120 },
       done: { when: (ctx, userId) => held(ctx, userId, "stone_hatchet") >= 1 },
       grants: { xp: { amount: 10 } },
@@ -107,7 +107,7 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     {
       id: "berries",
       text: "Pick berries",
-      detail: "Press E on bushes. Berries keep you fed, and plant-eaters tame on them.",
+      detail: "Press E on bushes. Berries keep you fed, and grazer bots upload on them.",
       target: { kind: "bush", within: 120 },
       done: { progress: (ctx, userId) => heldAny(ctx, userId, BERRIES), count: 12 },
     },
@@ -120,9 +120,9 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     },
     {
       id: "tame",
-      text: "Tame a dodo",
-      detail: "Punch a dodo until it sleeps (torpor), then press E and put berries in its inventory. It eats on its own clock; hitting it again lowers the taming effectiveness.",
-      target: { kind: "dodo", within: 250 },
+      text: "Upload a Mowbot",
+      detail: "Punch a Mowbot until its battery is drained and it shuts down, then press E and jack in: put berries in its inventory and it uploads as it eats. Hitting it again corrupts the upload; under 80% integrity it keeps a quirk.",
+      target: { kind: "mowbot", within: 250 },
       done: { when: (ctx) => creaturesView(ctx).tamed >= 1 },
       grants: { xp: { amount: 40 } },
     },
@@ -136,7 +136,7 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     {
       id: "campfire",
       text: "Build a Campfire",
-      detail: "Learn it in Engrams, craft it (12 thatch, 1 flint, 16 stone, 2 wood), put it on the hotbar, then click to place it. A hatchet gets the most stone from a rock. It warms you at night.",
+      detail: "Learn it in Schematics, craft it (12 thatch, 1 flint, 16 stone, 2 wood), put it on the hotbar, then click to place it. A hatchet gets the most stone from a rock. It warms you at night.",
       inArea: false,
       target: { kind: "rock", within: 120 },
       done: { when: (ctx) => piecesBuilt(ctx, "campfire") >= 1 },
@@ -144,24 +144,24 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     },
     {
       id: "meat",
-      text: "Hunt for meat",
-      detail: "Kill a dodo, lystrosaurus or phiomia, then keep hitting the body: the pick takes meat, the hatchet hide.",
+      text: "Salvage a wreck for biogel",
+      detail: "Wreck a Mowbot, Puckbot or Craneback, then keep hitting the wreck: the pick drains its biogel tank, the hatchet strips salvage.",
       inArea: false,
       target: { kind: "prey", within: 300 },
-      done: { when: (ctx, userId) => heldAny(ctx, userId, ["raw_meat", "cooked_meat"]) >= 1 },
+      done: { when: (ctx, userId) => heldAny(ctx, userId, ["biogel", "gel_ration"]) >= 1 },
     },
     {
       id: "cook",
-      text: "Cook meat on the campfire",
-      detail: "Stand by your campfire, press I and cook the raw meat. Cooked meat fills you and heals; raw meat makes you sick.",
+      text: "Heat biogel into a ration",
+      detail: "Stand by your campfire, press I and heat the raw biogel into gel rations. Rations fill you and heal; raw gel makes you sick.",
       inArea: false,
-      done: { when: (ctx, userId) => held(ctx, userId, "cooked_meat") >= 1 },
+      done: { when: (ctx, userId) => held(ctx, userId, "gel_ration") >= 1 },
       grants: { xp: { amount: 15 } },
     },
     {
       id: "spear",
       text: "Craft a Spear",
-      detail: "Your first weapon: 8 wood, 2 flint, 12 fiber. Raptors and dilophosaurs hunt the open ground.",
+      detail: "Your first weapon: 8 wood, 2 flint, 12 fiber. Lodestone packs and Sparkspitters hunt the open ground; red eyes hunt, yellow eyes run.",
       inArea: false,
       done: { when: (ctx, userId) => held(ctx, userId, "spear") >= 1 },
       grants: { xp: { amount: 15 } },
@@ -169,7 +169,7 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     {
       id: "hut",
       text: "Build a thatch hut",
-      detail: "Level 4 opens thatch: a foundation, a doorframe, three walls, a door and a ceiling. A roof keeps the rain off; a door keeps raptors out.",
+      detail: "Level 4 opens thatch: a foundation, a doorframe, three walls, a door and a ceiling. A roof keeps the rain off; a door keeps lodestones out.",
       inArea: false,
       done: {
         progress: (ctx) =>
@@ -184,64 +184,64 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     },
     {
       id: "saddle",
-      text: "Learn the Phiomia Saddle",
-      detail: "At level 5 the Phiomia Saddle opens in Engrams. A Phiomia carries more than you and can be ridden.",
+      text: "Learn the Craneback Rig",
+      detail: "At level 5 the Craneback Rig opens in Schematics. A Craneback carries more than you and can be ridden.",
       inArea: false,
-      done: { when: (ctx) => knowsEngram(ctx, "phiomia_saddle") },
+      done: { when: (ctx) => knowsEngram(ctx, "craneback_rig") },
     },
     {
-      id: "phiomia",
-      text: "Tame a Phiomia",
-      detail: "Knock it out and feed it berries. It is skittish: it runs when hit, so stay on it.",
+      id: "craneback",
+      text: "Upload a Craneback",
+      detail: "Drain it and feed it berries. Its eyes glow yellow: skittish, it bolts when hit, so stay on it.",
       inArea: false,
-      target: { kind: "phiomia", within: 1500 },
-      done: { when: (ctx) => tamedA(ctx, "phiomia") },
+      target: { kind: "craneback", within: 1500 },
+      done: { when: (ctx) => tamedA(ctx, "craneback") },
       grants: { xp: { amount: 60 } },
     },
     {
       id: "ride",
-      text: "Saddle and ride your Phiomia",
-      detail: "Craft the saddle, put it in your Phiomia's inventory, then press E on it to climb on.",
+      text: "Rig and ride your Craneback",
+      detail: "Craft the rig, put it in your Craneback's inventory, then press E on it to climb on.",
       inArea: false,
-      done: { when: (ctx) => creaturesView(ctx).riding?.species === "phiomia" },
+      done: { when: (ctx) => creaturesView(ctx).riding?.species === "craneback" },
       grants: { xp: { amount: 20 } },
     },
     {
       id: "note",
       text: "Read an explorer note",
-      detail: "Survivors before you left notes at the island's landmarks. Each one you read adds to your dossier and gives experience.",
+      detail: "Technicians before you left notes at the island's landmarks. Each one you read adds to your dossier and gives experience.",
       inArea: false,
       target: { kind: "note", within: 4000 },
       done: { when: (ctx) => dossierView(ctx).notes.seen >= 1 },
     },
     {
-      id: "narcotic",
-      text: "Make narcotics",
-      detail: "At level 6 learn the Mortar and Pestle and Narcotic: 5 narcoberries and 1 spoiled meat. Narcotics keep a big creature asleep while it eats.",
+      id: "drain_spike",
+      text: "Make drain spikes",
+      detail: "At level 6 learn the Mortar and Pestle and Drain Spike: 5 narcoberries and 1 spoiled biogel. Drain spikes keep a big bot's battery flat while the upload runs.",
       inArea: false,
-      done: { when: (ctx, userId) => held(ctx, userId, "narcotic") >= 1 },
+      done: { when: (ctx, userId) => held(ctx, userId, "drain_spike") >= 1 },
       grants: { xp: { amount: 30 } },
     },
     {
       id: "club",
-      text: "Craft a Wooden Club",
-      detail: "At level 8 the club opens: it knocks creatures out far faster than fists.",
+      text: "Craft a Grounding Club",
+      detail: "At level 8 the Grounding Club opens: it drains a bot's battery far faster than fists.",
       inArea: false,
       done: { when: (ctx, userId) => held(ctx, userId, "wooden_club") >= 1 },
     },
     {
-      id: "raptor",
-      text: "Tame a Raptor",
-      detail: "Raptors bite back. Club it down, keep it under with narcotics, and feed it raw meat.",
+      id: "lodestone",
+      text: "Upload a Lodestone",
+      detail: "Lodestones bite back, and their magnets can yank a metal tool from your hand. Club one down, keep it flat with drain spikes, and feed it raw biogel.",
       inArea: false,
-      target: { kind: "raptor", within: 1500 },
-      done: { when: (ctx) => tamedA(ctx, "raptor") },
+      target: { kind: "lodestone", within: 1500 },
+      done: { when: (ctx) => tamedA(ctx, "lodestone") },
       grants: { xp: { amount: 120 } },
     },
     {
       id: "artifact",
-      text: "Take an artifact from a cave",
-      detail: "Each cave hides an artifact on a pedestal at its deepest chamber. Caves are dark and full of things that bite.",
+      text: "Take a data shard from a cave",
+      detail: "Each cave hides a colony data shard on a pedestal at its deepest chamber. Caves are dark and full of things that bite; something old hums under the lava cave.",
       inArea: false,
       target: { kind: "cave", within: 4000 },
       done: { when: (ctx, userId) => cavesOf(ctx).some((cave) => held(ctx, userId, cave.artifact) > 0) },
@@ -249,7 +249,7 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     },
     {
       id: "tribute",
-      text: "Carry the Clever, Hunter and Massive artifacts",
+      text: "Carry the Clever, Hunter and Massive data shards",
       detail: "The Green Obelisk asks for these three. The Hunter is in the lower south cave, the Clever in the central cave, the Massive in the lava cave.",
       inArea: false,
       target: { kind: "cave", within: 4000 },
@@ -257,9 +257,9 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
       grants: { xp: { amount: 300 } },
     },
     {
-      id: "broodmother",
-      text: "Defeat the Broodmother",
-      detail: "Pay the tribute at the Green Obelisk's terminal and bring your strongest tames: everyone within 30 m goes to her lair.",
+      id: "hivemind",
+      text: "Defeat the Hivemind",
+      detail: "Pay the tribute at the Green Obelisk's terminal and bring your strongest bots: everyone within 30 m goes to her lair. In her later phases she seizes your bots' uplinks.",
       inArea: false,
       ...(GREEN_OBELISK === undefined ? {} : { target: { at: [GREEN_OBELISK.position.x, GREEN_OBELISK.position.y, GREEN_OBELISK.position.z] as const } }),
       done: { when: (ctx, userId) => heldAny(ctx, userId, TROPHIES) >= 1 },
@@ -271,10 +271,10 @@ export const FIRST_DAY: OnboardingConfig<GameContext> = {
     rock: (ctx, from, within) => nearestHarvestable(ctx, from, within, "strike", "flint"),
     bush: (ctx, from, within) => nearestHarvestable(ctx, from, within, "pick", "mejoberry"),
     water: nearestWater,
-    dodo: (ctx, from, within) => nearestWild(ctx, "dodo", from, within),
+    mowbot: (ctx, from, within) => nearestWild(ctx, "mowbot", from, within),
     prey: (ctx, from, within) => nearestWild(ctx, PREY, from, within),
-    phiomia: (ctx, from, within) => nearestWild(ctx, "phiomia", from, within),
-    raptor: (ctx, from, within) => nearestWild(ctx, "raptor", from, within),
+    craneback: (ctx, from, within) => nearestWild(ctx, "craneback", from, within),
+    lodestone: (ctx, from, within) => nearestWild(ctx, "lodestone", from, within),
     note: nearestUnreadNote,
     cave: nearestCave,
   },

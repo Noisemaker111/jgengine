@@ -3,13 +3,15 @@ import { authoredSpawnPosition, authoredSpawnRotation } from "@jgengine/core/wor
 import { defineSystem } from "@jgengine/core/shell/gameKit.draw";
 
 import { editorLayers } from "./editorLayers";
-import { baseSave, buildHut, closeStore, demolish, fuelStations, resetBase, rotateBuild, storePut, storeTake, tickBase, useStructure } from "./game/base";
+import { baseSave, buildHut, buildOnDeck, closeStore, demolish, fuelStations, resetBase, rotateBuild, storePut, storeTake, tickBase, useStructure } from "./game/base";
 import { cavesOf, cavesSave, resetCaves, takeArtifact, tickCaves } from "./game/caves";
+import { resetRootServer, rootServerSave, tickRootServer } from "./game/rootServer";
+import { placeFabricatorSolids } from "./game/machineRuins";
 import { bodiesSave, recoverBody, resetBodies, tickBodies } from "./game/deathBody";
 import { breedingSave, careForBaby, resetBreeding, setBreedingSpeed, setMutationChance, tickBreeding } from "./game/breeding";
 import { resetTameHunger, setTameFood, tameHungerSave, tickTameHunger } from "./game/tameHunger";
-import { broodSave, resetBroodmother, setBroodHealth, setBroodStrength, summonBroodmother, tickBroodmother, useObelisk } from "./game/broodmother";
-import { airlift, closeCreature, creaturesSave, knockOutNow, destroyWild, feedNarcotic, forceTame, giveTameXp, giveToCreature, loadTame, levelTame, mountBite, resetCreatures, setTamingSpeed, spawnCreature, takeFromCreature, tames, tameSummoned, tickCreatures, toggleMating, unsaddle, useCreature, whistle } from "./game/creatures";
+import { hiveSave, resetHivemind, setHiveHealth, setHiveStrength, summonHivemind, tickHivemind, useObelisk } from "./game/hivemind";
+import { airlift, closeCreature, creaturesSave, knockOutNow, destroyWild, feedNarcotic, forceTame, giveTameXp, giveToCreature, loadTame, levelTame, mountBite, boardCarrier, resetCreatures, sendHome, setStorm, toggleHarvest, setTamingSpeed, spawnCreature, takeFromCreature, tames, tameSummoned, tickCreatures, toggleMating, unsaddle, useCreature, whistle } from "./game/creatures";
 import { TAME_STATS } from "./game/data/species";
 import { LEVEL_STATS, SURVIVOR } from "./game/data/survivor";
 import { BAG, HOTBAR } from "./game/bags";
@@ -114,6 +116,9 @@ export const systems = [
         },
       });
       commands.define("unsaddle", { apply: (state) => (unsaddle(state), state) });
+      commands.define("sendHome", { apply: (state) => (sendHome(state), state) });
+      commands.define("toggleHarvest", { apply: (state) => (toggleHarvest(state), state) });
+      commands.define("boardCarrier", { apply: (state) => (boardCarrier(state), state) });
       commands.define<{ itemId: string }>("feedNarcotic", { apply: (state, input) => (feedNarcotic(state, input.itemId), state) });
       // ARK's admin console, for proofs: give items, levels, a taming speed, a creature in front of you.
       commands.define<Cheat>("cheat", { cheat: true, apply: (state, input) => (cheat(state, input), state) });
@@ -143,8 +148,9 @@ export const systems = [
   defineSystem({
     id: "caves",
     create(ctx) {
-      // The rock is laid out and made solid as the world starts, not on the first step inside.
+      // The rock is laid out and made solid as the world starts, not on the first step inside; so are the fabricators.
       cavesOf(ctx);
+      placeFabricatorSolids(ctx);
       ctx.game.commands.define("takeArtifact", { apply: (state) => (takeArtifact(state), state) });
     },
     tick: { type: "fixed", rate: 4 },
@@ -183,15 +189,22 @@ export const systems = [
     reset: resetEggs,
   }),
   defineSystem({
-    id: "broodmother",
+    id: "hivemind",
     tick: { type: "fixed", rate: 10 },
     create(ctx) {
       ctx.game.commands.define("obeliskUse", { apply: (state) => (useObelisk(state), state) });
-      ctx.game.commands.define<{ tier: string }>("summonBoss", { apply: (state, input) => (summonBroodmother(state, input.tier), state) });
+      ctx.game.commands.define<{ tier: string }>("summonBoss", { apply: (state, input) => (summonHivemind(state, input.tier), state) });
     },
-    update: tickBroodmother,
-    save: broodSave,
-    reset: resetBroodmother,
+    update: tickHivemind,
+    save: hiveSave,
+    reset: resetHivemind,
+  }),
+  defineSystem({
+    id: "rootServer",
+    tick: { type: "fixed", rate: 4 },
+    update: tickRootServer,
+    save: rootServerSave,
+    reset: resetRootServer,
   }),
   defineSystem({
     id: "dossier",
@@ -254,16 +267,18 @@ interface Cheat {
   kill?: boolean;
   /** ARK's admin DestroyWildDinos: every wild creature gone; their zones refill later. */
   destroyWild?: boolean;
+  /** Start or stop a Signal Storm now, whatever the night. */
+  storm?: boolean;
   /** ARK's admin settimeofday, as a whole world clock: jump to this many seconds, weather schedule and all. */
   clock?: number;
   /** ARK's admin SetPlayerPos: stand on the ground at this x, z, facing this yaw (radians) when given, the camera behind. */
   teleport?: readonly [number, number] | readonly [number, number, number];
   /** Send a supply crate from the drop site nearest the survivor, of this tier (true: the site's own odds). */
   drop?: string | true;
-  /** ARK's admin SetHealth on the Broodmother in her lair: her health to this share of its max. */
-  broodHealth?: number;
-  /** ARK's server boss difficulty: every Broodmother summoned after this has this share of her health. */
-  broodStrength?: number;
+  /** ARK's admin SetHealth on the Hivemind in her lair: her health to this share of its max. */
+  hiveHealth?: number;
+  /** ARK's server boss difficulty: every Hivemind summoned after this has this share of her health. */
+  hiveStrength?: number;
   /** Wear these armour items from the bag, as a double-click would. */
   wear?: readonly string[];
   /** Take off what these body slots hold, into the bag, as the inventory's take-off would. */
@@ -272,6 +287,8 @@ interface Cheat {
   turn?: number;
   /** A closed hut of this tier (thatch, wood, stone) 4 m ahead, its shut door facing the survivor. */
   hut?: string;
+  /** A foundation with a wall front and back and a roof, of this tier, on the nearest uploaded platform bot's back. */
+  deckHut?: string;
 }
 
 function cheat(ctx: GameContext, input: Cheat): void {
@@ -288,7 +305,9 @@ function cheat(ctx: GameContext, input: Cheat): void {
   if (input.fuel !== undefined) fuelStations(ctx, input.fuel);
   if (input.kill === true) ctx.scene.entity.stats.set(ctx.player.userId, "health", { current: 0 });
   if (input.hut !== undefined) buildHut(ctx, input.hut);
+  if (input.deckHut !== undefined) buildOnDeck(ctx, input.deckHut);
   if (input.destroyWild === true) destroyWild(ctx);
+  if (input.storm !== undefined) setStorm(ctx, input.storm);
   if (input.clock !== undefined) ctx.time.hydrate({ ...ctx.time.snapshot(), now: input.clock });
   if (input.teleport !== undefined) {
     const [x, z, facing] = input.teleport;
@@ -296,8 +315,8 @@ function cheat(ctx: GameContext, input: Cheat): void {
     if (facing !== undefined) ctx.camera.turnTo(facing);
   }
   if (input.drop !== undefined) callSupplyDrop(ctx, input.drop === true ? undefined : input.drop);
-  if (input.broodHealth !== undefined) setBroodHealth(ctx, input.broodHealth);
-  if (input.broodStrength !== undefined) setBroodStrength(ctx, input.broodStrength);
+  if (input.hiveHealth !== undefined) setHiveHealth(ctx, input.hiveHealth);
+  if (input.hiveStrength !== undefined) setHiveStrength(ctx, input.hiveStrength);
   const me = ctx.scene.entity.get(ctx.player.userId);
   if (input.summon !== undefined && me !== null) {
     const distance = input.summon.distance ?? 4;

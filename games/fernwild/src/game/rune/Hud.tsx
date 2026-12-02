@@ -11,11 +11,12 @@ import { bind, type RuneSource } from "@jgengine/core/ui/rune/primitives";
 import { useRuneViewport } from "@jgengine/core/ui/rune/elements.view";
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import { useGameStore } from "@jgengine/core/ui/hooks.view";
+import { stormView } from "../creatures";
 import { useGameContext } from "@jgengine/core/ui/provider.view";
 
 import { baseView } from "../base";
 import { HOTBAR } from "../bags";
-import { broodView } from "../broodmother";
+import { hiveView } from "../hivemind";
 import { bodyView } from "../deathBody";
 import { dossierView } from "../dossier";
 import { itemLabel } from "../data/items";
@@ -114,13 +115,14 @@ function Vitals(): ReactNode {
   const detail = useGameStore(extendedHud);
   const shown = useGameStore((ctx) => {
     const v = s(ctx);
-    return { oxygen: v.underwater || v.oxygen.value < v.oxygen.max, torpor: v.torpor.value > 0, levelUp: v.statPoints > 0, hazards: v.hazards.join(" · ") };
+    return { oxygen: v.underwater || v.oxygen.value < v.oxygen.max, torpor: v.torpor.value > 0, levelUp: v.statPoints > 0, hazards: v.hazards.join(" · "), storm: stormView(ctx).storm };
   }, same);
   const order: VitalId[] = ["temperature", "xp", "weight", "water", "food", "stamina", ...(shown.oxygen ? (["oxygen"] as const) : []), ...(shown.torpor ? (["torpor"] as const) : []), "health"];
   const size = phone ? 26 : 34;
   return (
     <RuneView items="end" gap={6}>
       {shown.levelUp ? <Text weight={700} size={13} color={GOOD} fill="#0b141899" radius={4} padding={[2, 6, 2, 6]} text="▲ Level up — press I" /> : null}
+      {shown.storm ? <Text weight={700} size={13} color="#ff4fd8" fill="#0b141899" radius={4} padding={[2, 6, 2, 6]} text="⚡ SIGNAL STORM — wild machines Overclocked · roof your bots" /> : null}
       {shown.hazards === "" ? null : <Text weight={700} size={13} color="#ff8a6a" fill="#0b141899" radius={4} padding={[2, 6, 2, 6]} text={shown.hazards} />}
       <RuneView gap={detail ? 4 : 6} items="end">
         {order.map((id) => <VitalTile key={id} vital={VITALS[id]} art={art[id] ?? null} size={size} detail={detail} />)}
@@ -252,15 +254,15 @@ function Banner(): ReactNode {
 /** ARK's boss bar across the top: her name and health, the phase tell, and the portal and return clocks. */
 function BossBar(): ReactNode {
   const ctx = useGameContext();
-  const phase = useGameStore((c) => { const v = broodView(c); return { phase: v.phase, inside: v.inside, tier: v.tier }; }, same);
+  const phase = useGameStore((c) => { const v = hiveView(c); return { phase: v.phase, inside: v.inside, tier: v.tier }; }, same);
   if (phase.phase === "idle") return null;
-  const view = () => broodView(ctx);
+  const view = () => hiveView(ctx);
   const seconds = () => Math.ceil(view().secondsLeft ?? 0);
   if (phase.phase === "portal") {
     return (
       <Panel items="center" gap={4} fill="#0c0f0dcc" padding={[8, 14, 8, 14]}>
-        <Text weight={700} color={GREEN} text={`${phase.tier} Broodmother summoned`} />
-        <Small color={INK} text={bind(() => `The portal opens in ${seconds()} s · stand within ${PORTAL_RANGE} m of the Green Obelisk with your tames`)} />
+        <Text weight={700} color={GREEN} text={`${phase.tier} Hivemind summoned`} />
+        <Small color={INK} text={bind(() => `The portal opens in ${seconds()} s · stand within ${PORTAL_RANGE} m of the Green Obelisk with your bots`)} />
       </Panel>
     );
   }
@@ -268,11 +270,11 @@ function BossBar(): ReactNode {
   const health = () => view().boss?.health ?? 0;
   return (
     <Panel items="center" gap={4} fill="#0c0f0dcc" padding={[8, 14, 8, 14]} width={448} responsive={{ phone: { width: 340 } }}>
-      <Text weight={700} size={16} text={`${phase.tier} Broodmother Lysrix`} />
+      <Text weight={700} size={16} text={`${phase.tier} Hivemind Prime`} />
       <RuneView width={FULL} height={12} fill="#000000aa" radius={3} clip>
         <RuneView height={12} width={bind(() => ({ fraction: health() }))} gradient={{ angle: 180, stops: [[0, "#d84a3a"], [1, "#8a1f18"]] }} />
       </RuneView>
-      <Small color={INK} text={bind(() => (view().phase === "victory" ? `Victory! Back to the obelisk in ${seconds()} s` : `${Math.ceil(health() * 100)}% · ${view().brood} Araneo`))} />
+      <Small color={INK} text={bind(() => (view().phase === "victory" ? `Victory! Back to the obelisk in ${seconds()} s` : `${Math.ceil(health() * 100)}% · ${view().hive} Hive Drone`))} />
       <Text weight={700} size={18} color="#ffb04a" text={bind(() => (view().phase === "fight" ? (view().tell ?? "") : ""))} />
     </Panel>
   );
@@ -306,7 +308,7 @@ function Onboarding(): ReactNode {
   }, same);
   if (runtime === null || view === null) return null;
   return (
-    <RuneView gap={5} maxWidth={280} fill="#0b141899" radius={6} padding={10} responsive={{ phone: { maxWidth: 200, padding: 8 } }} label="Survivor's path">
+    <RuneView gap={5} maxWidth={280} fill="#0b141899" radius={6} padding={10} responsive={{ phone: { maxWidth: 200, padding: 8 } }} label="Technician's path">
       <Tag color={GOLD} text={view.title} />
       {view.steps.map((step) => (
         <Row key={step.id} gap={6} items="start">
@@ -352,7 +354,7 @@ function Prompt(): ReactNode {
     if (creatures.riding !== null) return { kind: "none" as const };
     const aimed = creatures.aimed;
     if (aimed !== null) {
-      const use = aimed.dead ? (aimed.inventory.some((slot) => slot !== null) ? "E · Access inventory · Hit to carve" : "Hit to carve meat and hide") : aimed.tamed ? (aimed.saddled ? "E · Ride" : "E · Access inventory") : aimed.taming?.unconscious === true ? "E · Access inventory" : null;
+      const use = aimed.dead ? (aimed.inventory.some((slot) => slot !== null) ? "E · Access inventory · Hit to carve" : "Hit to carve biogel and salvage") : aimed.tamed ? (aimed.saddled ? "E · Ride" : "E · Access inventory") : aimed.taming?.unconscious === true ? "E · Access inventory" : null;
       return { kind: "creature" as const, card: cardShape(aimed), use };
     }
     const base = baseView(c);

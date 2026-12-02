@@ -36,10 +36,10 @@ export default defineFlow(game, {
     };
     const at = (name: string) => `rune-${name}-${width < 600 ? "phone" : "desktop"}`;
     await f.waitForPage("(window.__jg?.nativeUi?.stats().frames ?? 0) > 0", { note: "native Rune submitted a frame" });
-    await f.see("FERNWILD", SLOW);
+    await f.see("WILDWIRE", SLOW);
     await snap("title");
     await tap("Controls");
-    await f.see(/Whistle your tames/, SLOW);
+    await f.see(/Whistle your bots/, SLOW);
     await f.expect((p) => p.menuPane === 1, "the Controls page is the menu's pane");
     await snap("controls");
     await tap("Back");

@@ -38,8 +38,8 @@ export function baseProbe(ctx: GameContext, { me, here, sight }: ProbeFrame) {
     plotWater: base.plot === null ? -1 : Math.ceil(base.plot.water),
     plotFertilizer: base.plot === null ? -1 : Math.ceil(base.plot.fertilizer),
     // Sleeping bags placed, and where the last one lies (0, 0 with none).
-    bags: piecesBuilt(ctx, "hide_sleeping_bag"),
-    ...((at) => ({ bagX: at === undefined ? 0 : Math.round(at[0] * 10) / 10, bagZ: at === undefined ? 0 : Math.round(at[2] * 10) / 10 }))(lastPiece(ctx, "hide_sleeping_bag")),
+    bags: piecesBuilt(ctx, "bedroll"),
+    ...((at) => ({ bagX: at === undefined ? 0 : Math.round(at[0] * 10) / 10, bagZ: at === undefined ? 0 : Math.round(at[2] * 10) / 10 }))(lastPiece(ctx, "bedroll")),
     // The nearest campfire and mortar the survivor placed, to walk back to and work at.
     ...sight("campfire", stationNear("campfire")),
     ...sight("mortar", stationNear("mortar_and_pestle")),
@@ -49,7 +49,7 @@ export function baseProbe(ctx: GameContext, { me, here, sight }: ProbeFrame) {
     fuel: Math.round(fuelNear(ctx, here, 6) * 10) / 10,
     // Items in the open storage box (-1 with none open).
     stored: ((store) => (store === null ? -1 : store.slots.reduce((sum, slot) => sum + (slot?.count ?? 0), 0)))(storeView(ctx)),
-    storedMeat: ((store) => (store === null ? -1 : store.slots.reduce((sum, slot) => sum + (slot?.itemId === "raw_meat" ? slot.count : 0), 0)))(storeView(ctx)),
+    storedMeat: ((store) => (store === null ? -1 : store.slots.reduce((sum, slot) => sum + (slot?.itemId === "biogel" ? slot.count : 0), 0)))(storeView(ctx)),
     ...sight("pot", stationNear("cooking_pot")),
     structures: base.count,
     // 1 a valid ghost, 0 a blocked one, -1 nothing in hand to build.

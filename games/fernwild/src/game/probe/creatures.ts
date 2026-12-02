@@ -26,11 +26,12 @@ import {
 import {
   tameFood,
 } from "../tameHunger";
+import { HOSTILE } from "../data/bots";
 import type { ProbeFrame } from "./frame";
 
 /** Animals only the northern snow keeps, and only the south-coast beach keeps: what the biome probes count. */
-const SNOW_KINDS = new Set(["woolly_rhino", "mammoth", "sabertooth", "ovis", "kairuku", "yutyrannus", "purlovia"]);
-const COAST_KINDS = new Set(["dodo", "phiomia", "lystrosaurus", "parasaur", "dilophosaur", "moschops", "compy", "pachy"]);
+const SNOW_KINDS = new Set(["rhinodrill", "timberjack", "fangsaw", "coilsheep", "tuxbot", "warhorn", "rootkit"]);
+const COAST_KINDS = new Set(["mowbot", "craneback", "puckbot", "sirenhorn", "sparkspitter", "bumperbot", "klepto", "ramjack"]);
 
 /** What proofs and flows read about creatures: its part of the capture probe. */
 export function creaturesProbe(ctx: GameContext, { me, here, sight }: ProbeFrame) {
@@ -42,9 +43,9 @@ export function creaturesProbe(ctx: GameContext, { me, here, sight }: ProbeFrame
     wildLevelNear: wildLevelNear(ctx, here, 120),
     // (passing over prey grazing within 30 m of a hunter, as a survivor with a spear would).
     ...sight("prey", nearestWild(ctx, PREY, here, 220, (at) => nearestThreat(ctx, at, 30) === null)),
-    // The nearest wild Ovis within 30 m, a passive tame to follow and hand-feed.
-    ...sight("ovis", nearestWild(ctx, "ovis", here, 30)),
-    ...sight("dodo", nearestWild(ctx, "dodo", here, 30)),
+    // The nearest wild Coilsheep within 30 m, a passive tame to follow and hand-feed.
+    ...sight("coilsheep", nearestWild(ctx, "coilsheep", here, 30)),
+    ...sight("mowbot", nearestWild(ctx, "mowbot", here, 30)),
     // Live wild creatures within 60 m: what the herd-refill proof counts.
     wildNear: wildCountNear(ctx, here, 60),
     // The nearest wild hunter within 60 m, and how many creatures a bola or trap holds still.
@@ -54,10 +55,10 @@ export function creaturesProbe(ctx: GameContext, { me, here, sight }: ProbeFrame
     ...sight("carcass", nearestCarcass(ctx, here, 10)),
     // The nearest wild hunter within 40 m, the one to keep clear of.
     ...sight("danger", nearestThreat(ctx, here, 40)),
-    // The nearest tamed Phiomia, to walk back to with its saddle.
-    ...sight("phiomia", nearestTame(ctx, here, "phiomia")),
-    ...sight("raptor", nearestTame(ctx, here, "raptor")),
-    ...sight("doedicurus", nearestTame(ctx, here, "doedicurus")),
+    // The nearest tamed Craneback, to walk back to with its saddle.
+    ...sight("craneback", nearestTame(ctx, here, "craneback")),
+    ...sight("lodestone", nearestTame(ctx, here, "lodestone")),
+    ...sight("rollgrinder", nearestTame(ctx, here, "rollgrinder")),
     creatures: creatures.count,
     aimedDown: creatures.aimed?.taming?.unconscious === true ? 1 : 0,
     aimedTorpor: creatures.aimed?.taming?.torpor ?? 0,
@@ -66,7 +67,7 @@ export function creaturesProbe(ctx: GameContext, { me, here, sight }: ProbeFrame
     // 1 while the creature in front is wild (alive or a body to carve), 0 for a tame or nothing.
     aimedWild: creatures.aimed !== null && !creatures.aimed.tamed ? 1 : 0,
     // 1 while the creature in front is a live wild hunter (aggressive or territorial) that will fight back.
-    aimedThreat: creatures.aimed !== null && !creatures.aimed.tamed && !creatures.aimed.dead && (creatures.aimed.temperament === "aggressive" || creatures.aimed.temperament === "territorial") ? 1 : 0,
+    aimedThreat: creatures.aimed !== null && !creatures.aimed.tamed && !creatures.aimed.dead && HOSTILE.has(creatures.aimed.temperament) ? 1 : 0,
     // The aimed creature's health; 0 with nothing aimed or a body.
     aimedHealth: creatures.aimed?.health.value ?? 0,
     // The aimed tame's food in percent of its max; -1 with no tame aimed.

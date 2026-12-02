@@ -8,12 +8,14 @@ import { useGameContext } from "@jgengine/core/ui/provider.view";
 import { viewedBreeding } from "../breeding";
 import type { CreatureCard } from "../creatures";
 import { itemLabel } from "../data/items";
-import { tameFood } from "../tameHunger";
+
 import { ItemIcon } from "./ItemIcon";
+import { botProfile, CHIPS, TEMPERAMENT_GLOW } from "../data/bots";
+import { chargeWear, tameFood } from "../tameHunger";
 import { Button, GOOD, INK, Meter, Panel, Row, Small, Tag, Text } from "./kit";
 import { liveCreatures, same } from "./live";
 
-const NARCOTIC = new Set(["narcoberry", "narcotic", "stimberry", "stimulant"]);
+const NARCOTIC = new Set(["narcoberry", "drain_spike", "stimberry", "stimulant"]);
 
 /** A card with its per-frame numbers zeroed: what decides which rows a readout shows, so it re-renders only when they change. */
 export function cardShape(card: CreatureCard): CreatureCard {
@@ -36,28 +38,40 @@ export function CreatureReadout({ card, read }: { card: CreatureCard; read: () =
   const ctx = useGameContext();
   const live = () => read() ?? card;
   const taming = card.taming;
-  const status = card.dead ? " · Dead" : card.tamed ? " · Tamed" : taming?.unconscious === true ? " · Unconscious" : "";
+  const status = card.dead ? " · Dead" : card.puppeted ? " · PUPPETED" : card.tamed ? " · Uploaded" : taming?.unconscious === true ? " · Offline" : "";
   return (
     <RuneView gap={4} width={220} label={card.label}>
       <Text weight={700} size={14} color={INK} text={`${card.label} · ${card.sex === "female" ? "female" : "male"} · Lvl ${card.level}${status}`} />
+      {card.tamed || card.dead ? null : <Small color={TEMPERAMENT_GLOW[card.temperament]} text={instinctLine(card)} />}
+      {card.tamed && card.helper !== null ? <Small color={GOOD} text={card.helper} /> : null}
       {card.imprint > 0 || card.mutations > 0 ? (
-        <Small color={INK} text={[card.imprint > 0 ? `Imprinted ${Math.round(card.imprint * 100)}%` : "", card.mutations > 0 ? `${card.mutations} mutation${card.mutations === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")} />
+        <Small color={INK} text={[card.imprint > 0 ? `Imprinted ${Math.round(card.imprint * 100)}%` : "", card.mutations > 0 ? `${card.mutations} glitch${card.mutations === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")} />
       ) : null}
       {card.dead ? null : <Meter label="Health" value={() => live().health.value} max={() => live().health.max} color="#d8483f" />}
       {card.tamed && !card.dead ? <Meter label="Stamina" value={() => live().stamina.value} max={() => live().stamina.max} color="#e7c84a" /> : null}
       {card.tamed && !card.dead ? <Meter label="Weight" value={() => live().weight.value} max={() => live().weight.max} color="#a3a3a3" /> : null}
       {card.tamed && !card.dead && tameFood(ctx, card.id) !== null ? (
-        <Meter label={() => ((tameFood(ctx, card.id)?.value ?? 0) <= 0 ? "Food · starving" : "Food")} value={() => tameFood(ctx, card.id)?.value ?? 0} max={() => tameFood(ctx, card.id)?.max ?? 1} color="#d79a3c" />
+        <Meter label={() => ((tameFood(ctx, card.id)?.value ?? 0) <= 0 ? "Charge · dead cell" : chargeWear(ctx, card.id) === "rust" ? "Charge · rusting in the wet" : chargeWear(ctx, card.id) === "heat" ? "Charge · overheating" : "Charge")} value={() => tameFood(ctx, card.id)?.value ?? 0} max={() => tameFood(ctx, card.id)?.max ?? 1} color="#d79a3c" />
       ) : null}
-      {taming !== null && (taming.unconscious || taming.torpor > 0) ? <Meter label="Torpor" value={() => live().taming?.torpor ?? 0} max={() => live().taming?.maxTorpor ?? 1} color="#a45fd6" /> : null}
+      {taming !== null && (taming.unconscious || taming.torpor > 0) ? <Meter label="Discharge" value={() => live().taming?.torpor ?? 0} max={() => live().taming?.maxTorpor ?? 1} color="#a45fd6" /> : null}
       {taming !== null && taming.unconscious ? (
         <>
-          <Meter label="Taming" value={() => Math.round((live().taming?.progress ?? 0) * 100)} max={() => 100} color="#7ad06a" />
-          <Small color={INK} text={bind(() => `Taming effectiveness ${Math.round((live().taming?.effectiveness ?? 0) * 100)}%`)} />
+          <Meter label="Upload" value={() => Math.round((live().taming?.progress ?? 0) * 100)} max={() => 100} color="#7ad06a" />
+          <Small color={INK} text={bind(() => `Upload integrity ${Math.round((live().taming?.effectiveness ?? 0) * 100)}%`)} />
         </>
       ) : null}
     </RuneView>
   );
+}
+
+const TEMPERAMENT_WORD = { passive: "Passive", skittish: "Skittish", territorial: "Territorial", aggressive: "Aggressive", pack: "Pack hunter", ambush: "Ambusher", retaliator: "Retaliator" } as const;
+const TARGET_WORD = { loudest: "the loudest", brightest: "lights", richest: "cargo", weakest: "the wounded", machines: "other machines", attacker: "whoever hit it", biggest: "the biggest machine" } as const;
+
+/** What a wild bot is, in its eye colour: temperament, who it goes for, and Overclocked in a storm. */
+function instinctLine(card: CreatureCard): string {
+  const profile = botProfile(card.species);
+  const targets = profile === null || profile.targets.length === 0 ? "" : ` · goes for ${profile.targets.map((rule) => TARGET_WORD[rule]).join(", then ")}`;
+  return `${TEMPERAMENT_WORD[card.temperament]}${targets}${card.dormant ? " · dormant" : ""}${card.conductor ? " · CONDUCTOR" : ""}${card.overclocked ? " · OVERCLOCKED" : ""}`;
 }
 
 /** ARK's tame stats: level and XP to the next, then each stat with a + while points are unspent. */
@@ -65,9 +79,9 @@ function TameSheet({ growth }: { growth: NonNullable<CreatureCard["growth"]> }):
   return (
     <RuneView gap={3}>
       {growth.maxed ? (
-        <Small color={INK} text={`Tamed at level ${growth.tamedAt} · +${growth.gained} levels, the most it can gain`} />
+        <Small color={INK} text={`Uploaded at level ${growth.tamedAt} · +${growth.gained} levels, the most it can gain`} />
       ) : (
-        <Meter label={`Tamed at ${growth.tamedAt} · +${growth.gained} levels · XP`} value={() => growth.xp} max={() => growth.xpNext} color="#7ad06a" />
+        <Meter label={`Uploaded at ${growth.tamedAt} · +${growth.gained} levels · XP`} value={() => growth.xp} max={() => growth.xpNext} color="#7ad06a" />
       )}
       {growth.unspent > 0 ? <Text size={12} weight={700} color={GOOD} text={`▲ ${growth.unspent} point${growth.unspent === 1 ? "" : "s"} to spend`} /> : null}
       {growth.stats.map((stat) => (
@@ -110,11 +124,11 @@ function BreedingPanel({ mating }: { mating: boolean }): ReactNode {
         <Meter label={() => { const b = baby(); return b === null ? "" : `${b.stage[0]!.toUpperCase()}${b.stage.slice(1)} · grown in ${clock(b.secondsLeft)}`; }} value={() => Math.round((baby()?.matured ?? 0) * 100)} max={() => 100} color="#6fb7c9" />
         <Meter label="Imprinting" value={() => Math.round((baby()?.imprint ?? 0) * 100)} max={() => 100} color="#e58fd0" />
         <Small color={INK} text={bind(() => { const b = baby(); return b === null ? "" : b.wants === null ? `Next wants care in ${clock(b.nextCare)}` : `Wants: ${b.wants}`; })} />
-        <Small text="It eats meat or berries you put in its inventory, faster while small." />
+        <Small text="It eats biogel or berries you put in its inventory, faster while small." />
       </RuneView>
     );
   }
-  if (!card.breeds) return <Small text="This kind does not breed." />;
+  if (!card.breeds) return <Small text="This kind does not forge." />;
   return (
     <RuneView gap={4}>
       <Row gap={8}>
@@ -128,15 +142,15 @@ function BreedingPanel({ mating }: { mating: boolean }): ReactNode {
   );
 }
 
-/** Its favourite first (ARK's kibble tier), then the plain foods it also takes; the other kibble tiers go unsaid. */
+/** Its favourite first (ARK's firmware tier), then the plain foods it also takes; the other firmware tiers go unsaid. */
 function hungryLine(foods: readonly string[]): string {
   const [best, ...rest] = foods;
   if (best === undefined) return "It eats nothing you can give it.";
-  const plain = rest.filter((item) => !item.startsWith("kibble_"));
-  return plain.length === 0 ? `Hungry — give it ${itemLabel(best)}.` : `Hungry — it tames best on ${itemLabel(best)}; it also eats ${plain.map(itemLabel).join(", ")}.`;
+  const plain = rest.filter((item) => !item.startsWith("firmware_"));
+  return plain.length === 0 ? `Jacked in, waiting for feed: give it ${itemLabel(best)}.` : `Jacked in, waiting for feed: it uploads best on ${itemLabel(best)}; it also takes ${plain.map(itemLabel).join(", ")}.`;
 }
 
-const STANCE_LINE = { passive: "Never fights", neutral: "Fights back, and joins your fights", aggressive: "Attacks anything near" } as const;
+const STANCE_LINE = { passive: "Passive chip: never fights, even when hit", neutral: "Escort chip: fights what threatens you or itself", aggressive: "Aggressive chip: goes for any wild machine it sees" } as const;
 
 /** ARK's remote inventory: the creature's own items, taming state, saddle and orders. Take puts an item back in your bag. */
 export function CreaturePanel(): ReactNode {
@@ -155,32 +169,56 @@ export function CreaturePanel(): ReactNode {
       {taming !== null ? (
         <RuneView gap={2}>
           <Small color={INK} text={bind(() => { const t = read()?.taming; return t == null ? "" : t.eating === null ? hungryLine(t.foods) : `Eats ${itemLabel(t.eating)} in ${t.nextMeal}s.`; })} />
-          {taming.unconscious ? <Small color={INK} text={bind(() => `Wakes in ${clock(read()?.taming?.wakesIn ?? 0)} unless you keep it under.`)} /> : null}
-          <Small text="Keep its torpor up with Narcoberries or Narcotics: put them in, then Feed." />
+          {taming.unconscious ? <Small color={INK} text={bind(() => `Reboots wild in ${clock(read()?.taming?.wakesIn ?? 0)} unless you keep its battery flat.`)} /> : null}
+          <Small text="Keep its discharge up with Narcoberries or Drain Spikes: put them in, then Feed." />
         </RuneView>
       ) : null}
       {card.saddle !== null && card.tamed ? (
         <Row>
-          <Small color={INK} grow={1} shrink text={`Saddle: ${card.saddled ? itemLabel(card.saddle) : `none — needs a ${itemLabel(card.saddle)}`}`} />
+          <Small color={INK} grow={1} shrink text={`Rig: ${card.saddled ? itemLabel(card.saddle) : `none — needs a ${itemLabel(card.saddle)}`}`} />
           {card.saddled ? <Button command={{ name: "unsaddle" }}>Remove</Button> : null}
         </Row>
       ) : null}
-      {card.tamed ? (
-        <Row gap={6}>
-          <Small color={INK} grow={1} text={card.order === "follow" ? "Following you" : "Staying put"} />
-          <Button command={{ name: "whistleFollow" }}>Follow (T)</Button>
-          <Button command={{ name: "whistleStay" }}>Stay (U)</Button>
-        </Row>
+      {card.traits.length > 0 ? (
+        <RuneView gap={2}>
+          {card.traits.map((trait) => (
+            <Small key={trait.id} color={trait.kind === "good" ? "#7ad06a" : trait.kind === "bad" || trait.kind === "quirk" ? "#e0a05a" : "#b98cff"} text={`${trait.kind === "quirk" ? "Quirk" : "Glitch"}: ${trait.label}. ${trait.note}`} />
+          ))}
+        </RuneView>
       ) : null}
       {card.tamed ? (
         <RuneView gap={4}>
+          <Tag text="Behaviour chips" />
+          <Row gap={6}>
+            <Small color={INK} grow={1} text={card.order === "follow" ? "Follow: at your heel" : "Guard Zone: holds and defends this spot"} />
+            <Button picked={card.order === "follow"} command={{ name: "whistleFollow" }}>Follow (T)</Button>
+            <Button picked={card.order !== "follow"} command={{ name: "whistleStay" }}>Guard Zone (U)</Button>
+          </Row>
           <Small color={INK} text={STANCE_LINE[card.stance ?? "neutral"]} />
           <Row gap={6}>
             {(["passive", "neutral", "aggressive"] as const).map((stance) => (
-              <Button key={stance} picked={card.stance === stance} command={{ name: `whistle${stance[0]!.toUpperCase()}${stance.slice(1)}` }}>{stance[0]!.toUpperCase() + stance.slice(1)}</Button>
+              <Button key={stance} picked={card.stance === stance} command={{ name: `whistle${stance[0]!.toUpperCase()}${stance.slice(1)}` }}>{CHIPS.find((chip) => chip.id === stance)?.label ?? stance}</Button>
             ))}
           </Row>
         </RuneView>
+      ) : null}
+      {card.tamed && card.harvester ? (
+        <Row gap={6}>
+          <Small color={INK} grow={1} shrink text={card.harvesting ? "Harvest chip: working the ground around its post into its inventory" : "Harvest chip: on Guard Zone it gathers its specialty by itself"} />
+          <Button picked={card.harvesting} command={{ name: "toggleHarvest" }}>{card.harvesting ? "Harvest: on" : "Harvest: off"}</Button>
+        </Row>
+      ) : null}
+      {card.platform ? (
+        <Row gap={6}>
+          <Small color={INK} grow={1} shrink text="A walking base: climb onto its back and it carries you wherever it goes." />
+          <Button command={{ name: "boardCarrier" }}>Climb aboard</Button>
+        </Row>
+      ) : null}
+      {card.tamed && card.courier ? (
+        <Row gap={6}>
+          <Small color={INK} grow={1} shrink text="Courier: load it, and it flies the cargo to your nearest storage box." />
+          <Button command={{ name: "sendHome" }}>Fly cargo home</Button>
+        </Row>
       ) : null}
       {card.tamed ? <BreedingPanel mating={card.mating} /> : null}
       {card.growth !== null ? <TameSheet growth={card.growth} /> : null}

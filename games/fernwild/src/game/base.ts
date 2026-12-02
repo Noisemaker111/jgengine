@@ -14,6 +14,7 @@ import { FUEL, FUEL_MAX } from "./data/fuel";
 import { BASE_BUILDING, BEDS, CONTAINERS, STATIONS, structureDef, TIER_COLORS } from "./data/structures";
 import { itemLabel, itemTraits, SPOILS } from "./data/items";
 import { setScreen } from "./screens";
+import { carrierFrames, craneNear } from "./creatures";
 
 /** ARK's build reach: the ghost sits this far in front of the survivor. */
 const BUILD_REACH = 3.5;
@@ -31,6 +32,8 @@ interface Base {
   /** Rotate presses: quarter turns on the ground, the next snap variant when snapping. */
   turn: number;
   syncedVersion: number;
+  /** Platform bots whose backs carry pieces this session: the frames the building has been told about. */
+  frames: Set<string>;
   /** The piece in front of the survivor, for E (doors, fires), G (demolish) and the look readout. */
   aimed: string | null;
   /** The burning station the survivor faces within reach: found by distance and facing, since a campfire sits below the eye-height ray. */
@@ -51,7 +54,7 @@ interface Base {
   plots: Map<string, Plot>;
 }
 
-const baseOf = perContext((): Base => ({ building: createBaseBuilding(BASE_BUILDING), ghost: null, turn: 0, syncedVersion: -1, aimed: null, fire: null, fires: new Map(), store: null, stores: new Map(), viewing: null, spoilage: createSpoilage(SPOILS), plot: null, plots: new Map() }));
+const baseOf = perContext((): Base => ({ building: createBaseBuilding(BASE_BUILDING), ghost: null, turn: 0, syncedVersion: -1, frames: new Set(), aimed: null, fire: null, fires: new Map(), store: null, stores: new Map(), viewing: null, spoilage: createSpoilage(SPOILS), plot: null, plots: new Map() }));
 
 const isPlot = (pieceId: string): boolean => pieceId === "crop_plot";
 
@@ -197,6 +200,19 @@ export function fuelNear(ctx: GameContext, at: readonly [number, number, number]
   return best;
 }
 
+/** Put `seconds` of fuel on every fuelled station within `reach` of `at` (an Arcwire powering the base); returns how many. */
+export function powerStations(ctx: GameContext, at: readonly [number, number, number], reach: number, seconds: number): number {
+  const base = baseOf(ctx);
+  let powered = 0;
+  for (const piece of base.building.list()) {
+    const fire = fireOf(base, piece);
+    if (fire === null || Math.hypot(piece.position[0] - at[0], piece.position[2] - at[2]) > reach) continue;
+    fire.change("fuel", seconds);
+    powered += 1;
+  }
+  return powered;
+}
+
 /** Put `seconds` of fuel on every burning station's fire (a cheat, for proofs). */
 export function fuelStations(ctx: GameContext, seconds: number): void {
   const base = baseOf(ctx);
@@ -233,8 +249,29 @@ function planFor(ctx: GameContext, base: Base, pieceId: string, yaw: number): St
   const me = ctx.scene.entity.get(ctx.player.userId);
   if (me === null) return null;
   const ahead = forward(yaw);
-  const cursor: BaseVec3 = [me.position[0] + ahead[0] * BUILD_REACH, me.position[1] + CURSOR_HEIGHT, me.position[2] + ahead[2] * BUILD_REACH];
+  // An uploaded Craneback close by lends its crane: the ghost reaches further out and higher up.
+  const crane = craneNear(ctx);
+  const reach = BUILD_REACH + (crane?.reach ?? 0);
+  const cursor: BaseVec3 = [me.position[0] + ahead[0] * reach, me.position[1] + CURSOR_HEIGHT + (crane?.lift ?? 0), me.position[2] + ahead[2] * reach];
   return base.building.plan(pieceId, cursor, { rotationY: yaw + (base.turn * Math.PI) / 2, variant: base.turn, groundHeightAt: ctx.world.groundHeightAt });
+}
+
+/**
+ * An uploaded Hoover's back is ground to build on: pose each platform bot's frame where it walked to, so
+ * what stands on its deck walks with it; a platform bot that is gone (died, released) drops what it carried.
+ */
+function syncFrames(ctx: GameContext, base: Base): void {
+  const live = new Set<string>();
+  for (const frame of carrierFrames(ctx)) {
+    base.building.setFrame(frame.id, { position: frame.position, yaw: frame.yaw }, frame.deck);
+    live.add(frame.id);
+  }
+  for (const id of base.frames) {
+    if (live.has(id)) continue;
+    const { removed } = base.building.removeFrame(id);
+    if (removed.length > 0) ctx.game.notices.push({ text: `${removed.length} piece${removed.length === 1 ? "" : "s"} fell from the platform's back`, tone: "deny" });
+  }
+  base.frames = live;
 }
 
 function syncSolids(ctx: GameContext, base: Base): void {
@@ -247,6 +284,7 @@ function syncSolids(ctx: GameContext, base: Base): void {
 /** Thirty times a second: the ghost for the structure in hand, the piece in front, and the solids. */
 export function tickBase(ctx: GameContext, heldItemId: string | null, dt: number): void {
   const base = baseOf(ctx);
+  syncFrames(ctx, base);
   const standing = new Set<string>();
   for (const piece of base.building.list()) {
     const fire = fireOf(base, piece);
@@ -302,6 +340,36 @@ export function placeHeld(ctx: GameContext, itemId: string, yaw: number | undefi
   ctx.player.inventory.take(HOTBAR, itemId, 1);
   syncSolids(ctx, base);
   return true;
+}
+
+/**
+ * Stand a foundation of one tier in the middle of the nearest uploaded platform bot's back, with a wall on its
+ * front and back edges and a roof across them, each planned straight onto the deck or its socket. For proofs and shots of a hut that
+ * walks; false if there is no platform bot or a piece will not stand.
+ */
+export function buildOnDeck(ctx: GameContext, tier: string): boolean {
+  const base = baseOf(ctx);
+  syncFrames(ctx, base);
+  const me = ctx.scene.entity.get(ctx.player.userId);
+  const frame = carrierFrames(ctx).sort((a, b) => (me === null ? 0 : Math.hypot(a.position[0] - me.position[0], a.position[2] - me.position[2]) - Math.hypot(b.position[0] - me.position[0], b.position[2] - me.position[2])))[0];
+  if (frame === undefined) {
+    ctx.game.notices.push({ text: "No uploaded platform bot to build on", tone: "deny" });
+    return false;
+  }
+  const ahead = forward(frame.yaw);
+  const top = frame.position[1] + frame.deck.height;
+  const stand = (pieceId: string, cursor: BaseVec3, rotationY: number): boolean => {
+    const plan = base.building.plan(`${tier}_${pieceId}`, cursor, { rotationY, variant: 0, groundHeightAt: ctx.world.groundHeightAt });
+    const placed = plan.valid && base.building.place(plan, { owner: ctx.player.userId }) !== null;
+    // A proof that cannot stand its hut says which piece and why, on screen.
+    if (!placed) ctx.game.notices.push({ text: `Deck ${pieceId}: ${BLOCKED[plan.reason ?? "no-support"]}`, tone: "deny" });
+    return placed;
+  };
+  if (!stand("foundation", [frame.position[0], top, frame.position[2]], frame.yaw)) return false;
+  const floor = base.building.list().at(-1)!.position;
+  const ok = [1, -1].every((way) => stand("wall", [floor[0] + ahead[0] * 1.6 * way, floor[1] + 1, floor[2] + ahead[2] * 1.6 * way], frame.yaw)) && stand("ceiling", [floor[0], floor[1] + 3, floor[2]], frame.yaw);
+  syncSolids(ctx, base);
+  return ok;
 }
 
 /**
@@ -405,6 +473,34 @@ export function storePut(ctx: GameContext, from: string, slot: number): void {
   ctx.player.inventory.take(from, stack.itemId, stack.count);
   base.stores.set(open.piece.id, put.state);
   ctx.touch();
+}
+
+/**
+ * The storage box nearest `from` that takes general goods (not the food-only bin), with where it stands;
+ * null when none is built. A courier bot's home.
+ */
+export function homeBox(ctx: GameContext, from: readonly [number, number]): { id: string; at: readonly [number, number, number] } | null {
+  const base = baseOf(ctx);
+  let best: { id: string; at: readonly [number, number, number]; d: number } | null = null;
+  for (const piece of base.building.list()) {
+    const spec = CONTAINERS[piece.pieceId];
+    if (spec === undefined || spec.foodOnly === true) continue;
+    const d = Math.hypot(piece.position[0] - from[0], piece.position[2] - from[1]);
+    if (best === null || d < best.d) best = { id: piece.id, at: piece.position, d };
+  }
+  return best === null ? null : { id: best.id, at: best.at };
+}
+
+/** Put a stack into a container by id; returns how many went in (0 when it is full or gone). */
+export function depositInto(ctx: GameContext, boxId: string, itemId: string, count: number): number {
+  const base = baseOf(ctx);
+  const piece = base.building.get(boxId);
+  const items = piece === null ? null : storeOf(base, piece);
+  if (piece === null || items === null) return 0;
+  const put = putItem(items, { slots: CONTAINERS[piece.pieceId]!.slots }, itemTraits, itemId, count);
+  if (put.status !== "ok") return 0;
+  base.stores.set(boxId, put.state);
+  return count;
 }
 
 /** A stack from the open container back into the survivor's bag. */
@@ -543,7 +639,7 @@ export function baseView(ctx: GameContext) {
   const def = aimed === null ? null : structureDef(aimed.pieceId);
   return {
     count: base.building.list().length,
-    ghost: base.ghost === null ? null : { piece: itemLabel(base.ghost.pieceId), valid: base.ghost.valid, why: base.ghost.reason === undefined ? null : BLOCKED[base.ghost.reason], mode: base.ghost.mode },
+    ghost: base.ghost === null ? null : { piece: itemLabel(base.ghost.pieceId), valid: base.ghost.valid, why: base.ghost.reason === undefined ? null : BLOCKED[base.ghost.reason], mode: base.ghost.mode, parent: base.ghost.parent ?? null },
     aimed: aimed === null || def === null ? null : { label: def.label, health: Math.ceil(aimed.health), max: def.health, open: aimedDoor(base)?.open === true, door: aimedDoor(base) !== null },
     open: base.building.list().filter((piece) => piece.open).length,
     /** Where the first foundation and doorframe stand, so a proof can measure the survivor against the hut. */

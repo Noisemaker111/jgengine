@@ -1,6 +1,6 @@
-# fernwild plan
+# fernwild plan (Wildwire)
 
-Brief: ARK: Survival Evolved 1:1
+Brief: Wildwire, an ARK-style survival game where every creature is a robot: a lone technician on a feral machine island drains, uploads, rigs and forges wild machines.
 
 <!-- suite-score: written by `bun run gen` from proofs/suite-report.json -->
 ## Suite score
@@ -72,7 +72,7 @@ Genres: creature-survival. 67/67 proven.
 | `taming.keep-under` | proven | Keep an unconscious creature under with a sedative while it eats. | proofs/sim/tame-keep-under.proof.ts |
 | `taming.wake-loses` | proven | An unconscious creature stays out until its torpor, and any sedative still taking effect, wears off; then it wakes up wild and the taming progress is lost. | proofs/sim/tame-wake.proof.ts |
 | `taming.preferred-food` | proven | Each species ranks its foods; its favourite tames it several times faster and cleaner than ordinary food. | proofs/sim/tame-favourite.proof.ts |
-| `taming.crafted-bait` | proven | A cooked taming food, made from eggs and crops at a station, is the best food for creatures of its tier. | proofs/sim/tame-kibble.proof.ts |
+| `taming.crafted-bait` | proven | A cooked taming food, made from eggs and crops at a station, is the best food for creatures of its tier. | proofs/sim/tame-firmware.proof.ts |
 | `taming.passive-feed` | proven | Some creatures tame awake, by offering food without being hit. | proofs/sim/tame-passive.proof.ts |
 | `taming.trap` | proven | A trap or snare holds a creature still for taming. | proofs/sim/bola.proof.ts |
 | `taming.effectiveness` | proven | A cleaner tame gives a better creature. | proofs/sim/tame-clean.proof.ts |
@@ -107,14 +107,59 @@ Genres: creature-survival. 67/67 proven.
 
 ## Design brief
 
+Premise: a century ago an automated colony was abandoned with its fabricators running. Robots kept
+printing, repairing and rewriting each other; the island became a wild machine ecosystem with evolved
+instincts. You wash up as a lone technician with a multitool and a pocket of fuses.
+
 - Core loop: hit a tree, a rock or a bush, see "+3 Thatch", fill the bag, craft the next tool that gathers faster.
-- Session loop: reach the next tame or build: a dodo by minute 5, a campfire and cooked meat by 10, a thatch hut by 15, a saddled phiomia by 20.
-- Long loop: levels and engram points open 79 engrams (stone, thatch, wood, stone building, saddles, narcotics, the club); tames level 88 times past taming; breeding stacks stats over generations; caves give the three artifacts; the Broodmother at the green obelisk is the gate.
-- Second 0: you wake on the south beach with nothing but the Stone Pick and Torch engrams known, because ARK starts you with bare hands so the first tree teaches the whole game.
-- Onboarding: the Survivor's path, top left, one step at a time with a star on the map at its target; it teaches each system by doing it once, and locks nothing after the first craft.
+- Session loop: reach the next upload or build: a Mowbot by minute 5, a campfire and a gel ration by 10, a thatch hut by 15, a rigged Craneback by 20.
+- Long loop: levels and schematic points open the recipes; uploaded bots level 88 times; forging stacks stats and rolls glitches over generations; caves give the data shards; the Hivemind at the green obelisk is the gate; Signal Storms (from night 6) push you to roof your base.
+- Second 0: you wake on the south beach with nothing but the Stone Pick and Torch schematics known.
+- Onboarding: the Technician's path, top left, one step at a time with a star on the map at its target.
 - Pace: something new every 5 minutes.
-- Longest cycle: 60 minutes, ARK's day and night.
+- Longest cycle: 60 minutes, a day and night; a storm night every few nights.
 - Minutes to see everything: 1500
+
+### Machine systems (Wildwire's mapping)
+
+| Genre beat | Wildwire | Where |
+| --- | --- | --- |
+| Torpor | Discharge: club hits, slingshot stones, EMP arrows drain a bot's battery; drain spikes keep it flat | `data/taming.ts`, `knockoutTaming.ts` |
+| Taming food | Firmware cores (5 tiers) and biogel/berries; a sloppy upload leaves a quirk | `data/firmware.ts`, `data/bots.ts` `rollQuirk` |
+| Breeding | Forging: cores cure at temperature, newbuilds mix stats, a fresh mutation rolls a glitch | `breeding.ts`, `data/bots.ts` `GLITCHES` |
+| Creature food | Charge: drains faster in rain (rust) and hard sun (heat), refuels from inventory | `tameHunger.ts`, `data/bots.ts` `chargeDrain` |
+| Night | Signal Storms: wild bots Overclocked, exposed bots may revert | `creatures.ts` `tickStorm`, `data/bots.ts` |
+| Stances | Behaviour chips: Follow, Guard Zone, Passive, Escort, Aggressive | `data/bots.ts` `CHIPS` |
+| Temperaments | Passive, Skittish, Territorial, Aggressive, Pack, Ambush, Retaliator; eye glow shows which | `data/bots.ts` |
+| Targeting | loudest, brightest, richest, weakest, machines, attacker, biggest, scored into the core creature driver's `focus` | `creatures.ts` `wildMind` |
+| Saddles | Rigs | `data/species.ts` |
+| Meat, hide | Biogel, salvage | `data/items.ts` |
+
+### Roster status
+
+Proven in play by `src/game/machines.test.ts`, `rootServer.test.ts`, `creatures.test.ts` and `base.test.ts` unless noted.
+
+| Bot | Built | Not yet |
+| --- | --- | --- |
+| Mowbot | passive first upload; Harvest chip trims bushes into fiber around its post | |
+| Ticklet | pack, stamina-drain bite; uploaded and following, rides your shoulder and patches you up | |
+| Craneback | skittish forklift mount with forks, heavy carry; uploaded and near you, its crane lifts the build ghost higher and further | |
+| Bulldozaur | tracked dozer with canopy and hazard bumper; ridden, its blade bulk-harvests wood and stone | |
+| Lodestone | pack buff, magnetic disarm into its own inventory | |
+| Mirrorcat | ambush, targets the weakest; ridden, hunters cannot see you | |
+| Watchwing | skittish flyer mount; perches still by day; Guard Zone sentry pings hostiles | |
+| Arcwire | amphibious: spawns in the rivers and swims them; chain lightning, doubled in water; swimmer mount; on Guard Zone powers stations | |
+| Klepto | steals a stack, blinks 30 m and makes that spot its nest, drawn as a growing heap of loot; down it to get it back | |
+| Rootkit | trunk-and-canopy body on root legs; dormant until chopping nearby, then the forest stands up | |
+| Thermite Beetle | metal-ore gatherer mount with a drill that smelts ore into ingots as it cuts; wild, lies burrowed until you cross its ground | |
+| Homer | flyer mount, airlift; flies its cargo to the nearest storage box | |
+| Echo Mimic | copies the last trick used near it and turns it on you | |
+| Choir Drone | aura: other wild bots near hit harder; the highest-level singer conducts and shields the ring (hits on the others land at a quarter); the Root Server's firewall | |
+| Lampjaw | water-only: spawns and stays in deep water off the beaches; ambush, drawn to light, glowing lure antenna | |
+| Hoover Leviathan | vacuum whale: panelled tank hull on tracks, ribbed hose, slatted nozzle head, tail fluke; uploaded, a walking base you climb aboard and ride | building on its back |
+| Scrapper Rex | hunts other machines first, grows on every wreck | |
+| The Hivemind | boss at the green obelisk; later phases puppet (freeze) your bots in her lair | turning puppets hostile |
+| The Root Server | boots at the bottom of the Lava Cave, shock pulse, Choir firewall by phase; destroying it ends the storms | its own arena dressing |
 
 ### First 10 minutes
 
@@ -123,11 +168,11 @@ Genres: creature-survival. 67/67 proven.
 - 1:00 the first level from gathering; unlocks the Stone Pick craft and teaches I, engrams and crafting
 - 2:00 unlocks the Stone Hatchet engram; teaches spending engram points and which tool takes what
 - 3:00 food and water fall; teaches drinking at the shore and eating berries
-- 4:30 a dodo on the beach; teaches the knock-out tame: punch it out, berries in its inventory, it is yours
+- 4:30 a mowbot on the beach; teaches the knock-out tame: punch it out, berries in its inventory, it is yours
 - 5:30 level up; teaches spending a stat point and unlocks the campfire and spear engrams
-- 7:00 teaches hunting a dodo or lystro, carving meat by tool and cooking it on the campfire
+- 7:00 teaches hunting a mowbot or lystro, carving meat by tool and cooking it on the campfire
 - 8:30 unlocks thatch building: a foundation, a doorframe, walls, a ceiling and a door, shelter from rain and cold
-- 9:30 teaches the next goal: the Phiomia Saddle at level 5 and a phiomia knocked out with fists or a club
+- 9:30 teaches the next goal: the Craneback Saddle at level 5 and a craneback knocked out with fists or a club
 
 ### Start state
 
@@ -158,7 +203,7 @@ Genres: creature-survival. 67/67 proven.
 | survival | drinks |
 | taming | tamed |
 
-### Fernwild against ARK, beat by beat
+### History: Fernwild against ARK, beat by beat
 
 What each of ARK's beats is, what Fernwild did when this plan was written (played from a new game for 20 minutes), and what changed.
 
@@ -167,16 +212,16 @@ What each of ARK's beats is, what Fernwild did when this plan was written (playe
 | Punch thatch and wood, E for stones, fiber and berries | Same, but "Harvest Stones" showed over trees, so E looked like it would pick up a trunk | E names only what you aim at; a trunk hides the stones only when it is nearer and nearer the middle of your view |
 | XP, engram points, tiers | ARK's XP table and engram levels | Same; the Survivor's path walks you through spending them |
 | Hunger, thirst, temperature, stamina | All four, plus weight | Raw meat now spoils in 10 minutes, cooked in 20, into spoiled meat (the narcotic's base), as in ARK |
-| Knock-out taming: narcotics, berries, effectiveness, imprinting | Worked only through the `cheat` command in the proofs; a club landed half its torpor, so a raptor took 18 hits | Taming is played for real from zero: punch a dodo out, feed it berries; club a phiomia, keep it under with narcotics from the mortar. A club hit lands its full torpor (9 hits for a level-1 raptor) |
+| Knock-out taming: narcotics, berries, effectiveness, imprinting | Worked only through the `cheat` command in the proofs; a club landed half its torpor, so a lodestone took 18 hits | Taming is played for real from zero: punch a mowbot out, feed it berries; club a craneback, keep it under with narcotics from the mortar. A club hit lands its full torpor (9 hits for a level-1 lodestone) |
 | Survivor and tame stat levelling | Both, with ARK's per-point gains | Same |
-| Creature roles | 58 species with ARK's temperaments; the beach rolled raptors, dilophosaurs and trikes at level 30 beside the spawn | The start beach holds dodos, phiomia, lystros and parasaurs; wild levels cap at 5 near the start and climb a level every 50 m out, so danger rises with distance |
+| Creature roles | 58 species with ARK's temperaments; the beach rolled lodestones, dilophosaurs and bulldozaurs at level 30 beside the spawn | The start beach holds mowbots, craneback, lystros and sirenhorns; wild levels cap at 5 near the start and climb a level every 50 m out, so danger rises with distance |
 | Base building and defense | Thatch, wood and stone tiers with snapping | Same; the first hut is a Survivor's path step |
 | Biomes and danger by distance | The biomes were there, the danger was not | Level cap by distance (above) |
-| Explorer notes, obelisks, boss gate | Obelisks and the Broodmother; no notes | 21 explorer notes at caves, obelisks and summits, read with E for XP; a Dossier tab lists species met, species tamed and notes read; the map marks unread notes, obelisks, caves and tames |
+| Explorer notes, obelisks, boss gate | Obelisks and the Hivemind; no notes | 21 explorer notes at caves, obelisks and summits, read with E for XP; a Dossier tab lists species met, species tamed and notes read; the map marks unread notes, obelisks, caves and tames |
 | The map | A small map only during the tutorial, with no ground on it | Always on: the island baked from its real ground, your goal starred, notes, obelisks, cave mouths and tames marked |
-| The first hour | No guide past the first craft | The Survivor's path runs 23 steps from the first tree to the Broodmother |
+| The first hour | No guide past the first craft | The Survivor's path runs 23 steps from the first tree to the Hivemind |
 
-Still short of ARK: no bolas, slingshot or tranq arrows, no kibble, no wild dino raids on the base at night, and no flyers to tame on the path.
+Still short of ARK: no bolas, slingshot or tranq arrows, no firmware, no wild dino raids on the base at night, and no flyers to tame on the path.
 
 ## Built from the parts
 
@@ -233,9 +278,9 @@ taming; gather and lighter loads; flying; fuel, preserve and tool wear; farming;
 - weather — biome climate, day and night, rain, snow, storms
 - airdrop — supply drops: coloured crates by place and level
 - breeding — mating, eggs, incubation, imprinting, mutations
-- boss fight — the Broodmother summoned at an obelisk with artifacts, an arena, Araneo minions, rewards
+- boss fight — the Hivemind summoned at an obelisk with artifacts, an arena, Hive Drone minions, rewards
 - metal tier — metal tools and structures, smithy, forge
-- cooking — cooking pot, kibble for taming
+- cooking — cooking pot, firmware for taming
 - explorer notes — notes across the island and the experience they give
 - more bosses — Megapithecus and the Dragon, the Overseer in the Tek cave
 
@@ -259,10 +304,10 @@ taming; gather and lighter loads; flying; fuel, preserve and tool wear; farming;
 | weather — biome climate, day and night, rain, snow, storms | `authored-weather` · `import { createAuthoredWeather } from "@jgengine/core/weather/authoredWeather"`<br>`authored-weather-rendering` · `import { AuthoredWeatherLayer } from "@jgengine/core/weather/AuthoredWeatherLayer.draw"` | covered |
 | airdrop — supply drops: coloured crates by place and level | `paced-schedule` · `import { createPacedSchedule } from "@jgengine/core/time/pacedSchedule"`<br>`motion-track` · `import { createMotionTrack } from "@jgengine/core/movement/motionTrack"`<br>`weighted-pick` · `import { pickWeighted } from "@jgengine/core/random/pick"`<br>`remains-field` · `import { createRemainsField } from "./engine-local/remains/remains"` | covered |
 | breeding — mating, eggs, incubation, imprinting, mutations | `breeding` · `import { createBreedingField } from "@jgengine/core/breeding/breeding"`<br>`value-inheritance` · `import { inheritValues } from "@jgengine/core/inheritance/inheritance"`<br>`resolve` · `import { tierAt } from "@jgengine/core/threshold/thresholds"` | covered |
-| boss fight — the Broodmother summoned at an obelisk with artifacts, an arena, Araneo minions, rewards | `summoned-encounter` · `import { createSummonedEncounter } from "./engine-local/summonedEncounter/summonedEncounter"`<br>`phase-ladder` · `import { advancePhase } from "@jgengine/core/ai/phaseLadder"` | covered |
-| metal tier — metal tools and structures, smithy, forge | no shipped part (`jgengine has "metal tier"`: gap) | gap |
-| cooking — cooking pot, kibble for taming | `dose-table` · `import { createDoseTable } from "@jgengine/core/stats/doseTable"`<br>`remains-field` · `import { createRemainsField } from "./engine-local/remains/remains"` | covered |
-| explorer notes — notes across the island and the experience they give | no shipped part (`jgengine has "explorer notes"`: gap) | gap |
+| boss fight — the Hivemind summoned at an obelisk with artifacts, an arena, Hive Drone minions, rewards | `summoned-encounter` · `import { createSummonedEncounter } from "./engine-local/summonedEncounter/summonedEncounter"`<br>`phase-ladder` · `import { advancePhase } from "@jgengine/core/ai/phaseLadder"` | covered |
+| metal tier — metal tools and structures, smithy, forge | `mood` · `import { createMoodReader } from "@jgengine/core/agents/mood"`<br>`resolve` · `import { tierAt } from "@jgengine/core/gameplay"` | partial |
+| cooking — cooking pot, firmware for taming | `dose-table` · `import { createDoseTable } from "@jgengine/core/stats/doseTable"`<br>`remains-field` · `import { createRemainsField } from "./engine-local/remains/remains"` | covered |
+| explorer notes — notes across the island and the experience they give | `editor-material-controls` · `import { materialAuthoringNotes } from "@jgengine/editor/materialControls"`<br>`damage-type-unknown` · `import { UnknownDamageTypeError } from "@jgengine/core/combat"` | partial |
 | more bosses — Megapithecus and the Dragon, the Overseer in the Tek cave | `summoned-encounter` · `import { createSummonedEncounter } from "./engine-local/summonedEncounter/summonedEncounter"`<br>`phase-ladder` · `import { createPhaseClock } from "@jgengine/core/ai/phaseLadder"` | partial |
 
 ## Gaps
@@ -283,9 +328,9 @@ One PR each, in order; the gaps go first that later milestones need. Tick a mile
 - [x] 4. Weather and climate (#2598)
 - [x] 5. Supply drops (#2599)
 - [x] 6. Breeding (#2606)
-- [x] 7. Boss arena engine feature and the Broodmother at the green obelisk
+- [x] 7. Boss arena engine feature and the Hivemind at the green obelisk
 - [ ] 8. Metal tier: metal tools and structures, smithy, forge
-- [x] 9. Cooking pot and kibble for taming (#2972)
+- [x] 9. Cooking pot and firmware for taming (#2972)
 - [x] 10. Explorer notes, the dossier and the island map
 - [ ] 11. Megapithecus, the Dragon and the Overseer on the boss arena feature
 - [x] 12. The south beach as ARK draws it: pale sand with pebbles and driftwood, palms near the water, a jungle wall of trees, ferns, bushes and waist-high grass (#2687)
@@ -293,3 +338,55 @@ One PR each, in order; the gaps go first that later milestones need. Tick a mile
 - [x] 14. Rock as ARK draws it: rounded boulders with cracks and stacked ledges instead of flat low-poly facets (#2687)
 - [x] 15. Clothes drawn on the survivor's body (#2811)
 - [x] 16. Survivor creation and the spawn screen: name, four bodies, height, and seven beaches graded Easy to Hard on the island map; death wakes you on the beach you chose
+
+## Handoff
+
+Branch `worktree-agent-a4f17f89a076b4bef`. All 169 game tests pass, including the 67/67 suite (about 14 minutes here;
+`bun run test` can hit its 900 s guard on a busy machine, `bun test --preload ./scripts/three-preload.ts games/fernwild`
+runs it unguarded).
+
+Done: rename to Wildwire (ids, items, text, docs); machine instincts (`data/bots.ts`); procedural robot bodies
+(`data/robotBodies.ts`) with machine anatomy (treads, grilles, canopies, hazard bumpers, rack lights, seams) and
+motion (spinning rotors and saws, rolling wheels, swaying antennae, pulsing eyes); core creature-driver
+`focus`/`lightOf`; tricks, storms (HUD banner and sky veil), quirks, glitches, charge wear; behaviour chips and the
+Harvest chip; helpers (Ticklet on the shoulder, Arcwire power, Watchwing sentry, Homer courier, Mirrorcat cloak);
+Choir conductors; Thermite burrowing; nocturnal Watchwings; the Hivemind's puppet signal; the Root Server boss;
+rusted fabricators with cable vines (`fabricator` markers in editor.scene.json, `machineRuins.ts`).
+
+Screenshots: in-game capture works now that Rune's first-frame marks use the page clock (rebuilt jg-ui) and
+software capture Chrome gets SwiftShader WebGPU. On a container without a GPU, run with
+`CHROME_PATH=/opt/pw-browsers/chromium JG_CAPTURE_GL=swiftshader JG_BROKER=0` and `--cold`. Review flows:
+`bun run drive fernwild --flow wildwire-machines` (roster on the beach), `wildwire-upload` (jacked into a
+Mowbot) and `wildwire-storm` (a Signal Storm night).
+
+Engine parts added on this branch: the creature driver's terrain modes (`CreatureBody.terrain` land / amphibious /
+water, `waterSurface` config); `createCarrierField` (`@jgengine/core/movement/carrier`); per-region seeded streams in
+the population director; `SceneEntity.glow` (emissive parts follow a runtime value); `ocean()` `depthRange` and
+`shore { width, waves }` passed to the shell Ocean; the orbit camera re-seats its boom when a rig override changes
+its framing (`orbitReframe`); scatter clearance tagged `meta.flatten: false` clears foliage without levelling ground.
+All tested in core.
+
+Building on carriers: base building (`engine-local/basebuilding`) has moving frames. `setFrame(id, pose, deck)` poses
+a carrier each tick; its deck is ground, and pieces planned there (or snapped/floored onto pieces that are) are stored
+in the frame, so list/get/solids/raycast/snaps follow it; `removeFrame` drops what it carried. `base.ts` poses every
+uploaded platform bot (`carrierFrames`), so a foundation and walls on a Hoover's back walk and turn with it and fall
+when it dies. A rider standing on a foundation rides; one up on a ceiling (above the deck's stand tolerance) does not.
+
+Forest glades: the 98 jungle, eastern forest, redwood and swamp spawn markers carry `clearance: 18, flatten: false`
+(set through the editor CLI), so a glade opens round each herd without changing the terrain.
+
+Hivemind frenzy: her last phase (`turn: true`) turns puppeted bots on the technician until the signal lets go.
+
+Water and readability: Lampjaws are 2.6 m bodies swimming 0.9 m under (per-profile `swimDepth`), so head and lure
+stand clear; `world/WaterLife.tsx` lights each lure with a violet point light and spreading ripple rings, and draws
+Arcwire lightning (`arcFlashes`) from the eel to every body it arced into. The sea has a darker deep tone, narrower
+bright shelf and a shore foam line. Land bots under 1.2 m wear a temperament beacon and livery (`readable()` in
+`robotBodies.ts`). Riding a carrier swaps the camera to a pulled-back orbit rig. Review flow: `wildwire-water`.
+
+Proof robustness: herd spawns and director rolls come from each zone's own stream, so adding a zone no longer
+shifts another proof's dice; the taming proofs clear the beach's herds before they start. A zone that genuinely
+changes what stands near the start (a level-6 herd 90 m out) still shows in the danger proof, by design.
+
+Next: base building is still game-local (`engine-local/basebuilding`, one adopter); a second adopter moves it and its
+moving frames to core. Riders on upper floors of a deck hut; a rim-light option in the entity model draw for
+silhouettes at dusk; an in-game shot of a deck hut walking.

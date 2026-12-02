@@ -4,7 +4,7 @@ import { libraryTerrainSurface } from "@jgengine/assets/catalogs/materialLibrary
 import { environment, ocean, sky, terrain } from "@jgengine/core/world/features";
 
 import { editorLayers } from "./editorLayers";
-import { BROOD_LAIR } from "./game/data/bosses";
+import { HIVE_LAIR } from "./game/data/bosses";
 
 /** Sea level; the survey's shores ease the land down to the sand just above it. */
 export const SEA_LEVEL = 0;
@@ -28,8 +28,8 @@ export const world = environment({
     bounds: authored.bounds,
     cellSize: 8,
     ...shaped,
-    // The Broodmother's lair: a flat islet out in the far corner's sea, ringed by its wall (game/broodmother.ts).
-    flatten: [{ center: BROOD_LAIR.center, radius: BROOD_LAIR.radius + 8, height: BROOD_LAIR.floor, falloff: 30 }],
+    // The Hivemind's lair: a flat islet out in the far corner's sea, ringed by its wall (game/hivemind.ts).
+    flatten: [{ center: HIVE_LAIR.center, radius: HIVE_LAIR.radius + 8, height: HIVE_LAIR.floor, falloff: 30 }],
     material: "grass",
     colors: { low: "#4f7f35", high: "#7d9a4a" },
     waterLevel: SEA_LEVEL,
@@ -63,12 +63,15 @@ export const world = environment({
       bounds: { w: SIZE * 1.6, d: SIZE * 1.6 },
       level: SEA_LEVEL,
       color: "#3fd0c9",
-      palette: { deep: "#0b4f78", crest: "#9fe8ef", foam: "#f4fbff", fresnel: 0.8 },
+      // Deep water goes properly dark, the shelf stays a narrow bright band, and the shore wears a wide foam line.
+      palette: { deep: "#06304f", crest: "#9fe8ef", foam: "#f4fbff", fresnel: 0.8 },
+      depthRange: 4.5,
+      shore: { width: 0.45, waves: 0.9 },
       waveHeight: 0.35,
       waveScale: 30,
       waveSpeed: 0.45,
       horizon: true,
-      clarity: 1.6,
+      clarity: 1.1,
       bedResolution: 512,
     }),
   ],

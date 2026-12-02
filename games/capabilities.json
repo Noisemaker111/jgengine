@@ -3296,6 +3296,16 @@
       "intent": "world-anchored overhead entity frames (nameplate/healthbar), data-first + caller-composed"
     },
     {
+      "id": "entity-glow",
+      "packages": [
+        "@jgengine/core"
+      ],
+      "module": "@jgengine/core/scene/entityStore",
+      "gameFacing": false,
+      "probe": null,
+      "intent": "drive an entity's emissive glow at runtime (battery, alert, power) without a new model"
+    },
+    {
       "id": "entity-held-item",
       "packages": [
         "@jgengine/core"
@@ -7392,6 +7402,16 @@
       "gameFacing": false,
       "probe": null,
       "intent": "detect contact with boxes crossing a projectile segment between simulation poses"
+    },
+    {
+      "id": "moving-carrier",
+      "packages": [
+        "@jgengine/core"
+      ],
+      "module": "@jgengine/core/movement/carrier",
+      "gameFacing": false,
+      "probe": null,
+      "intent": "a moving body with a deck that carries standing actors and attached props, and a solid to stand on"
     },
     {
       "id": "moving-sphere-sweep",

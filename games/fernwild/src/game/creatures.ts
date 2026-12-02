@@ -1,4 +1,4 @@
-import { createCreatureDriver, type CreatureBody, type CreatureDriverState, type CreatureStep } from "../engine-local/ai/creatureDriver";
+import { createCreatureDriver, type CreatureBody, type CreatureTerrain, type CreatureDriverState, type CreatureStep } from "../engine-local/ai/creatureDriver";
 import { createPopulationDirector, type PopulationDirector, type PopulationDirectorState } from "../engine-local/ai/populationDirector";
 import { command, keybind, proximityPrompt, type PositionedPrompt } from "@jgengine/core/interaction/proximityPrompt";
 import { countItem, createEmptyInventory, putItem, takeItem, type InventoryState } from "@jgengine/core/inventory/inventoryModel";
@@ -11,11 +11,13 @@ import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import { perContext } from "@jgengine/core/runtime/perContext";
 import { leveling } from "@jgengine/core/progression/leveling";
 import { createStatPoints, type StatPointSheet } from "../engine-local/progression/statPoints";
-import { createCompanionRoster, type CompanionCommand, type CompanionRecord, type CompanionStance } from "../engine-local/scene/companion";
+import { createCompanionRoster, type CompanionCommand, type CompanionIntent, type CompanionRecord, type CompanionStance } from "../engine-local/scene/companion";
 import { ridingOf, type SeatOffset } from "../engine-local/scene/riding";
 import type { MountedRider } from "@jgengine/core/scene/mount";
 import { scatterPoints } from "../engine-local/inheritance/inheritance";
 import { markersOfKind } from "@jgengine/core/world/authoredSpawn";
+import { hashString, randomSeedFrom, stepRandomSeed, type RandomSeed } from "@jgengine/core/random/rng";
+import { createCarrierField, type CarrierField, type CarrierState } from "../engine-local/movement/carrier";
 import { createResourceNodeField, type ResourceGrant, type ResourceNodeState, type ToolProfile } from "@jgengine/core/world/resourceNode";
 import { playerMovementHeading } from "@jgengine/core/movement/playerMovement";
 
@@ -24,12 +26,16 @@ import { BAG, HOTBAR } from "./bags";
 import { itemDef, itemLabel, itemTraits } from "./data/items";
 import { IMPRINT_BONUS, IMPRINTED_STATS, MUTATIONS } from "./data/breeding";
 import { TROPHY_DROPS } from "./data/bosses";
+import { botProfile, HOSTILE, packBonus, revertChance, rollQuirk, SIGNAL_STORM, stormAt, targetScore, traitDef, traitMultiplier, type StrikeTrick, type TargetFacts } from "./data/bots";
 import { killXp, SPECIES, speciesDef, statAt, TAME_LEVELS, TAME_STATS, temperamentOf, WILD_LEVELS, wildLevelCap,WILD_STATS, type SpeciesDef, type TameStat, type WildStat } from "./data/species";
 import { bonusLevels, NARCOTICS } from "./data/taming";
 import { createKnockoutTaming, type KnockoutTaming, type TamingRead, type TamingSave } from "./knockoutTaming";
 import { setScreen } from "./screens";
-import { strikeHarvestable } from "./survivor";
-import { biteProfile, loadShare } from "./data/tameWork";
+import { drainSurvivorStamina, heldItem, nearestHarvestable, patchSurvivor, strikeHarvestable } from "./survivor";
+import { depositInto, homeBox, powerStations } from "./base";
+import { climateAt } from "./climate";
+import { biteProfile, loadShare, TAME_GATHER } from "./data/tameWork";
+import { backDeck } from "./data/robotBodies";
 import { AIRBORNE, FLYERS, LIFT_HANG, LIFT_REACH } from "./data/flight";
 import { SWIM_DEPTH, SWIM_SLOW, SWIMMERS } from "./data/swim";
 import { SEA_LEVEL } from "../world";
@@ -82,6 +88,14 @@ interface Creature {
   mating: boolean;
   /** How much of its imprint it had as a baby, 0 to 1: every stat but stamina, oxygen and speed up to 20% more. */
   imprint: number;
+  /** Quirks from a sloppy upload and glitches from forging (bots.ts), for good. */
+  traits: string[];
+  /** Machines it has torn apart (a Scrapper Rex grows on them). */
+  scrapped: number;
+  /** A Rootkit standing still as a tree until the forest is disturbed. */
+  dormant: boolean;
+  /** Its Harvest chip is in: on Guard Zone it works the nearest node of its specialty into its own inventory. */
+  harvesting: boolean;
 }
 
 /** ARK's tamed levelling: the level it was tamed at, levels gained since, XP into the next, points spent. */
@@ -106,7 +120,10 @@ export type CreatureEvent =
   | { type: "tamed"; id: string; label: string; level: number; effectiveness: number }
   | { type: "knockedOut"; id: string; label: string }
   | { type: "woke"; id: string; label: string }
-  | { type: "killed"; id: string; label: string; level: number; byPlayer: boolean };
+  | { type: "killed"; id: string; label: string; level: number; byPlayer: boolean }
+  | { type: "trick"; id: string; label: string; trick: StrikeTrick["kind"]; detail: string }
+  | { type: "storm"; on: boolean; reverted: string[] }
+  | { type: "ping"; id: string; hostiles: number };
 
 interface World {
   creatures: Map<string, Creature>;
@@ -140,6 +157,33 @@ interface World {
   carried: Map<string, string>;
   /** The last creature a flyer lifted and where it was lifted from, for the HUD and proofs. */
   lastLift: { id: string; from: [number, number] } | null;
+  /** Who is making noise and until when (game seconds): swings, shots and sprints draw the loud-seekers. */
+  noise: Map<string, { amount: number; until: number }>;
+  /** The last trick a bot pulled and where, for an Echo Mimic to copy. */
+  lastTrick: { trick: StrikeTrick; at: readonly [number, number, number]; time: number } | null;
+  /** A Signal Storm is on. */
+  storm: boolean;
+  /** The Root Server is down: no more storms. */
+  stormsEnded: boolean;
+  /** A storm forced on or off whatever the night (a console, a proof); null follows the schedule. */
+  stormForced: boolean | null;
+  /** Hostiles each sentry last pinged, so it pings once per arrival. */
+  pinged: Map<string, number>;
+  /** Seconds to each sentry's next sweep. */
+  sweep: number;
+  /** Seconds to the harvesters' next swing. */
+  harvestIn: number;
+  /** Tames frozen by the Hivemind's signal, until when (game seconds). */
+  /** Bots under the Hivemind's signal: until when, and whether she has turned them on their technician. */
+  puppeted: Map<string, { until: number; hostile: boolean }>;
+  /** Uploaded platform bots (the Hoover): their backs carry whoever stands on them. */
+  carriers: CarrierField;
+  /** Each spawn zone's own random stream for the creatures it spawns (sex, levels, facing). */
+  streams: Map<string, RandomSeed>;
+  /** The camera is pulled back for a ride on a platform's back. */
+  aboardCamera: boolean;
+  /** Recent Arcwire lightning: from the eel to each body it arced into, and when, for the world to flash. */
+  arcs: { from: readonly [number, number, number]; to: (readonly [number, number, number])[]; at: number }[];
 }
 
 const TAMING = Object.fromEntries(Object.values(SPECIES).map((def) => [def.id, def.taming]));
@@ -151,6 +195,10 @@ const FAR_STEP = 0.25;
 const AWAKE_RANGE = 220;
 /** A herd never refills in plain view: only once the survivor is this many metres from the spawn point. */
 const REFILL_UNSEEN = 60;
+/** Seconds before a refill held back because the survivor was watching tries again. */
+const REFILL_RETRY_SEEN = 20;
+/** Seconds before a refill whose spot had no room for the body tries another spot. */
+const REFILL_RETRY_BLOCKED = 5;
 /** Herds wake, sleep and refill on this beat (seconds), not every frame: a big island queues hundreds of refills. */
 const HERD_CHECK = 0.5;
 /** ...or as soon as the survivor is this far (m) from where herds were last checked. */
@@ -198,9 +246,17 @@ const worldOf = perContext((ctx: GameContext): World => {
   const authored = herds();
   // After movement, as riding seats its rider: a lifted creature hangs under its flyer wherever it flew.
   ctx.sim.addStage({ id: "airlift", phase: "afterMovement", run: () => holdLifted(ctx) });
+  // After movement too: whoever stands on a walking platform's back rides along with it.
+  ctx.sim.addStage({ id: "carriers", phase: "afterMovement", run: () => worldOf(ctx).carriers.step(ctx) });
   return {
     creatures: new Map(),
-    driver: createCreatureDriver({ sight: 24, memorySeconds: 10, blocked: (context, x, z) => context.world.groundHeightAt(x, z) < SHORE }),
+    driver: createCreatureDriver({
+      sight: 24,
+      memorySeconds: 10,
+      blocked: (context, x, z) => context.world.groundHeightAt(x, z) < SHORE,
+      waterSurface: (context, x, z) => waterSurface(context, x, z),
+      notices: (context, self, candidate) => notices(context, self, candidate),
+    }),
     taming: createKnockoutTaming(TAMING),
     roster: createCompanionRoster(),
     carcasses: createResourceNodeField({ nodes: [], resolve: (id) => carcassNode(worldOf(ctx), id), rng: () => ctx.rng() }),
@@ -224,14 +280,42 @@ const worldOf = perContext((ctx: GameContext): World => {
     lastTame: null,
     carried: new Map(),
     lastLift: null,
+    noise: new Map(),
+    lastTrick: null,
+    storm: false,
+    stormsEnded: false,
+    stormForced: null,
+    pinged: new Map(),
+    sweep: 0,
+    harvestIn: 0,
+    puppeted: new Map(),
+    carriers: createCarrierField({ solidsLayer: "fernwild:carriers" }),
+    streams: new Map(),
+    aboardCamera: false,
+    arcs: [],
   };
 });
+
+/**
+ * The dice a spawn rolls: a herd zone's own stream, so a zone added to the world (or one waking first)
+ * never shifts the creatures another zone spawns; anything spawned outside a zone (a summon, a baby)
+ * rolls the game's shared dice.
+ */
+function spawnDice(ctx: GameContext, region: string): () => number {
+  if (region === "") return ctx.rng;
+  const world = worldOf(ctx);
+  return () => {
+    const [value, next] = stepRandomSeed(world.streams.get(region) ?? randomSeedFrom(hashString(`herd:${region}`) | 0));
+    world.streams.set(region, next);
+    return value;
+  };
+}
 
 function carcassNode(world: World, id: string) {
   const creature = world.creatures.get(id);
   const def = creature === undefined ? null : speciesDef(creature.species);
   if (creature === undefined || def === null || !creature.dead) return null;
-  return { id, budget: def.carcass.hits, resources: [{ kind: "raw_meat", amount: def.carcass.meat }, { kind: "hide", amount: def.carcass.hide }] };
+  return { id, budget: def.carcass.hits, resources: [{ kind: "biogel", amount: def.carcass.meat }, { kind: "salvage", amount: def.carcass.salvage }] };
 }
 
 function defOf(creature: Creature): SpeciesDef {
@@ -246,7 +330,8 @@ function statOf(creature: Creature, stat: TameStat): number {
   const level = stat === "speed" ? 1 : 1 + creature.wild[stat];
   const wild = stat === "speed" ? 1 : stat === "melee" ? statAt(def.melee, level) / def.melee.base : statAt(def[stat], level);
   const tamed = creature.growth === null ? wild : TAME_POINTS.value(creature.growth.points, stat, wild);
-  return IMPRINTED_STATS.includes(stat) ? tamed * (1 + IMPRINT_BONUS * creature.imprint) : tamed;
+  const imprinted = IMPRINTED_STATS.includes(stat) ? tamed * (1 + IMPRINT_BONUS * creature.imprint) : tamed;
+  return stat === "health" || stat === "melee" || stat === "speed" || stat === "weight" ? imprinted * traitMultiplier(creature.traits, stat) : imprinted;
 }
 
 /** What a creature carries against its weight stat: its specialty items weigh what it feels them at (`LIGHTER_LOADS`). */
@@ -259,35 +344,164 @@ function maxHealth(creature: Creature): number {
   return Math.round(statOf(creature, "health"));
 }
 
-function body(world: World, creature: Creature): CreatureBody {
+function body(ctx: GameContext, world: World, creature: Creature): CreatureBody {
   const def = defOf(creature);
+  const overclocked = !creature.tamed && world.storm;
+  const pace = overclocked ? SIGNAL_STORM.speed : 1;
+  const melee = statOf(creature, "melee") * (creature.tamed ? 1 : wildMelee(ctx, world, creature)) * (overclocked ? SIGNAL_STORM.melee : 1);
   return {
-    walk: def.walk * statOf(creature, "speed") * loadOf(creature).moveMultiplier,
-    sprint: def.sprint * statOf(creature, "speed") * loadOf(creature).moveMultiplier,
-    attack: def.attack === null ? null : { effect: "damage", amount: def.attack.damage * statOf(creature, "melee"), interval: def.attack.interval, reach: def.attack.reach + def.radius },
-    wander: { radius: world.regions.get(creature.region)?.radius ?? 16 },
+    walk: def.walk * statOf(creature, "speed") * loadOf(creature).moveMultiplier * pace,
+    sprint: def.sprint * statOf(creature, "speed") * loadOf(creature).moveMultiplier * pace,
+    attack: def.attack === null ? null : { effect: "damage", amount: def.attack.damage * melee, interval: def.attack.interval, reach: def.attack.reach + def.radius },
+    // An ambusher holds its post; everything else grazes its zone.
+    wander: { radius: botProfile(creature.species)?.temperament === "ambush" ? 0.5 : (world.regions.get(creature.region)?.radius ?? 16) },
+    // Swimmers keep to their element: tamed ones too, except when ridden (riding has its own swim).
+    terrain: botProfile(creature.species)?.terrain ?? "land",
+    swimDepth: botProfile(creature.species)?.swimDepth ?? SWIM_UNDER,
   };
+}
+
+/**
+ * A wild bot's melee on top of its stats: a pack's buff for packmates close by, a Choir's song from any
+ * singer near it, and the parts a Scrapper Rex has torn from other machines.
+ */
+function wildMelee(ctx: GameContext, world: World, creature: Creature): number {
+  const profile = botProfile(creature.species);
+  const self = ctx.scene.entity.get(creature.id)?.position;
+  if (self === undefined) return 1;
+  let packmates = 0;
+  let song = 1;
+  for (const other of world.creatures.values()) {
+    if (other === creature || other.dead || other.tamed) continue;
+    const at = ctx.scene.entity.get(other.id)?.position;
+    if (at === undefined) continue;
+    const distance = Math.hypot(at[0] - self[0], at[2] - self[2]);
+    if (profile?.pack !== undefined && other.species === creature.species && distance <= profile.pack.radius) packmates += 1;
+    const aura = botProfile(other.species)?.aura;
+    if (aura !== undefined && other.species !== creature.species && distance <= aura.radius) song = Math.max(song, aura.damage);
+  }
+  const scraps = profile?.scraps === undefined ? 1 : 1 + Math.min(profile.scraps.max - 1, creature.scrapped * profile.scraps.perKill);
+  return packBonus(profile?.pack, packmates) * song * scraps;
+}
+
+/**
+ * The conductor of a wild singing ring `creature` belongs to: the highest-level wild singer of its species
+ * within the ring's reach (ties to the oldest id), or null when it sings alone or is not a singer.
+ */
+function conductorOf(ctx: GameContext, world: World, creature: Creature): string | null {
+  const ring = botProfile(creature.species)?.conducted;
+  const self = ctx.scene.entity.get(creature.id)?.position;
+  if (ring === undefined || creature.tamed || self === undefined) return null;
+  let best: Creature | null = null;
+  let members = 0;
+  for (const other of world.creatures.values()) {
+    if (other.species !== creature.species || other.dead || other.tamed) continue;
+    const at = ctx.scene.entity.get(other.id)?.position;
+    if (at === undefined || Math.hypot(at[0] - self[0], at[2] - self[2]) > ring.radius) continue;
+    members += 1;
+    if (best === null || other.level > best.level || (other.level === best.level && other.id < best.id)) best = other;
+  }
+  return members < 2 || best === null ? null : best.id;
+}
+
+/** Who a wild bot reacts to: the technician (unless riding a light-bending Mirrorcat); other machines too when it hunts machines. */
+function notices(ctx: GameContext, selfId: string, candidateId: string): boolean {
+  const entity = ctx.scene.entity.get(candidateId);
+  if (entity?.role === "player") {
+    // Riding, the technician steers the mount: either id may stand for the pair.
+    const riding = ridingOf(ctx);
+    const mount = riding.mountOf(candidateId) ?? (riding.riderOf(candidateId) !== null ? candidateId : null);
+    const cloaked = mount !== null && botProfile(worldOf(ctx).creatures.get(mount)?.species ?? "")?.cloak === true;
+    const hitBy = worldOf(ctx).creatures.get(selfId)?.lastHitBy;
+    return !cloaked || hitBy === candidateId || hitBy === ctx.player.userId;
+  }
+  const world = worldOf(ctx);
+  const self = world.creatures.get(selfId);
+  const other = world.creatures.get(candidateId);
+  if (self === undefined || other === undefined || other.dead || other.species === self.species) return false;
+  // A mount carries its rider into the fight: hunters go for it, unless it bends light around them both.
+  const rider = ridingOf(ctx).riderOf(candidateId);
+  if (rider !== null && HOSTILE.has(defOf(self).temperament)) return botProfile(other.species)?.cloak !== true || self.lastHitBy === rider;
+  return botProfile(self.species)?.targets.includes("machines") === true || (world.storm && other.tamed);
+}
+
+/** Item worth to a thief, per unit: gear and relics first, refined goods a little. */
+function lootValue(itemId: string): number {
+  const def = itemDef(itemId);
+  if (def === null) return 0;
+  if (itemId.startsWith("artifact_") || itemId === "element" || itemId.includes("trophy")) return 10;
+  if (def.kind === "tool" || def.kind === "armor" || def.kind === "saddle") return 5;
+  return ["metal_ingot", "crystal", "obsidian", "oil", "metal", "sparkpowder"].includes(itemId) ? 0.2 : 0;
+}
+
+/** What a candidate looks like to a wild bot choosing whom to go for. */
+function targetFacts(ctx: GameContext, world: World, self: Creature, candidateId: string): TargetFacts {
+  const entity = ctx.scene.entity.get(candidateId);
+  const other = world.creatures.get(candidateId);
+  const health = ctx.scene.entity.stats.get(candidateId, "health");
+  const speed = entity === null ? 0 : Math.hypot(entity.velocity[0], entity.velocity[2]);
+  const noise = world.noise.get(candidateId);
+  const loud = Math.min(1, speed / 8 + (noise !== undefined && noise.until > ctx.time.now() ? noise.amount : 0));
+  const fraction = ctx.time.calendar().dayFraction;
+  const night = fraction < 0.25 || fraction > 0.78;
+  const isMe = candidateId === ctx.player.userId;
+  const bright = isMe && night && heldItem(ctx) === "torch" ? 1 : 0;
+  let rich = 0;
+  if (isMe) for (const bag of CREATURE_SOURCES) for (const slot of ctx.player.inventory.state(bag).slots) if (slot !== null) rich += lootValue(slot.itemId) * slot.count;
+  return {
+    loud,
+    bright,
+    rich: Math.min(1, rich / 40),
+    hurt: health === null || health.max <= 0 ? 0 : 1 - Math.max(0, health.current) / health.max,
+    machine: other !== undefined,
+    attacker: self.lastHitBy === candidateId,
+    size: other === undefined ? 0.15 : Math.min(1, defOf(other).radius / 4),
+  };
+}
+
+/** Someone made a racket: swings, shots and sprints draw the bots that hunt the loudest. */
+export function makeNoise(ctx: GameContext, id: string, amount: number, seconds = 3): void {
+  worldOf(ctx).noise.set(id, { amount, until: ctx.time.now() + seconds });
 }
 
 // --- spawning -----------------------------------------------------------------------------
 
-function rollLevel(ctx: GameContext, max: number): number {
+function rollLevel(dice: () => number, max: number): number {
   // Low levels are common and high ones rare, as on ARK's Island.
-  return WILD_LEVELS.min + Math.floor(Math.pow(ctx.rng(), 1.6) * (max - WILD_LEVELS.min + 1));
+  return WILD_LEVELS.min + Math.floor(Math.pow(dice(), 1.6) * (max - WILD_LEVELS.min + 1));
 }
 
 /** The nearest open ground to `at` a body of `radius` fits on: never inside a trunk or a boulder, never in the sea. */
-function openGround(ctx: GameContext, at: readonly [number, number], radius: number): [number, number, number] | null {
-  for (let ring = 0; ring <= 4; ring += 1) {
+function openGround(ctx: GameContext, at: readonly [number, number], radius: number, terrain: CreatureTerrain = "land", swimUnder = SWIM_UNDER): [number, number, number] | null {
+  // A water-only bot needs water deep enough to swim under; it searches wider, rivers being narrow.
+  const rings = terrain === "water" ? 8 : 4;
+  const spacing = terrain === "water" ? 2 : 1;
+  for (let ring = 0; ring <= rings; ring += 1) {
     for (let step = 0; step < (ring === 0 ? 1 : 8); step += 1) {
       const angle = (step / 8) * Math.PI * 2;
-      const x = at[0] + Math.sin(angle) * ring;
-      const z = at[1] + Math.cos(angle) * ring;
+      const x = at[0] + Math.sin(angle) * ring * spacing;
+      const z = at[1] + Math.cos(angle) * ring * spacing;
       const y = ctx.world.groundHeightAt(x, z);
-      if (y >= SHORE && solidObstaclesNear(ctx, [x, y, z], radius, radius).length === 0) return [x, y, z];
+      if (terrain === "water") {
+        const surface = waterSurface(ctx, x, z);
+        if (surface !== null && y < surface - 1.2) return [x, Math.max(y, surface - swimUnder), z];
+        continue;
+      }
+      if ((terrain === "amphibious" || y >= SHORE) && solidObstaclesNear(ctx, [x, y, z], radius, radius).length === 0) {
+        const surface = terrain === "amphibious" ? waterSurface(ctx, x, z) : null;
+        return [x, surface === null ? y : Math.max(y, surface - swimUnder), z];
+      }
     }
   }
   return null;
+}
+
+/** How deep a wild swimmer travels under the surface, metres. */
+const SWIM_UNDER = 0.6;
+
+/** The water's surface over (x, z), or null where the ground is dry or only damp. */
+function waterSurface(ctx: GameContext, x: number, z: number): number | null {
+  return ctx.world.groundHeightAt(x, z) < SEA_LEVEL - 0.3 ? SEA_LEVEL : null;
 }
 
 /** What a creature is born with: a wild one rolls it, a bred one inherits it. */
@@ -331,17 +545,18 @@ export function spawnCreature(
   ctx: GameContext,
   species: string,
   at: readonly [number, number],
-  options: { region?: string; level?: number; sex?: "female" | "male"; genes?: CreatureGenes; size?: number } = {},
+  options: { region?: string; level?: number; sex?: "female" | "male"; genes?: CreatureGenes; size?: number; traits?: readonly string[] } = {},
 ): string | null {
   const def = speciesDef(species);
-  const position = def === null ? null : openGround(ctx, at, def.radius);
+  const position = def === null ? null : openGround(ctx, at, def.radius, botProfile(species)?.terrain ?? "land", botProfile(species)?.swimDepth ?? SWIM_UNDER);
   if (def === null || position === null) return null;
   const world = worldOf(ctx);
   const id = `${species}_${(world.seq += 1)}`;
-  const sex = ctx.rng() < 0.5 ? "female" : "male";
-  const genes = options.genes ?? { sex: options.sex ?? sex, wild: scatterPoints((options.level ?? rollLevel(ctx, world.regions.get(options.region ?? "")?.maxLevel ?? WILD_LEVELS.max)) - 1, WILD_STATS, ctx.rng), mutations: 0, lineage: null };
+  const dice = spawnDice(ctx, options.region ?? "");
+  const sex = dice() < 0.5 ? "female" : "male";
+  const genes = options.genes ?? { sex: options.sex ?? sex, wild: scatterPoints((options.level ?? rollLevel(dice, world.regions.get(options.region ?? "")?.maxLevel ?? WILD_LEVELS.max)) - 1, WILD_STATS, dice), mutations: 0, lineage: null };
   const level = 1 + WILD_STATS.reduce((sum, stat) => sum + genes.wild[stat], 0);
-  ctx.scene.entity.spawn(species, { id, position, rotationY: ctx.rng() * Math.PI * 2, role: "npc", ...(options.size === undefined ? {} : { size: options.size }) });
+  ctx.scene.entity.spawn(species, { id, position, rotationY: dice() * Math.PI * 2, role: "npc", ...(options.size === undefined ? {} : { size: options.size }) });
   const creature: Creature = {
     id,
     species,
@@ -361,6 +576,10 @@ export function spawnCreature(
     lineage: genes.lineage,
     mating: false,
     imprint: 0,
+    traits: [...(options.traits ?? [])],
+    scrapped: 0,
+    dormant: botProfile(species)?.dormantUntilChop !== undefined && options.genes === undefined,
+    harvesting: false,
   };
   const health = maxHealth(creature);
   creature.stamina = statOf(creature, "stamina");
@@ -390,7 +609,10 @@ function tickHerds(ctx: GameContext, world: World, here: readonly [number, numbe
     if (point === null) continue;
     // The very first fill aside, wait until the survivor has wandered off.
     const near = world.populated && here !== null && Math.hypot(here[0] - point[0], here[2] - point[1]) < REFILL_UNSEEN;
-    if (near || spawnCreature(ctx, request.species, point, { region: request.region }) === null) world.director.notifyRemoved(request.region, request.species);
+    // In plain view it waits for the survivor to look away; a spot with no room for the body (a trunk, the
+    // sea) tries again in a few seconds rather than a whole respawn later.
+    if (near) world.director.notifyRemoved(request.region, request.species, undefined, { delay: REFILL_RETRY_SEEN });
+    else if (spawnCreature(ctx, request.species, point, { region: request.region }) === null) world.director.notifyRemoved(request.region, request.species, undefined, { delay: REFILL_RETRY_BLOCKED });
   }
   world.populated = true;
 }
@@ -550,9 +772,14 @@ function dosesFor(def: SpeciesDef, doses: readonly VitalDose[]): VitalDose[] {
 }
 
 /** One blow or shot on a live creature: damage, aggro, its doses (torpor knocking it out, a bola's hold), and death. */
-function landHit(ctx: GameContext, attackerId: string, target: Creature, damage: number, doses: readonly VitalDose[]): CreatureStrike {
+function landHit(ctx: GameContext, attackerId: string, target: Creature, dealt: number, doses: readonly VitalDose[]): CreatureStrike {
   const world = worldOf(ctx);
   const def = defOf(target);
+  // A choir singer under a living conductor shrugs most of a hit off.
+  const conductor = conductorOf(ctx, world, target);
+  const shield = botProfile(target.species)?.conducted;
+  const damage = conductor !== null && conductor !== target.id && shield !== undefined ? dealt * shield.shielded : dealt;
+  if (damage < dealt) ctx.scene.entity.floatText({ instanceId: target.id, text: "Shielded: hit the conductor", kind: "damage" });
   target.lastHitBy = attackerId;
   ctx.scene.entity.effect({ from: attackerId, to: target.id, effect: "damage", via: { amount: damage } });
   world.driver.hurt(ctx, target.id, attackerId);
@@ -605,6 +832,8 @@ export function mountBite(ctx: GameContext, yaw?: number): CreatureStrike | "rid
     const put = putItem(mount.inventory, { slots: CREATURE_SLOTS }, itemTraits, grant.kind, whole);
     if (put.status === "ok") mount.inventory = put.state;
   }
+  smelt(mount);
+
   return "riding";
 }
 
@@ -619,7 +848,8 @@ function lie(ctx: GameContext, id: string, down: boolean): void {
 
 function knockOut(ctx: GameContext, creature: Creature): void {
   lie(ctx, creature.id, true);
-  ctx.game.notices.push({ text: `The ${defOf(creature).label} is knocked out. Put food in its inventory.`, tone: "success" });
+  ctx.scene.entity.floatText({ instanceId: creature.id, text: "OFFLINE · E to jack in", kind: "pickup" });
+  ctx.game.notices.push({ text: `The ${defOf(creature).label} is offline: its battery is drained. Press E to jack in and feed it firmware or biogel while the upload runs.`, tone: "success" });
 }
 
 function kill(ctx: GameContext, creature: Creature): void {
@@ -628,6 +858,7 @@ function kill(ctx: GameContext, creature: Creature): void {
   if (ridingOf(ctx).riderOf(creature.id) !== null) ridingOf(ctx).dismount(ctx.player.userId);
   creature.dead = true;
   creature.rot = CARCASS_SECONDS;
+  world.carriers.remove(creature.id);
   world.taming.forget(creature.id);
   world.driver.forget(creature.id);
   if (creature.tamed) {
@@ -636,7 +867,7 @@ function kill(ctx: GameContext, creature: Creature): void {
   } else if (creature.region !== "") {
     world.director.notifyRemoved(creature.region, creature.species);
   }
-  // The wild ones the Broodmother's tribute asks for carry their trophy, to take from the body.
+  // The wild ones the Hivemind's tribute asks for carry their trophy, to take from the body.
   const trophy = creature.tamed ? undefined : TROPHY_DROPS[creature.species];
   if (trophy !== undefined) {
     const put = putItem(creature.inventory, { slots: CREATURE_SLOTS }, itemTraits, trophy, 1);
@@ -645,6 +876,11 @@ function kill(ctx: GameContext, creature: Creature): void {
   lie(ctx, creature.id, true);
   const killer = creature.lastHitBy === null ? undefined : world.creatures.get(creature.lastHitBy);
   if (killer?.growth != null && !killer.dead) grantTameXp(ctx, killer, killXp(defOf(creature), creature.level));
+  // A Scrapper Rex tears the wreck apart and bolts the parts onto itself.
+  if (killer !== undefined && !killer.dead && botProfile(killer.species)?.scraps !== undefined) {
+    killer.scrapped += 1;
+    ctx.scene.entity.floatText({ instanceId: killer.id, text: "Scrapped!", kind: "pickup" });
+  }
 }
 
 /** XP for a tame: ARK levels it on its own curve and gives a point per level to spend. */
@@ -688,7 +924,7 @@ function tickTame(ctx: GameContext, creature: Creature, ridden: boolean, dt: num
   const swimming = ridden && swimmer !== undefined && inDeepWater(ctx, creature.id);
   // Loaded past its weight the mount slows, and at the limit it cannot move. In the air a flyer flies at its flying speed.
   const walk = (flying ? flyer.speed : swimming ? swimmer.speed / SWIM_SLOW : def.walk * statOf(creature, "speed")) * loadOf(creature).moveMultiplier;
-  // Ridden, the mount sprints at its own ARK ratio (a tamed raptor 11.04 / 4.8 m/s), not the survivor's.
+  // Ridden, the mount sprints at its own ARK ratio (a tamed lodestone 11.04 / 4.8 m/s), not the survivor's.
   const run = (def.tamedSprint ?? def.sprint) / def.walk;
   const moved = entity === null ? null : entity.movement;
   if (ridden && moved !== null && (Math.abs((moved.walkSpeed ?? 0) - walk) > 0.01 || moved.runMultiplier !== run)) ctx.scene.entity.update(creature.id, { movement: { ...moved, walkSpeed: walk, runMultiplier: run } });
@@ -737,7 +973,16 @@ function tame(ctx: GameContext, creature: Creature, effectiveness: number, bonus
   const extra = scatterPoints(bonus, WILD_STATS, ctx.rng);
   for (const stat of WILD_STATS) creature.wild[stat] += extra[stat];
   makeTame(ctx, creature);
-  ctx.game.notices.push({ text: `${defOf(creature).label} tamed! Level ${creature.level} (+${bonus} from ${Math.round(effectiveness * 100)}% taming effectiveness)`, tone: "success" });
+  ctx.scene.entity.floatText({ instanceId: creature.id, text: "UPLOAD COMPLETE", kind: "pickup" });
+  ctx.game.notices.push({ text: `${defOf(creature).label} uploaded! Level ${creature.level} (+${bonus} from ${Math.round(effectiveness * 100)}% upload integrity)`, tone: "success" });
+  // A sloppy upload leaves a permanent quirk.
+  const quirk = rollQuirk(effectiveness, ctx.rng);
+  if (quirk !== null && !creature.traits.includes(quirk)) {
+    creature.traits.push(quirk);
+    const health = maxHealth(creature);
+    ctx.scene.entity.stats.set(creature.id, "health", { max: health, current: health });
+    ctx.game.notices.push({ text: `The upload was sloppy: your ${defOf(creature).label} picked up a quirk, ${traitDef(quirk)?.label ?? quirk}.`, tone: "deny" });
+  }
 }
 
 /** A creature becomes the survivor's: its tame levels start, full health, and it waits where it stands. */
@@ -756,11 +1001,97 @@ function makeTame(ctx: GameContext, creature: Creature): void {
   if (home !== null) world.driver.setHome(creature.id, home);
   if (creature.region !== "") world.director.notifyRemoved(creature.region, creature.species);
   creature.region = "";
+  mountDeck(world, creature);
+}
+
+/** The crane an uploaded crane bot near the technician lends the build ghost, or null. */
+export function craneNear(ctx: GameContext): { reach: number; lift: number } | null {
+  const me = ctx.scene.entity.get(ctx.player.userId)?.position;
+  if (me === undefined) return null;
+  for (const creature of worldOf(ctx).creatures.values()) {
+    const crane = botProfile(creature.species)?.crane;
+    if (crane === undefined || !creature.tamed || creature.dead) continue;
+    const at = ctx.scene.entity.get(creature.id)?.position;
+    if (at !== undefined && Math.hypot(at[0] - me[0], at[2] - me[2]) <= crane.radius) return { reach: crane.reach, lift: crane.lift };
+  }
+  return null;
+}
+
+/** A smelting bot (Thermite Beetle) turns the metal ore in its inventory into ingots as it cuts. */
+function smelt(creature: Creature): void {
+  const per = botProfile(creature.species)?.smelts?.per;
+  if (per === undefined) return;
+  const ore = countItem(creature.inventory, "metal");
+  const ingots = Math.floor(ore / per);
+  if (ingots <= 0) return;
+  const taken = takeItem(creature.inventory, "metal", ingots * per);
+  if (taken.status !== "ok") return;
+  const put = putItem(taken.state, { slots: CREATURE_SLOTS }, itemTraits, "metal_ingot", ingots);
+  if (put.status === "ok") creature.inventory = put.state;
+}
+
+/** Where each Klepto with stolen goods keeps its nest, and how many stacks lie there: for the world to draw. */
+export function kleptoNests(ctx: GameContext): { id: string; at: readonly [number, number, number]; stacks: number }[] {
+  const world = worldOf(ctx);
+  const out: { id: string; at: readonly [number, number, number]; stacks: number }[] = [];
+  for (const creature of world.creatures.values()) {
+    if (botProfile(creature.species)?.trick?.kind !== "steal" || creature.tamed || creature.dead) continue;
+    const stacks = creature.inventory.slots.filter((slot) => slot !== null).length;
+    const home = world.driver.state(creature.id)?.home;
+    if (stacks > 0 && home !== undefined) out.push({ id: creature.id, at: home, stacks });
+  }
+  return out;
+}
+
+/**
+ * How high over a platform's deck a body still rides it, metres: a storey of a hut built on its back, so
+ * whoever stands on the roof walks with it as surely as whoever stands on the floor.
+ */
+const DECK_HEADROOM = 4.5;
+
+/** An uploaded platform bot gets a deck on its back; a wild one, or a dead one, has none. */
+function mountDeck(world: World, creature: Creature): void {
+  const deck = botProfile(creature.species)?.platform === true ? backDeck(creature.species) : null;
+  if (deck !== null && creature.tamed && !creature.dead) world.carriers.add(creature.id, { ...deck, standTolerance: DECK_HEADROOM });
+  else world.carriers.remove(creature.id);
+}
+
+/** E on an uploaded platform bot's card: climb onto the middle of its back. */
+export function boardCarrier(ctx: GameContext): void {
+  const world = worldOf(ctx);
+  const creature = viewed(ctx);
+  if (creature === null || !world.carriers.has(creature.id)) return;
+  const deck = backDeck(creature.species);
+  const self = ctx.scene.entity.get(creature.id);
+  if (deck === null || self === null) return;
+  closeCreature(ctx);
+  ctx.scene.entity.setPose(ctx.player.userId, { position: [self.position[0], self.position[1] + deck.height + 0.05, self.position[2]], rotationY: self.rotationY });
+  ctx.game.notices.push({ text: `Aboard the ${defOf(creature).label}: it carries you as it walks. Step off its edge to get down.`, tone: "success" });
+}
+
+/** Every uploaded platform bot's back as a frame to build on: where it stands, its turn and its deck. */
+export function carrierFrames(ctx: GameContext): { id: string; position: readonly [number, number, number]; yaw: number; deck: { halfX: number; halfZ: number; height: number } }[] {
+  const world = worldOf(ctx);
+  const out: { id: string; position: readonly [number, number, number]; yaw: number; deck: { halfX: number; halfZ: number; height: number } }[] = [];
+  for (const creature of world.creatures.values()) {
+    if (!world.carriers.has(creature.id)) continue;
+    const self = ctx.scene.entity.get(creature.id);
+    const deck = backDeck(creature.species);
+    if (self !== null && deck !== null) out.push({ id: creature.id, position: self.position, yaw: self.rotationY, deck });
+  }
+  return out;
+}
+
+/** Whether the technician stands on a platform bot's back right now, and which. */
+export function aboard(ctx: GameContext): string | null {
+  const world = worldOf(ctx);
+  for (const creature of world.creatures.values()) if (world.carriers.has(creature.id) && world.carriers.carries(ctx, creature.id, ctx.player.userId)) return creature.id;
+  return null;
 }
 
 /** A bred baby: hatched or born beside `at`, the survivor's from the first moment. Returns its id. */
-export function spawnBaby(ctx: GameContext, species: string, at: readonly [number, number], genes: CreatureGenes, size: number): string | null {
-  const id = spawnCreature(ctx, species, at, { genes, size });
+export function spawnBaby(ctx: GameContext, species: string, at: readonly [number, number], genes: CreatureGenes, size: number, traits: readonly string[] = []): string | null {
+  const id = spawnCreature(ctx, species, at, { genes, size, traits });
   if (id !== null) tameSummoned(ctx, id, false);
   return id;
 }
@@ -974,7 +1305,8 @@ export function tickCreatures(ctx: GameContext, dt: number): CreatureEvent[] {
     } else if (event.type === "released") {
       lie(ctx, id, false);
       if (world.viewing === id) closeCreature(ctx);
-      ctx.game.notices.push({ text: `The ${label} woke up!`, tone: "deny" });
+      ctx.game.notices.push({ text: `The ${label} recharged and rebooted wild: the upload is lost.`, tone: "deny" });
+      ctx.scene.entity.floatText({ instanceId: id, text: "REBOOTED", kind: "damage" });
       events.push({ type: "woke", id, label });
     } else if (event.type === "ate") {
       ctx.scene.entity.floatText({ instanceId: id, text: `Ate ${itemLabel(event.itemId)}`, kind: "pickup" });
@@ -984,6 +1316,16 @@ export function tickCreatures(ctx: GameContext, dt: number): CreatureEvent[] {
     }
   }
 
+  events.push(...tickStorm(ctx, world));
+  // Riding a walking platform, the camera pulls back so the whole hull and its rider stay in view.
+  const onDeck = aboard(ctx) !== null;
+  if (onDeck !== world.aboardCamera) {
+    world.aboardCamera = onDeck;
+    ctx.camera.setRig(onDeck ? "orbit" : null, onDeck ? { orbit: { initialDistance: 22, minDistance: 14, maxDistance: 40, targetHeight: 2.5, initialPitch: 0.35 } } : undefined);
+  }
+  world.arcs = world.arcs.filter((arc) => ctx.time.now() - arc.at < ARC_FLASH_SECONDS);
+  tickSentries(ctx, world, dt);
+  tickHarvesters(ctx, world, dt);
   const mine = [ctx.player.userId, ...world.roster.list(ctx.player.userId).map((record) => record.id)];
   const threats = threatsTo(world, mine);
   for (const creature of world.creatures.values()) {
@@ -1020,7 +1362,13 @@ export function tickCreatures(ctx: GameContext, dt: number): CreatureEvent[] {
     }
     world.idle.delete(creature.id);
     const record = creature.tamed ? world.roster.get(creature.id) : null;
-    const mind = down || ridden
+    const puppet = world.puppeted.get(creature.id);
+    const seized = puppet !== undefined && puppet.until > ctx.time.now();
+    if (puppet !== undefined && !seized) world.puppeted.delete(creature.id);
+    const turned = seized && puppet.hostile && owner !== null && !down && !ridden;
+    const mind = turned
+      ? ({ kind: "tamed", intent: turnedOn(owner, ctx.player.userId) } as const)
+      : down || ridden || seized
       ? ({ kind: "still" } as const)
       : record !== null
         ? ({
@@ -1032,15 +1380,28 @@ export function tickCreatures(ctx: GameContext, dt: number): CreatureEvent[] {
               nearby: record.stance === "aggressive" ? wildAround(ctx, world, self?.position, AGGRESSIVE_RANGE) : [],
             })!,
           } as const)
-        : ({ kind: "wild", temperament: temperamentOf(def) } as const);
-    const step = world.driver.step(ctx, creature.id, mind, body(world, creature), stepDt);
+        : creature.dormant || perchedByDay(ctx, creature)
+          ? ({ kind: "still" } as const)
+          : wildMind(ctx, world, creature, def);
+    const step = world.driver.step(ctx, creature.id, mind, body(ctx, world, creature), stepDt);
     world.steps.set(creature.id, step);
     const bitten = step.struck && step.targetId !== null ? world.creatures.get(step.targetId) : undefined;
     if (bitten !== undefined) {
       bitten.lastHitBy = creature.id;
       world.driver.hurt(ctx, bitten.id, creature.id);
     }
+    if (step.struck && step.targetId !== null && !creature.tamed) {
+      const trick = trickEvent(ctx, world, creature, step.targetId);
+      if (trick !== null) events.push(trick);
+    }
     if (creature.growth !== null) tickTame(ctx, creature, ridden, dt);
+    if (record !== null) rideShoulder(ctx, creature, record.command);
+    else {
+      burrow(ctx, creature, step.mode);
+      // A wild bot's eyes flare while the broadcast overclocks it.
+      const glow = world.storm ? 1.8 : null;
+      if ((self?.glow ?? null) !== glow) ctx.scene.entity.update(creature.id, { glow });
+    }
   }
 
   const here = owner?.position ?? null;
@@ -1054,6 +1415,466 @@ export function tickCreatures(ctx: GameContext, dt: number): CreatureEvent[] {
   const aim = me === null ? 0 : me.id === ctx.player.userId ? playerMovementHeading(ctx, me.id) || me.rotationY : me.rotationY;
   world.aimed = me === null ? null : (creatureInFront(ctx, me.id, aim, USE_REACH, (creature) => riding.riderOf(creature.id) === null)?.id ?? null);
   return events;
+}
+
+// --- machine instincts: targeting, tricks, storms, sentries ----------------------------------------
+
+/** A wild bot's mind: its temperament (every one hunts in a Signal Storm), its targeting rules, and light. */
+function wildMind(ctx: GameContext, world: World, creature: Creature, def: SpeciesDef) {
+  const profile = botProfile(creature.species);
+  const temperament = world.storm ? { kind: "predator" as const, breakAt: 0 } : temperamentOf(def);
+  const rules = profile?.targets ?? [];
+  const lightSeeker = rules.includes("brightest");
+  return {
+    kind: "wild" as const,
+    temperament: lightSeeker ? { ...temperament, light: "attracted" as const } : temperament,
+    ...(rules.length === 0 ? {} : { focus: (candidateId: string) => targetScore(rules, targetFacts(ctx, world, creature, candidateId)) }),
+    ...(lightSeeker ? { lightOf: (candidateId: string) => targetFacts(ctx, world, creature, candidateId).bright } : {}),
+  };
+}
+
+/** A nocturnal wild bot (Watchwing) perches still through the day, unless something hurts it. */
+function perchedByDay(ctx: GameContext, creature: Creature): boolean {
+  if (creature.tamed || botProfile(creature.species)?.nocturnal !== true || creature.lastHitBy !== null) return false;
+  const fraction = ctx.time.calendar().dayFraction;
+  return fraction >= 0.25 && fraction <= 0.78;
+}
+
+/** A shoulder bot (Ticklet) told to follow sits on the technician's right shoulder instead of walking. */
+function rideShoulder(ctx: GameContext, creature: Creature, command: CompanionCommand): void {
+  if (botProfile(creature.species)?.shoulder !== true) return;
+  const me = ctx.scene.entity.get(ctx.player.userId);
+  if (command !== "follow") {
+    // Told to stay, it hops down from the shoulder to the ground where it was.
+    const self = ctx.scene.entity.get(creature.id);
+    if (self === null) return;
+    const ground = ctx.world.groundHeightAt(self.position[0], self.position[2]);
+    if (self.position[1] > ground + 0.5) {
+      ctx.scene.entity.setPose(creature.id, { position: [self.position[0], ground, self.position[2]] });
+      worldOf(ctx).roster.setHome(creature.id, [self.position[0], ground, self.position[2]]);
+    }
+    return;
+  }
+  if (me === null || ridingOf(ctx).mountOf(ctx.player.userId) !== null) return;
+  const self = ctx.scene.entity.get(creature.id);
+  if (self === null || Math.hypot(self.position[0] - me.position[0], self.position[2] - me.position[2]) > WHISTLE_RANGE) return;
+  const yaw = me.rotationY;
+  const right = 0.28;
+  ctx.scene.entity.setPose(creature.id, { position: [me.position[0] - Math.cos(yaw) * right, me.position[1] + 1.55, me.position[2] + Math.sin(yaw) * right], rotationY: yaw });
+}
+
+/** How deep a burrowing bot sinks, as a share of its body radius. */
+const BURROW_DEPTH = 0.8;
+
+/** A wild burrower (Thermite Beetle) with nothing to fight sinks until only its shell shows; it surfaces to fight or flee. */
+function burrow(ctx: GameContext, creature: Creature, mode: string): void {
+  if (botProfile(creature.species)?.burrows !== true || creature.tamed) return;
+  const self = ctx.scene.entity.get(creature.id);
+  if (self === null) return;
+  const ground = ctx.world.groundHeightAt(self.position[0], self.position[2]);
+  // Knocked out, held or ridden ("still"), it lies on the surface where you can reach it.
+  const calm = mode === "idle" || mode === "wander" || mode === "guard";
+  const y = calm ? ground - defOf(creature).radius * BURROW_DEPTH : ground;
+  if (Math.abs(self.position[1] - y) > 0.01) ctx.scene.entity.setPose(creature.id, { position: [self.position[0], y, self.position[2]] });
+}
+
+/** Whether a burrowing bot is under the ground now. */
+export function burrowed(ctx: GameContext, id: string): boolean {
+  const self = ctx.scene.entity.get(id);
+  return self !== null && self.position[1] < ctx.world.groundHeightAt(self.position[0], self.position[2]) - 0.2;
+}
+
+/** Whether a shoulder bot is riding the technician's shoulder now. */
+export function onShoulder(ctx: GameContext, id: string): boolean {
+  const creature = worldOf(ctx).creatures.get(id);
+  const me = ctx.scene.entity.get(ctx.player.userId);
+  const self = ctx.scene.entity.get(id);
+  if (creature === undefined || me === null || self === null || botProfile(creature.species)?.shoulder !== true) return false;
+  return self.position[1] > me.position[1] + 1.2 && Math.hypot(self.position[0] - me.position[0], self.position[2] - me.position[2]) < 0.6;
+}
+
+/** The forest stands up: every dormant Rootkit within its reach of `at` wakes and hunts. */
+export function disturbForest(ctx: GameContext, at: readonly [number, number, number]): number {
+  const world = worldOf(ctx);
+  let woke = 0;
+  for (const creature of world.creatures.values()) {
+    const reach = botProfile(creature.species)?.dormantUntilChop?.radius;
+    if (!creature.dormant || creature.dead || reach === undefined) continue;
+    const self = ctx.scene.entity.get(creature.id)?.position;
+    if (self === undefined || Math.hypot(self[0] - at[0], self[2] - at[2]) > reach) continue;
+    creature.dormant = false;
+    world.driver.hurt(ctx, creature.id, ctx.player.userId);
+    woke += 1;
+  }
+  if (woke > 0) ctx.game.notices.push({ text: woke === 1 ? "A tree stands up: Rootkit!" : `The forest stands up: ${woke} Rootkits!`, tone: "deny" });
+  return woke;
+}
+
+/** The trick a bot pulls when its strike lands on `targetId`, with an Echo Mimic copying the last one near it. */
+function trickEvent(ctx: GameContext, world: World, creature: Creature, targetId: string): CreatureEvent | null {
+  const profile = botProfile(creature.species);
+  let trick = profile?.trick;
+  const self = ctx.scene.entity.get(creature.id)?.position;
+  if (trick === undefined || self === undefined) return null;
+  if (trick.kind === "mimic") {
+    const last = world.lastTrick;
+    if (last === null || last.trick.kind === "mimic" || ctx.time.now() - last.time > 30 || Math.hypot(last.at[0] - self[0], last.at[2] - self[2]) > trick.radius) return null;
+    trick = last.trick;
+  } else {
+    world.lastTrick = { trick, at: [self[0], self[1], self[2]], time: ctx.time.now() };
+  }
+  const label = defOf(creature).label;
+  const detail = applyTrick(ctx, world, creature, trick, targetId);
+  if (detail === null) return null;
+  ctx.game.notices.push({ text: `${label}: ${detail}`, tone: "deny" });
+  return { type: "trick", id: creature.id, label, trick: trick.kind, detail };
+}
+
+/** Do it; returns what happened in words, or null when it did nothing. */
+function applyTrick(ctx: GameContext, world: World, creature: Creature, trick: StrikeTrick, targetId: string): string | null {
+  const me = targetId === ctx.player.userId;
+  switch (trick.kind) {
+    case "drainStamina":
+      if (!me) return null;
+      drainSurvivorStamina(ctx, trick.amount);
+      return `latched on and drained ${trick.amount} stamina`;
+    case "disarm": {
+      const held = me ? heldItem(ctx) : null;
+      if (held === null || !/^(metal_|element_)/.test(held) || ctx.rng() >= trick.chance) return null;
+      if (ctx.player.inventory.take(HOTBAR, held, 1).status !== "ok") return null;
+      const put = putItem(creature.inventory, { slots: CREATURE_SLOTS }, itemTraits, held, 1);
+      if (put.status === "ok") creature.inventory = put.state;
+      return `magnetic pull yanked your ${itemLabel(held)} away. Down it to get it back`;
+    }
+    case "steal": {
+      if (!me) return null;
+      const stacks = ctx.player.inventory.state(BAG).slots.flatMap((slot, index) => (slot === null ? [] : [{ index, slot }]));
+      if (stacks.length === 0) return null;
+      const pick = stacks[Math.floor(ctx.rng() * stacks.length)]!;
+      const put = putItem(creature.inventory, { slots: CREATURE_SLOTS }, itemTraits, pick.slot.itemId, pick.slot.count);
+      if (put.status !== "ok") return null;
+      ctx.player.inventory.take(BAG, pick.slot.itemId, pick.slot.count);
+      creature.inventory = put.state;
+      const self = ctx.scene.entity.get(creature.id)?.position;
+      if (self !== undefined) {
+        const angle = ctx.rng() * Math.PI * 2;
+        moveCreature(ctx, creature.id, [self[0] + Math.sin(angle) * trick.blink, self[2] + Math.cos(angle) * trick.blink]);
+        // Where it lands is its nest: it keeps its loot there and guards it.
+        const nest = ctx.scene.entity.get(creature.id)?.position;
+        if (nest !== undefined) world.driver.setHome(creature.id, nest);
+      }
+      return `stole ${pick.slot.count} ${itemLabel(pick.slot.itemId)} and blinked away`;
+    }
+    case "chain": {
+      const target = ctx.scene.entity.get(targetId);
+      const attack = defOf(creature).attack;
+      if (target === null || attack === null) return null;
+      const wet = climateAt(ctx, target.position).wet;
+      const amount = attack.damage * trick.share * (wet ? 2 : 1);
+      let arcs = 0;
+      const struck: (readonly [number, number, number])[] = [target.position];
+      for (const id of ctx.scene.entity.inRadius(targetId, trick.radius, (candidate) => candidate !== creature.id && candidate !== targetId)) {
+        const other = world.creatures.get(id);
+        if (other !== undefined && (other.dead || (!other.tamed && other.species === creature.species))) continue;
+        if (other === undefined && ctx.scene.entity.get(id)?.role !== "player") continue;
+        ctx.scene.entity.effect({ from: creature.id, to: id, effect: "damage", via: { amount } });
+        const hit = ctx.scene.entity.get(id)?.position;
+        if (hit !== undefined) struck.push(hit);
+        arcs += 1;
+      }
+      const from = ctx.scene.entity.get(creature.id)?.position;
+      if (from !== undefined) world.arcs.push({ from, to: struck, at: ctx.time.now() });
+      ctx.scene.entity.effect({ from: creature.id, to: targetId, effect: "damage", via: { amount: wet ? amount : 0 } });
+      return arcs === 0 && !wet ? null : `lightning arced${wet ? " through the water" : ""}${arcs > 0 ? ` to ${arcs} more` : ""}`;
+    }
+    case "mimic":
+      return null;
+  }
+}
+
+/** A clock's whole days since the start, as a fraction. */
+function daysNow(ctx: GameContext): number {
+  const calendar = ctx.time.calendar();
+  return calendar.day + calendar.dayFraction;
+}
+
+/**
+ * Signal Storms: on a storm night every wild bot goes Overclocked (wildMind, body) and, as the broadcast
+ * starts, each tame out under the open sky may revert to wild. A roof over it keeps the signal off.
+ */
+function tickStorm(ctx: GameContext, world: World): CreatureEvent[] {
+  const storm = !world.stormsEnded && (world.stormForced ?? stormAt(daysNow(ctx)));
+  if (storm === world.storm) return [];
+  return storm ? startStorm(ctx, world) : stopStorm(ctx, world);
+}
+
+function startStorm(ctx: GameContext, world: World): CreatureEvent[] {
+  world.storm = true;
+  const reverted: string[] = [];
+  for (const creature of world.creatures.values()) {
+    if (!creature.tamed || creature.dead || ridingOf(ctx).riderOf(creature.id) !== null) continue;
+    const at = ctx.scene.entity.get(creature.id)?.position;
+    if (at === undefined || climateAt(ctx, at).covered) continue;
+    if (ctx.rng() >= revertChance(creature.traits)) continue;
+    revertToWild(ctx, world, creature);
+    reverted.push(creature.id);
+  }
+  ctx.game.notices.push({ text: reverted.length === 0 ? "Signal Storm! Wild machines are Overclocked." : `Signal Storm! Wild machines are Overclocked, and ${reverted.length} of your bots reverted to wild.`, tone: "deny" });
+  return [{ type: "storm", on: true, reverted }];
+}
+
+function stopStorm(ctx: GameContext, world: World): CreatureEvent[] {
+  world.storm = false;
+  ctx.game.notices.push({ text: "The Signal Storm passes. Wild machines calm down.", tone: "success" });
+  return [{ type: "storm", on: false, reverted: [] }];
+}
+
+/** The broadcast rewrote it: a tame goes wild again, keeping its levels and whatever it carried. */
+function revertToWild(ctx: GameContext, world: World, creature: Creature): void {
+  if (world.viewing === creature.id) closeCreature(ctx);
+  world.roster.release(creature.id);
+  creature.tamed = false;
+  creature.saddled = false;
+  creature.growth = null;
+  creature.mating = false;
+  world.carriers.remove(creature.id);
+  world.taming.track(creature.id, creature.species, creature.level);
+}
+
+/** Start or stop a Signal Storm now, whatever the night (a console, a proof). */
+export function setStorm(ctx: GameContext, on: boolean): CreatureEvent[] {
+  const world = worldOf(ctx);
+  if (on && world.stormsEnded) return [];
+  world.stormForced = on;
+  if (world.storm === on) return [];
+  return on ? startStorm(ctx, world) : stopStorm(ctx, world);
+}
+
+/** The Root Server is down: the broadcasts stop for good. */
+export function endStorms(ctx: GameContext): void {
+  const world = worldOf(ctx);
+  world.stormsEnded = true;
+  world.storm = false;
+  world.stormForced = null;
+}
+
+export function stormView(ctx: GameContext): { storm: boolean; ended: boolean } {
+  const world = worldOf(ctx);
+  return { storm: world.storm, ended: world.stormsEnded };
+}
+
+/** Seconds between helper sweeps: sentries ping, Ticklets patch, Arcwires power. */
+const SWEEP = 4;
+
+/** Uploaded helpers at work: a following Ticklet patches you up, an Arcwire on Guard Zone powers the stations near it. */
+function tickHelpers(ctx: GameContext, world: World): void {
+  const me = ctx.scene.entity.get(ctx.player.userId)?.position;
+  for (const creature of world.creatures.values()) {
+    const profile = botProfile(creature.species);
+    if (!creature.tamed || creature.dead || profile === null || (profile.patches === undefined && profile.powers === undefined)) continue;
+    const record = world.roster.get(creature.id);
+    const at = ctx.scene.entity.get(creature.id)?.position;
+    if (record === null || at === undefined) continue;
+    if (profile.patches !== undefined && record.command === "follow" && me !== undefined && Math.hypot(at[0] - me[0], at[2] - me[2]) <= 6) patchSurvivor(ctx, profile.patches);
+    if (profile.powers !== undefined && record.command === "stay") powerStations(ctx, at, profile.powers.radius, SWEEP);
+  }
+}
+
+/** Tamed sentries on Guard Zone sweep for hostiles every few seconds and ping when new ones arrive. */
+function tickSentries(ctx: GameContext, world: World, dt: number): void {
+  world.sweep -= dt;
+  if (world.sweep > 0) return;
+  world.sweep = SWEEP;
+  tickHelpers(ctx, world);
+  for (const creature of world.creatures.values()) {
+    const sentry = botProfile(creature.species)?.sentry;
+    if (sentry === undefined || !creature.tamed || creature.dead || world.roster.get(creature.id)?.command !== "stay") {
+      world.pinged.delete(creature.id);
+      continue;
+    }
+    const at = ctx.scene.entity.get(creature.id)?.position;
+    if (at === undefined) continue;
+    let hostiles = 0;
+    for (const other of world.creatures.values()) {
+      if (other.dead || other.tamed || other.dormant || !HOSTILE.has(defOf(other).temperament)) continue;
+      const there = ctx.scene.entity.get(other.id)?.position;
+      if (there !== undefined && Math.hypot(there[0] - at[0], there[2] - at[2]) <= sentry.radius) hostiles += 1;
+    }
+    const before = world.pinged.get(creature.id) ?? 0;
+    world.pinged.set(creature.id, hostiles);
+    if (hostiles > before) {
+      ctx.game.notices.push({ text: `${defOf(creature).label} pings: ${hostiles} hostile${hostiles === 1 ? "" : "s"} near its post`, tone: "deny" });
+      ctx.scene.entity.floatText({ instanceId: creature.id, text: "PING", kind: "damage" });
+    }
+  }
+}
+
+/**
+ * A courier bot (Homer) flies what it carries home: every stack into the storage box nearest it, then it
+ * lands beside the box and guards there. Returns the stacks delivered.
+ */
+export function sendHome(ctx: GameContext): number {
+  const world = worldOf(ctx);
+  const creature = viewed(ctx);
+  if (creature === null || !creature.tamed || botProfile(creature.species)?.courier !== true) return 0;
+  const at = ctx.scene.entity.get(creature.id)?.position;
+  const box = at === undefined ? null : homeBox(ctx, [at[0], at[2]]);
+  if (box === null) {
+    ctx.game.notices.push({ text: "No storage box to fly home to: build one first", tone: "deny" });
+    return 0;
+  }
+  let delivered = 0;
+  for (const slot of [...creature.inventory.slots]) {
+    if (slot === null || itemDef(slot.itemId)?.kind === "saddle") continue;
+    if (depositInto(ctx, box.id, slot.itemId, slot.count) === 0) continue;
+    const taken = takeItem(creature.inventory, slot.itemId, slot.count);
+    if (taken.status === "ok") creature.inventory = taken.state;
+    delivered += 1;
+  }
+  if (delivered === 0) {
+    ctx.game.notices.push({ text: `The ${defOf(creature).label} has nothing to carry, or the box is full`, tone: "deny" });
+    return 0;
+  }
+  if (ridingOf(ctx).riderOf(creature.id) === null) {
+    closeCreature(ctx);
+    moveCreature(ctx, creature.id, [box.at[0] + 2, box.at[2] + 2]);
+    world.roster.command(creature.id, "stay");
+    world.roster.setHome(creature.id, [box.at[0] + 2, box.at[1], box.at[2] + 2]);
+  }
+  const distance = at === undefined ? 0 : Math.round(Math.hypot(box.at[0] - at[0], box.at[2] - at[2]));
+  ctx.game.notices.push({ text: `The ${defOf(creature).label} flew ${delivered} stack${delivered === 1 ? "" : "s"} home, ${distance} m, and waits by the box`, tone: "success" });
+  return delivered;
+}
+
+/** A puppet the Hivemind has turned: it engages its own technician, leashed close to them. */
+function turnedOn(owner: { position: readonly [number, number, number] }, ownerId: string): CompanionIntent {
+  return { kind: "engage", anchor: "owner", leashTo: [owner.position[0], owner.position[1], owner.position[2]], leashDistance: PUPPET_LEASH, candidates: [ownerId], targetId: ownerId };
+}
+
+/** How far a turned puppet chases its technician. */
+const PUPPET_LEASH = 40;
+
+/**
+ * The Hivemind's signal seizes every one of the technician's bots within `radius` of `at` for `seconds`:
+ * frozen, or with `hostile`, turned on the technician until it lets go.
+ */
+export function puppetTames(ctx: GameContext, at: readonly [number, number, number], radius: number, seconds: number, hostile = false): number {
+  const world = worldOf(ctx);
+  let frozen = 0;
+  for (const creature of world.creatures.values()) {
+    if (!creature.tamed || creature.dead) continue;
+    const self = ctx.scene.entity.get(creature.id)?.position;
+    if (self === undefined || Math.hypot(self[0] - at[0], self[2] - at[2]) > radius) continue;
+    world.puppeted.set(creature.id, { until: ctx.time.now() + seconds, hostile });
+    ctx.scene.entity.floatText({ instanceId: creature.id, text: hostile ? "TURNED" : "PUPPETED", kind: "damage" });
+    frozen += 1;
+  }
+  return frozen;
+}
+
+/** Whether a tame stands frozen under the Hivemind's signal right now. */
+export function isPuppeted(ctx: GameContext, id: string): boolean {
+  return (worldOf(ctx).puppeted.get(id)?.until ?? -Infinity) > ctx.time.now();
+}
+
+/** How long an Arcwire's lightning stays on screen, seconds. */
+const ARC_FLASH_SECONDS = 0.35;
+
+/** Arcwire lightning still flashing, for the world to draw. */
+export function arcFlashes(ctx: GameContext): readonly { from: readonly [number, number, number]; to: readonly (readonly [number, number, number])[]; age: number }[] {
+  const now = ctx.time.now();
+  return worldOf(ctx).arcs.map((arc) => ({ from: arc.from, to: arc.to, age: now - arc.at }));
+}
+
+/** Where each wild Lampjaw's lure hangs, for the world to light. */
+export function lampjawLures(ctx: GameContext, near: readonly [number, number, number], within: number): (readonly [number, number, number])[] {
+  const out: (readonly [number, number, number])[] = [];
+  for (const creature of worldOf(ctx).creatures.values()) {
+    if (creature.species !== "lampjaw" || creature.dead) continue;
+    const at = ctx.scene.entity.get(creature.id)?.position;
+    if (at !== undefined && Math.hypot(at[0] - near[0], at[2] - near[2]) <= within) out.push(at);
+  }
+  return out;
+}
+
+/** Seconds between a Harvest chip's swings, metres it ranges from its post. */
+const HARVEST_EVERY = 3;
+const HARVEST_RANGE = 14;
+
+/** Slot the Harvest chip in or out of the bot whose inventory is open. */
+export function toggleHarvest(ctx: GameContext): void {
+  const creature = viewed(ctx);
+  if (creature === null || !creature.tamed || TAME_GATHER[creature.species] === undefined) return;
+  creature.harvesting = !creature.harvesting;
+  if (creature.harvesting) {
+    const entity = ctx.scene.entity.get(creature.id);
+    worldOf(ctx).roster.command(creature.id, "stay");
+    if (entity !== null) worldOf(ctx).roster.setHome(creature.id, [entity.position[0], entity.position[1], entity.position[2]]);
+  }
+  ctx.game.notices.push({ text: creature.harvesting ? `Harvest chip in: the ${defOf(creature).label} works the ground around this spot` : "Harvest chip out", tone: "success" });
+}
+
+/**
+ * Every bot running a Harvest chip on Guard Zone walks to the nearest node of its best resource near its
+ * post and works it into its own inventory, until it is loaded to its weight.
+ */
+function tickHarvesters(ctx: GameContext, world: World, dt: number): void {
+  world.harvestIn -= dt;
+  if (world.harvestIn > 0) return;
+  world.harvestIn = HARVEST_EVERY;
+  for (const creature of world.creatures.values()) {
+    const tool = TAME_GATHER[creature.species];
+    if (!creature.harvesting || tool === undefined || !creature.tamed || creature.dead || world.roster.get(creature.id)?.command !== "stay") continue;
+    if (ridingOf(ctx).riderOf(creature.id) !== null || loadOf(creature).moveMultiplier <= 0) continue;
+    const self = ctx.scene.entity.get(creature.id);
+    const home = world.driver.state(creature.id)?.home;
+    if (self === null || home === undefined) continue;
+    const wanted = Object.entries(tool.biases ?? {}).sort((a, b) => b[1] - a[1]).map(([kind]) => kind);
+    let node: [number, number, number] | null = null;
+    for (const kind of wanted) {
+      node = nearestHarvestable(ctx, home, HARVEST_RANGE, "strike", kind) ?? nearestHarvestable(ctx, home, HARVEST_RANGE, "pick", kind);
+      if (node !== null) break;
+    }
+    if (node === null) continue;
+    // It works from beside the node, then reaches in.
+    const away = Math.atan2(self.position[0] - node[0], self.position[2] - node[2]);
+    const reach = defOf(creature).radius + 1.2;
+    if (Math.hypot(self.position[0] - node[0], self.position[2] - node[2]) > reach) moveCreature(ctx, creature.id, [node[0] + Math.sin(away) * (reach - 0.4), node[2] + Math.cos(away) * (reach - 0.4)]);
+    const from = ctx.scene.entity.get(creature.id)?.position ?? self.position;
+    const facing = Math.atan2(node[0] - from[0], node[2] - from[2]);
+    const granted = strikeHarvestable(ctx, from, facing, reach + 0.6, tool, statOf(creature, "melee"));
+    if (granted === null) continue;
+    for (const grant of granted) {
+      const whole = Math.floor(grant.amount + ctx.rng());
+      if (whole <= 0) continue;
+      const put = putItem(creature.inventory, { slots: CREATURE_SLOTS }, itemTraits, grant.kind, whole);
+      if (put.status === "ok") creature.inventory = put.state;
+    }
+    smelt(creature);
+    ctx.game.playEntityAnimation(creature.id, "attack");
+  }
+}
+
+/** What a creature decided on its last step (mode and target), for the HUD and tests; null when it has not stepped. */
+export function creatureStep(ctx: GameContext, id: string): { mode: string; targetId: string | null } | null {
+  const step = worldOf(ctx).steps.get(id);
+  return step === undefined ? null : { mode: step.mode, targetId: step.targetId };
+}
+
+/** The technician lands a plain hit of `damage` on a creature by id (a console and test hook; shields and knockouts apply). */
+export function hitCreature(ctx: GameContext, id: string, damage: number): CreatureStrike | null {
+  const creature = worldOf(ctx).creatures.get(id);
+  return creature === undefined || creature.dead ? null : landHit(ctx, ctx.player.userId, creature, damage, []);
+}
+
+/** A creature's traits (quirks and glitches), empty for none or an unknown id. */
+export function traitsOf(ctx: GameContext, id: string): readonly string[] {
+  return worldOf(ctx).creatures.get(id)?.traits ?? [];
+}
+
+/** Hostiles the sentries last counted, by sentry: for the HUD and proofs. */
+export function sentryPings(ctx: GameContext): Record<string, number> {
+  return Object.fromEntries(worldOf(ctx).pinged);
 }
 
 // --- E, orders, riding --------------------------------------------------------------------------
@@ -1143,7 +1964,7 @@ export function whistle(ctx: GameContext, order: CompanionCommand | CompanionSta
     if (order === "stay") world.roster.setHome(record.id, [entity.position[0], entity.position[1], entity.position[2]]);
     heard += 1;
   }
-  ctx.game.notices.push({ text: heard === 0 ? "No tames in earshot" : `${heard} ${HEARD[order]}`, tone: heard === 0 ? "deny" : "success" });
+  ctx.game.notices.push({ text: heard === 0 ? "No bots in earshot" : `${heard} ${HEARD[order]}`, tone: heard === 0 ? "deny" : "success" });
 }
 
 /** The E prompt for creatures, outranking a bush behind them. */
@@ -1182,7 +2003,7 @@ export function creaturePrompts(ctx: GameContext): PositionedPrompt[] {
   if (taming?.awakeTame === true) {
     const food = world.taming.nextFood(creature.species, survivorSupply(ctx));
     const label = taming.belly > 0 ? `Not hungry (${Math.ceil(taming.belly / world.tamingSpeed)} s)` : food === null ? `Wants ${itemLabel(world.taming.foods(creature.species)[0] ?? "food")}` : `Feed ${itemLabel(food)}`;
-    return prompt(creature.id, `${label} · tamed ${Math.round(taming.progress * 100)}%`);
+    return prompt(creature.id, `${label} · uploaded ${Math.round(taming.progress * 100)}%`);
   }
   return [];
 }
@@ -1312,13 +2133,13 @@ export function giveToCreature(ctx: GameContext, from: string, slot: number): vo
   const def = defOf(creature);
   if (itemDef(stack.itemId)?.kind === "saddle") {
     if (!creature.tamed || def.saddle !== stack.itemId) {
-      ctx.game.notices.push({ text: creature.tamed ? `That saddle does not fit a ${def.label}` : "Tame it first", tone: "deny" });
+      ctx.game.notices.push({ text: creature.tamed ? `That rig does not fit a ${def.label}` : "Upload it first", tone: "deny" });
       return;
     }
     if (creature.saddled) return;
     ctx.player.inventory.take(from, stack.itemId, 1);
     creature.saddled = true;
-    ctx.game.notices.push({ text: `Saddled. E to ride the ${def.label}.`, tone: "success" });
+    ctx.game.notices.push({ text: `Rigged. E to ride the ${def.label}.`, tone: "success" });
     return;
   }
   const put = putItem(creature.inventory, { slots: CREATURE_SLOTS }, itemTraits, stack.itemId, stack.count);
@@ -1459,6 +2280,20 @@ export function creatureCard(ctx: GameContext, id: string | null) {
     mating: creature.mating,
     imprint: creature.imprint,
     mutations: creature.mutations,
+    traits: creature.traits.flatMap((id) => {
+      const trait = traitDef(id);
+      return trait === null ? [] : [{ id, label: trait.label, kind: trait.kind, note: trait.note }];
+    }),
+    scrapped: creature.scrapped,
+    courier: botProfile(creature.species)?.courier === true,
+    harvester: TAME_GATHER[creature.species] !== undefined,
+    platform: creature.tamed && world.carriers.has(creature.id),
+    harvesting: creature.harvesting,
+    puppeted: isPuppeted(ctx, creature.id),
+    helper: botProfile(creature.species)?.patches !== undefined ? "Following you, it patches you up" : botProfile(creature.species)?.powers !== undefined ? "On Guard Zone, it powers stations near it" : botProfile(creature.species)?.sentry !== undefined ? "On Guard Zone, it pings hostiles near its post" : botProfile(creature.species)?.cloak === true ? "Ridden, wild bots cannot see you" : null,
+    dormant: creature.dormant,
+    overclocked: !creature.tamed && world.storm,
+    conductor: conductorOf(ctx, world, creature) === creature.id,
     // Each wild stat's levels, the parent they came from and whether a mutation raised them; null for one born wild.
     lineage:
       creature.lineage === null
@@ -1562,7 +2397,7 @@ export function wildLevelNear(ctx: GameContext, from: readonly [number, number, 
  * Where to find a wild one of `species` (one id or several) from `from`: the nearest live untamed one
  * within `within` metres, else the centre of the nearest spawn zone it lives in that may hold one: an
  * asleep zone fills as you come, but an awake one with none left has shown you all it has until it refills.
- * `keep` passes over ones a survivor would not go for (one grazing beside a raptor).
+ * `keep` passes over ones a survivor would not go for (one grazing beside a lodestone).
  */
 export function nearestWild(
   ctx: GameContext,
@@ -1638,7 +2473,7 @@ export function nearestThreat(ctx: GameContext, from: readonly [number, number, 
   let bestDistance = within;
   for (const creature of worldOf(ctx).creatures.values()) {
     const temperament = defOf(creature).temperament;
-    if (creature.dead || creature.tamed || (temperament !== "aggressive" && temperament !== "territorial")) continue;
+    if (creature.dead || creature.tamed || !HOSTILE.has(temperament)) continue;
     const at = ctx.scene.entity.get(creature.id)?.position;
     if (at === undefined) continue;
     const distance = Math.hypot(at[0] - from[0], at[2] - from[2]);
@@ -1662,6 +2497,10 @@ interface CreaturesSave {
   director: PopulationDirectorState;
   riding: { riders: MountedRider[]; seats: Record<string, SeatOffset> };
   tamingSpeed: number;
+  storm?: boolean;
+  stormsEnded?: boolean;
+  carriers?: CarrierState;
+  streams?: Record<string, number>;
 }
 
 export function creaturesSave(ctx: GameContext) {
@@ -1679,6 +2518,10 @@ export function creaturesSave(ctx: GameContext) {
         director: world.director.snapshot(),
         riding: ridingOf(ctx).snapshot(),
         tamingSpeed: world.tamingSpeed,
+        storm: world.storm,
+        stormsEnded: world.stormsEnded,
+        carriers: world.carriers.snapshot(),
+        streams: Object.fromEntries(world.streams),
       };
     },
     hydrate: (data: CreaturesSave) => {
@@ -1688,6 +2531,10 @@ export function creaturesSave(ctx: GameContext) {
         creature.lastHitBy ??= null;
         creature.lineage ??= null;
         creature.growth = creature.growth == null ? (creature.tamed ? { tamedAt: creature.level, gained: 0, xp: 0, points: TAME_POINTS.empty() } : null) : { ...creature.growth, points: TAME_POINTS.normalize(creature.growth.points) };
+        creature.traits ??= [];
+        creature.scrapped ??= 0;
+        creature.dormant ??= false;
+        creature.harvesting ??= false;
         creature.stamina ??= statOf(creature, "stamina");
         return [creature.id, creature];
       }));
@@ -1700,6 +2547,12 @@ export function creaturesSave(ctx: GameContext) {
       world.director.hydrate(data.director);
       ridingOf(ctx).restore(data.riding);
       world.tamingSpeed = data.tamingSpeed;
+      world.carriers = createCarrierField({ solidsLayer: "fernwild:carriers" });
+      for (const creature of world.creatures.values()) mountDeck(world, creature);
+      if (data.carriers !== undefined) world.carriers.restore(data.carriers);
+      world.streams = new Map(Object.entries(data.streams ?? {}) as [string, RandomSeed][]);
+      world.storm = data.storm ?? false;
+      world.stormsEnded = data.stormsEnded ?? false;
     },
   };
 }
@@ -1720,6 +2573,15 @@ export function resetCreatures(ctx: GameContext): void {
   world.lastTame = null;
   world.carried.clear();
   world.lastLift = null;
+  world.noise.clear();
+  world.lastTrick = null;
+  world.storm = false;
+  world.stormsEnded = false;
+  world.stormForced = null;
+  world.pinged.clear();
+  world.puppeted.clear();
+  world.carriers = createCarrierField({ solidsLayer: "fernwild:carriers" });
+  world.streams.clear();
 }
 
 /** Hotbar too: ARK lets you drag from either. Exposed for the screen. */

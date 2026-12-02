@@ -44,7 +44,7 @@ import {
 } from "./game/breeding";
 import {
   obeliskPrompts,
-} from "./game/broodmother";
+} from "./game/hivemind";
 import {
   creaturePrompts,
   mountCanFly,
@@ -114,11 +114,11 @@ import { baseProbe } from "./game/probe/base";
 import { breedingProbe } from "./game/probe/breeding";
 import { cavesProbe } from "./game/probe/caves";
 import { supplyDropsProbe } from "./game/probe/supplyDrops";
-import { broodmotherProbe } from "./game/probe/broodmother";
+import { hiveProbe } from "./game/probe/hivemind";
 import { probeFrame } from "./game/probe/frame";
 
 export const game = defineGame({
-  name: "Fernwild",
+  name: "Wildwire",
   simulation: { hz: 60 },
   rendering: {
     look: "cinematic",
@@ -232,7 +232,7 @@ export const game = defineGame({
         ...breedingProbe(ctx, frame),
         ...cavesProbe(ctx),
         ...supplyDropsProbe(ctx),
-        ...broodmotherProbe(ctx, frame),
+        ...hiveProbe(ctx, frame),
       };
     },
   },
