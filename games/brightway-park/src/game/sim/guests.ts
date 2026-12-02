@@ -526,8 +526,10 @@ export function tickGuests(ctx: GameContext, dt: number, tracks: number): void {
   if (vandalism > 0) w.change({ "park.litter": vandalism });
   // The crowd's mood and its complaints are world facts: the rating, the HUD and the scenarios read them there.
   sessionOf(ctx).thoughts = tallyThoughts(sessionOf(ctx).guests.values(), now);
-  w.set("park.complaints", sessionOf(ctx).thoughts.complaintShare);
-  if (sessionOf(ctx).guests.size > 0) w.set("park.mood", parkMood(ctx));
+  w.setMany({
+    "park.complaints": sessionOf(ctx).thoughts.complaintShare,
+    ...(sessionOf(ctx).guests.size > 0 ? { "park.mood": parkMood(ctx) } : {}),
+  });
 }
 
 /** Refresh the plain guest state from the live agents before a save is written. */
