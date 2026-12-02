@@ -307,7 +307,6 @@ ineffectiveness; affinity full raises `tamed` (uploaded).
 - metal tier — metal tools and structures, smelter: only part ships (mood); extend that owner or confirm it covers the feature.
 - lost pages — pages across the island and the experience they give: only part ships (editor-material-controls); extend that owner or confirm it covers the feature.
 - more bosses — the Root Server and later guardians: only part ships (summoned-encounter); extend that owner or confirm it covers the feature.
-- machine flora art — cable trees, coil shrubs and wire grass are still drawn with the Quaternius nature models; the names and fiction are machine, the meshes are not yet.
 
 ## Milestones
 
@@ -330,7 +329,7 @@ One PR each, in order; the gaps go first that later milestones need. Tick a mile
 - [x] 15. Gear drawn on the technician's chassis (#2811)
 - [x] 16. Technician creation and the landing screen: name, four chassis, height, and seven landings graded Easy to Hard on the island map; a wrecked unit is rebuilt at the landing you chose
 - [x] 17. An original island layout: a new coastline and islets, peaks, ridges, rivers, hills, cliffs and biome outlines, with every landing, spawn zone, supply drop, cave, spire, fabricator and note re-placed on it
-- [ ] 18. Machine flora meshes: cable trees, coil shrubs, wire grass and circuit-bed crops
+- [x] 18. Machine flora meshes and android chassis: cable trees, mast palms, canopy pylons, pylon pines, coil and pod shrubs, foil ferns, wire grass and circuit-bed crops now draw as machinery. Four plated technician looks keep the existing humanoid rig and gear.
 
 ## Handoff
 
@@ -344,7 +343,10 @@ schematics, spires, the Logbook, the Technician's path, original cave, peak and 
 
 Ids kept on purpose: vital ids `food`, `water`, `oxygen` and `torpor` (engine meters, shown as charge,
 coolant, seal and discharge), breeding internals named `egg`/`baby` where they ride core breeding APIs, the
-scatter palette ids (`palm`, `pine`, `berrybush`...) that pick the nature meshes.
+scatter palette ids (`palm`, `pine`, `berrybush`...). Those palette ids now resolve
+to seeded machine meshes with shared scatter variants and distant impostors; placements, harvesting and
+colliders still use the existing ids. The existing `fernwild-jungle-views` and `fernwild-creator` drive
+flows show the forest and chassis in play.
 
 The map is original (milestone 17). `src/editor.scene.json` holds one main island and six islets in the
 3300 m square: a broad body with a western hook, a southern bay holding Mower Key, a fjord cut into the

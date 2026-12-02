@@ -6,6 +6,7 @@ import { OnboardingPointer } from "../../engine-local/onboarding/OnboardingPoint
 
 import { baseBuilding, baseGhost, structureColor } from "../base";
 import { Bodies } from "./Bodies";
+import { CircuitCrops } from "./CircuitCrops";
 import { HiveLair } from "./HiveLair";
 import { Caves } from "./Caves";
 import { Eggs } from "./Eggs";
@@ -17,11 +18,12 @@ import { StormSky } from "./StormSky";
 import { SupplyDrops } from "./SupplyDrops";
 import { WildEggs } from "./WildEggs";
 
-/** What the game draws into the world: the technician's base (pieces by tier colour, the build ghost), the spires, the caves, technicians' wrecks, supply crates, forged cores and the Hivemind's lair. */
+/** What the game draws into the world: the technician's base (pieces by tier colour, the build ghost, the circuitry growing in its beds), the spires, the caves, technicians' wrecks, supply crates, forged cores and the Hivemind's lair. */
 export function BaseWorld({ ctx }: WorldOverlayProps): ReactNode {
   return (
     <>
       <BaseStructures building={baseBuilding(ctx)} colorOf={structureColor} ghost={() => baseGhost(ctx)} />
+      <CircuitCrops ctx={ctx} />
       <Spires ctx={ctx} />
       <MachineRuins ctx={ctx} />
       <KleptoNests ctx={ctx} />

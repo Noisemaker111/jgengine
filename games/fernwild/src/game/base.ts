@@ -668,6 +668,15 @@ export function lastPiece(ctx: GameContext, pieceId: string): BaseVec3 | undefin
   return baseOf(ctx).building.list().filter((piece) => piece.pieceId === pieceId).at(-1)?.position;
 }
 
+/** Every planted circuit bed: where it stands and how far its crop has grown, 0 to 1. */
+export function plantedBeds(ctx: GameContext): { id: string; at: BaseVec3; growth: number }[] {
+  const base = baseOf(ctx);
+  return base.building.list().flatMap((piece) => {
+    const plot = base.plots.get(piece.id);
+    return plot === undefined || plot.seed === null ? [] : [{ id: piece.id, at: piece.position, growth: plot.growth }];
+  });
+}
+
 export function piecesBuilt(ctx: GameContext, prefix: string): number {
   return baseOf(ctx).building.list().filter((piece) => piece.pieceId.startsWith(prefix)).length;
 }

@@ -4,12 +4,15 @@ import { markersOfKind } from "@jgengine/core/world/authoredSpawn";
 
 import { editorLayers } from "../editorLayers";
 
-/** The creator's chassis: four looks from Quaternius' modular figures, each a look on the technician model. */
+/**
+ * The creator's chassis: four android frames, each a look on the technician model. Each rides one of
+ * Quaternius' modular figures for its rig and clips, re-surfaced and fitted out as a machine (android.ts).
+ */
 export const BODIES = [
-  { id: "man-1", label: "Chassis 1", sex: "male", model: "quaternius-modular-men/Adventurer" },
-  { id: "man-2", label: "Chassis 2", sex: "male", model: "quaternius-modular-men/Farmer" },
-  { id: "woman-1", label: "Chassis 3", sex: "female", model: "quaternius-modular-women/Adventurer" },
-  { id: "woman-2", label: "Chassis 4", sex: "female", model: "quaternius-modular-women/Hooded_Adventurer" },
+  { id: "man-1", label: "Chassis 1", sex: "male", model: "quaternius-modular-men/Astronaut" },
+  { id: "man-2", label: "Chassis 2", sex: "male", model: "quaternius-modular-men/SWAT" },
+  { id: "woman-1", label: "Chassis 3", sex: "female", model: "quaternius-modular-women/Sci_Fi_Character" },
+  { id: "woman-2", label: "Chassis 4", sex: "female", model: "quaternius-modular-women/Soldier" },
 ] as const;
 
 export type BodyId = (typeof BODIES)[number]["id"];

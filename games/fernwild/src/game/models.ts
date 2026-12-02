@@ -7,10 +7,12 @@ import type { ScatterGeneratorItem } from "@jgengine/core/scatter/scatterGenerat
 import type { ScatterSolidSpec } from "@jgengine/core/scatter/scatterSolids";
 import { resolveModelPlan } from "@jgengine/core/model/resolveModel";
 
+import { androidLook } from "./android";
 import { bodyPacks } from "./assets";
-import { BODIES } from "./character";
+import { BODIES, type BodyId } from "./character";
 import { ROBOT_BODIES } from "./data/robotBodies";
 import { bodyModel as robotModel } from "../engine-local/creatureBody/bodyPlan";
+import { FLORA_GENERATOR } from "./flora";
 import { HARVESTABLES } from "./data/harvestables";
 import { itemDef } from "./data/items";
 
@@ -30,10 +32,11 @@ const BODY_MODELS: Record<string, ModelConfig> = resolveModelPlan(
   Object.fromEntries(BODIES.map((body) => [body.id, { model: body.model, style: { targetHeight: TECHNICIAN_HEIGHT, animation: TECHNICIAN_ANIMATION } }])),
 );
 
-function technicianModel(id: string): ModelConfig {
+/** A chassis drawn as an android: the pack figure's rig and clips under the machine finish and parts. */
+function technicianModel(id: BodyId): ModelConfig {
   const model = BODY_MODELS[id];
   if (model === undefined) throw new Error(`fernwild: technician body "${id}" is missing from the Quaternius modular packs`);
-  return model;
+  return { ...model, ...androidLook(id) };
 }
 
 /** A tool in the right fist: the haft runs down out of the grip, its head swings over and down. */
@@ -99,87 +102,57 @@ export const objectModels: Record<string, ModelConfig> = {};
 /** A palette item grown by an engine nature generator: a few seeded variants of one species. */
 const grown = (generator: string, preset: string, params: Record<string, unknown> = {}, variants = 6): ScatterGeneratorItem => ({ generator, preset, params, variants });
 
-/** The island's cable tree look: textured leaf cards over the grown timber, lit, a touch more saturated than life. */
-const TREE_LOOK = { foliage: "leaves", shading: "lit", saturation: 1.15, brightness: 1.05, barkGrain: true };
+/** A palette item drawn as machine flora (flora.ts): a few seeded variants of one form, instanced, impostors far away. */
+const machine = (form: string, params: Record<string, unknown> = {}, variants = 6): ScatterGeneratorItem => ({ generator: FLORA_GENERATOR.id, preset: form, params, variants });
 
-/**
- * A tree grown by the plant simulation: a species at an age (and day of year). Every tree grows from
- * its own seed; the nearest few of each kind draw as their own mesh, the rest as shared stand-ins.
- */
-const tree = (species: string, age: number, params: Record<string, unknown> = {}): ScatterGeneratorItem => ({
-  generator: "plant.grown",
-  params: { species, age, ...TREE_LOOK, ...params },
-  variants: "unique",
-  heroes: 10,
-  heroDistance: 35,
-  detail: 0.25,
-  heroDetail: 0.5,
-});
-
-/**
- * Undergrowth grown by the plant simulation (a shrub, fern or young palm): a species at an age. It
- * stands by the thousand, so it shares a few seeded variants at the lighter leaf budget.
- */
-const shrub = (species: string, age: number, params: Record<string, unknown> = {}, variants = 6): ScatterGeneratorItem => ({
-  generator: "plant.grown",
-  params: { species, age, ...TREE_LOOK, ...params },
-  variants,
-  detail: 0.5,
-});
-
-/**
- * A forest's trees grow as a fully stocked stand (Hart–Becking spacing index 0.25): shaded from the
- * side by their neighbours, they self-prune their lower limbs into a clear bole, so no foliage hangs
- * at eye level under the canopy (#2735). Lone trees on the plains grow in the open and keep them.
- */
-const FOREST = { stand: 0.25 };
+/** Lone cable trees on the plains branch low and wide; forest ones branch high, clear of the undergrowth. */
+const MEADOW = { bole: 0.38 };
 
 /**
  * Scatter palette item (the island's forests, rocks and coil shrubs in editor.scene.json) → what it draws.
- * Every plant is grown by the engine's plant simulation: sugar maple and white pine (dead trees are
- * maple snags left standing 8 years), highbush blueberry bushes, coconut and cabbage palms, Hawaiian
- * tree ferns, sword fern and bracken. Rocks, pebbles and driftwood grow from its nature generators,
- * so no two neighbours match; grass, flowers and ore rocks stay catalog models.
+ * The palette ids are the map's and stay as they are; every one that grows draws as machine flora: cable
+ * trees, mast palms, canopy pylons, pylon pines, coil and pod shrubs, foil ferns, wire grass, wire blooms,
+ * wire sprouts and fuse caps. Rocks, pebbles and drift scrap grow from the engine's nature generators, so
+ * no two neighbours match; ore rocks stay catalog models.
  */
 export const scatterModels: Record<string, ModelConfig | ScatterGeneratorItem> = {
-  palm: tree("cocos-nucifera", 9),
-  tree: tree("acer-saccharum", 25, FOREST),
-  tree2: tree("acer-saccharum", 34, { ...FOREST, leafTint: "#d2e6c0" }),
-  tree3: tree("acer-saccharum", 28, { ...FOREST, leafTint: "#eef8c4" }),
-  pine: tree("pinus-strobus", 30, FOREST),
-  pine2: tree("pinus-strobus", 22, { ...FOREST, leafTint: "#c4d8c8" }),
-  redwood: tree("pinus-strobus", 110, FOREST),
-  // The plains' and the herbivore island's lone maples, open-grown.
-  meadowtree: tree("acer-saccharum", 25),
-  meadowtree2: tree("acer-saccharum", 34, { leafTint: "#d2e6c0" }),
-  meadowtree3: tree("acer-saccharum", 28, { leafTint: "#eef8c4" }),
-  deadtree: tree("acer-saccharum", 40, { deadYears: 8 }),
+  palm: machine("mast-palm"),
+  tree: machine("cable-tree", { height: 13, spread: 4.5 }),
+  tree2: machine("cable-tree", { height: 15, spread: 5, foil: "#5a9a74" }),
+  tree3: machine("cable-tree", { height: 14, spread: 4.8, foil: "#6fa86a" }),
+  pine: machine("pylon-pine"),
+  pine2: machine("pylon-pine", { height: 12, spread: 3, foil: "#3a7058" }),
+  redwood: machine("pylon-pine", { height: 38, spread: 7 }, 4),
+  meadowtree: machine("cable-tree", { ...MEADOW, height: 11, spread: 5 }),
+  meadowtree2: machine("cable-tree", { ...MEADOW, height: 13, spread: 5.5, foil: "#5a9a74" }),
+  meadowtree3: machine("cable-tree", { ...MEADOW, height: 12, spread: 5.2, foil: "#6fa86a" }),
+  deadtree: machine("dead-cable-tree", {}, 4),
   rock: grown("nature.rock", "rock", { size: 2.2, erosion: 0.2, smooth: true, crag: 0.9 }),
   boulder: grown("nature.rock", "boulder", { size: 4.6, erosion: 0.2, smooth: true, crag: 0.8 }),
   boulder2: grown("nature.rock", "slab", { size: 4.2, flatness: 0.55, moss: 0.4, smooth: true, crag: 0.8 }),
-  bush: shrub("vaccinium-corymbosum", 4),
-  berrybush: shrub("vaccinium-corymbosum", 4, { leafScale: 3.2 }),
-  fern: shrub("polystichum-munitum", 8),
+  bush: machine("coil-shrub"),
+  berrybush: machine("pod-shrub"),
+  fern: machine("foil-fern"),
   pebble: grown("nature.rock", "pebbles", { size: 0.42, color: "#b9b2a4", smooth: true }, 4),
   pebble2: grown("nature.rock", "pebbles", { size: 0.48, count: 4, color: "#cfc7b6", smooth: true }, 4),
   // The south beach and the jungle wall behind it.
-  cycad: shrub("cocos-nucifera", 3, {}, 4),
-  fanpalm: shrub("sabal-palmetto", 20, {}, 4),
-  treefern: shrub("cibotium-glaucum", 25, {}, 4),
+  cycad: machine("coil-shrub", { height: 0.9, spread: 0.8 }, 4),
+  fanpalm: machine("mast-palm", { height: 4.5, spread: 2 }, 4),
+  treefern: machine("foil-fern", { trunk: 2.6, height: 1, spread: 2.2 }, 4),
   // Weathered stone standing out on the sand and in the surf, pale and barely mossed.
   seaboulder: grown("nature.rock", "boulder", { size: 6.5, stretch: 1.15, flatness: 0.95, facets: 6, erosion: 0.6, sink: 0.25, moss: 0.08, color: "#a39b8d", colorVariance: 0.16, smooth: true, crag: 0.6 }),
   searock: grown("nature.rock", "boulder", { size: 2.6, stretch: 1.3, flatness: 0.7, facets: 7, erosion: 0.5, sink: 0.2, moss: 0.05, color: "#9d9586", smooth: true, crag: 0.5 }, 4),
   driftwood: grown("nature.driftwood", "driftwood", {}, 4),
   log: grown("nature.driftwood", "fallen-log", {}, 3),
-  bracken: shrub("pteridium-aquilinum", 6, {}, 4),
-  shrub: shrub("vaccinium-corymbosum", 6, { leafTint: "#d8ecc8" }, 4),
-  jungletree: tree("cocos-nucifera", 16, { leafTint: "#cfe0b8" }),
-  youngtree: shrub("sabal-palmetto", 28, {}, 4),
-  grass: nature("Grass_Common_Tall", 0.7),
-  flowers: nature("Flower_4_Group", 0.6),
-  tallgrass: nature("Grass_Wispy_Tall", 1),
-  plant: nature("Plant_1_Big", 1.2),
-  mushroom: nature("Mushroom_Common", 0.5),
+  bracken: machine("foil-fern", { spread: 1.1, foil: "#7aa860" }, 4),
+  shrub: machine("coil-shrub", { height: 1.5, spread: 1.2, foil: "#6fa86a" }, 4),
+  jungletree: machine("canopy-pylon"),
+  youngtree: machine("cable-tree", { height: 6, spread: 2.4 }, 4),
+  grass: machine("wire-grass", { height: 0.6, spread: 0.35 }, 4),
+  flowers: machine("wire-bloom", {}, 4),
+  tallgrass: machine("wire-grass", { height: 1, spread: 0.45 }, 4),
+  plant: machine("wire-sprout", {}, 4),
+  mushroom: machine("fuse-caps", {}, 4),
   // Resource rocks: metal glints on the mountains, obsidian is black glass, crystal glows, oil rock is tar-dark.
   metal_rock: ore("Rock_Medium_1", 2.6, { color: "#8a7a66", metalness: 0.75, roughness: 0.35 }),
   obsidian_rock: ore("Rock_Medium_3", 2.2, { color: "#1b1a22", metalness: 0.2, roughness: 0.08 }),
