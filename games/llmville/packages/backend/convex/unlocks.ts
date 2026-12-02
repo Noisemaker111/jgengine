@@ -1,3 +1,4 @@
+import { canonicalHardwareId } from "@llmville/game/infrastructure/catalog";
 import { grantUnlock as grantUnlockId, hasUnlock } from "@jgengine/core/game/unlocks";
 import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -14,7 +15,7 @@ export const modelUnlockId = (baseModelId: string) => `${MODEL_PREFIX}${baseMode
 function recordFrom<T>(unlocks: readonly string[], prefix: string, entry: T): Record<string, T> {
   const result: Record<string, T> = {};
   for (const unlock of unlocks) {
-    if (unlock.startsWith(prefix)) result[unlock.slice(prefix.length)] = entry;
+    if (unlock.startsWith(prefix)) result[canonicalHardwareId(unlock.slice(prefix.length))] = entry;
   }
   return result;
 }

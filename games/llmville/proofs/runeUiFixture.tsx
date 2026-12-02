@@ -59,7 +59,7 @@ function profile(editing: boolean): ProfileVm {
     isLoading: false, isOwnProfile: true, isEditing: editing, setIsEditing: noop, username: editing ? "ada-lovelace" : "ada", setUsername: noop,
     saving: false, error: null, setUsernameCheck: noop, usernameTaken: editing, checkingUsername: false, handleSave: async () => undefined,
     handleCancel: noop, logout: async () => undefined, disableSave: editing, usernameCheck: "",
-    publicProfile: { username: "ada", avatarId: "mentor-1", lab: { name: "Ada's Garage Lab", cash: 128400, dataTokens: 2_450_000, modelsServing: 2, modelsTrained: 5, topBenchmark: 71.4 } },
+    publicProfile: { username: "ada", lab: { name: "Ada's Garage Lab", cash: 128400, dataTokens: 2_450_000, modelsServing: 2, modelsTrained: 5, topBenchmark: 71.4 } },
   } as unknown as ProfileVm; // type-escape: a stand-in for the Convex profile query's result
 }
 
@@ -75,9 +75,9 @@ function Hud({ chatOpen, placing }: { chatOpen: boolean; placing: boolean }) {
     <GameHud world={world} build={build} rackHardware={undefined as never} tutorial={createTabletPreviewTutorial()} isTouch={false}
       project={() => ({ x: 0, y: 0, visible: true })}
       tweet={chatOpen || placing ? null : tweet} dismissTweet={noop}
-      diagnostics={placing ? [] : [{ key: "rack-a", label: "Rack model missing", modelPath: "models/rack_a100.glb", message: "rack_a100.glb failed to load; drawing a placeholder." }]}
+      diagnostics={placing ? [] : [{ key: "rack-a", label: "Rack model missing", modelPath: "models/rack_cairn_a1.glb", message: "rack_cairn_a1.glb failed to load; drawing a placeholder." }]}
       goalSelection={{ id: null, select: noop }} chatOpen={chatOpen}
-      chat={<WorldChatView vm={{ messages: WORLD_CHAT_PREVIEW_MESSAGES, playerId: "player-1", open: chatOpen, draft: chatOpen ? "anyone selling H100s?" : "", setDraft: noop, sending: false, error: null, send: noop, openChat: noop, close: noop }} />} />
+      chat={<WorldChatView vm={{ messages: WORLD_CHAT_PREVIEW_MESSAGES, playerId: "player-1", open: chatOpen, draft: chatOpen ? "anyone selling Cairn B1s?" : "", setDraft: noop, sending: false, error: null, send: noop, openChat: noop, close: noop }} />} />
   </TabletNavProvider>;
 }
 

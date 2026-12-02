@@ -10,7 +10,6 @@ import { resolveAuthUsername } from "../auth/authCredentials";
 import { formatChunkLoadError } from "./chunkLoadError";
 import { loadGameSessionModule, preloadGameRoute } from "./gameRoutePreload";
 import { clearAllLocalGamePersistence } from "../user/localGameState";
-import { getDefaultAvatarId, normalizeAvatarId } from "../user/user";
 import { useUserWorld } from "../world/world";
 
 export type GameCreatePhase = "auth" | "loading" | "bootstrapping" | "redirecting" | "error";
@@ -37,7 +36,6 @@ export function useGameCreateEntry() {
 
   const displayName =
     convexUser?.displayName?.trim() || resolveAuthUsername(convexUser) || user?.name?.trim() || "Player";
-  const avatarId = convexUser?.avatarId ? normalizeAvatarId(convexUser.avatarId) : getDefaultAvatarId();
 
   const enterGame = useCallback(
     async (gameId: Id<"games">) => {
@@ -80,7 +78,6 @@ export function useGameCreateEntry() {
         clearAllLocalGamePersistence();
         const bootstrapped = await bootstrapWorld({
           displayName,
-          avatarId,
           forceNew: false,
         });
         if (!bootstrapped.gameId) {
@@ -93,7 +90,6 @@ export function useGameCreateEntry() {
       }
     })();
   }, [
-    avatarId,
     bootstrapWorld,
     displayName,
     enterGame,

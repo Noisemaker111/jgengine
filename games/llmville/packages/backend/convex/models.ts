@@ -38,7 +38,6 @@ import { readTrainingStateForOwner, writeTrainingStateForOwner } from "./trainin
 import { grantUnlock, modelUnlockId, readModelCatalog } from "./unlocks";
 import { gameModelIds, gameRacks, rackSnapshots } from "./worldObjects";
 import { computeRackHardwareStats, installedSupportsPrecision } from "@llmville/game/infrastructure/infrastructure";
-import { getFounderMultipliersForGameDoc, getFounderMultipliersForGameId } from "./founderContext";
 import { computeUpgradeEffects } from "@llmville/game/user/personalUpgrades";
 
 const ERRORS = {
@@ -56,7 +55,6 @@ async function writeTrainedModel(ctx: MutationCtx, game: Doc<"games">, job: Trai
     ctx.db.query("events").withIndex("by_game_id", (queryBuilder) => queryBuilder.eq("gameId", game._id)).collect(),
     ctx.db.query("users").withIndex("by_external_id", (queryBuilder) => queryBuilder.eq("externalId", job.spec.startedBy)).unique(),
   ]);
-  const founderMults = await getFounderMultipliersForGameDoc(ctx, game);
   const activeEvents = unresolvedEvents.filter((event) => !event.resolvedAt);
   const upgradeEffects = computeUpgradeEffects(user);
   const frontierOffset = await loadGlobalFrontierOffset(ctx);
@@ -78,7 +76,6 @@ async function writeTrainedModel(ctx: MutationCtx, game: Doc<"games">, job: Trai
     trainingEfficiencyBoost: upgradeEffects.trainingEfficiencyBoost,
     unresolvedEventPenaltyReduction: upgradeEffects.unresolvedEventPenaltyReduction,
     overtrainBracket: job.spec.overtrainBracket,
-    founder: founderMults,
     frontierBenchmark,
     rngUnits: trainingRngUnits(seed),
     now,
@@ -98,12 +95,10 @@ async function advanceTrainingQueue(ctx: MutationCtx, game: Doc<"games">, now: n
   const state = await readTrainingStateForOwner(ctx, game.createdBy, now);
   if (state.queue.jobs.length === 0 || now <= state.lastTickAtMs) return;
 
-  const founderMults = await getFounderMultipliersForGameDoc(ctx, game);
   const result = tickTraining({
     state: state.queue,
     dtSeconds: trainingTickSeconds(state.lastTickAtMs, now),
     money: await currencyBalance(ctx, game, "money"),
-    shopPriceMultiplier: founderMults.shopPriceMultiplier,
   });
 
   if (result.moneySpent > 0) {
@@ -126,13 +121,11 @@ export async function unlockBaseModelInternal(
   args: { gameId: Id<"games">; externalId?: string | undefined; baseModelId: string },
 ) {
     const owned = await getEditorAccess(ctx, args.gameId, args.externalId);
-    const shopMult = (await getFounderMultipliersForGameId(ctx, args.gameId)).shopPriceMultiplier;
     const decision = decideUnlockBaseModel({
       baseModelId: args.baseModelId,
       modelCatalog: await readModelCatalog(ctx, owned.game),
       money: await currencyBalance(ctx, owned.game, "money"),
       dataTokens: await currencyBalance(ctx, owned.game, "data"),
-      shopPriceMultiplier: shopMult,
     });
     if (!decision.unlocked) return decision;
     if (decision.alreadyUnlocked) return decision;
@@ -181,8 +174,7 @@ export const train = mutation({
     const owned = await getEditorAccess(ctx, args.gameId, undefined);
 
     const baseModel = getBaseModelDefinition(args.baseModelId);
-    const [founderMults, liveModelIds, modelCatalog, actorUser] = await Promise.all([
-      getFounderMultipliersForGameDoc(ctx, owned.game),
+    const [liveModelIds, modelCatalog, actorUser] = await Promise.all([
       gameModelIds(ctx, args.gameId),
       readModelCatalog(ctx, owned.game),
       ctx.db
@@ -200,7 +192,6 @@ export const train = mutation({
         baseModelId: args.baseModelId,
         overtrainBracket: args.overtrainBracket ?? null,
         isUnlocked: baseModel ? isBaseModelUnlockedForGame(modelCatalog, baseModel) : false,
-        trainingPowerFp16Multiplier: founderMults.trainingPowerFp16Multiplier,
         trainingDurationMultiplier: upgradeEffects.trainingDurationMultiplier,
         powerCapacityKw: upgradeEffects.powerCapacityKw,
         liveModelIds: [...liveModelIds],
@@ -261,7 +252,7 @@ export const quantize = mutation({
     const actor = await resolveActor(ctx, args.externalId);
     if (!game || !actor || !(await canEdit(ctx, game, actor))) return { quantized: false, reason: ERRORS.unauthorized };
 
-    // Low-precision formats only run on capable silicon (e.g. FP4 needs Blackwell/MI350-class parts).
+    // Low-precision formats only run on capable silicon (e.g. FP4 needs Cairn C-series/Ember E350-class parts).
     if (args.precision !== "fp16") {
       const racks = await gameRacks(ctx, game);
       if (!installedSupportsPrecision(rackSnapshots(racks), args.precision)) {

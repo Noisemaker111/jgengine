@@ -16,12 +16,11 @@ export const ABOUT_SECTIONS = [
   },
   {
     title: "Co-op by design",
-    body: "LLMville is built for shared labs and friendly competition. Sign in, pick a founder mentor, and grow from garage to datacenter with persistent cloud saves.",
+    body: "LLMville is built for shared labs and friendly competition. Sign in and grow from garage to datacenter with persistent cloud saves.",
   },
 ] as const;
 
 export const ABOUT_PLAY_STEPS = [
   "Sign in or create an account",
-  "Choose a founder mentor for your new lab",
   "Place hardware, train your first model, and start serving",
 ] as const;

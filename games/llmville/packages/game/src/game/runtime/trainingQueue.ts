@@ -56,20 +56,15 @@ export function trainingEndTime(job: TrainingJob, now: number): number {
   return now + Math.max(0, job.duration - job.elapsed) * 1000;
 }
 
-export function vendorCostForElapsed(
-  spec: TrainingJobSpec,
-  dtSeconds: number,
-  shopPriceMultiplier: number,
-): number {
+export function vendorCostForElapsed(spec: TrainingJobSpec, dtSeconds: number): number {
   if (spec.vendorHourlyUsd <= 0) return 0;
-  return Math.ceil(((dtSeconds * 1000) / 3_600_000) * spec.vendorHourlyUsd * shopPriceMultiplier);
+  return Math.ceil(((dtSeconds * 1000) / 3_600_000) * spec.vendorHourlyUsd);
 }
 
 export interface TrainingTickInput {
   state: TrainingQueueState;
   dtSeconds: number;
   money: number;
-  shopPriceMultiplier: number;
 }
 
 export interface TrainingTickResult {
@@ -97,7 +92,7 @@ export function tickTraining(input: TrainingTickInput): TrainingTickResult {
   for (const id of ranIds) {
     const job = resumed.jobs.find((entry) => entry.id === id);
     if (job === undefined) continue;
-    const owed = vendorCostForElapsed(job.spec, input.dtSeconds, input.shopPriceMultiplier);
+    const owed = vendorCostForElapsed(job.spec, input.dtSeconds);
     if (owed > input.money - moneySpent) {
       stalled.push(job);
       continue;

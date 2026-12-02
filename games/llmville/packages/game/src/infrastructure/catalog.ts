@@ -7,7 +7,7 @@ export type HardwareArchetype =
   | "inference_wafer"
   | "inference_specialist";
 
-export const HARDWARE_VENDOR_VALUES = ["NVIDIA", "AMD", "Google", "AWS", "Cerebras", "Groq", "Apple"] as const;
+export const HARDWARE_VENDOR_VALUES = ["Verdant", "Ember", "Skyline", "Stratus", "Waferton", "Quickline", "Orchard"] as const;
 export type HardwareVendor = (typeof HARDWARE_VENDOR_VALUES)[number];
 
 /** consumer = desk GPU, datacenter = server GPU, accelerator = custom ASIC/wafer, rack_scale = a whole machine, appliance = turnkey box. */
@@ -33,54 +33,54 @@ export const HARDWARE_BANDWIDTH_PER_VRAM_GB = 32;
  */
 export const HARDWARE_CATALOG = [
   // Consumer / desk GPUs (early game).
-  { id: "gpu_1", name: "GTX 1060", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 1, vramGb: 6, memoryBandwidthGbps: 192, trainingPowerFp16: 11, buyPrice: 480, tdpWatts: 120, supportedPrecisions: ["fp16"] },
-  { id: "gpu_2", name: "GTX 1070", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 3, vramGb: 8, memoryBandwidthGbps: 256, trainingPowerFp16: 19, buyPrice: 650, tdpWatts: 150, supportedPrecisions: ["fp16"] },
-  { id: "gpu_3", name: "GTX 1080", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 6, vramGb: 8, memoryBandwidthGbps: 320, trainingPowerFp16: 21, buyPrice: 850, tdpWatts: 180, supportedPrecisions: ["fp16"] },
-  { id: "gpu_4", name: "GTX 1080 Ti", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 9, vramGb: 11, memoryBandwidthGbps: 484, trainingPowerFp16: 25, buyPrice: 1200, tdpWatts: 250, supportedPrecisions: ["fp16"] },
-  { id: "gpu_5", name: "RTX 2060", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 12, vramGb: 6, memoryBandwidthGbps: 336, trainingPowerFp16: 52, buyPrice: 980, tdpWatts: 160, supportedPrecisions: ["fp16"] },
-  { id: "gpu_6", name: "RTX 2070", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 15, vramGb: 8, memoryBandwidthGbps: 448, trainingPowerFp16: 60, buyPrice: 1300, tdpWatts: 175, supportedPrecisions: ["fp16"] },
-  { id: "gpu_7", name: "RTX 2080", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 18, vramGb: 8, memoryBandwidthGbps: 448, trainingPowerFp16: 70, buyPrice: 1800, tdpWatts: 225, supportedPrecisions: ["fp16"] },
-  { id: "gpu_8", name: "RTX 2080 Ti", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 21, vramGb: 11, memoryBandwidthGbps: 616, trainingPowerFp16: 85, buyPrice: 2500, tdpWatts: 250, supportedPrecisions: ["fp16"] },
-  { id: "gpu_9", name: "RTX 3060", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 24, vramGb: 12, memoryBandwidthGbps: 360, trainingPowerFp16: 102, buyPrice: 1750, tdpWatts: 170, supportedPrecisions: ["fp16"] },
-  { id: "gpu_10", name: "RTX 3070", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 27, vramGb: 8, memoryBandwidthGbps: 448, trainingPowerFp16: 120, buyPrice: 2200, tdpWatts: 220, supportedPrecisions: ["fp16"] },
-  { id: "gpu_11", name: "RTX 3080", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 30, vramGb: 10, memoryBandwidthGbps: 760, trainingPowerFp16: 125, buyPrice: 3600, tdpWatts: 320, supportedPrecisions: ["fp16"] },
-  { id: "gpu_12", name: "RTX 3090", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 33, vramGb: 24, memoryBandwidthGbps: 936, trainingPowerFp16: 142, buyPrice: 6800, tdpWatts: 350, supportedPrecisions: ["fp16"] },
-  { id: "gpu_13", name: "RTX 4060 Ti", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 36, vramGb: 16, memoryBandwidthGbps: 288, trainingPowerFp16: 22, buyPrice: 2800, tdpWatts: 160, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 44 },
-  { id: "gpu_14", name: "RTX 4070 Ti", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 39, vramGb: 16, memoryBandwidthGbps: 504, trainingPowerFp16: 40, buyPrice: 5400, tdpWatts: 285, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 80 },
-  { id: "gpu_15", name: "RTX 4080", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 42, vramGb: 16, memoryBandwidthGbps: 717, trainingPowerFp16: 49, buyPrice: 8500, tdpWatts: 320, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 98 },
-  { id: "gpu_16", name: "RTX 4090", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 45, vramGb: 24, memoryBandwidthGbps: 1008, trainingPowerFp16: 165, buyPrice: 12500, tdpWatts: 450, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 330 },
-  { id: "gpu_25", name: "RTX 5090", vendor: "NVIDIA", category: "consumer", kind: "balanced", unlockGameLevel: 48, vramGb: 32, memoryBandwidthGbps: 1200, trainingPowerFp16: 210, buyPrice: 15000, tdpWatts: 575, supportedPrecisions: ["fp16", "fp8", "fp4"], fp8Tflops: 420 },
+  { id: "gpu_1", name: "Sprout 60", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 1, vramGb: 6, memoryBandwidthGbps: 192, trainingPowerFp16: 11, buyPrice: 480, tdpWatts: 120, supportedPrecisions: ["fp16"] },
+  { id: "gpu_2", name: "Sprout 70", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 3, vramGb: 8, memoryBandwidthGbps: 256, trainingPowerFp16: 19, buyPrice: 650, tdpWatts: 150, supportedPrecisions: ["fp16"] },
+  { id: "gpu_3", name: "Sprout 80", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 6, vramGb: 8, memoryBandwidthGbps: 320, trainingPowerFp16: 21, buyPrice: 850, tdpWatts: 180, supportedPrecisions: ["fp16"] },
+  { id: "gpu_4", name: "Sprout 80 Ti", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 9, vramGb: 11, memoryBandwidthGbps: 484, trainingPowerFp16: 25, buyPrice: 1200, tdpWatts: 250, supportedPrecisions: ["fp16"] },
+  { id: "gpu_5", name: "Fern 60", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 12, vramGb: 6, memoryBandwidthGbps: 336, trainingPowerFp16: 52, buyPrice: 980, tdpWatts: 160, supportedPrecisions: ["fp16"] },
+  { id: "gpu_6", name: "Fern 70", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 15, vramGb: 8, memoryBandwidthGbps: 448, trainingPowerFp16: 60, buyPrice: 1300, tdpWatts: 175, supportedPrecisions: ["fp16"] },
+  { id: "gpu_7", name: "Fern 80", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 18, vramGb: 8, memoryBandwidthGbps: 448, trainingPowerFp16: 70, buyPrice: 1800, tdpWatts: 225, supportedPrecisions: ["fp16"] },
+  { id: "gpu_8", name: "Fern 80 Ti", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 21, vramGb: 11, memoryBandwidthGbps: 616, trainingPowerFp16: 85, buyPrice: 2500, tdpWatts: 250, supportedPrecisions: ["fp16"] },
+  { id: "gpu_9", name: "Moss 60", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 24, vramGb: 12, memoryBandwidthGbps: 360, trainingPowerFp16: 102, buyPrice: 1750, tdpWatts: 170, supportedPrecisions: ["fp16"] },
+  { id: "gpu_10", name: "Moss 70", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 27, vramGb: 8, memoryBandwidthGbps: 448, trainingPowerFp16: 120, buyPrice: 2200, tdpWatts: 220, supportedPrecisions: ["fp16"] },
+  { id: "gpu_11", name: "Moss 80", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 30, vramGb: 10, memoryBandwidthGbps: 760, trainingPowerFp16: 125, buyPrice: 3600, tdpWatts: 320, supportedPrecisions: ["fp16"] },
+  { id: "gpu_12", name: "Moss 90", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 33, vramGb: 24, memoryBandwidthGbps: 936, trainingPowerFp16: 142, buyPrice: 6800, tdpWatts: 350, supportedPrecisions: ["fp16"] },
+  { id: "gpu_13", name: "Bramble 60 Ti", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 36, vramGb: 16, memoryBandwidthGbps: 288, trainingPowerFp16: 22, buyPrice: 2800, tdpWatts: 160, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 44 },
+  { id: "gpu_14", name: "Bramble 70 Ti", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 39, vramGb: 16, memoryBandwidthGbps: 504, trainingPowerFp16: 40, buyPrice: 5400, tdpWatts: 285, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 80 },
+  { id: "gpu_15", name: "Bramble 80", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 42, vramGb: 16, memoryBandwidthGbps: 717, trainingPowerFp16: 49, buyPrice: 8500, tdpWatts: 320, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 98 },
+  { id: "gpu_16", name: "Bramble 90", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 45, vramGb: 24, memoryBandwidthGbps: 1008, trainingPowerFp16: 165, buyPrice: 12500, tdpWatts: 450, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 330 },
+  { id: "gpu_25", name: "Canopy 90", vendor: "Verdant", category: "consumer", kind: "balanced", unlockGameLevel: 48, vramGb: 32, memoryBandwidthGbps: 1200, trainingPowerFp16: 210, buyPrice: 15000, tdpWatts: 575, supportedPrecisions: ["fp16", "fp8", "fp4"], fp8Tflops: 420 },
   // Workstation / pro.
-  { id: "gpu_17", name: "RTX A4000", vendor: "NVIDIA", category: "datacenter", kind: "balanced", unlockGameLevel: 50, vramGb: 16, memoryBandwidthGbps: 448, trainingPowerFp16: 150, buyPrice: 9000, tdpWatts: 140, supportedPrecisions: ["fp16"] },
-  { id: "gpu_18", name: "RTX A5000", vendor: "NVIDIA", category: "datacenter", kind: "balanced", unlockGameLevel: 55, vramGb: 24, memoryBandwidthGbps: 576, trainingPowerFp16: 200, buyPrice: 14000, tdpWatts: 230, supportedPrecisions: ["fp16"] },
-  { id: "gpu_19", name: "RTX A6000", vendor: "NVIDIA", category: "datacenter", kind: "balanced", unlockGameLevel: 60, vramGb: 48, memoryBandwidthGbps: 768, trainingPowerFp16: 310, buyPrice: 22000, tdpWatts: 300, supportedPrecisions: ["fp16"] },
-  // Datacenter GPUs (NVIDIA).
-  { id: "gpu_20", name: "A100 40GB", vendor: "NVIDIA", category: "datacenter", kind: "training", unlockGameLevel: 60, vramGb: 40, memoryBandwidthGbps: 1555, trainingPowerFp16: 312, buyPrice: 24000, tdpWatts: 400, supportedPrecisions: ["fp16"] },
-  { id: "gpu_21", name: "A100 80GB", vendor: "NVIDIA", category: "datacenter", kind: "training", unlockGameLevel: 64, vramGb: 80, memoryBandwidthGbps: 2039, trainingPowerFp16: 624, buyPrice: 37000, tdpWatts: 400, supportedPrecisions: ["fp16"] },
-  { id: "gpu_22", name: "H100", vendor: "NVIDIA", category: "datacenter", kind: "balanced", unlockGameLevel: 68, vramGb: 80, memoryBandwidthGbps: 3350, trainingPowerFp16: 990, buyPrice: 55000, tdpWatts: 700, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 1979 },
-  { id: "gpu_23", name: "H200", vendor: "NVIDIA", category: "datacenter", kind: "balanced", unlockGameLevel: 70, vramGb: 141, memoryBandwidthGbps: 4800, trainingPowerFp16: 990, buyPrice: 75000, tdpWatts: 700, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 1979 },
-  { id: "gpu_24", name: "B200", vendor: "NVIDIA", category: "datacenter", kind: "balanced", unlockGameLevel: 74, vramGb: 192, memoryBandwidthGbps: 8000, trainingPowerFp16: 2250, buyPrice: 120000, tdpWatts: 1000, supportedPrecisions: ["fp16", "fp8", "fp4"], fp8Tflops: 4500 },
-  { id: "gpu_34", name: "B300 (Blackwell Ultra)", vendor: "NVIDIA", category: "datacenter", kind: "balanced", unlockGameLevel: 75, vramGb: 288, memoryBandwidthGbps: 9600, trainingPowerFp16: 2500, buyPrice: 200000, tdpWatts: 1400, supportedPrecisions: ["fp16", "fp8", "fp4"], fp8Tflops: 5000 },
-  // Datacenter GPUs (AMD).
-  { id: "gpu_26", name: "AMD MI300X", vendor: "AMD", category: "datacenter", kind: "balanced", unlockGameLevel: 70, vramGb: 192, memoryBandwidthGbps: 5300, trainingPowerFp16: 1300, buyPrice: 90000, tdpWatts: 750, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 2600 },
-  { id: "gpu_27", name: "AMD MI350X", vendor: "AMD", category: "datacenter", kind: "balanced", unlockGameLevel: 75, vramGb: 288, memoryBandwidthGbps: 8000, trainingPowerFp16: 2300, buyPrice: 110000, tdpWatts: 1000, supportedPrecisions: ["fp16", "fp8", "fp4"], fp8Tflops: 4600 },
+  { id: "gpu_17", name: "Grove 4000", vendor: "Verdant", category: "datacenter", kind: "balanced", unlockGameLevel: 50, vramGb: 16, memoryBandwidthGbps: 448, trainingPowerFp16: 150, buyPrice: 9000, tdpWatts: 140, supportedPrecisions: ["fp16"] },
+  { id: "gpu_18", name: "Grove 5000", vendor: "Verdant", category: "datacenter", kind: "balanced", unlockGameLevel: 55, vramGb: 24, memoryBandwidthGbps: 576, trainingPowerFp16: 200, buyPrice: 14000, tdpWatts: 230, supportedPrecisions: ["fp16"] },
+  { id: "gpu_19", name: "Grove 6000", vendor: "Verdant", category: "datacenter", kind: "balanced", unlockGameLevel: 60, vramGb: 48, memoryBandwidthGbps: 768, trainingPowerFp16: 310, buyPrice: 22000, tdpWatts: 300, supportedPrecisions: ["fp16"] },
+  // Datacenter GPUs (Verdant).
+  { id: "gpu_20", name: "Cairn A1 40GB", vendor: "Verdant", category: "datacenter", kind: "training", unlockGameLevel: 60, vramGb: 40, memoryBandwidthGbps: 1555, trainingPowerFp16: 312, buyPrice: 24000, tdpWatts: 400, supportedPrecisions: ["fp16"] },
+  { id: "gpu_21", name: "Cairn A1 80GB", vendor: "Verdant", category: "datacenter", kind: "training", unlockGameLevel: 64, vramGb: 80, memoryBandwidthGbps: 2039, trainingPowerFp16: 624, buyPrice: 37000, tdpWatts: 400, supportedPrecisions: ["fp16"] },
+  { id: "gpu_22", name: "Cairn B1", vendor: "Verdant", category: "datacenter", kind: "balanced", unlockGameLevel: 68, vramGb: 80, memoryBandwidthGbps: 3350, trainingPowerFp16: 990, buyPrice: 55000, tdpWatts: 700, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 1979 },
+  { id: "gpu_23", name: "Cairn B2", vendor: "Verdant", category: "datacenter", kind: "balanced", unlockGameLevel: 70, vramGb: 141, memoryBandwidthGbps: 4800, trainingPowerFp16: 990, buyPrice: 75000, tdpWatts: 700, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 1979 },
+  { id: "gpu_24", name: "Cairn C1", vendor: "Verdant", category: "datacenter", kind: "balanced", unlockGameLevel: 74, vramGb: 192, memoryBandwidthGbps: 8000, trainingPowerFp16: 2250, buyPrice: 120000, tdpWatts: 1000, supportedPrecisions: ["fp16", "fp8", "fp4"], fp8Tflops: 4500 },
+  { id: "gpu_34", name: "Cairn C2 (Summit)", vendor: "Verdant", category: "datacenter", kind: "balanced", unlockGameLevel: 75, vramGb: 288, memoryBandwidthGbps: 9600, trainingPowerFp16: 2500, buyPrice: 200000, tdpWatts: 1400, supportedPrecisions: ["fp16", "fp8", "fp4"], fp8Tflops: 5000 },
+  // Datacenter GPUs (Ember).
+  { id: "gpu_26", name: "Ember E300X", vendor: "Ember", category: "datacenter", kind: "balanced", unlockGameLevel: 70, vramGb: 192, memoryBandwidthGbps: 5300, trainingPowerFp16: 1300, buyPrice: 90000, tdpWatts: 750, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 2600 },
+  { id: "gpu_27", name: "Ember E350X", vendor: "Ember", category: "datacenter", kind: "balanced", unlockGameLevel: 75, vramGb: 288, memoryBandwidthGbps: 8000, trainingPowerFp16: 2300, buyPrice: 110000, tdpWatts: 1000, supportedPrecisions: ["fp16", "fp8", "fp4"], fp8Tflops: 4600 },
   // Custom accelerators (ASIC / wafer / LPU).
-  { id: "gpu_28", name: "Google TPU v5e", vendor: "Google", category: "accelerator", kind: "balanced", unlockGameLevel: 68, vramGb: 16, memoryBandwidthGbps: 819, trainingPowerFp16: 197, buyPrice: 20000, tdpWatts: 170, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 394 },
-  { id: "gpu_29", name: "Google TPU v6e (Trillium)", vendor: "Google", category: "accelerator", kind: "balanced", unlockGameLevel: 72, vramGb: 32, memoryBandwidthGbps: 1640, trainingPowerFp16: 460, buyPrice: 35000, tdpWatts: 300, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 920 },
-  { id: "gpu_30", name: "Google TPU v7 (Ironwood)", vendor: "Google", category: "accelerator", kind: "inference", unlockGameLevel: 75, vramGb: 192, memoryBandwidthGbps: 8200, trainingPowerFp16: 2300, buyPrice: 95000, tdpWatts: 600, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 4614 },
-  { id: "gpu_31", name: "AWS Trainium2", vendor: "AWS", category: "accelerator", kind: "training", unlockGameLevel: 72, vramGb: 96, memoryBandwidthGbps: 3200, trainingPowerFp16: 667, buyPrice: 50000, tdpWatts: 500, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 1300 },
-  { id: "gpu_33", name: "Groq LPU", vendor: "Groq", category: "accelerator", kind: "inference", unlockGameLevel: 73, vramGb: 1, memoryBandwidthGbps: 80000, trainingPowerFp16: 188, buyPrice: 25000, tdpWatts: 375, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 750 },
-  { id: "gpu_32", name: "Cerebras WSE-3", vendor: "Cerebras", category: "accelerator", kind: "inference", unlockGameLevel: 75, vramGb: 44, memoryBandwidthGbps: 21_000_000, trainingPowerFp16: 125000, buyPrice: 2500000, tdpWatts: 23000, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 250000 },
+  { id: "gpu_28", name: "Skyline S5e", vendor: "Skyline", category: "accelerator", kind: "balanced", unlockGameLevel: 68, vramGb: 16, memoryBandwidthGbps: 819, trainingPowerFp16: 197, buyPrice: 20000, tdpWatts: 170, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 394 },
+  { id: "gpu_29", name: "Skyline S6e (Tidewater)", vendor: "Skyline", category: "accelerator", kind: "balanced", unlockGameLevel: 72, vramGb: 32, memoryBandwidthGbps: 1640, trainingPowerFp16: 460, buyPrice: 35000, tdpWatts: 300, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 920 },
+  { id: "gpu_30", name: "Skyline S7 (Highmark)", vendor: "Skyline", category: "accelerator", kind: "inference", unlockGameLevel: 75, vramGb: 192, memoryBandwidthGbps: 8200, trainingPowerFp16: 2300, buyPrice: 95000, tdpWatts: 600, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 4614 },
+  { id: "gpu_31", name: "Stratus Cirrus 2", vendor: "Stratus", category: "accelerator", kind: "training", unlockGameLevel: 72, vramGb: 96, memoryBandwidthGbps: 3200, trainingPowerFp16: 667, buyPrice: 50000, tdpWatts: 500, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 1300 },
+  { id: "gpu_33", name: "Quickline QPU", vendor: "Quickline", category: "accelerator", kind: "inference", unlockGameLevel: 73, vramGb: 1, memoryBandwidthGbps: 80000, trainingPowerFp16: 188, buyPrice: 25000, tdpWatts: 375, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 750 },
+  { id: "gpu_32", name: "Waferton Wafer-3", vendor: "Waferton", category: "accelerator", kind: "inference", unlockGameLevel: 75, vramGb: 44, memoryBandwidthGbps: 21_000_000, trainingPowerFp16: 125000, buyPrice: 2500000, tdpWatts: 23000, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 250000 },
   // Rack-scale machine: a whole liquid-cooled rack of compute (needs serious cooling).
-  { id: "gpu_35", name: "GB200 NVL72", vendor: "NVIDIA", category: "rack_scale", kind: "balanced", unlockGameLevel: 75, vramGb: 13400, memoryBandwidthGbps: 5_760_000, trainingPowerFp16: 180000, buyPrice: 3000000, tdpWatts: 132000, supportedPrecisions: ["fp16", "fp8", "fp4"], fp8Tflops: 360000 },
+  { id: "gpu_35", name: "Cairn CR72", vendor: "Verdant", category: "rack_scale", kind: "balanced", unlockGameLevel: 75, vramGb: 13400, memoryBandwidthGbps: 5_760_000, trainingPowerFp16: 180000, buyPrice: 3000000, tdpWatts: 132000, supportedPrecisions: ["fp16", "fp8", "fp4"], fp8Tflops: 360000 },
   // Turnkey appliances (Route B — plug-and-play boxes).
-  { id: "appliance_jetson_thor", name: "Jetson AGX Thor", vendor: "NVIDIA", category: "appliance", kind: "balanced", archetype: "efficient_edge", unlockGameLevel: 5, vramGb: 128, memoryBandwidthGbps: 276, trainingPowerFp16: 80, buyPrice: 3500, tdpWatts: 130, supportedPrecisions: ["fp16", "fp8", "fp4"], fp8Tflops: 160 },
-  { id: "appliance_dgx_spark", name: "DGX Spark", vendor: "NVIDIA", category: "appliance", kind: "balanced", archetype: "balanced_desk", unlockGameLevel: 15, vramGb: 128, memoryBandwidthGbps: 273, trainingPowerFp16: 250, buyPrice: 4000, tdpWatts: 240, supportedPrecisions: ["fp16", "fp8", "fp4"], fp8Tflops: 500 },
-  { id: "appliance_mac_studio", name: "Mac Studio M3 Ultra", vendor: "Apple", category: "appliance", kind: "balanced", archetype: "memory_monster", unlockGameLevel: 25, vramGb: 512, memoryBandwidthGbps: 819, trainingPowerFp16: 55, buyPrice: 10000, tdpWatts: 180, supportedPrecisions: ["fp16", "fp8"] },
-  { id: "appliance_tinybox_pro", name: "tinybox pro", vendor: "NVIDIA", category: "appliance", kind: "training", archetype: "prosumer_brute", unlockGameLevel: 45, vramGb: 192, memoryBandwidthGbps: 8064, trainingPowerFp16: 1320, buyPrice: 40000, tdpWatts: 3200, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 2640 },
-  { id: "appliance_dgx_b200", name: "DGX B200", vendor: "NVIDIA", category: "appliance", kind: "balanced", archetype: "datacenter_node", unlockGameLevel: 75, vramGb: 1400, memoryBandwidthGbps: 64_000, trainingPowerFp16: 18000, buyPrice: 400000, tdpWatts: 14000, supportedPrecisions: ["fp16", "fp8", "fp4"], fp8Tflops: 36000 },
-  { id: "appliance_cerebras_cs3", name: "Cerebras CS-3", vendor: "Cerebras", category: "appliance", kind: "inference", archetype: "inference_wafer", unlockGameLevel: 75, vramGb: 44, memoryBandwidthGbps: 21_000_000, trainingPowerFp16: 125000, buyPrice: 2500000, tdpWatts: 23000, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 250000 },
-  { id: "appliance_groq_lpu", name: "Groq LPU Rack", vendor: "Groq", category: "appliance", kind: "inference", archetype: "inference_specialist", unlockGameLevel: 60, vramGb: 8, memoryBandwidthGbps: 50_000, trainingPowerFp16: 50, buyPrice: 150000, tdpWatts: 2000, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 200 },
+  { id: "appliance_edge_pod", name: "Sprout Edge Pod", vendor: "Verdant", category: "appliance", kind: "balanced", archetype: "efficient_edge", unlockGameLevel: 5, vramGb: 128, memoryBandwidthGbps: 276, trainingPowerFp16: 80, buyPrice: 3500, tdpWatts: 130, supportedPrecisions: ["fp16", "fp8", "fp4"], fp8Tflops: 160 },
+  { id: "appliance_desk_spark", name: "Cairn Desk Spark", vendor: "Verdant", category: "appliance", kind: "balanced", archetype: "balanced_desk", unlockGameLevel: 15, vramGb: 128, memoryBandwidthGbps: 273, trainingPowerFp16: 250, buyPrice: 4000, tdpWatts: 240, supportedPrecisions: ["fp16", "fp8", "fp4"], fp8Tflops: 500 },
+  { id: "appliance_studio_tower", name: "Orchard Studio Tower U3", vendor: "Orchard", category: "appliance", kind: "balanced", archetype: "memory_monster", unlockGameLevel: 25, vramGb: 512, memoryBandwidthGbps: 819, trainingPowerFp16: 55, buyPrice: 10000, tdpWatts: 180, supportedPrecisions: ["fp16", "fp8"] },
+  { id: "appliance_boxwright_pro", name: "Boxwright Pro", vendor: "Verdant", category: "appliance", kind: "training", archetype: "prosumer_brute", unlockGameLevel: 45, vramGb: 192, memoryBandwidthGbps: 8064, trainingPowerFp16: 1320, buyPrice: 40000, tdpWatts: 3200, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 2640 },
+  { id: "appliance_cairn_node", name: "Cairn C1 Node", vendor: "Verdant", category: "appliance", kind: "balanced", archetype: "datacenter_node", unlockGameLevel: 75, vramGb: 1400, memoryBandwidthGbps: 64_000, trainingPowerFp16: 18000, buyPrice: 400000, tdpWatts: 14000, supportedPrecisions: ["fp16", "fp8", "fp4"], fp8Tflops: 36000 },
+  { id: "appliance_wafer_appliance", name: "Waferton Wafer Appliance", vendor: "Waferton", category: "appliance", kind: "inference", archetype: "inference_wafer", unlockGameLevel: 75, vramGb: 44, memoryBandwidthGbps: 21_000_000, trainingPowerFp16: 125000, buyPrice: 2500000, tdpWatts: 23000, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 250000 },
+  { id: "appliance_quickline_rack", name: "Quickline QPU Rack", vendor: "Quickline", category: "appliance", kind: "inference", archetype: "inference_specialist", unlockGameLevel: 60, vramGb: 8, memoryBandwidthGbps: 50_000, trainingPowerFp16: 50, buyPrice: 150000, tdpWatts: 2000, supportedPrecisions: ["fp16", "fp8"], fp8Tflops: 200 },
 ] as const;
 
 export type HardwareModelId = (typeof HARDWARE_CATALOG)[number]["id"];
@@ -111,14 +111,31 @@ export function getHardwareMemoryBandwidthGbps(
   return hardware.memoryBandwidthGbps ?? hardware.vramGb * HARDWARE_BANDWIDTH_PER_VRAM_GB;
 }
 
+/** Appliance ids older saves stored, mapped to today's ids. Saves are read through {@link canonicalHardwareId}. */
+export const LEGACY_HARDWARE_ID_ALIASES: Readonly<Record<string, string>> = {
+  appliance_jetson_thor: "appliance_edge_pod",
+  appliance_dgx_spark: "appliance_desk_spark",
+  appliance_mac_studio: "appliance_studio_tower",
+  appliance_tinybox_pro: "appliance_boxwright_pro",
+  appliance_dgx_b200: "appliance_cairn_node",
+  appliance_cerebras_cs3: "appliance_wafer_appliance",
+  appliance_groq_lpu: "appliance_quickline_rack",
+};
+
+export function canonicalHardwareId(value: string): string {
+  return Object.hasOwn(LEGACY_HARDWARE_ID_ALIASES, value) ? LEGACY_HARDWARE_ID_ALIASES[value]! : value;
+}
+
 export function parseHardwareModelId(value: string): HardwareModelId | null {
-  return HARDWARE_CATALOG.some((hardware) => hardware.id === value)
-    ? (value as HardwareModelId)
+  const id = canonicalHardwareId(value);
+  return HARDWARE_CATALOG.some((hardware) => hardware.id === id)
+    ? (id as HardwareModelId)
     : null;
 }
 
 export function getHardwareDefinition(id: HardwareModelId | string): HardwareModuleDefinition {
-  return HARDWARE_CATALOG.find((hardware) => hardware.id === id) ?? HARDWARE_CATALOG[0];
+  const canonicalId = canonicalHardwareId(id);
+  return HARDWARE_CATALOG.find((hardware) => hardware.id === canonicalId) ?? HARDWARE_CATALOG[0];
 }
 
 export const HARDWARE_MODEL_ID_VALUES = HARDWARE_CATALOG.map((hardware) => hardware.id) as [

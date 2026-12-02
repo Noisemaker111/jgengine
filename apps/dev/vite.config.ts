@@ -9,7 +9,7 @@ import { parseDevProxyTable } from "../../packages/core/src/data/devProxy";
 import { tunableDiscoveryPlugin } from "../../packages/core/src/devtools/transformTunables";
 import { devServerMarkerPlugin } from "../../scripts/devServerMarker";
 import { npmNameOfFolder } from "../../scripts/packageNames";
-import { startTextureCompression } from "../../games/shared/provisionAssets";
+import { startTextureCompression, viteProvisionRunner } from "../../games/shared/provisionAssets";
 import { viteJgUiWasm } from "../../games/shared/viteJgUiWasm";
 import { engineUiAliases } from "../../games/shared/viteEngineSource";
 import { devReportPlugin } from "./devReportPlugin";
@@ -96,7 +96,7 @@ const devProxy: Record<string, string | ProxyOptions> = Object.fromEntries(
 );
 
 export default defineConfig({
-  plugins: [devServerMarkerPlugin({ kind: "runner" }), tunableDiscoveryPlugin(), devSave(servedGameDir), devReportPlugin(), gamePublicPlugin(servedGameDir, gamesDir), textureCompression(), viteJgUiWasm(), tailwindcss()],
+  plugins: [devServerMarkerPlugin({ kind: "runner" }), tunableDiscoveryPlugin(), devSave(servedGameDir), devReportPlugin(), gamePublicPlugin(servedGameDir, gamesDir), viteProvisionRunner(), textureCompression(), viteJgUiWasm(), tailwindcss()],
   clearScreen: false,
   // The engine UI runtime these names alias to is source: one module instance, never pre-bundled.
   optimizeDeps: { exclude: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime", "react-dom/client", "react-dom/server"] },

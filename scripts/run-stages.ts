@@ -93,6 +93,8 @@ export const CHECKS: readonly CheckDef[] = [
   { name: "source-paths", script: "scripts/sourcePaths.ts", args: ["--check"], jobs: ["types"], generated: true, reads: ["packages/", "apps/", "examples/", "registry/", "games/llmville/packages/"] },
   // Reads the whole tree: a file named `nul` anywhere breaks every Windows checkout.
   { name: "path-portability", script: "scripts/check-path-portability.ts", jobs: ["types", "quick"] },
+  // Reads the whole tree: every clone pays for every big blob ever committed.
+  { name: "large-files", script: "scripts/check-large-files.ts", jobs: ["types"] },
   // Three real tools; docs/architecture.md says what each one holds and where a finding's fix lives.
   // lint: imports point down the package order, UI imports the engine runtime (not React), no unused code.
   { name: "lint", script: "node_modules/oxlint/bin/oxlint", jobs: ["types"], reads: [".oxlintrc.json", "packages/", "games/", "apps/", "registry/", "examples/"] },

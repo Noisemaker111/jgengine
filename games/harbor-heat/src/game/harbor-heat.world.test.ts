@@ -140,7 +140,7 @@ describe("harbor-heat authored scene parity", () => {
   });
 
   test("curbPoseNear snaps lawn story-car coordinates onto asphalt (#1519)", () => {
-    // Former Bandolero lawn pad at (48,-72) must land on a road surface after curb snap.
+    // Former Dockhand lawn pad at (48,-72) must land on a road surface after curb snap.
     const curb = curbPoseNear(48, -72, 0);
     expect(streets.some((street) => isOnRoad(street.path, street.width + 0.5, curb.x, curb.z))).toBe(true);
   });

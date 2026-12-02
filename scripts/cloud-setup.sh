@@ -35,3 +35,18 @@ bun run jgengine assets pull kaykit-medieval-hexagon
 bun run jgengine assets pull kaykit-forest
 bun run jgengine assets pull quaternius-modular-men
 bun run jgengine assets pull quaternius-modular-women
+
+# Packs the games used to load from apps/dev/public, now served from the packs release mirror.
+bun run jgengine assets pull kaykit-city-builder
+bun run jgengine assets pull kaykit-furniture
+bun run jgengine assets pull kaykit-skeletons
+bun run jgengine assets pull kaykit-space-base
+bun run jgengine assets pull quaternius-5-low-poly-animals
+bun run jgengine assets pull quaternius-animated-fish
+bun run jgengine assets pull quaternius-lowpoly-cars
+bun run jgengine assets pull quaternius-modular-scifi
+bun run jgengine assets pull quaternius-stylized-nature
+bun run jgengine assets pull quaternius-textured-cute-monster-pack
+
+# Every game's packs, and the runner's own (apps/dev/public), linked from the shared asset store.
+bun run games:provision

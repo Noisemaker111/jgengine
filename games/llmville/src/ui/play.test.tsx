@@ -379,10 +379,10 @@ describe("LLMville plays headless on the native surface", () => {
         // The HUD: chat opens with its field focused, sends, and shows the line.
         await ui.press("Open chat");
         expect(ui.field("Message to neighbors").props.autoFocus).toBe(true);
-        await ui.type("Message to neighbors", "anyone selling H100s?");
+        await ui.type("Message to neighbors", "anyone selling Cairn B1s?");
         await ui.submit("Message to neighbors");
-        expect(lab.chat.at(-1)?.body).toBe("anyone selling H100s?");
-        expect(ui.sees("anyone selling H100s?")).toBe(true);
+        expect(lab.chat.at(-1)?.body).toBe("anyone selling Cairn B1s?");
+        expect(ui.sees("anyone selling Cairn B1s?")).toBe(true);
         await ui.press("Close chat");
 
         // The tablet: a swipe handle on touch, the Tab key on a keyboard.

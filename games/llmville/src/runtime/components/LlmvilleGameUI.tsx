@@ -38,7 +38,6 @@ export function LlmvilleGameUI() {
   const { keybinds } = useAppSettings();
   const world = useWorldState({
     user: session.user,
-    convexUser: session.convexUser,
     gameId,
     touchControlsEnabled: isTouch,
     onExitToMenu: () => {

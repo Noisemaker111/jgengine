@@ -6,8 +6,8 @@ import type { RivalDef } from "../race/opponents";
 /**
  * The yard calendar: every event is one of the yard's tracks under its own rules - who is on the
  * grid, how hard the crusher comes, whether the pit garage's build is allowed - and one number the
- * medals are judged on. Medals add up to points and points open the next tier, the way Trials and
- * Trackmania hand out their next set of tracks.
+ * medals are judged on. Medals add up to points and points open the next tier, the way racing
+ * games unlock their next set of tracks.
  */
 
 export type EventMetric = "place" | "time" | "sweep" | "grudge";

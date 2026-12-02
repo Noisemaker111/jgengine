@@ -5,16 +5,6 @@ import {
   overtrainStatMultiplier,
   rollStatMultiplierFromTierInputs,
 } from "@llmville/game/models/modelQuality";
-import type { FounderMultipliers } from "@llmville/game/user/founder";
-
-const NEUTRAL_FOUNDER: FounderMultipliers = {
-  servingMoneyIncomeMultiplier: 1,
-  servingDataTokensIncomeMultiplier: 1,
-  servingThroughputMultiplier: 1,
-  shopPriceMultiplier: 1,
-  electricityBillMultiplier: 1,
-  trainingPowerFp16Multiplier: 1,
-};
 
 describe("modelQualityTierFromUnit", () => {
   test("maps the low end of each weighted band", () => {
@@ -82,7 +72,7 @@ describe("overtrainStatMultiplier", () => {
 });
 
 describe("generatePostTrainingModelStats", () => {
-  test("applies base stats unchanged at neutral inputs", () => {
+  test("applies the baseline serving bonus to base stats at neutral inputs", () => {
     const stats = generatePostTrainingModelStats({
       baseModelId: "llamma_3",
       tflopsUsed: 10,
@@ -93,16 +83,15 @@ describe("generatePostTrainingModelStats", () => {
       overtrainBracket: 1,
       qualityTier: "common",
       statMultipliers: { moneyPerToken: 1, tokensPerSecond: 1, tokensPerToken: 1 },
-      founder: NEUTRAL_FOUNDER,
     });
-    expect(stats.moneyPerToken).toBeCloseTo(0.06, 6);
-    expect(stats.tokensPerSecond).toBeCloseTo(6, 6);
-    expect(stats.tokensPerToken).toBeCloseTo(0.012, 6);
+    expect(stats.moneyPerToken).toBeCloseTo(0.063, 6);
+    expect(stats.tokensPerSecond).toBeCloseTo(6.3, 6);
+    expect(stats.tokensPerToken).toBeCloseTo(0.0126, 6);
     expect(stats.tflopsUsed).toBe(10);
     expect(stats.notes).toEqual(["Post-training complete. Ready to serve."]);
   });
 
-  test("combines overtrain, penalty, dev boost, founder, and jitter multipliers", () => {
+  test("combines overtrain, penalty, dev boost, and jitter multipliers", () => {
     const stats = generatePostTrainingModelStats({
       baseModelId: "llamma_3",
       tflopsUsed: 10,
@@ -113,16 +102,10 @@ describe("generatePostTrainingModelStats", () => {
       overtrainBracket: 4,
       qualityTier: "common",
       statMultipliers: { moneyPerToken: 1.1, tokensPerSecond: 0.9, tokensPerToken: 1.2 },
-      founder: {
-        ...NEUTRAL_FOUNDER,
-        servingMoneyIncomeMultiplier: 1.05,
-        servingDataTokensIncomeMultiplier: 1.1,
-        servingThroughputMultiplier: 1.2,
-      },
     });
     expect(stats.moneyPerToken).toBeCloseTo(0.08316, 6);
-    expect(stats.tokensPerSecond).toBeCloseTo(7.75656, 5);
-    expect(stats.tokensPerToken).toBeCloseTo(0.019008, 6);
+    expect(stats.tokensPerSecond).toBeCloseTo(6.78699, 5);
+    expect(stats.tokensPerToken).toBeCloseTo(0.018144, 6);
     expect(stats.notes).toEqual(["Lab events may have affected throughput. Resolve for better performance."]);
   });
 
@@ -137,7 +120,6 @@ describe("generatePostTrainingModelStats", () => {
       overtrainBracket: 1,
       qualityTier: "common",
       statMultipliers: { moneyPerToken: 1, tokensPerSecond: 1, tokensPerToken: 1 },
-      founder: NEUTRAL_FOUNDER,
     });
     expect(stats.notes).toEqual(["Distillation complete. Ready to serve."]);
   });
@@ -153,8 +135,7 @@ describe("generatePostTrainingModelStats", () => {
       overtrainBracket: 1,
       qualityTier: "common",
       statMultipliers: { moneyPerToken: 1, tokensPerSecond: 1, tokensPerToken: 1 },
-      founder: NEUTRAL_FOUNDER,
     });
-    expect(stats.tokensPerSecond).toBeCloseTo(6 * 0.7, 6);
+    expect(stats.tokensPerSecond).toBeCloseTo(6 * 0.7 * 1.05, 6);
   });
 });

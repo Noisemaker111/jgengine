@@ -35,7 +35,7 @@ function spec(overrides: Partial<TrainingJobSpec> = {}): TrainingJobSpec {
   };
 }
 
-const RICH = { money: 1_000_000, shopPriceMultiplier: 1 };
+const RICH = { money: 1_000_000 };
 
 describe("training queue", () => {
   test("derives duration from work tokens and the frozen drain rate", () => {
@@ -83,9 +83,9 @@ describe("training queue", () => {
   });
 
   test("charges the vendor only for distill jobs, proportional to elapsed time", () => {
-    expect(vendorCostForElapsed(spec({ vendorHourlyUsd: 0 }), 3_600, 1)).toBe(0);
-    expect(vendorCostForElapsed(spec({ vendorHourlyUsd: 36 }), 3_600, 1)).toBe(36);
-    expect(vendorCostForElapsed(spec({ vendorHourlyUsd: 36 }), 3_600, 2)).toBe(72);
+    expect(vendorCostForElapsed(spec({ vendorHourlyUsd: 0 }), 3_600)).toBe(0);
+    expect(vendorCostForElapsed(spec({ vendorHourlyUsd: 36 }), 3_600)).toBe(36);
+    expect(vendorCostForElapsed(spec({ vendorHourlyUsd: 36 }), 1_800)).toBe(18);
   });
 
   test("stalls a distill job the player cannot pay for, and does not advance it", () => {
@@ -96,7 +96,7 @@ describe("training queue", () => {
     expect(started.ok).toBe(true);
     if (!started.ok) return;
 
-    const ticked = tickTraining({ state: started.state, dtSeconds: 1, money: 0, shopPriceMultiplier: 1 });
+    const ticked = tickTraining({ state: started.state, dtSeconds: 1, money: 0 });
     expect(ticked.stalled).toHaveLength(1);
     expect(ticked.moneySpent).toBe(0);
     const stalledJob = ticked.state.jobs.find((job) => job.id === started.job.id);
@@ -112,8 +112,8 @@ describe("training queue", () => {
     expect(started.ok).toBe(true);
     if (!started.ok) return;
 
-    const stalled = tickTraining({ state: started.state, dtSeconds: 1, money: 0, shopPriceMultiplier: 1 });
-    const recovered = tickTraining({ state: stalled.state, dtSeconds: 1, money: 10_000, shopPriceMultiplier: 1 });
+    const stalled = tickTraining({ state: started.state, dtSeconds: 1, money: 0 });
+    const recovered = tickTraining({ state: stalled.state, dtSeconds: 1, money: 10_000 });
     expect(recovered.stalled).toHaveLength(0);
     expect(recovered.moneySpent).toBe(1);
     const job = recovered.state.jobs.find((entry) => entry.id === started.job.id);
