@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "@jgengine/cor
 
 import { RuneView } from "@jgengine/core/ui/rune/primitives.view";
 import { bind, runeTween } from "@jgengine/core/ui/rune/primitives";
+import { formatModelStat } from "../formatModelStat";
 import {
   dataTokenRateToBarValue,
   formatHourlyIncome,
@@ -36,10 +37,6 @@ interface RevealedStatConfig {
   key: RevealedStatKey;
   label: string;
   color: string;
-  prefix: string;
-  suffix: string;
-  formatHourly?: boolean;
-  formatPmt?: boolean;
 }
 
 interface ModelRevealOverlayProps {
@@ -55,10 +52,10 @@ const revealTimingMs = {
 } as const;
 
 const revealStatConfigs: readonly RevealedStatConfig[] = [
-  { key: "moneyPerToken", label: "Money/token", color: "#e0a95c", prefix: "$", suffix: "/M", formatPmt: true },
-  { key: "tokensPerSecond", label: "TPS", color: "#e8836b", prefix: "", suffix: " / TFLOP" },
-  { key: "tokensPerToken", label: "Data/token", color: "#5fc2a8", prefix: "", suffix: "" },
-  { key: "estimatedIncomePerSecond", label: "Income", color: "#7fd5bd", prefix: "$", suffix: "/hr", formatHourly: true },
+  { key: "moneyPerToken", label: "Money/token", color: "#e0a95c" },
+  { key: "tokensPerSecond", label: "TPS", color: "#e8836b" },
+  { key: "tokensPerToken", label: "Data/token", color: "#5fc2a8" },
+  { key: "estimatedIncomePerSecond", label: "Income", color: "#7fd5bd" },
 ];
 
 function getRevealStatValue(model: RevealingModelStats, key: RevealedStatKey): number | undefined {
@@ -69,13 +66,10 @@ function getRevealStatValue(model: RevealingModelStats, key: RevealedStatKey): n
 }
 
 function getRevealStatDisplay(stat: RevealedStatConfig, value: number): string {
-  if (stat.formatHourly) {
-    return formatHourlyIncome(value);
-  }
-  if (stat.formatPmt) {
-    return `$${moneyPerTokenToPmt(value)}/M`;
-  }
-  return `${stat.prefix}${value.toLocaleString()}${stat.suffix}`;
+  if (stat.key === "estimatedIncomePerSecond") return formatHourlyIncome(value);
+  if (stat.key === "moneyPerToken") return `$${formatModelStat(moneyPerTokenToPmt(value))}/M`;
+  if (stat.key === "tokensPerSecond") return `${formatModelStat(value)} / TFLOP`;
+  return formatModelStat(value);
 }
 
 function getRevealBarValue(stat: RevealedStatConfig, value: number): number | null {
@@ -134,8 +128,8 @@ function ModelRevealStatsPanel({ model, availableStats, revealedStatIndex, phase
       return value === undefined ? null : <RevealStat key={stat.key} stat={stat} value={value} visible={index <= revealedStatIndex} />;
     })}</Stack>
     {phase === "complete" && (model.trainingDataTokens !== undefined || model.tflopsUsed !== undefined) ? <Row gap={8} width={FULL}>
-      {model.trainingDataTokens === undefined ? null : <Panel shell="inset" grow={1} items="center" gap={2} padding={8}><Label color={C.amber}>TOKENS USED</Label><Text weight={800}>{model.trainingDataTokens.toLocaleString()}</Text></Panel>}
-      {model.tflopsUsed === undefined ? null : <Panel shell="inset" grow={1} items="center" gap={2} padding={8}><Label color={C.teal}>TFLOPS USED</Label><Text weight={800}>{String(model.tflopsUsed)}</Text></Panel>}
+      {model.trainingDataTokens === undefined ? null : <Panel shell="inset" grow={1} items="center" gap={2} padding={8}><Label color={C.amber}>TOKENS USED</Label><Text weight={800}>{formatModelStat(model.trainingDataTokens)}</Text></Panel>}
+      {model.tflopsUsed === undefined ? null : <Panel shell="inset" grow={1} items="center" gap={2} padding={8}><Label color={C.teal}>TFLOPS USED</Label><Text weight={800}>{formatModelStat(model.tflopsUsed)}</Text></Panel>}
     </Row> : null}
     {phase === "complete" ? <Button tone="primary" width={FULL} onPress={onComplete}>Continue</Button> : null}
   </Panel>;

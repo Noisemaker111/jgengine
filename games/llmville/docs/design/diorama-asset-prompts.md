@@ -1,5 +1,10 @@
 # LLMville — Diorama Asset Prompt Library
 
+Historical asset brief. The garage, apartment and house tiers below were earlier
+concepts, not playable maps. The live world is one shared datacenter with an
+authored Commons lounge. Keep legacy identifiers and paths intact if an asset
+is still referenced; the old map names do not describe player progression.
+
 Generation prompts for every 3D model and surface texture in the world. The goal is a
 **cozy stylized miniature diorama at golden hour** (see `DESIGN.md`) — every asset must read
 like it belongs in the same toy-model lab, not 40 mismatched downloads.

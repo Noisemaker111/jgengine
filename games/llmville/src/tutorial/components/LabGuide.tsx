@@ -18,13 +18,13 @@ export function LabGuide({ world, tutorial, selection }: { world: ReadyWorldView
   const guide = labGuideState(world, tutorial, nav, selection?.id ?? localGoal);
   return <Stack gap={8} width={FULL}>
     <LabGuideCard guide={guide} canEdit={world.canEditGame} />
-    {tutorial.tutorialCompleted ? <RuneView layout="grid" columns={2} gap={8} width={FULL}>
+    {guide.goals === undefined ? null : <RuneView layout="grid" columns={2} gap={8} width={FULL}>
       {guide.goals.map((entry) => {
         const chosen = guide.goal?.id === entry.id;
         return <Button key={entry.id} tone="ghost" justify="start" label={`Goal ${entry.title}`} border={{ width: 1, color: entry.done ? "#5fc2a84d" : chosen ? C.coral : C.line }} onPress={() => choose(entry.id)}>
           <Row gap={4}>{entry.done ? <Icon name="check" size={12} color={C.teal} /> : null}<Text size={12} color={entry.done ? C.teal : chosen ? C.cream : C.creamDim}>{entry.title}</Text></Row>
         </Button>;
       })}
-    </RuneView> : null}
+    </RuneView>}
   </Stack>;
 }

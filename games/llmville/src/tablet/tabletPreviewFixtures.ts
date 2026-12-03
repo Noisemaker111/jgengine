@@ -212,27 +212,20 @@ export function createTabletPreviewBuild(): BuildViewModel {
     placementFacingLabel: "North",
     placementClaimHint: null,
     onRotatePlacement: noop,
+    onCancelPlacement: noop,
     buildItemCount: 0,
   };
 }
 
 export function createTabletPreviewTutorial(): TutorialViewModel {
   return {
-    tutorialWords: 0,
-    tutorialHint: {
-      step: 1,
-      total: 8,
-      text: "Swipe up or tap the tablet at the bottom and launch the Store app.",
-    },
-    tutorialStarted: true,
+    choice: null,
+    step: null,
+    select: noop,
+    isTouch: false,
+    tutorialStarted: false,
     tutorialCompleted: false,
-    tutorialStage: "open_tablet",
-    tutorialActionUntil: null,
-    tutorialBenchPlaced: false,
-    tabletTutorialLock: null,
-    onPlaceTutorialBench: noop,
-    onTabletAppOpened: noop,
-    onTabletStoreTabOpened: noop,
+    tutorialStage: "complete",
   };
 }
 

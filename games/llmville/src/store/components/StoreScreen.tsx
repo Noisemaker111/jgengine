@@ -13,8 +13,7 @@ import {
   type ShopCatalogItem,
 } from "../store";
 import type { PersonalUpgradeId } from "@llmville/game/user/personalUpgrades";
-import { TABLET_STORE_TAB_ID, type TutorialBenchOption, type TabletStoreTabId } from "../../tablet/tablet";
-import { TUTORIAL_STAGE, type TutorialStage } from "@llmville/game/tutorial/tutorialStages";
+import { TABLET_STORE_TAB_ID, type TabletStoreTabId } from "../../tablet/tablet";
 import type { HardwareModelId } from "@llmville/game/infrastructure/catalog";
 import type { ResearchUnlocks } from "@llmville/game/research/researchUnlocks";
 import { canAffordShopPurchase } from "@llmville/game/economy/storeTransition";
@@ -27,7 +26,6 @@ interface StoreScreenProps {
   activeStoreTab: TabletStoreTabId;
   onBuyItem: (itemId: string) => Promise<unknown> | undefined;
   onUnlockResearch: (itemId: string) => Promise<unknown>;
-  tutorialBench?: TutorialBenchOption | undefined;
   money: number;
   dataTokens: number;
   researchUnlocks?: ResearchUnlocks | undefined;
@@ -39,9 +37,6 @@ interface StoreScreenProps {
   racks: readonly PlacedRack[];
   buildInventory: Record<string, number>;
   placedBuildItems: readonly PlacedBuildItem[];
-  tutorialStarted: boolean;
-  tutorialCompleted: boolean;
-  tutorialStage: TutorialStage;
   onPlaceOrder: (
     buildItems: { itemId: string; quantity: number }[],
     hardwareItems: { hardwareModelId: HardwareModelId; quantity: number }[],
@@ -77,7 +72,6 @@ export function StoreScreen({
   activeStoreTab,
   onBuyItem,
   onUnlockResearch,
-  tutorialBench,
   money,
   dataTokens,
   researchUnlocks,
@@ -89,12 +83,8 @@ export function StoreScreen({
   racks,
   buildInventory,
   placedBuildItems,
-  tutorialStarted,
-  tutorialCompleted,
-  tutorialStage,
   onPlaceOrder,
 }: StoreScreenProps) {
-  const forceSingleHardwareQuantity = tutorialStarted && !tutorialCompleted && tutorialStage === TUTORIAL_STAGE.buyGpus;
   const ownedBuildQuantities = useMemo(() => mergeOwnedBuildQuantitiesForStore(buildInventory, placedBuildItems), [buildInventory, placedBuildItems]);
   const ownedHardwareQuantities = useMemo(() => mergeOwnedHardwareQuantitiesForStore(hardwareInventory, racks), [hardwareInventory, racks]);
   const { handleBuyBuild, handleBuyHardware } = useStoreCheckoutHandlers(onPlaceOrder);
@@ -108,7 +98,6 @@ export function StoreScreen({
       onBuy={handleBuyBuild}
       onUnlockResearch={onUnlockResearch}
       ownedQuantities={ownedBuildQuantities}
-      tutorialBench={activeStoreTab === "infrastructure" && tutorialBench?.show === true ? { visible: true, placed: tutorialBench.placed } : undefined}
       showItems={showRackOptions}
       filterTab={activeStoreTab}
     /> : null}
@@ -123,7 +112,6 @@ export function StoreScreen({
       personalUpgrades={personalUpgrades}
       onBuyPersonalUpgrade={onBuyPersonalUpgrade}
       initialCategory={activeStoreTab}
-      forceSingleQuantity={activeStoreTab === "hardware" && forceSingleHardwareQuantity}
     /> : null}
     <Row height={24} />
   </Stack>;

@@ -16,6 +16,7 @@ import { getEffectiveFrontierForGame } from "./dailyMarket";
 import { loadActiveHostedModels } from "./market";
 import { trainingJobsForGame } from "./training";
 import { readModelCatalog } from "./unlocks";
+import { modelMoneyPerToken } from "@llmville/game/models/baseModels";
 import { bestScrapingTokensPerToken } from "@llmville/game/models/scraping";
 
 import { computeRackHardwareStats } from "@llmville/game/infrastructure/infrastructure";
@@ -71,7 +72,7 @@ function modelSnapshots(models: Doc<"models">[]): ServingModelSnapshot[] {
   return models.map((model) => ({
     modelId: model._id as string,
     tokensPerSecond: model.tokensPerSecond,
-    moneyPerToken: model.moneyPerToken,
+    moneyPerToken: modelMoneyPerToken(model),
     tokensPerToken: model.tokensPerToken,
     paramsB: model.paramsB,
     precision: model.precision,

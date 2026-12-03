@@ -5,11 +5,11 @@ import { RuneView } from "@jgengine/core/ui/rune/primitives.view";
 import { BUILD_CATALOG, type PlaceableBuildItemId } from "@llmville/game/build/catalog";
 import type { BuildTabId } from "@llmville/game/build/catalog";
 import { canAffordShopPurchase } from "@llmville/game/economy/storeTransition";
-import { getRackCatalogDefinition, STARTER_RACK_CATALOG_ID } from "@llmville/game/infrastructure/catalog";
+import { getRackCatalogDefinition } from "@llmville/game/infrastructure/catalog";
 import type { ShopCatalogItem } from "../../store/store";
 import { getResearchTokenCost, isResearchUnlocked, type ResearchUnlocks } from "@llmville/game/research/researchUnlocks";
 import { C, FULL, Label, Muted, Row, Stack, Text } from "../../ui/kit";
-import { Card, money as cash, QuantityBuy, ResearchButton, TutorialArrow } from "../../ui/shop";
+import { Card, money as cash, QuantityBuy, ResearchButton } from "../../ui/shop";
 import { DecorThumb } from "./DecorShopCard";
 
 interface BuildCatalogProps {
@@ -20,7 +20,6 @@ interface BuildCatalogProps {
   onBuy: (itemId: string, quantity?: number) => Promise<boolean>;
   onUnlockResearch: (itemId: string) => Promise<unknown>;
   ownedQuantities: Record<string, number>;
-  tutorialBench?: { visible: boolean; placed: boolean } | undefined;
   showItems?: boolean;
   filterTab: BuildTabId;
 }
@@ -45,7 +44,6 @@ export function BuildCatalogPanel({
   onBuy,
   onUnlockResearch,
   ownedQuantities,
-  tutorialBench,
   showItems = true,
   filterTab,
 }: BuildCatalogProps) {
@@ -76,7 +74,6 @@ export function BuildCatalogPanel({
     const affordable = canAffordShopPurchase({ researched, cost: item.price * qty, researchTokenCost: tokenCost, money, dataTokens });
     const pending = pendingItemId === item.id;
     const decor = filterTab === "decor";
-    const showBenchArrow = !decor && tutorialBench?.visible === true && tutorialBench.placed === false && item.id === STARTER_RACK_CATALOG_ID;
     return <Card key={item.id} dim={!affordable && owned === 0} gap={10}>
       <Row gap={12} items="start" width={FULL}>
         {decor ? <DecorThumb itemId={item.id as PlaceableBuildItemId} /> : <RackThumb />}
@@ -93,9 +90,8 @@ export function BuildCatalogPanel({
         </RuneView>
       </Row>
       <Row justify="end" gap={8} width={FULL}>
-        {showBenchArrow ? <TutorialArrow /> : null}
         {researched
-          ? <QuantityBuy quantity={qty} onQuantity={(q) => setQty(item.id, q)} onBuy={() => void handleBuy(item.id)} disabled={!affordable || pending} pending={pending} name={item.label} highlight={showBenchArrow} />
+          ? <QuantityBuy quantity={qty} onQuantity={(q) => setQty(item.id, q)} onBuy={() => void handleBuy(item.id)} disabled={!affordable || pending} pending={pending} name={item.label} />
           : <ResearchButton tokens={tokenCost} affordable={affordable} pending={pendingResearchId === item.id} name={item.label} onPress={() => research(item.id)} />}
       </Row>
     </Card>;

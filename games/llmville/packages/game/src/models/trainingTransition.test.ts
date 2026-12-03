@@ -17,7 +17,7 @@ import {
   type TrainedModelRollInputs,
   type TrainingStartInputs,
 } from "@llmville/game/models/trainingTransition";
-import { getBaseModelDefinition } from "@llmville/game/models/baseModels";
+import { getBaseModelDefinition, modelMoneyPerToken } from "@llmville/game/models/baseModels";
 import { estimateModelIncomePerSecond } from "@llmville/game/economy/servingEconomy";
 
 describe("unitFromUint32", () => {
@@ -105,19 +105,19 @@ describe("clampOvertrainBracket", () => {
 });
 
 describe("computeModelSalePrice", () => {
-  const llamma = { moneyPerToken: 0.06, tokensPerSecond: 6, benchmarkScore: 62 } as const;
+  const starterStats = { moneyPerToken: 0.06, tokensPerSecond: 6, benchmarkScore: 62 } as const;
 
   test("prices a model at roughly a day of the income it realizes", () => {
-    const price = computeModelSalePrice({ ...llamma, qualityTier: "common" });
-    const dailyIncome = estimateModelIncomePerSecond({ ...llamma, tokensPerToken: 0 }, undefined) * 3600 * 24;
+    const price = computeModelSalePrice({ ...starterStats, qualityTier: "common" });
+    const dailyIncome = estimateModelIncomePerSecond({ ...starterStats, tokensPerToken: 0 }, undefined) * 3600 * 24;
     expect(price).toBe(Math.round(dailyIncome));
   });
 
   test("scales with the quality tier", () => {
-    const common = computeModelSalePrice({ ...llamma, qualityTier: "common" });
-    expect(computeModelSalePrice({ ...llamma, qualityTier: "uncommon" })).toBe(Math.round(common * MODEL_SALE_QUALITY_FACTOR.uncommon));
-    expect(computeModelSalePrice({ ...llamma, qualityTier: "rare" })).toBe(Math.round(common * MODEL_SALE_QUALITY_FACTOR.rare));
-    expect(computeModelSalePrice({ ...llamma, qualityTier: "sota" })).toBe(Math.round(common * MODEL_SALE_QUALITY_FACTOR.sota));
+    const common = computeModelSalePrice({ ...starterStats, qualityTier: "common" });
+    expect(computeModelSalePrice({ ...starterStats, qualityTier: "uncommon" })).toBe(Math.round(common * MODEL_SALE_QUALITY_FACTOR.uncommon));
+    expect(computeModelSalePrice({ ...starterStats, qualityTier: "rare" })).toBe(Math.round(common * MODEL_SALE_QUALITY_FACTOR.rare));
+    expect(computeModelSalePrice({ ...starterStats, qualityTier: "sota" })).toBe(Math.round(common * MODEL_SALE_QUALITY_FACTOR.sota));
   });
 
   test("floors a worthless model at the salvage price", () => {
@@ -131,7 +131,7 @@ describe("rollTrainedModel", () => {
     baseModelId: "llamma_3",
     trainingType: "post_train",
     tflopsUsed: 10,
-    gameDataTokens: 2000,
+    trainingWorkTokens: 2000,
     unresolvedEventCount: 0,
     trainingEfficiencyBoost: 1,
     unresolvedEventPenaltyReduction: 0,
@@ -158,6 +158,7 @@ describe("rollTrainedModel", () => {
     expect(roll.model.launchState).toBe("owned");
     expect(roll.model.isRevealed).toBe(false);
     expect(roll.model.baseModelId).toBe("llamma_3");
+    expect(roll.model.trainingDataTokens).toBe(baseInputs.trainingWorkTokens);
     expect(roll.model.createdAt).toBe(baseInputs.now);
     expect(roll.model.updatedAt).toBe(baseInputs.now);
     expect(roll.model.name).toMatch(/^\w+ \w+ Lab-\d{3}$/);
@@ -220,15 +221,15 @@ describe("decideLaunchLicensedBaseServe", () => {
     expect(decision).toEqual({ launched: false, reason: "Needs 5 GB VRAM, only 4 GB installed" });
   });
 
-  test("launches a licensed direct-serve model with the leak royalty formula", () => {
+  test("launches the starter direct-serve model with its starter revenue share", () => {
     const now = 12345;
     const decision = decideLaunchLicensedBaseServe({ baseModelId: "llamma_3", modelCatalog: null, totalVramGb: 50, now });
     expect(decision.launched).toBe(true);
     if (!decision.launched) return;
     expect(decision.model).toEqual({
-      name: "Llamma 3 Mini (licensed)",
+      name: "Lanternwick Mini (licensed)",
       qualityTier: "common",
-      moneyPerToken: 0.0048,
+      moneyPerToken: 0.027,
       tokensPerSecond: 6,
       tokensPerToken: 0.012,
       paramsB: 2,
@@ -242,6 +243,22 @@ describe("decideLaunchLicensedBaseServe", () => {
       createdAt: now,
       updatedAt: now,
     });
+  });
+
+  test("other licensed bases keep the default 8% serving share", () => {
+    const decision = decideLaunchLicensedBaseServe({
+      baseModelId: "qwither_2",
+      modelCatalog: { qwither_2: { isUnlocked: true } },
+      totalVramGb: 100,
+      now: 0,
+    });
+    expect(decision).toMatchObject({ launched: true, model: { moneyPerToken: 0.0072 } });
+  });
+
+  test("only saved licensed starter deployments use the new catalog rate", () => {
+    expect(modelMoneyPerToken({ baseModelId: "llamma_3", isLicensedBaseServe: true, moneyPerToken: 0.0048 })).toBe(0.027);
+    expect(modelMoneyPerToken({ baseModelId: "llamma_3", moneyPerToken: 0.063 })).toBe(0.063);
+    expect(modelMoneyPerToken({ baseModelId: "qwither_2", isLicensedBaseServe: true, moneyPerToken: 0.0071 })).toBe(0.0071);
   });
 });
 
@@ -320,7 +337,7 @@ describe("decideTrainingStart", () => {
     const decision = decideTrainingStart({ ...baseInputs, baseModel: getBaseModelDefinition("alpaca_2"), isUnlocked: false });
     expect(decision).toEqual({
       started: false,
-      reason: "Spend 5,000 data tokens to unlock Alpaca 2 before training",
+      reason: "Spend 5,000 data tokens to unlock Farweld Archive before training",
     });
   });
 
@@ -328,7 +345,7 @@ describe("decideTrainingStart", () => {
     const decision = decideTrainingStart({ ...baseInputs, baseModel: getBaseModelDefinition("qwither_2"), isUnlocked: false });
     expect(decision).toEqual({
       started: false,
-      reason: "Pay the $2000 license to unlock Qwither 2 32B before training",
+      reason: "Pay the $2000 license to unlock Threadspire 32B before training",
     });
   });
 

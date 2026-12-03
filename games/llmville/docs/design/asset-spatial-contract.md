@@ -2,6 +2,10 @@
 
 Every 3D prop in LLMville shares one coordinate frame. Level designers work in **integer grid cells** — never in 1.2 m math.
 
+The tier door and `garage_car` examples below are legacy fixtures for the spatial
+contract, not locations in the current shared datacenter. Retained prop IDs are not
+map names.
+
 ## The grid
 
 **1 cell = 1 meter.** Footprints are whole cells: `{ width: 3, depth: 5 }` means a 3×5 rectangle.

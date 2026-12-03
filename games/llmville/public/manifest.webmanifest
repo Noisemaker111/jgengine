@@ -1,7 +1,7 @@
 {
   "name": "LLMville",
   "short_name": "LLMville",
-  "description": "Buy GPUs, train LLM models, and serve tokens in a cozy co-op 3D world. From garage startup to datacenter.",
+  "description": "Build a lab in a shared 3D datacenter. Train language models or earn by serving one.",
   "id": "/",
   "start_url": "/?source=pwa",
   "scope": "/",

@@ -4,6 +4,7 @@ import { useMutation } from "convex/react";
 import { useCallback, useState } from "@jgengine/core/ui/jsx";
 
 import { useAuth } from "../../auth";
+import { showActionErrorFromException } from "../../runtime/actionFeedback";
 import { BankruptScreen } from "./BankruptScreen";
 
 export function BankruptOverlay() {
@@ -15,6 +16,8 @@ export function BankruptOverlay() {
     setIsDismissing(true);
     try {
       await clearBankruptcy({});
+    } catch (error) {
+      showActionErrorFromException(error);
     } finally {
       setIsDismissing(false);
     }

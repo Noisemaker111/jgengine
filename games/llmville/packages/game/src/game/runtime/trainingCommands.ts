@@ -1,4 +1,4 @@
-import type { CommandDef } from "@jgengine/core/commands/commandRunner";
+import { defineCommand } from "@jgengine/core/commands/commandRunner";
 import type { GameRuntimeSnapshot } from "@jgengine/core/runtime/snapshot";
 import {
   placedRackAssignmentMap,
@@ -24,7 +24,6 @@ import { decideTrainingStart, type TrainingStartDecision } from "@llmville/game/
 export const START_TRAINING_COMMAND = "startTraining";
 
 const UNKNOWN_PLAYER = "Unknown player";
-const MALFORMED_INPUT = "Malformed command input";
 
 export interface StartTrainingCommandInput {
   baseModelId: string;
@@ -33,7 +32,7 @@ export interface StartTrainingCommandInput {
   trainingDurationMultiplier: number;
   powerCapacityKw: number;
   liveModelIds: string[];
-  now: number;
+  chunkKeys: string[];
 }
 
 function parseStartTrainingInput(input: unknown): StartTrainingCommandInput | null {
@@ -43,20 +42,19 @@ function parseStartTrainingInput(input: unknown): StartTrainingCommandInput | nu
   const trainingDurationMultiplier = readFiniteNumber(input["trainingDurationMultiplier"]);
   const powerCapacityKw = readFiniteNumber(input["powerCapacityKw"]);
   const liveModelIds = readStringArray(input["liveModelIds"]);
-  const now = readFiniteNumber(input["now"]);
+  const chunkKeys = readStringArray(input["chunkKeys"]);
+  const overtrainBracket = readFiniteNumber(rawBracket);
   if (
     baseModelId === null
     || trainingDurationMultiplier === null
     || powerCapacityKw === null
     || liveModelIds === null
-    || now === null
+    || chunkKeys === null
+    || (rawBracket != null && overtrainBracket === null)
+    || typeof isUnlocked !== "boolean"
   ) {
     return null;
   }
-  if (typeof isUnlocked !== "boolean") return null;
-  const overtrainBracket = rawBracket === undefined || rawBracket === null
-    ? null
-    : readFiniteNumber(rawBracket);
   return {
     baseModelId,
     overtrainBracket,
@@ -64,7 +62,7 @@ function parseStartTrainingInput(input: unknown): StartTrainingCommandInput | nu
     trainingDurationMultiplier,
     powerCapacityKw,
     liveModelIds,
-    now,
+    chunkKeys,
   };
 }
 
@@ -78,6 +76,7 @@ function decide(
   snapshot: GameRuntimeSnapshot,
   input: StartTrainingCommandInput,
   actorUserId: string,
+  nowMs: number,
 ): TrainingStartDecision {
   const racks = ownedRacks(snapshot, actorUserId);
   return decideTrainingStart({
@@ -85,32 +84,30 @@ function decide(
     isUnlocked: input.isUnlocked,
     ...(input.overtrainBracket === null ? {} : { overtrainBracket: input.overtrainBracket }),
     gameDataTokens: currencyBalance(snapshot, actorUserId, "data"),
-    hasActiveTraining: readTrainingState(snapshot, actorUserId, input.now).queue.jobs.length > 0,
+    hasActiveTraining: readTrainingState(snapshot, actorUserId, nowMs).queue.jobs.length > 0,
     racks: placedRackSnapshots(racks),
     computeAssignments: placedRackAssignmentMap(racks, new Set(input.liveModelIds)),
     trainingDurationMultiplier: input.trainingDurationMultiplier,
     powerCapacityKw: input.powerCapacityKw,
     startedBy: actorUserId,
-    now: input.now,
+    now: nowMs,
   });
 }
 
-export const startTrainingCommand: CommandDef = {
-  scope: () => ({ players: "actor" }),
-  validate(snapshot, input, actorUserId) {
+export const startTrainingCommand = defineCommand({
+  access: "server",
+  parse: parseStartTrainingInput,
+  scope: ({ chunkKeys }) => ({ players: "actor", chunkKeys }),
+  validate(snapshot, input, actorUserId, nowMs) {
     if (snapshot.players[actorUserId] === undefined) return { reason: UNKNOWN_PLAYER };
-    const parsed = parseStartTrainingInput(input);
-    if (parsed === null) return { reason: MALFORMED_INPUT };
-    const decision = decide(snapshot, parsed, actorUserId);
+    const decision = decide(snapshot, input, actorUserId, nowMs);
     return decision.started ? null : { reason: decision.reason };
   },
-  apply(snapshot, input, actorUserId) {
-    const parsed = parseStartTrainingInput(input);
-    if (parsed === null) return snapshot;
-    const decision = decide(snapshot, parsed, actorUserId);
+  apply(snapshot, input, actorUserId, nowMs) {
+    const decision = decide(snapshot, input, actorUserId, nowMs);
     if (!decision.started) return snapshot;
 
-    const state = readTrainingState(snapshot, actorUserId, parsed.now);
+    const state = readTrainingState(snapshot, actorUserId, nowMs);
     const enqueued = enqueueTraining(state.queue, decision.spec);
     if (!enqueued.ok) return snapshot;
 
@@ -129,7 +126,7 @@ export const startTrainingCommand: CommandDef = {
 
     return writeTrainingState(next, actorUserId, {
       queue: enqueued.state,
-      lastTickAtMs: parsed.now,
+      lastTickAtMs: nowMs,
     });
   },
-};
+});

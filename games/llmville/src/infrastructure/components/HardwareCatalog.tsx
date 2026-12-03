@@ -25,7 +25,6 @@ interface HardwareCatalogProps {
   personalUpgrades: readonly PersonalUpgradeItem[];
   onBuyPersonalUpgrade: (upgradeId: PersonalUpgradeId) => void;
   initialCategory?: typeof TABLET_STORE_TAB_ID.hardware | typeof TABLET_STORE_TAB_ID.operator;
-  forceSingleQuantity?: boolean;
 }
 
 interface RecentPurchase { amount: number; quantity: number; token: number }
@@ -76,7 +75,6 @@ export function HardwareCatalog({
   personalUpgrades,
   onBuyPersonalUpgrade,
   initialCategory,
-  forceSingleQuantity = false,
 }: HardwareCatalogProps) {
   const [quantities, setQuantities] = useState<Record<string, number>>({});
   const [recentPurchases, setRecentPurchases] = useState<Record<string, RecentPurchase>>({});
@@ -104,17 +102,16 @@ export function HardwareCatalog({
     {initialCategory === TABLET_STORE_TAB_ID.hardware || initialCategory === undefined ? <>
       {hardwareItems.map((item) => {
         const researched = item.unlocked !== false;
-        const quantity = forceSingleQuantity ? 1 : getQty(item.id);
+        const quantity = getQty(item.id);
         const canInteract = researched && canAffordShopPurchase({ researched, cost: item.cost * quantity, researchTokenCost: item.researchTokenCost ?? 0, money, dataTokens });
         return <HardwareShopCard key={item.id} item={item} quantity={quantity} interactive={canInteract} researched={researched} dataTokens={dataTokens}
           pending={pendingItemId === item.id} researchPending={pendingResearchId === item.id} recentPurchase={recentPurchases[item.id]}
           onQtyChange={(q) => setQty(item.id, q)}
           onBuy={() => {
             void (async () => {
-              const selectedQuantity = forceSingleQuantity ? 1 : getQty(item.id);
               setPendingItemId(item.id);
               try {
-                if (await onBuy(item.id, selectedQuantity)) registerPurchase(item.id, item.cost * selectedQuantity, selectedQuantity);
+                if (await onBuy(item.id, quantity)) registerPurchase(item.id, item.cost * quantity, quantity);
               } finally {
                 setPendingItemId((current) => (current === item.id ? null : current));
               }

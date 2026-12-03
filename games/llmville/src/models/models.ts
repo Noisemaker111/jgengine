@@ -16,6 +16,7 @@ export interface GameUserModel {
   name: string;
   qualityTier: ModelQualityTierId;
   isRevealed: boolean;
+  isLicensedBaseServe?: boolean | undefined;
   launchState: ModelLaunchState;
   moneyPerToken: number;
   tokensPerSecond: number;
@@ -105,6 +106,7 @@ export function mapUserModels(
     name: model.name,
     qualityTier: model.qualityTier,
     isRevealed: model.isRevealed ?? true,
+    isLicensedBaseServe: model.isLicensedBaseServe,
     launchState: model.launchState,
     moneyPerToken: model.moneyPerToken,
     tokensPerSecond: model.tokensPerSecond,

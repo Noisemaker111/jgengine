@@ -7,15 +7,12 @@ import {
 } from "@llmville/game/simulation/interaction";
 import { formatBindableKeyLabel } from "../settings/keybinds";
 import { getAppSettingsSnapshot } from "../settings/settings";
-import { getTutorialInteractionHint } from "../tutorial/tabletTutorial";
-import { resolveTutorialInputMode } from "../tutorial/tutorialInput";
 
 export const resolveInteractionHint: InteractionHintResolver = (
   snapshot: InteractionSnapshot,
   proximity: InteractionProximity,
 ): InteractionHint | null => {
   const keybinds = getAppSettingsSnapshot().keybinds;
-  const inputMode = resolveTutorialInputMode(snapshot.touchControlsEnabled);
   const interactKey = formatBindableKeyLabel(keybinds.interact.primary);
   const rotateKey = formatBindableKeyLabel(keybinds.rotatePlacement.primary);
   const cancelKey = formatBindableKeyLabel(keybinds.cancelAction.primary);
@@ -27,14 +24,6 @@ export const resolveInteractionHint: InteractionHintResolver = (
       return { key: "Place", action: "Tap Place on the right · use D-pad to walk into position" };
     }
     return { key: `${interactKey} / Click`, action: `Place · ${rotateKey} rotate · ${cancelKey} cancel` };
-  }
-
-  if (snapshot.tutorialStarted && !snapshot.tutorialCompleted) {
-    const tutorialHint = getTutorialInteractionHint(
-      { ...snapshot, inputMode },
-      { targetType: proximity.target?.type ?? null },
-    );
-    if (tutorialHint !== null) return tutorialHint;
   }
 
   if (!snapshot.hasLab) return null;

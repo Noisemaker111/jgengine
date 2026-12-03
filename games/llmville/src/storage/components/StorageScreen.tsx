@@ -38,7 +38,7 @@ export function StorageScreen({
   buildInventory,
   selectedBuildItem,
   selectedBuildItemIndex,
-  selectedBuildPriceLabel: _selectedBuildPriceLabel,
+  selectedBuildPriceLabel,
   buildPrimaryActionLabel,
   isBuildPrimaryActionDisabled,
   isBuildTrashActionDisabled,
@@ -66,6 +66,7 @@ export function StorageScreen({
       buildInventory={buildInventory}
       selectedItem={selectedBuildItem}
       selectedIndex={selectedBuildItemIndex}
+      selectedPriceLabel={selectedBuildPriceLabel}
       primaryActionLabel={buildPrimaryActionLabel}
       primaryActionDisabled={isBuildPrimaryActionDisabled}
       trashDisabled={isBuildTrashActionDisabled}
