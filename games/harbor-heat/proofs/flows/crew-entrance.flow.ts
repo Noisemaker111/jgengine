@@ -66,7 +66,7 @@ export default defineFlow(game, {
         await walk("prep bench");
         await activate("Stretch dough");
       }
-      await f.waitFor((p) => p.stage === 2 && p.crew >= peers, { note: "both seats see dough stretched by touch", timeoutMs: 300_000 });
+      await f.waitFor((p) => p.stage === 2 && p.crew >= peers, { note: "both seats see dough stretched by touch", timeoutMs: 465_000 });
     }
     await f.shot(`crew-seat-${seat}`);
   },

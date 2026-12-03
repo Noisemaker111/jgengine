@@ -123,9 +123,9 @@ export function makePizzaGame(mode: "offline" | "host" | "client" = "offline") {
     loop: createPizzaLoop({ hosted: mode === "host" ? true : "client" }),
     camera: {
       rig: "topDown", lens,
-      rigs: { topDown: { yaw: 0, pitch: 0.82, height: 9.5, targetOffset: { x: -2.25, z: 1.5 }, zoom: { min: 1, max: 1.35 } } },
+      rigs: { topDown: { yaw: 0, pitch: 1.0, height: 10.8, targetOffset: { z: 0.85 }, zoom: { min: 1, max: 1.35 } } },
     },
-    time: { dayLength: 1800, start: 1100 },
+    time: { dayLength: 7200, start: 3600 },
   });
 }
 
