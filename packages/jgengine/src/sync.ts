@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import { parse } from "@babel/parser";
 
 import { cliVersion, findWorkspaceRoot, isEngineMonorepo, readPackageJson, sdkVersion } from "./pkg";
 import { PROJECT_CONFIG_FILE, type ProjectConfig, readProjectConfig } from "./projectConfig";
@@ -96,8 +97,12 @@ function sameText(a: string, b: string): boolean {
 }
 
 function stylesheetImports(source: string): string[] {
-  return Array.from(source.matchAll(/(\bimport\s+(?:"[^"\r\n]+\.css"|'[^'\r\n]+\.css'))|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|(["'`])(?:\\[\s\S]|(?!\2)[^\\])*\2/g))
-    .flatMap((match) => match[1] === undefined ? [] : [`${match[1]};`]);
+  if (!source.includes(".css")) return [];
+  const { program } = parse(source, { sourceType: "module", plugins: ["typescript", "jsx"] });
+  return program.body.flatMap((node) =>
+    node.type === "ImportDeclaration" && node.specifiers.length === 0 && node.source.value.endsWith(".css")
+      ? [`import ${JSON.stringify(node.source.value)};`]
+      : []);
 }
 
 /** Every write that would make the game at `dir` match its `jgengine.json` and the running engine. */
@@ -122,12 +127,12 @@ export function planSync(dir: string, context: SyncContext): SyncWrite[] {
       editor: config.template !== "2d" && (config.editor ?? true),
       ...(config.template === "builder" ? { shape: "shared-world-builder" as const } : {}),
     });
-    const styleImports = stylesheetImports(read("src/main.tsx") ?? "");
     for (const file of files) {
       if (!(TEMPLATE_SHARED_FILES as readonly string[]).includes(file.path) || owned.has(file.path)) continue;
       const current = read(file.path);
       if (file.path === "vite.config.ts" && current?.includes("@tailwindcss/vite")) continue;
-      const contents = file.path === "src/main.tsx" && styleImports.length > 0
+      const styleImports = file.path === "src/main.tsx" ? stylesheetImports(current ?? "") : [];
+      const contents = styleImports.length > 0
         ? `${file.contents.trimEnd()}\n\n${styleImports.join("\n")}\n`
         : file.contents;
       if (current === null || !sameText(current, contents)) writes.push({ path: file.path, contents });

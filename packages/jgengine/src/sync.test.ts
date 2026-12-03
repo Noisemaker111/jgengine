@@ -78,13 +78,18 @@ describe("jgengine sync", () => {
     const vite = 'import tailwindcss from "@tailwindcss/vite";\nexport default { plugins: [tailwindcss()] };\n';
     writeFileSync(join(dir, "src/index.css"), css);
     writeFileSync(join(dir, "src/style.css"), custom);
-    writeFileSync(join(dir, "src/main.tsx"), '/*\nimport "./disabled.css";\n*/\nimport "./index.css"; // game styles\n// old main\n');
+    writeFileSync(join(dir, "src/main.tsx"), [
+      '/*\nimport "./disabled.css";\n*/',
+      'import /* main theme */ "./index.css"; // game styles',
+      'const example = /import "not-an-import.css"/;',
+    ].join("\n"));
     writeFileSync(join(dir, "vite.config.ts"), vite);
     const writes = planSync(dir, standalone);
     expect(writes.map((write) => write.path)).toEqual(["src/main.tsx"]);
     applySync(dir, writes);
     expect(readFileSync(join(dir, "src/main.tsx"), "utf8")).toContain('import "./index.css";');
     expect(readFileSync(join(dir, "src/main.tsx"), "utf8")).not.toContain("disabled.css");
+    expect(readFileSync(join(dir, "src/main.tsx"), "utf8")).not.toContain("not-an-import.css");
     expect(readFileSync(join(dir, "src/main.tsx"), "utf8")).toContain("<GameHost ");
     expect(readFileSync(join(dir, "vite.config.ts"), "utf8")).toBe(vite);
     expect(readFileSync(join(dir, "src/index.css"), "utf8")).toBe(css);
