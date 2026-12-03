@@ -39,6 +39,29 @@ describe("the build palette is a toggleable window", () => {
 });
 
 describe("placement mode", () => {
+  test("a path drag ending over a guest builds the line rather than selecting the guest", () => {
+    const live = runner();
+    live.ui.invoke("park.start");
+    seedGuests(live.ctx, 1);
+    const guest = [...sessionOf(live.ctx).guests.keys()][0]!;
+    const parkWorld = park.of(live.ctx);
+    const before = new Set(parkWorld.instances().map(({ id }) => id));
+
+    live.ui.invoke("build.select", { id: "path_walk" });
+    live.ui.invoke("build.dragFrom", { point: [-48, -48] });
+    live.ui.invoke("park.pointer", { point: [-40, 1, -48], object: null, entity: guest });
+
+    const built = parkWorld.instances().filter(({ id }) => !before.has(id));
+    expect(built.map(({ kind, position }) => [kind, position])).toEqual([
+      ["path_walk", [-48, -48]],
+      ["path_walk", [-44, -48]],
+      ["path_walk", [-40, -48]],
+    ]);
+    expect(live.ctx.scene.entity.selection.list()).toEqual([]);
+    expect(sessionOf(live.ctx).dragFrom).toBeNull();
+    expect(sessionOf(live.ctx).selectedTool).toBe("path_walk");
+  });
+
   test("a one-off build ends placement; a path keeps laying", () => {
     const live = runner();
     live.ui.invoke("park.start");

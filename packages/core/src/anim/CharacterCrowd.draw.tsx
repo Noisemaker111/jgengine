@@ -32,6 +32,7 @@ import { useRenderVisibility } from "@jgengine/core/visibility/CullingProvider.d
 import { useOptionalGameContext } from "@jgengine/core/ui/provider.view";
 import { POINTER_ENTITY_INSTANCES_KEY } from "@jgengine/core/input/pointerService.draw";
 import { writeCrowdBatch, type CrowdPlayback } from "./crowdBatch.draw";
+import { crowdRaycast } from "./crowdRaycast.draw";
 import { loadModelMaterialTextures, preloadSceneModel } from "@jgengine/core/model/entityModelDraw.draw";
 import { applyMaterialAssignments } from "@jgengine/core/material/materialAsset.draw";
 import { modelPlacementTransform } from "@jgengine/core/model/modelRender.draw";
@@ -93,7 +94,7 @@ function crowdBatchDraw(kind: string, model: ModelConfig, getEnv: () => CrowdBat
   let skipped: THREE.Material | null = null;
   let slotTextures: { dispose(): void } | null = null;
   let meshes: { main: THREE.InstancedMesh; mirrors: THREE.InstancedMesh[] } | null = null;
-  let placement: { scale: number; offset: THREE.Vector3 } | null = null;
+  let placement: { scale: number; offset: THREE.Vector3; radius: number } | null = null;
   let clips: ReturnType<typeof crowdClipsOf> = [];
   let bands: CrowdSpeedBands | undefined;
   let clipIndex: ReadonlyMap<string, number> | null = null;
@@ -215,13 +216,19 @@ function crowdBatchDraw(kind: string, model: ModelConfig, getEnv: () => CrowdBat
           return { main, mirrors: [rest] };
         })();
     meshes = made;
+    const poseBounds = uniforms === null
+      ? rig.geometry.boundingBox!
+      : crowdRaycast(made.main, materials.length === 1 ? materials[0]! : materials, rig, uniforms);
+    if (uniforms !== null) for (const mirror of made.mirrors) mirror.raycast = () => {};
     /** The height and centering the full entity path gives this model, so a crowd copy stands in the same place. */
     const next = modelPlacementTransform(new THREE.Group(), model, {
       min: rig.bounds.min.toArray() as [number, number, number],
       max: rig.bounds.max.toArray() as [number, number, number],
       meshCount: 1,
     });
-    placement = { scale: next.scale, offset: new THREE.Vector3(next.position[0], next.position[1], next.position[2]) };
+    const offset = new THREE.Vector3(...next.position);
+    const sphere = poseBounds.getBoundingSphere(new THREE.Sphere());
+    placement = { scale: next.scale, offset, radius: sphere.center.add(offset).length() + sphere.radius };
     const ready = meshes !== null && placement !== null;
     setCrowdKindReady(kind, ready);
     env.registry.setCapacity(kind, ready ? capacity : 0);
