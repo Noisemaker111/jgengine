@@ -80,7 +80,7 @@ export function creatorAppFixture(name: string): CreatorAppFixture {
     window.seedCreator=(name,label)=>durable.save({version:1,id:crypto.randomUUID(),name,revision:0,document:normalizeEditorLayers({markers:[{id:'spawn',kind:'player_spawn',label,position:{x:0,y:0,z:0}}]})},null);
     const config={policy,initialDocument,createPlayable,storage:{...durable,save:async(...args)=>{const check=await(await fetch('/save-check')).json();if(!check.ok)throw new Error(check.error);return durable.save(...args)}}};
     const playable=createPlayable(initialDocument());const loader=()=>import('@jgengine/editor');
-    function Fixture(){const[open,setOpen]=useState(false);return <>{!open&&<button onClick={()=>setOpen(true)}>Create or edit</button>}<GameHost playable={playable} editor={loader} creator={config} creatorOpen={open} onCreatorOpenChange={setOpen}/></>}
+    function Fixture(){const[open,setOpen]=useState(false);return <>{!open&&<button onClick={()=>setOpen(true)}>Create or edit</button>}<GameHost playable={playable} editor={loader} creator={config} creatorOpen={open} onCreatorOpenChange={setOpen}/><div data-game-host-sibling="" className="relative p-2" /></>}
     createRoot(document.getElementById('root')).render(<Fixture/>);
   `);
     const script = buildBrowserFixture(`${scratch}/fixture.tsx`);

@@ -2,13 +2,13 @@
 @import "tailwindcss/theme.css" layer(theme);
 
 @layer base {
-  :where([data-jg-editor], [data-jg-standalone-editor]) {
+  :where([data-jg-editor-surface]) {
     position: relative;
     height: 100%;
     width: 100%;
   }
 
-  :where([data-jg-editor]) {
+  :where([data-jg-editor-surface="embedded"]) {
     background: #0a0a0a;
   }
 
@@ -36,7 +36,7 @@
 }
 
 @layer utilities {
-  :where([data-jg-editor], [data-jg-standalone-editor]) {
+  :where([data-jg-editor-surface]) {
     @tailwind utilities;
   }
 }

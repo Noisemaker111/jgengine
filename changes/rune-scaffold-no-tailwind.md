@@ -5,3 +5,4 @@
 ### Fixed
 
 - The dev runner can open a game from another checkout when it has no optional `src/style.css`.
+- The game shell's F2+D inspector and touch controls keep their layout and hit targets without a host stylesheet.

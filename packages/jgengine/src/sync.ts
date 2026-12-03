@@ -95,6 +95,11 @@ function sameText(a: string, b: string): boolean {
   return a.replace(/\r\n/g, "\n") === b.replace(/\r\n/g, "\n");
 }
 
+function stylesheetImports(source: string): string[] {
+  return Array.from(source.matchAll(/(\bimport\s+(?:"[^"\r\n]+\.css"|'[^'\r\n]+\.css'))|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|(["'`])(?:\\[\s\S]|(?!\2)[^\\])*\2/g))
+    .flatMap((match) => match[1] === undefined ? [] : [`${match[1]};`]);
+}
+
 /** Every write that would make the game at `dir` match its `jgengine.json` and the running engine. */
 export function planSync(dir: string, context: SyncContext): SyncWrite[] {
   const config = readProjectConfig(dir);
@@ -117,7 +122,7 @@ export function planSync(dir: string, context: SyncContext): SyncWrite[] {
       editor: config.template !== "2d" && (config.editor ?? true),
       ...(config.template === "builder" ? { shape: "shared-world-builder" as const } : {}),
     });
-    const styleImports = read("src/main.tsx")?.match(/^[\t ]*import[\t ]+["'][^"'\r\n]+\.css["'];?[\t ]*(?=\r?$)/gm) ?? [];
+    const styleImports = stylesheetImports(read("src/main.tsx") ?? "");
     for (const file of files) {
       if (!(TEMPLATE_SHARED_FILES as readonly string[]).includes(file.path) || owned.has(file.path)) continue;
       const current = read(file.path);

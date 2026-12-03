@@ -9,13 +9,13 @@ export function ms(value: number): string {
  */
 export function PanelStatRow({ name, value, alert }: { name: string; value: string; alert?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
-      <span className="text-neutral-400">{name}</span>
-      <span className={`font-mono tabular-nums ${alert === true ? "text-red-400" : "text-neutral-100"}`}>{value}</span>
+    <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "0.75rem" }}>
+      <span style={{ color: "#a3a3a3" }}>{name}</span>
+      <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Consolas, monospace", fontVariantNumeric: "tabular-nums", color: alert === true ? "#f87171" : "#f5f5f5" }}>{value}</span>
     </div>
   );
 }
 
 export function SectionLabel({ children }: { children: string }) {
-  return <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-neutral-500">{children}</div>;
+  return <div style={{ fontSize: "9px", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.14em", color: "#737373" }}>{children}</div>;
 }

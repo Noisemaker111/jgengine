@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { Scanner } from "@tailwindcss/oxide";
 import { compile } from "tailwindcss";
 
-const scope = ":where([data-jg-editor], [data-jg-standalone-editor])";
+const scope = ":where([data-jg-editor-surface])";
 
 async function compileEditorStyles(): Promise<string> {
   const compiler = await compile(await Bun.file(new URL("./editor.css", import.meta.url)).text(), {

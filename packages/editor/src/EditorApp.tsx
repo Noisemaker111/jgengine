@@ -52,7 +52,6 @@ import { shallowArrayEqual, useStoreSelector } from "./useStoreSelector";
 import { EditorDocumentSaveContext, useDocumentSave } from "./useDocumentSave";
 import { PlayModeBar } from "./shell/PlayModeBar";
 import type { CreatorPolicy } from "@jgengine/core/editor/creatorStorage";
-import "./editor.css";
 
 /** Props for mounting the scene editor over a playable game. */
 export interface EditorAppProps {
@@ -567,15 +566,28 @@ export function EditorApp({ gameId, playable, layers, catalogs, save, modeChip, 
     if (typeof document === "undefined") return;
     document.documentElement.dataset["jgEditor"] = "1";
     document.documentElement.dataset["jgEditorGame"] = gameId;
-    const frame = requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        document.documentElement.dataset["jgFrameReady"] = "1";
-        if (document.documentElement.dataset["jgCapture"] === "preparing") {
-          document.documentElement.dataset["jgCapture"] = "ready";
-        }
+    let active = true;
+    let frame = 0;
+    const signalReady = async () => {
+      try {
+        await import("./editor.css");
+      } catch (error) {
+        if (active) console.error("Failed to load the editor stylesheet:", error);
+        return;
+      }
+      if (!active) return;
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => {
+          document.documentElement.dataset["jgFrameReady"] = "1";
+          if (document.documentElement.dataset["jgCapture"] === "preparing") {
+            document.documentElement.dataset["jgCapture"] = "ready";
+          }
+        });
       });
-    });
+    };
+    void signalReady();
     return () => {
+      active = false;
       cancelAnimationFrame(frame);
       delete document.documentElement.dataset["jgEditor"];
       delete document.documentElement.dataset["jgEditorGame"];
@@ -785,7 +797,7 @@ export function EditorApp({ gameId, playable, layers, catalogs, save, modeChip, 
   );
 
   return (
-    <div className="relative h-full w-full bg-neutral-950" data-jg-editor="1" data-jg-editor-game={gameId}>
+    <div className="relative h-full w-full bg-neutral-950" data-jg-editor-surface="embedded" data-jg-editor="1" data-jg-editor-game={gameId}>
       <HudLayoutPersistProvider onPanelCommit={onPanelCommit}>
         <EditorDocumentSaveContext.Provider value={documentSave}>
           <GamePlayerShell key={mode} playable={editorPlayable} />

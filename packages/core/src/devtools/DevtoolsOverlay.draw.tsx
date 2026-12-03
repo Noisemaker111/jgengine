@@ -177,8 +177,123 @@ export function DevtoolsOverlay({
   };
 
   return (
-    <div className="pointer-events-auto absolute left-4 top-4 z-50 w-[22rem] rounded-xl border border-white/10 bg-[#0c0e12]/95 p-3 text-xs text-neutral-100 shadow-2xl shadow-black/60 backdrop-blur-md">
+    <div className="jg-devtools-overlay jg-devtools-scroll">
       <style>{`
+        .jg-devtools-overlay {
+          position: absolute;
+          top: 1rem;
+          left: 1rem;
+          z-index: 50;
+          pointer-events: auto;
+          width: min(22rem, calc(100% - 2rem));
+          max-height: calc(100% - 2rem);
+          overflow: auto;
+          padding: 0.75rem;
+          border: 1px solid rgb(255 255 255 / 10%);
+          border-radius: 0.75rem;
+          background: rgb(12 14 18 / 95%);
+          color: #f5f5f5;
+          font: 0.75rem / 1rem system-ui, sans-serif;
+          box-shadow: 0 25px 50px -12px rgb(0 0 0 / 60%);
+          backdrop-filter: blur(12px);
+        }
+        .jg-devtools-overlay, .jg-devtools-overlay * { box-sizing: border-box; }
+        .jg-devtools-overlay :where(button, input, select) { margin: 0; font: inherit; }
+        .jg-devtools-header, .jg-devtools-title {
+          display: flex;
+          align-items: center;
+        }
+        .jg-devtools-header { margin-bottom: 0.5rem; justify-content: space-between; }
+        .jg-devtools-title {
+          gap: 0.375rem;
+          color: #d4d4d4;
+          font-size: 10px;
+          font-weight: 600;
+          text-transform: uppercase;
+          letter-spacing: 0.14em;
+        }
+        .jg-devtools-indicator {
+          width: 0.375rem;
+          height: 0.375rem;
+          border-radius: 50%;
+          background: #22d3ee;
+          box-shadow: 0 0 6px rgb(34 211 238 / 80%);
+        }
+        .jg-devtools-tabs {
+          display: flex;
+          gap: 0.125rem;
+          margin-bottom: 0.625rem;
+          padding: 0.125rem;
+          border-radius: 0.5rem;
+          background: rgb(0 0 0 / 40%);
+          box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
+        }
+        .jg-devtools-tab, .jg-devtools-button, .jg-devtools-save {
+          border: 0;
+          border-radius: 0.375rem;
+          padding: 0.125rem 0.5rem;
+          transition: background-color 150ms, color 150ms;
+        }
+        .jg-devtools-tab {
+          flex: 1 1 0%;
+          padding-block: 0.25rem;
+          background: transparent;
+          color: #a3a3a3;
+        }
+        .jg-devtools-tab:hover { background: rgb(255 255 255 / 6%); color: #e5e5e5; }
+        .jg-devtools-tab[aria-pressed="true"] {
+          background: rgb(6 182 212 / 90%);
+          color: #fff;
+          font-weight: 500;
+          box-shadow: 0 1px 2px rgb(8 51 68 / 50%);
+        }
+        .jg-devtools-button {
+          background: rgb(255 255 255 / 4%);
+          color: #d4d4d4;
+          box-shadow: inset 0 0 0 1px rgb(255 255 255 / 8%);
+        }
+        .jg-devtools-button:enabled:hover { background: rgb(255 255 255 / 10%); }
+        .jg-devtools-save {
+          background: rgb(6 182 212 / 15%);
+          color: #a5f3fc;
+          box-shadow: inset 0 0 0 1px rgb(34 211 238 / 25%);
+        }
+        .jg-devtools-save:enabled:hover { background: rgb(6 182 212 / 25%); }
+        .jg-devtools-overlay button:disabled { opacity: 0.4; }
+        .jg-devtools-reset {
+          padding: 0.125rem 0.375rem;
+          border: 1px solid #404040;
+          border-radius: 0.25rem;
+          background: transparent;
+          color: #a3a3a3;
+          font-size: 9px;
+        }
+        .jg-devtools-reset:hover { background: #262626; }
+        .jg-devtools-field, .jg-devtools-filter {
+          padding: 0.125rem 0.25rem;
+          border: 1px solid rgb(255 255 255 / 10%);
+          border-radius: 0.375rem;
+          background: rgb(0 0 0 / 40%);
+          color: #f5f5f5;
+        }
+        .jg-devtools-filter {
+          flex: 1 1 0%;
+          min-width: 0;
+          padding-inline: 0.5rem;
+          background: rgb(0 0 0 / 30%);
+          color: #e5e5e5;
+        }
+        .jg-devtools-filter::placeholder { color: #737373; }
+        .jg-devtools-filter:focus { border-color: #22d3ee; }
+        .jg-devtools-stack > :not([hidden]) ~ :not([hidden]) { margin-top: var(--jg-devtools-gap); }
+        .jg-devtools-footer {
+          margin-top: 0.625rem;
+          padding-top: 0.5rem;
+          border-top: 1px solid rgb(255 255 255 / 6%);
+          color: #737373;
+          font-size: 9px;
+          letter-spacing: 0.025em;
+        }
         .jg-devtools-scroll {
           scrollbar-width: thin;
           scrollbar-color: #52525b #18181b;
@@ -200,25 +315,26 @@ export function DevtoolsOverlay({
           background-color: #71717a;
         }
       `}</style>
-      <div className="mb-2 flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-neutral-300">
-          <span className="h-1.5 w-1.5 rounded-full bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.8)]" />
+      <div className="jg-devtools-header">
+        <span className="jg-devtools-title">
+          <span className="jg-devtools-indicator" />
           {playable.game.name} devtools
         </span>
         <button
           type="button"
-          className="rounded-md bg-white/[0.04] px-2 py-0.5 text-neutral-300 ring-1 ring-inset ring-white/[0.08] transition-colors hover:bg-white/10"
+          className="jg-devtools-button"
           onClick={copyReport}
         >
           {copied ? "Copied" : "Copy report"}
         </button>
       </div>
-      <div className="mb-2.5 flex gap-0.5 rounded-lg bg-black/40 p-0.5 ring-1 ring-inset ring-white/[0.06]">
+      <div className="jg-devtools-tabs">
         {TABS.map((entry) => (
           <button
             key={entry.id}
             type="button"
-            className={`flex-1 rounded-md px-2 py-1 transition-colors ${tab === entry.id ? "bg-cyan-500/90 font-medium text-white shadow-sm shadow-cyan-950/50" : "text-neutral-400 hover:bg-white/[0.06] hover:text-neutral-200"}`}
+            className="jg-devtools-tab"
+            aria-pressed={tab === entry.id}
             onClick={() => setTab(entry.id)}
           >
             {entry.label}
@@ -231,7 +347,7 @@ export function DevtoolsOverlay({
       {tab === "keys" ? <KeysPanel input={playable.game.input} /> : null}
       {tab === "tune" ? <TunePanel gameName={playable.game.name} /> : null}
       {tab === "col" ? <ColPanel /> : null}
-      <div className="mt-2.5 border-t border-white/[0.06] pt-2 text-[9px] tracking-wide text-neutral-500">
+      <div className="jg-devtools-footer">
         F2+D toggles · Col = collision · agents: __jg.devtools.snapshot() · .collisionDebug
       </div>
     </div>
