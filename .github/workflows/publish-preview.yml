@@ -172,7 +172,7 @@ jobs:
               for path in "${pages[@]}"; do
                 curl --silent --show-error --fail --head --max-time 10 "$url$path" | grep -i '^x-robots-tag:.*noindex' > /dev/null
               done
-              printf 'Preview for `%s`: [Site](%s) · [Games](%s/games) · [All previews](%s/previews)\n' "$SHA" "$url" "$url" "$url" >> "$GITHUB_STEP_SUMMARY"
+              printf 'Preview for `%s`: [Site](%s) · [Games](%s/games) · [All previews](https://main.jgengine-preview.pages.dev/previews)\n' "$SHA" "$url" "$url" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             sleep 5

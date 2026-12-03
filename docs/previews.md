@@ -28,7 +28,9 @@ open PRs only; old preview deployments are subject to
 
 To backfill existing PRs (or build a conflicted PR or a fork waiting on Actions approval) from a
 shell authenticated to GitHub. The build uses GitHub's test merge of the requested head with main
-when available. A conflicted PR builds from its head instead; use main's index to find that preview:
+when available. The displayed SHA identifies the PR head, so you can tell whether the latest
+changes are published even when the build also includes main. A conflicted PR builds from its
+head instead; use main's index to find that preview:
 
 ```sh
 gh pr list --base main --state open --limit 100 --json number,headRefOid \

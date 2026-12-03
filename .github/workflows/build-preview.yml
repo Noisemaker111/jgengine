@@ -50,12 +50,20 @@ jobs:
         run: |
           if [[ -n $PR ]]; then
             [[ $PR =~ ^[1-9][0-9]*$ && $PR_SHA =~ ^[a-f0-9]{40}$ ]]
-            pull=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
-            [[ $(jq -r 'select(.state == "open" and .base.ref == "main") | .head.sha' <<< "$pull") == "$PR_SHA" ]] ||
-              { echo 'The PR is closed, targets another branch, or has a newer head.'; exit 1; }
-            SOURCE_SHA=$(jq -r 'select(.mergeable == true) | .merge_commit_sha // empty' <<< "$pull")
+            for attempt in 1 2 3 4 5; do
+              pull=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
+              [[ $(jq -r 'select(.state == "open" and .base.ref == "main") | .head.sha' <<< "$pull") == "$PR_SHA" ]] ||
+                { echo 'The PR is closed, targets another branch, or has a newer head.'; exit 1; }
+              mergeable=$(jq -r '.mergeable' <<< "$pull")
+              if [[ $mergeable != null ]]; then break; fi
+              if [[ $attempt != 5 ]]; then sleep 3; fi
+            done
+            case "$mergeable" in
+              true) SOURCE_SHA=$(jq -er '.merge_commit_sha | select(test("^[a-f0-9]{40}$"))' <<< "$pull") ;;
+              false) SOURCE_SHA=$PR_SHA ;;
+              *) echo 'GitHub has not finished computing the test merge. Retry the preview dispatch.'; exit 1 ;;
+            esac
             EXPECTED_HEAD=$PR_SHA
-            SOURCE_SHA=${SOURCE_SHA:-$PR_SHA}
           fi
           echo "sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
           echo "head=$EXPECTED_HEAD" >> "$GITHUB_OUTPUT"
@@ -76,7 +84,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.2
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: restore
         with:
           path: |
             ~/.bun/install/cache
@@ -97,3 +106,10 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 2
+      - uses: actions/cache/save@v4
+        if: github.ref_name == 'main' && steps.source.outputs.head == '' && steps.restore.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.bun/install/cache
+            .asset-store
+          key: ${{ steps.restore.outputs.cache-primary-key }}
