@@ -119,6 +119,16 @@ export interface HeadlessRunner {
    * `loop.onTick` and behaviour nav. Returns the total scaled game dt the frames saw.
    */
   step(dtSeconds: number, input?: HeadlessInput): number;
+  /**
+   * Jump `seconds` of game time ahead in coarse ticks of `tickSeconds` (default 0.25) instead of the loop's own
+   * rate, so a test that waits out a ten-minute timer runs 2 400 ticks, not 36 000 at 60 Hz. Every system still
+   * sees each tick, just with a longer dt: use it for timers, spoilage and cooldowns, never for physics or
+   * anything that needs the real step. A system on a fixed `tick` rate runs at most 8 of its own steps per tick,
+   * so a `tickSeconds` above `8 / rate` makes that system lose time: keep it at or under 0.1 for a 60 Hz system,
+   * 0.25 for 30 Hz, 0.8 for 10 Hz. The loop's rate and its leftover accumulator are restored afterwards.
+   * Returns the total scaled game dt the ticks saw.
+   */
+  fastForward(seconds: number, tickSeconds?: number): number;
   /** Publish input without advancing — for pre-seeding the held set before the first {@link step}. */
   publishInput(input: HeadlessInput): void;
   /** Drive the game's own UI commands / intents headlessly — the same registry `ctx.game.commands` and the shell's command sink dispatch into. No renderer, no pointer simulation: dispatch an intent, then read reactive state off `ctx`. */
@@ -250,6 +260,23 @@ export function createHeadlessRunner<TAssetRef extends ModelAssetRef, TMultiplay
       const slice = dtSeconds / frames;
       let total = 0;
       for (let index = 0; index < frames; index += 1) total += frame(slice);
+      return total;
+    },
+    fastForward(seconds, tickSeconds = 0.25) {
+      if (!(tickSeconds > 0)) throw new RangeError(`fastForward: tickSeconds must be positive (got ${tickSeconds})`);
+      if (!(seconds > 0)) return 0;
+      const before = ctx.sim.loop.config();
+      const state = ctx.sim.loop.snapshot();
+      const fixed = before.hz !== "variable";
+      const ticks = Math.ceil(seconds / tickSeconds - 1e-9);
+      const slice = seconds / ticks;
+      if (fixed) ctx.sim.loop.retune({ hz: 1 / slice, maxCatchUpSteps: 1 });
+      let total = 0;
+      for (let index = 0; index < ticks; index += 1) total += frame(slice);
+      if (fixed) {
+        ctx.sim.loop.retune({ hz: before.hz, maxCatchUpSteps: before.maxCatchUpSteps });
+        ctx.sim.loop.restore({ tick: ctx.sim.loop.tick(), accumulator: state.accumulator });
+      }
       return total;
     },
     snapshot: () => simSnapshot.capture(),
