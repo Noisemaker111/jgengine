@@ -4,6 +4,8 @@ import {
   computeDailyBills,
   decideBillAutoPay,
   isBillOverdue,
+  MAX_LATE_FEE_DAYS,
+  nextDailyBillingPeriod,
   shouldSpawnDailyBills,
 } from "@llmville/game/economy/billing";
 import { cellRentForCount } from "@llmville/game/datacenter/claims";
@@ -56,6 +58,28 @@ describe("billing", () => {
     expect(rentBills).toHaveLength(1);
     expect(rentBills.some((bill) => bill.amount === cellRentForCount(3))).toBe(true);
   });
+
+  test("reconnecting issues one snapshot for the current period and forecasts the next boundary", () => {
+    const createdAt = 1_000_000;
+    const periodMs = 3_600_000;
+    const inputs = {
+      createdAt,
+      now: createdAt + 8 * periodMs + 534,
+      gameTimeScale: 24,
+      lastBilledGameDay: 2,
+      racks: [],
+      hasActiveCompute: false,
+      claimedCellCount: 1,
+    };
+    expect(nextDailyBillingPeriod(inputs)).toEqual({ gameDay: 8, startsAt: createdAt + 8 * periodMs, periodMs });
+    expect(computeDailyBills(inputs)).toMatchObject({
+      kind: "spawn",
+      gameDay: 8,
+      bills: [{ billingPeriod: "Game day 8", amount: 2, dueAt: inputs.now + 5 * periodMs }],
+    });
+    expect(computeDailyBills({ ...inputs, lastBilledGameDay: 8 })).toEqual({ kind: "skip" });
+    expect(nextDailyBillingPeriod({ ...inputs, lastBilledGameDay: 8 })).toEqual({ gameDay: 9, startsAt: createdAt + 9 * periodMs, periodMs });
+  });
 });
 
 describe("bill collection", () => {
@@ -78,7 +102,6 @@ describe("bill collection", () => {
       now: bill.dueAt + gameDayMs,
       timeScale: 1440,
       money: 500,
-      liquidationValue: 0,
     });
     expect(decision.kind).toBe("pay");
     expect(decision.totalDue).toBe(110);
@@ -91,46 +114,38 @@ describe("bill collection", () => {
         now: bill.dueAt - 1,
         timeScale: 1440,
         money: 0,
-        liquidationValue: 0,
       }).kind,
     ).toBe("defer");
   });
 
-  test("liquidates once overdue and assets still cover the debt", () => {
+  test("leaves an overdue bill open instead of liquidating or resetting assets", () => {
     expect(
       decideBillAutoPay({
         bill,
         now: bill.dueAt + gameDayMs,
         timeScale: 1440,
         money: 0,
-        liquidationValue: 500,
       }).kind,
-    ).toBe("liquidate");
+    ).toBe("past_due");
   });
 
   test("re-running a collection pass does not compound the late fee", () => {
     const later = bill.dueAt + 3 * gameDayMs;
-    const first = decideBillAutoPay({ bill, now: later, timeScale: 1440, money: 0, liquidationValue: 0 });
+    const first = decideBillAutoPay({ bill, now: later, timeScale: 1440, money: 0 });
     const second = decideBillAutoPay({
       bill: { ...bill, lateFeeAccrued: first.lateFeeAccrued },
       now: later,
       timeScale: 1440,
       money: 0,
-      liquidationValue: 0,
     });
     expect(second.lateFeeAccrued).toBe(first.lateFeeAccrued);
     expect(second.totalDue).toBe(first.totalDue);
   });
 
-  test("is insolvent when nothing the lab owns covers an overdue bill", () => {
-    expect(
-      decideBillAutoPay({
-        bill,
-        now: bill.dueAt + gameDayMs,
-        timeScale: 1440,
-        money: 10,
-        liquidationValue: 10,
-      }).kind,
-    ).toBe("insolvent");
+  test("fees stop growing even if the player stays away, without changing assessed legacy fees", () => {
+    const atCap = bill.dueAt + MAX_LATE_FEE_DAYS * gameDayMs;
+    expect(computeBillLateFee(bill, atCap, 1440)).toBe(50);
+    expect(computeBillLateFee(bill, atCap + 30 * gameDayMs, 1440)).toBe(50);
+    expect(computeBillLateFee({ ...bill, lateFeeAccrued: 80 }, atCap + 30 * gameDayMs, 1440)).toBe(80);
   });
 });

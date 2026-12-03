@@ -1,18 +1,13 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
-import { useEffect, useMemo, useState } from "@jgengine/core/ui/jsx";
+import { useEffect, useState } from "@jgengine/core/ui/jsx";
 
 import type { BaseModelLibraryEntry } from "../training";
-import { MODEL_ACTION_KIND } from "../training";
 import type { TutorialStage } from "@llmville/game/tutorial/tutorialStages";
-import { TUTORIAL_SCRAPE_MODEL_ID, TUTORIAL_TRAIN_BASE_MODEL_ID } from "@llmville/game/tutorial/tutorialProgress";
-import {
-  estimatePostTrainingDurationSeconds,
-  previewAvailableTrainingPowerFp16,
-} from "@llmville/game/models/trainingTransition";
+import { TUTORIAL_TRAIN_BASE_MODEL_ID } from "@llmville/game/tutorial/tutorialProgress";
+import { computeModelVramFootprintGb } from "@llmville/game/models/quantization";
 
 import { BaseModelCard } from "./ModelCard";
 import { ModelDetailView } from "./ModelDetailView";
-import { TrainDataCommitmentModal } from "./TrainDataCommitmentModal";
 import { Button, C, FULL, Icon, Label, Row, Stack, Text } from "../../ui/kit";
 
 function useTrainingCountdownSeconds(isTraining: boolean, trainingEndsAt: number | null): number | null {
@@ -29,16 +24,13 @@ function useTrainingCountdownSeconds(isTraining: boolean, trainingEndsAt: number
   return Math.max(0, Math.ceil((trainingEndsAt - now) / 1000));
 }
 
-interface TrainingDurationPreviewInputs {
-  trainingLaneTflops: number;
-  thermalThrottle: number;
-  powerThrottle: number;
-}
-
 interface AllModelsAppProps {
   tutorialStarted: boolean;
   tutorialCompleted: boolean;
   tutorialStage: TutorialStage;
+  servingVramGb: number;
+  servingGuide?: "choose" | "assign" | undefined;
+  onOpenGpuJobs?: (() => void) | undefined;
   baseModelLibrary: readonly BaseModelLibraryEntry[];
   isTraining: boolean;
   trainingEndsAt: number | null;
@@ -46,9 +38,8 @@ interface AllModelsAppProps {
   lastUnlockedBaseModelId: string | null;
   postTrainError: string | null;
   onDismissPostTrainError: () => void;
-  dataTokens: number;
-  trainingDurationPreview: TrainingDurationPreviewInputs;
-  trainingDurationMultiplier: number;
+  estimateTrainingDurationSeconds: (model: BaseModelLibraryEntry, overtrainBracket?: number) => number;
+  onCommitFineTune: (model: BaseModelLibraryEntry) => void;
   onStartPostTraining: (baseModelId: string, options?: { overtrainBracket?: number }) => void;
   onUnlockBaseModel: (baseModelId: string, amount?: number) => void;
   onLaunchLicensedBaseServe: (baseModelId: string) => void;
@@ -58,6 +49,9 @@ export function AllModelsApp({
   tutorialStarted,
   tutorialCompleted,
   tutorialStage,
+  servingVramGb,
+  servingGuide,
+  onOpenGpuJobs,
   baseModelLibrary,
   isTraining,
   trainingEndsAt,
@@ -65,35 +59,21 @@ export function AllModelsApp({
   lastUnlockedBaseModelId,
   postTrainError,
   onDismissPostTrainError,
-  dataTokens,
-  trainingDurationPreview,
-  trainingDurationMultiplier,
+  estimateTrainingDurationSeconds,
+  onCommitFineTune,
   onStartPostTraining,
   onUnlockBaseModel,
   onLaunchLicensedBaseServe,
 }: AllModelsAppProps) {
   const [detailBaseModelId, setDetailBaseModelId] = useState<string | null>(null);
-  const [trainCommitModel, setTrainCommitModel] = useState<BaseModelLibraryEntry | null>(null);
   const trainingCountdownSeconds = useTrainingCountdownSeconds(isTraining, trainingEndsAt);
 
-  const estimateTrainingDurationSeconds = useMemo(
-    () => (model: BaseModelLibraryEntry, overtrainBracket = 1) =>
-      estimatePostTrainingDurationSeconds({
-        baseModel: model,
-        availableTrainingPowerFp16: previewAvailableTrainingPowerFp16(trainingDurationPreview),
-        overtrainBracket,
-        durationMultiplier: trainingDurationMultiplier,
-      }),
-    [trainingDurationMultiplier, trainingDurationPreview],
-  );
-
   const highlighted = (id: string) => tutorialStarted && !tutorialCompleted
-    && ((tutorialStage === "license_scraper" && id === TUTORIAL_SCRAPE_MODEL_ID) || (tutorialStage === "fine_tune" && id === TUTORIAL_TRAIN_BASE_MODEL_ID));
+    && tutorialStage === "fine_tune" && id === TUTORIAL_TRAIN_BASE_MODEL_ID;
   const act = (baseModel: BaseModelLibraryEntry) => {
     if (baseModel.actionKind === "unlock") { onUnlockBaseModel(baseModel.id, baseModel.licenseCost); return; }
-    if (baseModel.actionKind === MODEL_ACTION_KIND.serve_base) { onLaunchLicensedBaseServe(baseModel.id); return; }
     if (baseModel.actionKind !== "train") return;
-    if (baseModel.trainingMethod === "fine_tune" && baseModel.sourceType === "open_source") setTrainCommitModel(baseModel);
+    if (baseModel.trainingMethod === "fine_tune" && baseModel.sourceType === "open_source") onCommitFineTune(baseModel);
     else onStartPostTraining(baseModel.id);
   };
   const detailModel = detailBaseModelId === null ? undefined : baseModelLibrary.find((entry) => entry.id === detailBaseModelId);
@@ -107,6 +87,11 @@ export function AllModelsApp({
       <Label>BASE MODELS</Label>
       {isTraining ? <Label color={C.amber}>JOB RUNNING</Label> : null}
     </Row>
+    {servingGuide === "choose" ? <Text size={12} color={C.teal}>Serve base appears on unlocked models that fit one installed GPU.</Text> : null}
+    {servingGuide === "assign" && onOpenGpuJobs !== undefined ? <Row width={FULL}>
+      <Text size={12} color={C.teal} grow={1} shrink>Assign your GPU to the base model to start earning.</Text>
+      <Button tone="secondary" minHeight={40} onPress={onOpenGpuJobs}>Open GPU jobs</Button>
+    </Row> : null}
     {baseModelLibrary.map((baseModel) => <BaseModelCard
       key={baseModel.id}
       model={baseModel}
@@ -114,6 +99,8 @@ export function AllModelsApp({
       justUnlocked={baseModel.id === lastUnlockedBaseModelId}
       estimatedTrainingDurationSeconds={baseModel.actionKind === "train" ? estimateTrainingDurationSeconds(baseModel) : undefined}
       onPrimaryAction={() => act(baseModel)}
+      onServeBase={baseModel.canServeBase === true && computeModelVramFootprintGb(baseModel.paramsB, "fp16") <= servingVramGb
+        ? () => onLaunchLicensedBaseServe(baseModel.id) : undefined}
       onViewDetail={setDetailBaseModelId}
       trainingSecondsRemaining={baseModel.id === trainingBaseModelId ? trainingCountdownSeconds : null}
     />)}
@@ -122,13 +109,6 @@ export function AllModelsApp({
       initialMode="base"
       estimatedTrainingDurationSeconds={detailModel?.actionKind === "train" ? estimateTrainingDurationSeconds(detailModel) : undefined}
       onClose={() => setDetailBaseModelId(null)}
-    />}
-    {trainCommitModel === null ? null : <TrainDataCommitmentModal
-      model={trainCommitModel}
-      dataTokens={dataTokens}
-      estimateTrainingDurationSeconds={estimateTrainingDurationSeconds}
-      onCancel={() => setTrainCommitModel(null)}
-      onConfirm={(overtrainBracket) => { onStartPostTraining(trainCommitModel.id, { overtrainBracket }); setTrainCommitModel(null); }}
     />}
   </Stack>;
 }

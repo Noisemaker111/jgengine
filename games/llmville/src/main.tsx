@@ -38,3 +38,16 @@ registerServiceWorker();
   if (idle) idle(warm, { timeout: 2000 });
   else window.setTimeout(warm, 200);
 }
+
+if (import.meta.env.DEV && new URLSearchParams(location.search).get("capture") === "1") {
+  const capture = document.documentElement.dataset;
+  capture["jgCapture"] = "preparing";
+  const observer = new MutationObserver(ready);
+  observer.observe(document.body, { attributes: true, childList: true, subtree: true });
+  function ready() {
+    if (!document.querySelector("canvas[data-rune-live='1']")) return;
+    observer.disconnect();
+    requestAnimationFrame(() => requestAnimationFrame(() => { capture["jgCapture"] = "ready"; }));
+  }
+  ready();
+}

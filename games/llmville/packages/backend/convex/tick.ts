@@ -20,7 +20,6 @@ type ServerTickSystem = TickSystemDefinition & {
  * Deliberately outside the tick:
  * - Player movement/presence is realtime and client-driven (multiplayer/worldPresence),
  *   not simulated; the game stays playable single-player if that lane is absent.
- * - Bankruptcy is decided inside billAutoPay when a payment fails, not polled every heartbeat.
  */
 const SERVER_TICK_SYSTEMS: readonly ServerTickSystem[] = [
   /** Advance the runtime training queue: drain work, bill distill vendors, roll finished models. */
@@ -33,7 +32,7 @@ const SERVER_TICK_SYSTEMS: readonly ServerTickSystem[] = [
   { id: "eventSpawns", intervalMs: 20_000, scope: "onlinePlayers", batchSize: 25, handler: internal.world.spawnEventsForAllWorlds },
   /** Spawn the once-per-game-day utility bills (gated by game day inside the system). */
   { id: "billSpawns", intervalMs: 30_000, scope: "onlinePlayers", batchSize: 25, handler: internal.bills.spawnBillsForAllGames },
-  /** Auto-deduct unpaid bills; insolvency triggers bankruptcy inside the system. */
+  /** Auto-deduct affordable bills and update arrears. */
   { id: "billAutoPay", intervalMs: 30_000, scope: "onlinePlayers", batchSize: 25, handler: internal.bills.autoPayBillsForAllGames },
   /** Bump the global frontier on frontier_release days (gated to once per UTC day inside). */
   { id: "frontierRelease", intervalMs: 3_600_000, handler: internal.bills.applyDailyFrontierRelease },

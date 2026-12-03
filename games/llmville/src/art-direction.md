@@ -1,5 +1,10 @@
 # Art direction
 
+The current world is one shared datacenter with a Commons lounge. Garage or
+house references in older prompts, screenshots and prop IDs like
+`garage_bookshelf` are historical,
+not places the player starts in or unlocks.
+
 ## Reference images
 
 The look today:

@@ -52,7 +52,7 @@ export interface TrainingJobSpec {
   tflopsUsed: number;
   vendorHourlyUsd: number;
   reservedDataTokens: number;
-  durationMultiplier: number;
+  durationMultiplier?: number;
   startedAt: number;
 }
 
@@ -96,7 +96,7 @@ export interface TrainedModelRollInputs {
   baseModelId: string;
   trainingType: TrainingType;
   tflopsUsed: number;
-  gameDataTokens: number;
+  trainingWorkTokens: number;
   unresolvedEventCount: number;
   trainingEfficiencyBoost: number;
   unresolvedEventPenaltyReduction: number;
@@ -128,7 +128,7 @@ export function rollTrainedModel(inputs: TrainedModelRollInputs): TrainedModelRo
   const stats = generatePostTrainingModelStats({
     baseModelId: inputs.baseModelId,
     tflopsUsed: inputs.tflopsUsed,
-    dataTokens: inputs.gameDataTokens,
+    dataTokens: inputs.trainingWorkTokens,
     hasDevelopmentWorkstation: inputs.trainingEfficiencyBoost > 1,
     unresolvedEventCount: inputs.unresolvedEventCount,
     unresolvedEventPenaltyReduction: inputs.unresolvedEventPenaltyReduction,
@@ -154,7 +154,7 @@ export function rollTrainedModel(inputs: TrainedModelRollInputs): TrainedModelRo
       notes: [...stats.notes],
       launchState: "owned",
       baseModelId: inputs.baseModelId,
-      trainingDataTokens: inputs.gameDataTokens,
+      trainingDataTokens: inputs.trainingWorkTokens,
       tflopsUsed: stats.tflopsUsed,
       trainingType: inputs.trainingType,
       isRevealed: false,
@@ -434,11 +434,12 @@ export function buildLicensedBaseServeModel(
   base: BaseModelDefinition,
   now: number,
 ): LicensedBaseServeModelRow {
-  const leakMoneyPerToken = Math.max(0.0001, Math.round((base.moneyPerToken * 0.08) * 10000) / 10000);
+  const revenueShare = base.licensedServingRevenueShare ?? 0.08;
+  const licensedMoneyPerToken = Math.max(0.0001, Math.round((base.moneyPerToken * revenueShare) * 10000) / 10000);
   return {
     name: `${base.name} (licensed)`,
     qualityTier: "common",
-    moneyPerToken: leakMoneyPerToken,
+    moneyPerToken: licensedMoneyPerToken,
     tokensPerSecond: base.tokensPerSecond,
     tokensPerToken: base.tokensPerToken,
     paramsB: base.paramsB,

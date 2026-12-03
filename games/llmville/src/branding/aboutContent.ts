@@ -1,5 +1,5 @@
 export const ABOUT_LEDE =
-  "LLMville is a cozy co-op game you play in the browser. Start in a humble garage, rack up GPUs, train language models, and earn income by serving tokens — all in a warm 3D world you can explore with friends and agents.";
+  "LLMville is a cozy co-op game you play in the browser. Start on the open floor of a shared datacenter, place your first rack, and choose whether to train a model or earn by serving one.";
 
 export const ABOUT_SECTIONS = [
   {
@@ -8,19 +8,19 @@ export const ABOUT_SECTIONS = [
   },
   {
     title: "Train models, serve tokens",
-    body: "Unlock base models, run post-training jobs, and launch models to production. Revenue comes from real serving throughput: tokens per second times value per token, driven by the TFLOP pool you build.",
+    body: "Collect data and fine-tune a model of your own, or serve an unlocked base model without training. Serving earns in-game money on the GPUs you assign to it.",
   },
   {
-    title: "One hivemind of compute",
-    body: "Every GPU feeds a shared TFLOP pool. Training and inference draw from the same resource, so you choose the tradeoff: max income, max training speed, or a balanced split.",
+    title: "One job per GPU",
+    body: "Assign each GPU to data collection, training, or serving. Start with one card and move it between jobs, or grow your lab to run jobs in parallel.",
   },
   {
     title: "Co-op by design",
-    body: "LLMville is built for shared labs and friendly competition. Sign in and grow from garage to datacenter with persistent cloud saves.",
+    body: "Explore the datacenter with friends and agents, and grow your lab where you started. Sign in to keep your progress across sessions.",
   },
 ] as const;
 
 export const ABOUT_PLAY_STEPS = [
   "Sign in or create an account",
-  "Place hardware, train your first model, and start serving",
+  "Place a rack and choose the Train or Serve quick-start guide",
 ] as const;

@@ -80,7 +80,7 @@ function placedRackServingSnapshots(racks: readonly PlacedRack[]): RackSnapshot[
 
 function sceneModelServingSnapshot(model: SceneModelLike): ServingModelSnapshot {
   return {
-    modelId: model.id ?? "",
+    modelId: model._id,
     tokensPerSecond: model.tokensPerSecond,
     moneyPerToken: model.moneyPerToken,
     tokensPerToken: model.tokensPerToken,
@@ -118,7 +118,7 @@ export interface WorldSceneSummary {
 }
 
 interface SceneModelLike {
-  id?: string;
+  _id: string;
   launchState: string;
   isRevealed?: boolean;
   isLicensedBaseServe?: boolean;

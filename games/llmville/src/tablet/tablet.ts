@@ -4,8 +4,6 @@ import { flushSync } from "@jgengine/core/ui/jsx/client.view";
 
 import type { WorldViewModel } from "../runtime/worldState";
 import { localGameState } from "../user/localGameState";
-import { TUTORIAL_STAGE } from "@llmville/game/tutorial/tutorialStages";
-import type { TabletTutorialLock, TutorialViewModel } from "../tutorial/tutorialRuntime";
 import {
   TABLET_APP_ID,
   TABLET_STORE_TAB_ID,
@@ -24,12 +22,6 @@ export interface TabletAppShortcut {
   icon: string;
 }
 
-export interface TutorialBenchOption {
-  show: boolean;
-  placed: boolean;
-  onPlace: () => void;
-}
-
 export type GameMenuRequest =
   | { type: "tablet-home" }
   | { type: "tablet-app"; appId: TabletAppId; storeTab?: TabletStoreTabId }
@@ -41,7 +33,7 @@ export type PersistedGameMenuState =
   | { type: "tablet-app"; appId: TabletAppId; storeTab: TabletStoreTabId };
 
 export const TABLET_APPS: readonly TabletAppShortcut[] = [
-  { id: TABLET_APP_ID.models, label: "Train models", color: "#4f46e5", icon: "M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" },
+  { id: TABLET_APP_ID.models, label: "Model library", color: "#4f46e5", icon: "M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" },
   { id: TABLET_APP_ID.inference, label: "GPU jobs", color: "#c026d3", icon: "M4 13h6v7H4v-7zm10-9h6v16h-6V4zM4 4h6v5H4V4zm10 4h6v4h-6V8z" },
   { id: TABLET_APP_ID.stats, label: "Stats", color: "#0891b2", icon: "M3 3v18h18M7 15l4-4 3 3 5-6" },
   { id: TABLET_APP_ID.store, label: "Store", color: "#059669", icon: "M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" },
@@ -62,7 +54,7 @@ export const TABLET_STORE_TABS: readonly TabletStoreTabId[] = [
 export const DEFAULT_TABLET_STORE_TAB: TabletStoreTabId = TABLET_STORE_TAB_ID.infrastructure;
 
 export function getTabletActiveAppTitle(activeTab: TabletAppId): string {
-  if (activeTab === TABLET_APP_ID.models) return "Train models";
+  if (activeTab === TABLET_APP_ID.models) return "Model library";
   if (activeTab === TABLET_APP_ID.inference) return "GPU jobs";
   if (activeTab === TABLET_APP_ID.stats) return "Stats";
   if (activeTab === TABLET_APP_ID.store) return "Store";
@@ -335,30 +327,19 @@ export type GameTabletNavSlice = Pick<
 
 interface UseGameTabletFrameParams {
   world: Pick<WorldViewModel, "isPointerLocked" | "isTraining" | "activeTraining" | "gameTime" | "spendPulse">;
-  tutorial: Pick<
-    TutorialViewModel,
-    | "tabletTutorialLock"
-    | "tutorialStage"
-    | "tutorialStarted"
-    | "tutorialCompleted"
-    | "tutorialBenchPlaced"
-    | "onPlaceTutorialBench"
-    | "onTabletAppOpened"
-    | "onTabletStoreTabOpened"
-  >;
   nav: GameTabletNavSlice;
   isTouch: boolean;
 }
 
-export function useGameTabletFrame({ world, tutorial, nav, isTouch }: UseGameTabletFrameParams) {
+export function useGameTabletFrame({ world, nav, isTouch }: UseGameTabletFrameParams) {
   const {
     tabletOpen,
-    activeTabletApp,
-    activeStoreTab: navActiveStoreTab,
+    activeTabletApp: activeTab,
+    activeStoreTab,
     rackMenuOverlayRackId,
     openTabletHome,
-    openTabletApp,
-    openTabletStoreTab,
+    openTabletApp: openTab,
+    openTabletStoreTab: openStoreTab,
     toggleTablet,
   } = nav;
 
@@ -366,74 +347,6 @@ export function useGameTabletFrame({ world, tutorial, nav, isTouch }: UseGameTab
     !tabletOpen
     || (!isTouch && world.isPointerLocked)
     || rackMenuOverlayRackId !== null;
-  const lock: TabletTutorialLock | null =
-    tutorial.tabletTutorialLock?.enabled === true ? tutorial.tabletTutorialLock : null;
-  const tutorialBench: TutorialBenchOption | undefined =
-    tutorial.tutorialStage === TUTORIAL_STAGE.placeRack && tutorial.tutorialStarted && !tutorial.tutorialCompleted
-      ? {
-        show: true,
-        placed: tutorial.tutorialBenchPlaced,
-        onPlace: tutorial.onPlaceTutorialBench,
-      }
-      : undefined;
-
-  const isAppAllowed = useCallback((appId: TabletAppId): boolean => {
-    if (appId === TABLET_APP_ID.settings) return true;
-    if (lock === null) return true;
-    return lock.allowedApps.includes(appId);
-  }, [lock]);
-
-  const isStoreTabAllowed = useCallback((storeTabId: TabletStoreTabId): boolean => {
-    if (lock === null) return true;
-    return lock.allowedStoreTabs.includes(storeTabId);
-  }, [lock]);
-
-  const activeTab =
-    activeTabletApp !== null && isAppAllowed(activeTabletApp) ? activeTabletApp : null;
-
-  const activeStoreTab = useMemo(() => {
-    if (activeTab !== TABLET_APP_ID.store) return navActiveStoreTab;
-    if (isStoreTabAllowed(navActiveStoreTab)) return navActiveStoreTab;
-    const fallbackTab = lock?.allowedStoreTabs[0];
-    return fallbackTab ?? DEFAULT_TABLET_STORE_TAB;
-  }, [activeTab, isStoreTabAllowed, lock, navActiveStoreTab]);
-
-  // Keep nav + persisted menu aligned when tutorial lock tightens while a disallowed app/tab is open.
-  useEffect(() => {
-    if (activeTabletApp !== null && activeTab === null) {
-      openTabletHome();
-      return;
-    }
-    if (activeTab === TABLET_APP_ID.store && activeStoreTab !== navActiveStoreTab) {
-      openTabletStoreTab(activeStoreTab);
-    }
-  }, [
-    activeStoreTab,
-    activeTab,
-    activeTabletApp,
-    navActiveStoreTab,
-    openTabletHome,
-    openTabletStoreTab,
-  ]);
-
-  const openTab = useCallback(
-    (tab: TabletAppId) => {
-      if (!isAppAllowed(tab)) return;
-      openTabletApp(tab);
-      tutorial.onTabletAppOpened(tab);
-    },
-    [isAppAllowed, openTabletApp, tutorial],
-  );
-
-  const openStoreTab = useCallback(
-    (storeTabId: TabletStoreTabId) => {
-      if (!isStoreTabAllowed(storeTabId)) return;
-      openTabletStoreTab(storeTabId);
-      tutorial.onTabletStoreTabOpened(storeTabId);
-    },
-    [isStoreTabAllowed, openTabletStoreTab, tutorial],
-  );
-
   const isModelsTheme = activeTab === TABLET_APP_ID.models || activeTab === TABLET_APP_ID.inference;
   const headerTitle = activeTab !== null ? getTabletActiveAppTitle(activeTab) : "";
 
@@ -441,10 +354,6 @@ export function useGameTabletFrame({ world, tutorial, nav, isTouch }: UseGameTab
     activeTab,
     activeStoreTab,
     collapsed,
-    lock,
-    tutorialBench,
-    isAppAllowed,
-    isStoreTabAllowed,
     openTab,
     openStoreTab,
     isModelsTheme,

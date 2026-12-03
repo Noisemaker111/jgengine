@@ -2,12 +2,13 @@
 /**
  * The tablet that slides up from the bottom: a status bar, the home grid of apps (with the lab guide
  * and community project), and the open app under a back/title header. It owns the whole tablet flow
- * so the home screen, app sheet and tutorial locks can be traced in one place.
+ * so the home screen and app sheet can be traced in one place.
  */
-import { useState, type ReactNode } from "@jgengine/core/ui/jsx";
+import { useEffect, useState, type ReactNode } from "@jgengine/core/ui/jsx";
 import { RuneAction, RuneGlyph, RuneView } from "@jgengine/core/ui/rune/primitives.view";
 import { useRuneViewport } from "@jgengine/core/ui/rune/elements.view";
 import { useSettings } from "@jgengine/core/settings/settings.view";
+import { estimatePostTrainingDurationSeconds, previewAvailableTrainingPowerFp16 } from "@llmville/game/models/trainingTransition";
 
 import type { BuildViewModel } from "../../build/buildSession";
 import type { ReadyWorldViewModel } from "../../runtime/worldViewModel";
@@ -16,6 +17,8 @@ import type { TutorialViewModel } from "../../tutorial/tutorialRuntime";
 import { useTabletNavContext } from "./tabletNav";
 import { SettingsPanel } from "../../settings/components/SettingsPanel";
 import { AllModelsApp } from "../../models/components/AllModelsApp";
+import { TrainDataCommitmentModal } from "../../models/components/TrainDataCommitmentModal";
+import type { BaseModelLibraryEntry } from "../../models/training";
 import { InferenceApp } from "../../inference/components/InferenceApp";
 import { StatsApp } from "../../stats/components/StatsApp";
 import { MapApp } from "../../world/components/MapApp";
@@ -29,7 +32,6 @@ import { LabGuide, type LabGoalSelection } from "../../tutorial/components/LabGu
 import { NeighborhoodProject } from "../../community/components/NeighborhoodProject";
 import { Button, C, FULL, Icon, Row, Stack, Text } from "../../ui/kit";
 import { DISPLAY } from "../../ui/theme";
-import { TutorialArrow } from "../../ui/shop";
 
 interface GameTabletProps {
   world: ReadyWorldViewModel;
@@ -47,12 +49,11 @@ function appArtwork(app: TabletAppShortcut): string {
   return `<path d="${app.icon}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 
-/** A home-screen app: a coloured rounded tile with its icon and name; the tutorial can point at it. */
-function AppTile({ app, allowed, highlighted, onOpen }: { app: TabletAppShortcut; allowed: boolean; highlighted: boolean; onOpen: () => void }) {
-  return <RuneAction label={`Open ${app.label}`} disabled={!allowed} run={onOpen} items="center" gap={6} padding={4} radius={16} hover="#ffffff0d" press="#00000033" opacity={allowed ? 1 : 0.35}>
-    {highlighted ? <TutorialArrow /> : null}
+/** A home-screen app: a coloured rounded tile with its icon and name. */
+function AppTile({ app, onOpen }: { app: TabletAppShortcut; onOpen: () => void }) {
+  return <RuneAction label={`Open ${app.label}`} run={onOpen} items="center" gap={6} padding={4} radius={16} hover="#ffffff0d" press="#00000033">
     <RuneView width={56} height={56} radius={16} fill={app.color} justify="center" items="center"
-      gradient={{ angle: 180, stops: [[0, "#ffffff33"], [1, "#00000033"]] }} {...(highlighted ? { border: { width: 2, color: C.teal } } : {})}>
+      gradient={{ angle: 180, stops: [[0, "#ffffff33"], [1, "#00000033"]] }}>
       <RuneGlyph artwork={appArtwork(app)} size={28} color="#ffffff" />
     </RuneView>
     <Text size={11} weight={700} align="center">{app.label}</Text>
@@ -76,15 +77,27 @@ function StatusBar({ world }: { world: ReadyWorldViewModel }) {
 export function GameTablet({ world, build, tutorial, isTouch, embedded = false, goalSelection }: GameTabletProps) {
   const nav = useTabletNavContext();
   const { width, height } = useRuneViewport();
-  const { activeTab, activeStoreTab, collapsed, lock, tutorialBench, isAppAllowed, isStoreTabAllowed, openTab, openStoreTab, isModelsTheme, headerTitle, openTabletHome, toggleTablet } =
-    useGameTabletFrame({ world, tutorial, nav, isTouch });
+  const { activeTab, activeStoreTab, collapsed, openTab, openStoreTab, isModelsTheme, headerTitle, openTabletHome, toggleTablet } =
+    useGameTabletFrame({ world, nav, isTouch });
   const [revealingModel, setRevealingModel] = useState<RevealingModelStats | null>(null);
+  const [trainCommitModel, setTrainCommitModel] = useState<BaseModelLibraryEntry | null>(null);
+  useEffect(() => {
+    if (collapsed || activeTab !== TABLET_APP_ID.models) setTrainCommitModel(null);
+  }, [activeTab, collapsed]);
   const settings = useSettings();
   const phone = width < 640;
   const tabletWidth = phone ? width : Math.min(760, width - 48);
   const tabletHeight = phone ? Math.round(height * 0.92) : Math.min(820, height - 48);
 
   const reveal = revealingModel === null ? null : <ModelRevealOverlay model={revealingModel} onReveal={world.onRevealModel} onComplete={() => setRevealingModel(null)} />;
+  const estimateTrainingDurationSeconds = (model: BaseModelLibraryEntry, overtrainBracket = 1) => estimatePostTrainingDurationSeconds({
+    baseModel: model,
+    availableTrainingPowerFp16: previewAvailableTrainingPowerFp16({
+      trainingLaneTflops: world.trainingLaneTflops, thermalThrottle: world.siteHealth.thermalThrottle, powerThrottle: world.siteHealth.powerThrottle,
+    }),
+    overtrainBracket,
+    durationMultiplier: world.playerProfile?.trainingDurationMultiplier ?? 1,
+  });
   if (collapsed) {
     return <>
       {isTouch ? <RuneView anchor="bottom" safe>
@@ -100,11 +113,13 @@ export function GameTablet({ world, build, tutorial, isTouch, embedded = false, 
   let app: ReactNode = null;
   if (activeTab === TABLET_APP_ID.models) app = <AllModelsApp
     tutorialStarted={tutorial.tutorialStarted} tutorialCompleted={tutorial.tutorialCompleted} tutorialStage={tutorial.tutorialStage}
+    servingVramGb={tutorial.choice === "serve" && !tutorial.tutorialCompleted ? tutorial.maxSingleGpuVramGb : world.totalVramGb}
+    servingGuide={tutorial.step === "choose_base" ? "choose" : tutorial.step === "assign_serving" ? "assign" : undefined}
+    onOpenGpuJobs={() => openTab(TABLET_APP_ID.inference)}
     baseModelLibrary={world.baseModelLibrary} isTraining={world.isTraining} trainingEndsAt={world.activeTraining?.endTime ?? null}
     trainingBaseModelId={world.activeTraining?.baseModelId ?? null} lastUnlockedBaseModelId={world.lastUnlockedBaseModelId}
-    postTrainError={world.postTrainError} onDismissPostTrainError={world.onDismissPostTrainError} dataTokens={world.dataTokens}
-    trainingDurationPreview={{ trainingLaneTflops: world.trainingLaneTflops, thermalThrottle: world.siteHealth.thermalThrottle, powerThrottle: world.siteHealth.powerThrottle }}
-    trainingDurationMultiplier={world.playerProfile?.trainingDurationMultiplier ?? 1}
+    postTrainError={world.postTrainError} onDismissPostTrainError={world.onDismissPostTrainError}
+    estimateTrainingDurationSeconds={estimateTrainingDurationSeconds} onCommitFineTune={setTrainCommitModel}
     onStartPostTraining={world.onStartPostTraining} onUnlockBaseModel={world.onUnlockBaseModel} onLaunchLicensedBaseServe={world.onLaunchLicensedBaseServe} />;
   else if (activeTab === TABLET_APP_ID.inference) app = <InferenceApp
     racks={world.racks} computeAssignments={world.computeAssignments} onAssignCard={world.onAssignCard} onUnassignCard={world.onUnassignCard}
@@ -120,10 +135,10 @@ export function GameTablet({ world, build, tutorial, isTouch, embedded = false, 
     activeStoreTab={activeStoreTab}
     onBuyItem={(id) => (world.onBuyItem ? world.onBuyItem(id) : Promise.resolve(false))}
     onUnlockResearch={(id) => world.onUnlockResearch?.(id) ?? Promise.resolve(false)}
-    tutorialBench={tutorialBench} money={world.money} dataTokens={world.dataTokens} researchUnlocks={world.game?.researchUnlocks}
+    money={world.money} dataTokens={world.dataTokens} researchUnlocks={world.game?.researchUnlocks}
     shopItems={world.shopItems} personalUpgrades={world.personalUpgrades} onBuyPersonalUpgrade={world.onBuyPersonalUpgrade}
     hardwareInventory={world.hardwareInventory} racks={world.racks} buildInventory={world.buildInventory} placedBuildItems={world.placedBuildItems}
-    tutorialStarted={tutorial.tutorialStarted} tutorialCompleted={tutorial.tutorialCompleted} tutorialStage={tutorial.tutorialStage} onPlaceOrder={world.onPlaceOrder} />;
+    onPlaceOrder={world.onPlaceOrder} />;
   else if (activeTab === TABLET_APP_ID.storage) app = <StorageScreen
     buildTabs={build.buildTabs} activeBuildTab={build.activeBuildTab} activeBuildItems={build.activeBuildItems} buildInventory={build.buildInventory}
     selectedBuildItem={build.selectedBuildItem} selectedBuildItemIndex={build.selectedBuildItemIndex} selectedBuildPriceLabel={build.selectedBuildPriceLabel}
@@ -147,7 +162,7 @@ export function GameTablet({ world, build, tutorial, isTouch, embedded = false, 
       <LabGuide world={world} tutorial={tutorial} selection={goalSelection} />
       {embedded ? null : <NeighborhoodProject />}
       <RuneView layout="grid" columns={phone ? 3 : 4} gap={12} width={FULL}>
-        {TABLET_APPS.map((entry) => <AppTile key={entry.id} app={entry} allowed={isAppAllowed(entry.id)} highlighted={lock !== null && lock.highlightedApp === entry.id} onOpen={() => openTab(entry.id)} />)}
+        {TABLET_APPS.map((entry) => <AppTile key={entry.id} app={entry} onOpen={() => openTab(entry.id)} />)}
       </RuneView>
     </RuneView>
     : <RuneView grow={1} width={FULL} fill={isModelsTheme ? "#1c1a22" : C.ink} gap={0}>
@@ -156,7 +171,7 @@ export function GameTablet({ world, build, tutorial, isTouch, embedded = false, 
         <Text family={DISPLAY} size={20} weight={800} grow={1}>{headerTitle}</Text>
         {world.spendPulse != null && world.spendPulse.amount > 0 ? <Text key={world.spendPulse.token} size={13} weight={800} color={C.coral}>{`-$${world.spendPulse.amount.toLocaleString()}`}</Text> : null}
       </Row>
-      {activeTab === TABLET_APP_ID.store ? <TabletStoreTabs activeStoreTab={activeStoreTab} tutorialLock={lock} isStoreTabAllowed={isStoreTabAllowed} onOpenStoreTab={openStoreTab} /> : null}
+      {activeTab === TABLET_APP_ID.store ? <TabletStoreTabs activeStoreTab={activeStoreTab} onOpenStoreTab={openStoreTab} /> : null}
       <RuneView scroll grow={1} width={FULL} padding={[12, 16, 24, 16]} gap={12}>{app}</RuneView>
     </RuneView>;
 
@@ -172,6 +187,13 @@ export function GameTablet({ world, build, tutorial, isTouch, embedded = false, 
         {body}
       </RuneView>
     </RuneView>
+    {activeTab !== TABLET_APP_ID.models || trainCommitModel === null ? null : <TrainDataCommitmentModal
+      model={trainCommitModel} dataTokens={world.dataTokens} estimateTrainingDurationSeconds={estimateTrainingDurationSeconds}
+      onCancel={() => setTrainCommitModel(null)}
+      onConfirm={(overtrainBracket) => {
+        world.onStartPostTraining(trainCommitModel.id, { overtrainBracket });
+        setTrainCommitModel(null);
+      }} />}
     {reveal}
   </>;
 }

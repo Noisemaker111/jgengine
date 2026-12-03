@@ -1,42 +1,33 @@
-import { ownedClaimCount } from "./datacenter";
 import { forEachOnlinePlayer } from "@jgengine/convex/server";
 import { v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
-import type { MutationCtx } from "./_generated/server";
-import { internal } from "./_generated/api";
-import { internalMutation, mutation, query } from "./_generated/server";
 import {
   computeBillTotalDue,
+  computeDailyBillSnapshot,
   computeDailyBills,
   decideBillAutoPay,
-  isBillOverdue,
+  nextDailyBillingPeriod,
   orderBillsForAutoPay,
+  outstandingBill,
   shouldSpawnDailyBills,
 } from "@llmville/game/economy/billing";
 import { getDailyModifier, formatDailyMarketDateKey } from "@llmville/game/economy/dailyMarket";
+import type { Doc, Id } from "./_generated/dataModel";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { loadGlobalFrontierOffset } from "./dailyMarket";
+import { ownedClaimCount } from "./datacenter";
 import { getEditorAccess, getReadAccess } from "./permissions";
 import { currencyBalance, deductCurrency } from "./currency";
-import { resetWorldForInsolvency } from "./world";
-import { liquidateStorage, storageLiquidationValue } from "./store";
 import { trainingJobsForGame } from "./training";
 import { gameRacks, rackSnapshots } from "./worldObjects";
 
-export async function trySpawnDailyBills(ctx: MutationCtx, gameId: Id<"games">): Promise<number> {
-  const game = await ctx.db.get(gameId);
-  const now = Date.now();
-  if (
-    !game ||
-    !shouldSpawnDailyBills({
-      now,
-      createdAt: game.createdAt,
-      gameTimeScale: game.gameTimeScale,
-      lastBilledGameDay: game.lastBilledGameDay,
-    })
-  ) {
-    return 0;
-  }
+function billCalendar(game: Doc<"games">, now: number) {
+  return { now, createdAt: game.createdAt, gameTimeScale: game.gameTimeScale, lastBilledGameDay: game.lastBilledGameDay };
+}
 
+async function dailyBillInputs(ctx: QueryCtx, game: Doc<"games">, now: number) {
+  const gameId = game._id;
   const [racks, trainingJobs, models, hostedModels, datacenterClaims] = await Promise.all([
     gameRacks(ctx, game),
     trainingJobsForGame(ctx, game, now),
@@ -44,117 +35,120 @@ export async function trySpawnDailyBills(ctx: MutationCtx, gameId: Id<"games">):
     ctx.db.query("hostedModels").withIndex("by_game_id_and_active", (q) => q.eq("gameId", gameId).eq("active", true)).collect(),
     ownedClaimCount(ctx, gameId),
   ]);
-
-  const decision = computeDailyBills({
-    now,
-    createdAt: game.createdAt,
-    gameTimeScale: game.gameTimeScale,
-    lastBilledGameDay: game.lastBilledGameDay,
+  return {
+    ...billCalendar(game, now),
     racks: rackSnapshots(racks),
     hasActiveCompute:
       trainingJobs.length > 0 || models.some((m) => m.launchState === "serving") || hostedModels.length > 0,
     claimedCellCount: datacenterClaims,
-  });
+  };
+}
+
+export async function trySpawnDailyBills(ctx: MutationCtx, gameId: Id<"games">, now = Date.now()): Promise<number> {
+  const game = await ctx.db.get(gameId);
+  if (!game || !shouldSpawnDailyBills(billCalendar(game, now))) return 0;
+
+  const decision = computeDailyBills(await dailyBillInputs(ctx, game, now));
   if (decision.kind === "skip") return 0;
 
   await Promise.all(decision.bills.map((bill) => ctx.db.insert("bills", { gameId, ...bill })));
-  await ctx.db.patch(game._id, { lastBilledGameDay: decision.gameDay, updatedAt: now });
-  if (decision.bills.length > 0) {
-    await autoPayBillsForGame(ctx, gameId);
-  }
+  await ctx.db.patch(game._id, { lastBilledGameDay: decision.gameDay, updatedAt: Date.now() });
+  if (decision.bills.length > 0) await autoPayBillsForGame(ctx, gameId, now);
   return decision.bills.length;
 }
 
 async function payBill(
   ctx: MutationCtx,
-  gameId: Id<"games">,
-  billId: Id<"bills">,
-  totalDue: number,
-): Promise<boolean> {
-  const payment = await deductCurrency(ctx, gameId, "money", totalDue);
-  if (!payment.success) return false;
-  await ctx.db.patch(billId, { paidAt: Date.now(), isOverdue: false });
-  return true;
+  bill: Doc<"bills">,
+  invoice: ReturnType<typeof outstandingBill>,
+  now: number,
+) {
+  const payment = await deductCurrency(ctx, bill.gameId, "money", invoice.totalDue);
+  if (!payment.success) return { paid: false, reason: payment.reason } as const;
+  await ctx.db.patch(bill._id, { paidAt: now, isOverdue: false, lateFeeAccrued: invoice.lateFeeAccrued });
+  return { paid: true, newBalance: payment.newBalance } as const;
 }
 
-/**
- * One collection pass: pay what the lab can afford, accrue late fees on the rest, sell storage to
- * cover an overdue bill, and only reset the world when the debt outruns every asset it owns.
- */
+async function updateOpenBill(ctx: MutationCtx, bill: Doc<"bills">, { lateFeeAccrued, isOverdue }: ReturnType<typeof outstandingBill>) {
+  if (lateFeeAccrued !== bill.lateFeeAccrued || isOverdue !== bill.isOverdue) {
+    await ctx.db.patch(bill._id, { lateFeeAccrued, isOverdue });
+  }
+}
+
+/** Collect what the lab can afford and leave arrears open for voluntary recovery. */
 export async function autoPayBillsForGame(
   ctx: MutationCtx,
   gameId: Id<"games">,
-): Promise<{ paid: number; unpaid: number; liquidated: number; insolvent: boolean }> {
+  now = Date.now(),
+): Promise<{ paid: number; unpaid: number; overdue: number }> {
   const game = await ctx.db.get(gameId);
-  if (!game) return { paid: 0, unpaid: 0, liquidated: 0, insolvent: false };
+  if (!game) return { paid: 0, unpaid: 0, overdue: 0 };
 
-  const now = Date.now();
-  const unpaidBills = orderBillsForAutoPay(
-    await ctx.db.query("bills").withIndex("by_game_id", (q) => q.eq("gameId", gameId)).collect(),
-  );
-
+  const unpaidBills = orderBillsForAutoPay(await billsForGame(ctx, gameId));
   let paid = 0;
-  let unpaid = 0;
-  let liquidated = 0;
-  let liquidationValue = await storageLiquidationValue(ctx, game);
+  let overdue = 0;
+  let money = unpaidBills.length > 0 ? await currencyBalance(ctx, game, "money") : 0;
 
   for (const bill of unpaidBills) {
-    const decision = decideBillAutoPay({
-      bill,
-      now,
-      timeScale: game.gameTimeScale,
-      money: await currencyBalance(ctx, game, "money"),
-      liquidationValue,
-    });
-
-    if (decision.lateFeeAccrued !== bill.lateFeeAccrued || isBillOverdue(bill, now) !== bill.isOverdue) {
-      await ctx.db.patch(bill._id, {
-        lateFeeAccrued: decision.lateFeeAccrued,
-        isOverdue: isBillOverdue(bill, now),
-      });
-    }
-
+    const decision = decideBillAutoPay({ bill, now, timeScale: game.gameTimeScale, money });
     if (decision.kind === "pay") {
-      if (await payBill(ctx, gameId, bill._id, decision.totalDue)) paid++;
-      else unpaid++;
-      continue;
-    }
-
-    if (decision.kind === "defer") {
-      unpaid++;
-      continue;
-    }
-
-    if (decision.kind === "liquidate") {
-      liquidated += await liquidateStorage(ctx, game);
-      liquidationValue = 0;
-      if (
-        (await currencyBalance(ctx, game, "money")) >= decision.totalDue
-        && (await payBill(ctx, gameId, bill._id, decision.totalDue))
-      ) {
+      const payment = await payBill(ctx, bill, decision, now);
+      if (payment.paid) {
+        money = payment.newBalance;
         paid++;
         continue;
       }
     }
-
-    await resetWorldForInsolvency(ctx, gameId);
-    return { paid, unpaid, liquidated, insolvent: true };
+    await updateOpenBill(ctx, bill, decision);
+    if (decision.isOverdue) overdue++;
   }
+  return { paid, unpaid: unpaidBills.length - paid, overdue };
+}
 
-  return { paid, unpaid, liquidated, insolvent: false };
+const BILL_LIST_LIMIT = 50;
+
+function billsForGame(ctx: QueryCtx, gameId: Id<"games">) {
+  return ctx.db.query("bills").withIndex("by_game_id", (q) => q.eq("gameId", gameId)).collect();
+}
+
+function unpaidReceipt(bill: Doc<"bills">, game: Doc<"games">, now: number) {
+  return { ...bill, id: bill._id, type: bill.billType, category: bill.billCategory, ...outstandingBill(bill, now, game.gameTimeScale) };
 }
 
 export const list = query({
   args: { gameId: v.id("games") },
   handler: async (ctx, args) => {
     if (!(await getReadAccess(ctx, args.gameId, undefined))) return [];
-    return (await ctx.db.query("bills").withIndex("by_game_id", (q) => q.eq("gameId", args.gameId)).collect())
-      .filter((b) => !b.paidAt).sort((a, b) => b.createdAt - a.createdAt).slice(0, 50).map((b) => ({
-        ...b, id: b._id, type: b.billType, category: b.billCategory,
-        gracePeriodDays: b.gracePeriodDays, aprRate: b.aprRate,
-        lateFeeAccrued: b.lateFeeAccrued, isOverdue: b.isOverdue,
-        billingPeriod: b.billingPeriod, totalDue: computeBillTotalDue(b)
-      }));
+    const game = await ctx.db.get(args.gameId);
+    if (!game) return [];
+    const now = Date.now();
+    return orderBillsForAutoPay(await billsForGame(ctx, args.gameId))
+      .slice(0, BILL_LIST_LIMIT).map((bill) => unpaidReceipt(bill, game, now));
+  },
+});
+
+export const overview = query({
+  args: { gameId: v.id("games") },
+  handler: async (ctx, args) => {
+    if (!(await getReadAccess(ctx, args.gameId, undefined))) return null;
+    const game = await ctx.db.get(args.gameId);
+    if (!game) return null;
+    const now = Date.now();
+    const [rows, inputs] = await Promise.all([billsForGame(ctx, args.gameId), dailyBillInputs(ctx, game, now)]);
+    const unpaid = orderBillsForAutoPay(rows).map((bill) => unpaidReceipt(bill, game, now));
+    const overdue = unpaid.filter((bill) => bill.isOverdue);
+    const next = nextDailyBillingPeriod(inputs);
+    return {
+      now,
+      outstandingCount: unpaid.length,
+      overdueCount: overdue.length,
+      outstandingTotal: unpaid.reduce((sum, bill) => sum + bill.totalDue, 0),
+      unpaid: unpaid.slice(0, BILL_LIST_LIMIT),
+      recentPayments: rows.flatMap((bill) => bill.paidAt === undefined ? [] : [{ ...bill, paidAt: bill.paidAt }])
+        .sort((a, b) => b.paidAt - a.paidAt).slice(0, 5)
+        .map((bill) => ({ ...bill, totalPaid: computeBillTotalDue(bill) })),
+      forecast: { ...next, bills: computeDailyBillSnapshot(inputs, next.gameDay) },
+    };
   },
 });
 
@@ -168,11 +162,12 @@ export const spawnBillsForAllGames = internalMutation({
 export const spawnBillsBatch = internalMutation({
   args: { players: v.array(v.object({ serverId: v.string(), userId: v.string(), homeGameId: v.optional(v.string()) })), nowMs: v.number() },
   handler: async (ctx, args) => {
+    const now = Date.now();
     let dailySpawned = 0;
     for (const homeGameId of new Set(args.players.map(player => player.homeGameId))) {
       const gameId = homeGameId ? ctx.db.normalizeId("games", homeGameId) : null;
       if (!gameId) continue;
-      dailySpawned += await trySpawnDailyBills(ctx, gameId);
+      dailySpawned += await trySpawnDailyBills(ctx, gameId, now);
     }
     return { dailySpawned };
   },
@@ -188,18 +183,19 @@ export const autoPayBillsForAllGames = internalMutation({
 export const autoPayBillsBatch = internalMutation({
   args: { players: v.array(v.object({ serverId: v.string(), userId: v.string(), homeGameId: v.optional(v.string()) })), nowMs: v.number() },
   handler: async (ctx, args) => {
+    const now = Date.now();
     let paid = 0;
     let unpaid = 0;
-    let insolvent = 0;
+    let overdue = 0;
     for (const homeGameId of new Set(args.players.map(player => player.homeGameId))) {
       const gameId = homeGameId ? ctx.db.normalizeId("games", homeGameId) : null;
       if (!gameId) continue;
-      const result = await autoPayBillsForGame(ctx, gameId);
+      const result = await autoPayBillsForGame(ctx, gameId, now);
       paid += result.paid;
       unpaid += result.unpaid;
-      if (result.insolvent) insolvent++;
+      overdue += result.overdue;
     }
-    return { paid, unpaid, insolvent };
+    return { paid, unpaid, overdue };
   },
 });
 
@@ -248,17 +244,18 @@ export const applyDailyFrontierRelease = internalMutation({
 });
 
 export const pay = mutation({
-  args: { gameId: v.id("games"), billId: v.id("bills"), externalId: v.optional(v.string()) },
+  args: { gameId: v.id("games"), billId: v.id("bills"), externalId: v.optional(v.string()), maxTotalDue: v.optional(v.number()) },
   handler: async (ctx, args) => {
     const [owned, bill] = await Promise.all([getEditorAccess(ctx, args.gameId, args.externalId), ctx.db.get(args.billId)]);
     if (!bill) return { paid: false, reason: "Bill not found" };
-    if (bill.gameId !== args.gameId) return { paid: false, reason: "Bill does not belong to this game" };
-    if (bill.paidAt) return { paid: false, reason: "Bill already paid" };
-
-    const res = await deductCurrency(ctx, owned.game._id, "money", computeBillTotalDue(bill));
-
-    if (!res.success) return { paid: false, reason: res.reason };
-    await ctx.db.patch(bill._id, { paidAt: Date.now(), isOverdue: false });
-    return { paid: true, newBalance: res.newBalance };
+    if (bill.gameId !== owned.game._id) return { paid: false, reason: "Bill does not belong to this game" };
+    if (bill.paidAt !== undefined) return { paid: false, reason: "Bill already paid" };
+    const now = Date.now();
+    const invoice = outstandingBill(bill, now, owned.game.gameTimeScale);
+    if (args.maxTotalDue !== undefined && (!Number.isFinite(args.maxTotalDue) || invoice.totalDue > args.maxTotalDue)) {
+      await updateOpenBill(ctx, bill, invoice);
+      return { paid: false, reason: "The total changed. Review the updated bill before paying." };
+    }
+    return payBill(ctx, bill, invoice, now);
   },
 });

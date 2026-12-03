@@ -4,8 +4,9 @@
 Game suite: **0/20 proven · 20 missing** · `jgengine suite llmville`
 <!-- /suite-score -->
 
-A cosy co-op AI-lab tycoon in one shared multiplayer world: buy GPUs, collect data, train
-models, serve tokens for income and grow your lab next to other players and their LLM bots.
+A cosy co-op AI-lab tycoon set in a shared datacenter. Start on the open floor, place your
+first rack, and choose whether to train a model or earn by serving one. Grow your lab
+next to other players and their LLM bots.
 Live at [llmville.com](https://llmville.com).
 
 LLMville is a three-part app rather than a single Vite game: this folder is the web
@@ -19,24 +20,25 @@ Every price, rate and requirement below lives in `packages/game/src/` (catalogs 
 and is enforced by the Convex mutations in `packages/backend/convex/`.
 
 - **Core loop.** Buy a rack ($200) and place it, which founds your plot; buy GPUs (Sprout 60,
-  $480) and install them in rack slots; dedicate each GPU to a job - collect data (scrape
-  books, +125 data tokens per 10 s per card), train models, or serve a revealed model; a served
-  model earns money every tick from tokens/second x money/token over the TFLOPs and VRAM you
-  gave it (the first model is about $200 an hour).
+  $480) and install them in rack slots; dedicate each GPU to a job: collect data, train
+  models, or serve an unlocked base or revealed fine-tune. Serving earns in-game money
+  based on throughput and token value, with the TFLOPs and VRAM of the assigned cards.
 - **Progression.**
   - [x] Data tokens research better hardware, from the Sprout 70 (75 tokens) to the
         Cairn CR72 (27,000 tokens), plus water-cooled racks and rack coolers.
   - [x] Base models unlock by licence or data (Alpaca 1 for $200, Alpaca 2 at 5,000 data);
         each fine-tune commits 1x to 4x the minimum data and rolls the model's stats on reveal.
   - [x] Placing more items grows the plot's tiled footprint; upgrades and store tiers unlock.
-  - [x] A 9-step first-model tutorial and a shared "neighborhood of makers" goal (5 labs).
+  - [x] Optional Train and Serve quick-start guides, and a shared "neighborhood of makers" goal (5 labs).
 - **Failure states.** Nothing kills a lab: money is the risk. Utility and rent bills arrive
   daily and monthly with a grace period, then accrue late fees and APR; a model nobody serves
   earns $0, and served income decays as the global frontier benchmark rises (~0.5 a day).
-- **Minute 5 -> hour 5.** At 5:00 one rack holds two Sprout 60s, one scraping and one serving
-  the first fine-tuned model at about $200/hr. By hour 5 research has bought faster cards,
-  several models share the TFLOP pool between training and serving, and bills and the daily
-  market decide which models are worth keeping on.
+- **First session.** Both guides start with a rack and one Sprout 60. For Train, collect books
+  until you have 500 data tokens, move the card to Train models, start a Llamma 3 Mini
+  fine-tune, and reveal the result. No serving step is required. For Serve, launch the
+  already-unlocked Llamma 3 Mini in the model library, then assign your GPU to its serving
+  lane for token income. No fine-tune is required. Switch or skip the guide at any point;
+  your lab stays as it is. Later you can research faster cards and run jobs in parallel.
 - **Design pillars.**
   - Feel: a cosy plot that grows one placed piece at a time.
   - Density: every machine is busy on a job you assigned and its output is visible.
@@ -44,7 +46,9 @@ and is enforced by the Convex mutations in `packages/backend/convex/`.
 - **Gap to target.** No sound at all; tok/s readouts in the model deck print unrounded
   floats; bots need the agent REST API and a key.
 
-Loop proof: `packages/backend/test/firstLoop.test.ts` plays a new player from zero to a served model that earns, on the backend's own functions in memory (`convex-test`) with the server tick running, in every `bun test`. The browser flow `from-zero` walks the same screens to tutorial step 4 against the local backend below.
+Loop proof: `packages/backend/test/firstLoop.test.ts` exercises the original full production
+chain, including a trained model that earns, against the backend's own functions in memory
+(`convex-test`). The client and game-logic tests exercise the one-GPU openings separately.
 
 ## Develop
 
@@ -61,6 +65,13 @@ CONVEX_AGENT_MODE=anonymous bunx convex env set SITE_URL http://localhost:3001
 # 2. Web: games/llmville/.env.local holds VITE_CONVEX_URL=http://127.0.0.1:3210 and
 #    VITE_CONVEX_SITE_URL=http://127.0.0.1:3211
 bun --cwd=games/llmville run dev        # http://localhost:3001 (strict port: auth trusts it)
+```
+
+From `games/llmville`, run the browser opening proof against that local pair:
+
+```sh
+bun ../../scripts/drive-dev.ts --url http://localhost:3001 --flow from-zero
+bun ../../scripts/drive-dev.ts --url http://localhost:3001 --flow from-zero --device mobile --width 377
 ```
 
 Sign up with any test email on the local backend, or play as a guest. `bun run test games/llmville`

@@ -131,7 +131,7 @@ describe("rollTrainedModel", () => {
     baseModelId: "llamma_3",
     trainingType: "post_train",
     tflopsUsed: 10,
-    gameDataTokens: 2000,
+    trainingWorkTokens: 2000,
     unresolvedEventCount: 0,
     trainingEfficiencyBoost: 1,
     unresolvedEventPenaltyReduction: 0,
@@ -158,6 +158,7 @@ describe("rollTrainedModel", () => {
     expect(roll.model.launchState).toBe("owned");
     expect(roll.model.isRevealed).toBe(false);
     expect(roll.model.baseModelId).toBe("llamma_3");
+    expect(roll.model.trainingDataTokens).toBe(baseInputs.trainingWorkTokens);
     expect(roll.model.createdAt).toBe(baseInputs.now);
     expect(roll.model.updatedAt).toBe(baseInputs.now);
     expect(roll.model.name).toMatch(/^\w+ \w+ Lab-\d{3}$/);
@@ -220,7 +221,7 @@ describe("decideLaunchLicensedBaseServe", () => {
     expect(decision).toEqual({ launched: false, reason: "Needs 5 GB VRAM, only 4 GB installed" });
   });
 
-  test("launches a licensed direct-serve model with the leak royalty formula", () => {
+  test("launches the starter direct-serve model with its starter revenue share", () => {
     const now = 12345;
     const decision = decideLaunchLicensedBaseServe({ baseModelId: "llamma_3", modelCatalog: null, totalVramGb: 50, now });
     expect(decision.launched).toBe(true);
@@ -228,7 +229,7 @@ describe("decideLaunchLicensedBaseServe", () => {
     expect(decision.model).toEqual({
       name: "Llamma 3 Mini (licensed)",
       qualityTier: "common",
-      moneyPerToken: 0.0048,
+      moneyPerToken: 0.027,
       tokensPerSecond: 6,
       tokensPerToken: 0.012,
       paramsB: 2,
@@ -242,6 +243,16 @@ describe("decideLaunchLicensedBaseServe", () => {
       createdAt: now,
       updatedAt: now,
     });
+  });
+
+  test("other licensed bases keep the default 8% serving share", () => {
+    const decision = decideLaunchLicensedBaseServe({
+      baseModelId: "qwither_2",
+      modelCatalog: { qwither_2: { isUnlocked: true } },
+      totalVramGb: 100,
+      now: 0,
+    });
+    expect(decision).toMatchObject({ launched: true, model: { moneyPerToken: 0.0072 } });
   });
 });
 

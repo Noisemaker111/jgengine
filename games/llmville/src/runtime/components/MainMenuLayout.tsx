@@ -19,7 +19,7 @@ interface MainMenuLayoutProps {
   hideHeader?: boolean;
 }
 
-const TICKER = ["TFLOP pool online", "inference queue idle", "garage tier unlocked", "co-op sync ready", "tokenizer warm", "cooling nominal"] as const;
+const TICKER = ["compute online", "inference queue idle", "datacenter open", "co-op sync ready", "tokenizer warm", "cooling nominal"] as const;
 const PARTICLES = [[0.08, 0.22, 4], [0.18, 0.68, 3], [0.72, 0.18, 5], [0.84, 0.55, 3], [0.46, 0.78, 4], [0.58, 0.32, 3]] as const;
 
 /** Ambient lab-floor dressing behind the menu: drifting teal motes and a status ticker. */

@@ -7,7 +7,7 @@ import type { ReactNode } from "@jgengine/core/ui/jsx";
 import { RuneAction, RuneView } from "@jgengine/core/ui/rune/primitives.view";
 
 import type { BaseModelLibraryEntry } from "../training";
-import { getBaseModelBaselineStatsById, MODEL_ACTION_KIND } from "../training";
+import { getBaseModelBaselineStatsById } from "../training";
 import { getBaseModelDefinition } from "@llmville/game/models/baseModels";
 import {
   benchmarkToBarValue,
@@ -36,7 +36,7 @@ function ReportCard({ title, subtitle, onTitle, titleColor = C.cream, highlight 
       {onTitle === undefined ? name : <RuneAction label={`Details for ${title}`} run={onTitle} variant="link">{name}</RuneAction>}
       {subtitle}
     </RuneView>
-    <Row justify="between" items="end" gap={16} width={FULL}>
+    <Row justify="between" items="end" gap={16} width={FULL} responsive={{ phone: { layout: "stack", items: "stretch", gap: 8 } }}>
       <RuneView grow={1} shrink gap={4}>{stats}</RuneView>
       <RuneView items="end" gap={4}>{action}</RuneView>
     </Row>
@@ -44,12 +44,13 @@ function ReportCard({ title, subtitle, onTitle, titleColor = C.cream, highlight 
 }
 
 /** State A: base model — train, license, scrape progress, serve the base or locked. */
-export function BaseModelCard({ model, justUnlocked, highlight = false, onPrimaryAction, onViewDetail, trainingSecondsRemaining, estimatedTrainingDurationSeconds }: {
+export function BaseModelCard({ model, justUnlocked, highlight = false, onPrimaryAction, onServeBase, onViewDetail, trainingSecondsRemaining, estimatedTrainingDurationSeconds }: {
   model: BaseModelLibraryEntry;
   justUnlocked?: boolean;
   /** The tutorial points at this card. */
   highlight?: boolean;
   onPrimaryAction: () => void;
+  onServeBase?: (() => void) | undefined;
   onViewDetail?: (baseModelId: string) => void;
   /** When this base model is currently being trained, seconds until completion */
   trainingSecondsRemaining?: number | null;
@@ -71,14 +72,14 @@ export function BaseModelCard({ model, justUnlocked, highlight = false, onPrimar
         <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.train} label={model.actionLabel} disabled={!model.canTrain} onClick={onPrimaryAction} />
       </> : null}
       {model.actionKind === "unlock" ? <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.unlock} label={model.actionLabel} disabled={!model.canUnlock} onClick={onPrimaryAction} /> : null}
-      {model.actionKind === "scrape" && !training ? <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.progress} label={model.actionLabel} /> : null}
-      {model.actionKind === MODEL_ACTION_KIND.serve_base && !training ? <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.serve} label={model.actionLabel} onServe={onPrimaryAction} /> : null}
+      {model.actionKind === "scrape" && !training && onServeBase === undefined ? <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.progress} label="Collect data" /> : null}
+      {onServeBase === undefined ? null : <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.serve} label="Serve base" onServe={onServeBase} />}
       {model.actionKind === "locked" && !training ? <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.locked} label={model.actionLabel} /> : null}
       {training ? <RuneView items="end">
         <Label size={10} color={C.coral}>TRAINING</Label>
         <Text family={DISPLAY} size={18} weight={800} color={C.coral}>{formatTrainingDurationLabel(trainingSecondsRemaining ?? 0)}</Text>
       </RuneView> : null}
-      <Label size={11}>{(training ? "In progress" : model.requirementText).toUpperCase()}</Label>
+      <Label size={11}>{(training ? "In progress" : model.actionKind === "scrape" ? "Data collection in GPU jobs" : model.requirementText).toUpperCase()}</Label>
     </>} />;
 }
 

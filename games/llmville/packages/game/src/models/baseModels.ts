@@ -43,6 +43,7 @@ export interface BaseModelDefinition {
   paramsB: number;
   /** $ earned per inference token (product-facing “money / token”). */
   moneyPerToken: number;
+  licensedServingRevenueShare?: number;
   /** Throughput per 1 TFLOP allocated (inference tokens / second @ 1 TFLOP). */
   tokensPerSecond: number;
   /** Data tokens gained per inference token served (open path); closed distilling uses this vs distill pool. */
@@ -115,6 +116,7 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
     benchmarkScore: 62,
     paramsB: 2,
     moneyPerToken: 0.06,
+    licensedServingRevenueShare: 0.45,
     tokensPerSecond: 6,
     tokensPerToken: 0.012,
   },

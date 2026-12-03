@@ -15,7 +15,7 @@ import {
   decideLaunchLicensedBaseServe,
   rollTrainedModel,
 } from "@llmville/game/models/trainingTransition";
-import { START_TRAINING_COMMAND } from "@llmville/game/game/runtime/trainingCommands";
+import { START_TRAINING_COMMAND, type StartTrainingCommandInput } from "@llmville/game/game/runtime/trainingCommands";
 import {
   tickTraining,
   trainingRngUnits,
@@ -29,7 +29,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation } from "./_generated/server";
-import { canEdit, getEditorAccess, ownerExternalIdForActor, resolveActor } from "./permissions";
+import { canEdit, getEditorAccess, resolveActor } from "./permissions";
 import { requireGameId } from "./world";
 import { runWorldCommand } from "./runtime";
 import { loadGlobalFrontierOffset } from "./dailyMarket";
@@ -71,7 +71,7 @@ async function writeTrainedModel(ctx: MutationCtx, game: Doc<"games">, job: Trai
     baseModelId: job.spec.baseModelId,
     trainingType: job.spec.trainingType,
     tflopsUsed: job.spec.tflopsUsed,
-    gameDataTokens: await currencyBalance(ctx, game, "data"),
+    trainingWorkTokens: job.spec.workTokens,
     unresolvedEventCount: activeEvents.length,
     trainingEfficiencyBoost: upgradeEffects.trainingEfficiencyBoost,
     unresolvedEventPenaltyReduction: upgradeEffects.unresolvedEventPenaltyReduction,
@@ -171,32 +171,32 @@ export const train = mutation({
     overtrainBracket: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
-    const owned = await getEditorAccess(ctx, args.gameId, undefined);
+    const { game } = await getEditorAccess(ctx, args.gameId, undefined);
 
     const baseModel = getBaseModelDefinition(args.baseModelId);
-    const [liveModelIds, modelCatalog, actorUser] = await Promise.all([
+    if (baseModel === undefined) return { started: false, reason: "Unknown base model" };
+    const [liveModelIds, modelCatalog, ownerUser] = await Promise.all([
       gameModelIds(ctx, args.gameId),
-      readModelCatalog(ctx, owned.game),
+      readModelCatalog(ctx, game),
       ctx.db
         .query("users")
-        .withIndex("by_external_id", (q) => q.eq("externalId", owned.game.createdBy))
+        .withIndex("by_external_id", (q) => q.eq("externalId", game.createdBy))
         .unique(),
     ]);
 
-    const upgradeEffects = computeUpgradeEffects(actorUser);
+    const upgradeEffects = computeUpgradeEffects(ownerUser);
     const outcome = await runWorldCommand(
       ctx,
-      ownerExternalIdForActor(owned.actorExternalId),
+      game.createdBy,
       START_TRAINING_COMMAND,
       {
         baseModelId: args.baseModelId,
         overtrainBracket: args.overtrainBracket ?? null,
-        isUnlocked: baseModel ? isBaseModelUnlockedForGame(modelCatalog, baseModel) : false,
+        isUnlocked: isBaseModelUnlockedForGame(modelCatalog, baseModel),
         trainingDurationMultiplier: upgradeEffects.trainingDurationMultiplier,
         powerCapacityKw: upgradeEffects.powerCapacityKw,
         liveModelIds: [...liveModelIds],
-        now: Date.now(),
-      },
+      } satisfies StartTrainingCommandInput,
     );
     if (!outcome.ok) return { started: false, reason: outcome.reason };
 
@@ -215,6 +215,7 @@ export async function sellModelInternal(
     const game = await ctx.db.get(requireGameId(model.gameId));
     const actor = await resolveActor(ctx, args.externalId);
     if (!game || !actor || !(await canEdit(ctx, game, actor))) return { sold: false, reason: !game ? ERRORS.gameNotFound : ERRORS.unauthorized };
+    if (model.isLicensedBaseServe === true) return { sold: false, reason: "Licensed base deployments cannot be sold" };
 
     const salePrice = computeModelSalePrice(model);
     const payment = await adjustCurrencyByDelta(ctx, game._id, "money", salePrice);

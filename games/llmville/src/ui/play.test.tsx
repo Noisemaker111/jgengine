@@ -20,6 +20,7 @@ import { assignmentKey, getRackInstalledHardwareSlots, normalizeHardwareInventor
 import type { ChatMessage } from "@jgengine/core/chat/chat";
 import { BASE_MODELS } from "@llmville/game/models/baseModels";
 import { buildShopItems } from "@llmville/game/economy/storeTransition";
+import type { TutorialStage } from "@llmville/game/tutorial/tutorialStages";
 
 // --- the stand-in backend -------------------------------------------------------------------------
 
@@ -39,6 +40,7 @@ class Lab {
   userWorld: { _id: string } | null = null;
   money = 1_000_000;
   dataTokens = 5_000;
+  tutorialStage: TutorialStage = "complete";
   hardwareInventory: Record<string, number> = {};
   buildInventory: Record<string, number> = {};
   racks: Rack[] = [{ id: "rack-1", rackType: STARTER_RACK_CATALOG_ID, x: 0, y: 0, z: 0, rotationY: 0, createdAt: 0, installedHardwareModuleIds: [] }];
@@ -62,7 +64,15 @@ class Lab {
     switch (name) {
       case "user:getCurrentUser": return this.convexUser;
       case "world:getUserWorld": return this.userWorld;
-      case "bills:list": return this.bills;
+      case "bills:overview": return {
+        now: 0,
+        outstandingCount: this.bills.length,
+        overdueCount: this.bills.filter((bill) => bill.isOverdue).length,
+        outstandingTotal: this.bills.reduce((sum, bill) => sum + bill.totalDue, 0),
+        unpaid: this.bills.map((bill) => ({ ...bill, amount: bill.totalDue, dueAt: 3600000, aprRate: 0 })),
+        recentPayments: [],
+        forecast: { gameDay: 2, periodMs: 3600000, startsAt: 3600000, bills: [] },
+      };
       case "multiplayer/worldChat:messages": return this.chat;
       case "multiplayer/worldPresence:communityProgress": return { launchedLabs: 3 };
       case "multiplayer/worldPresence:cityResidents": return [];
@@ -84,7 +94,8 @@ class Lab {
       case "bills:pay": {
         const bill = this.bills.find((row) => row.id === args["billId"]);
         if (bill !== undefined) { this.money -= bill.totalDue; this.bills = this.bills.filter((row) => row !== bill); }
-        break;
+        this.publish();
+        return { paid: bill !== undefined };
       }
       case "multiplayer/worldChat:sendMessage":
         this.chat = [...this.chat, { id: `m-${this.chat.length + 1}`, channelId: String(args["channelId"]), fromUserId: this.convexUser?.externalId ?? "", fromLabel: "Ada", body: String(args["body"]), at: this.chat.length + 1 }];
@@ -229,7 +240,8 @@ const { Screens } = await import("../screens/screens");
 const { matchScreenPath, memoryAddress, navigate, screenRouter, useScreenLocation } = await import("../screens/screenRouter");
 const { GameOverlay } = await import("../runtime/components/GameOverlay");
 const { TabletNavProvider } = await import("../tablet/components/tabletNav");
-const { createTabletPreviewTutorial, createTabletPreviewWorld, usePreviewTabletNav } = await import("../tablet/tabletPreviewFixtures");
+const { createTabletPreviewWorld, usePreviewTabletNav } = await import("../tablet/tabletPreviewFixtures");
+const { useTutorialState } = await import("../tutorial/tutorialRuntime");
 const { getAppSettingsSnapshot } = await import("../settings/settings");
 // Each screen is its own lazy chunk; load them once up front so a press lands on the next screen within one settle.
 await Promise.all([
@@ -254,8 +266,8 @@ function InWorld({ gameId, isTouch }: { gameId: string; isTouch: boolean }) {
   const world: World = {
     ...base,
     routeGameId: gameId as World["routeGameId"],
-    money: lab.money, dataTokens: lab.dataTokens,
-    game: base.game == null ? base.game : { ...base.game, _id: base.game._id ?? (gameId as World["routeGameId"]), money: lab.money, dataTokens: lab.dataTokens, tutorialStage: "complete", researchUnlocks: lab.researchUnlocks },
+    money: lab.money, dataTokens: lab.dataTokens, servingIncomeRate: 0,
+    game: base.game == null ? base.game : { ...base.game, _id: gameId as World["routeGameId"], money: lab.money, dataTokens: lab.dataTokens, tutorialStage: lab.tutorialStage, researchUnlocks: lab.researchUnlocks },
     shopItems: lab.shopItems(),
     hardwareInventory: normalizeHardwareInventory(lab.hardwareInventory),
     buildInventory: normalizeBuildInventory(lab.buildInventory),
@@ -289,7 +301,7 @@ function InWorld({ gameId, isTouch }: { gameId: string; isTouch: boolean }) {
     },
     onInstallCoolerToRack: () => undefined, onUninstallCoolerFromRack: () => undefined,
   };
-  const tutorial = { ...createTabletPreviewTutorial(), tutorialCompleted: true, tutorialStage: "complete" as const, tutorialHint: null };
+  const tutorial = useTutorialState({ world, isTouch });
   return <TabletNavProvider value={nav}>
     <GameOverlay world={world} build={build} rackHardware={rackHardware} tutorial={tutorial} isTouch={isTouch} project={() => ({ x: 0, y: 0, visible: true })} />
   </TabletNavProvider>;
@@ -351,6 +363,41 @@ const VIEWPORTS = [
 ] as const;
 
 describe("LLMville plays headless on the native surface", () => {
+  test("an old two-GPU save can switch or skip guides without changing the lab", async () => {
+    lab = new Lab();
+    memory.clear();
+    lab.tutorialStage = "install_gpus";
+    lab.racks[0]!.installedHardwareModuleIds = ["gpu_1"];
+    lab.computeAssignments = { [assignmentKey("rack-1", 0)]: { lane: "scraping" } };
+    const before = { money: lab.money, racks: structuredClone(lab.racks), assignments: structuredClone(lab.computeAssignments) };
+    const uninstall = screenRouter.install(memoryAddress("/game/lab-legacy"));
+    const ui = mount(390, 844, true);
+    try {
+      await ui.settle();
+      expect(ui.sees("Choose your first job")).toBe(true);
+      await ui.press("Train");
+      expect(ui.sees("Assign your training GPU")).toBe(true);
+      await ui.press("Change guide");
+      await ui.press("Serve");
+      expect(ui.sees("Choose a base model")).toBe(true);
+      await ui.press("Open model library");
+      expect(ui.labels()).toContain("Serve base Llamma 3 Mini");
+      expect(ui.labels()).not.toContain("Serve base Alpaca 1");
+      await ui.press("Back to tablet home");
+      await ui.press("Skip guide");
+      await ui.press("Open Stats");
+      expect(keys?.activeTabletApp).toBe("stats");
+      expect(lab.money).toBe(before.money);
+      expect(lab.racks).toEqual(before.racks);
+      expect(lab.computeAssignments).toEqual(before.assignments);
+      expect(lab.tutorialStage).toBe("install_gpus");
+      expect(JSON.parse(memory.get("llmville:opening-guide:lab-legacy") ?? "{}").choice).toBe("skipped");
+    } finally {
+      await ui.run(() => ui.root.render(null));
+      uninstall();
+    }
+  });
+
   for (const viewport of VIEWPORTS) {
     test(`sign in, build a lab, use every tablet app and go back to the menu (${viewport.name})`, async () => {
       lab = new Lab();
@@ -423,7 +470,7 @@ describe("LLMville plays headless on the native surface", () => {
         expect(lab.buildInventory[decor?.id ?? ""]).toBe(1);
 
         // Models: license a base model.
-        await openApp("Train models");
+        await openApp("Model library");
         const moneyBeforeModel = lab.money;
         const licensed = await ui.press(/^Unlock \$/);
         const unlocked = Object.keys(lab.modelCatalog);
@@ -511,4 +558,3 @@ describe("LLMville plays headless on the native surface", () => {
     });
   }
 });
-

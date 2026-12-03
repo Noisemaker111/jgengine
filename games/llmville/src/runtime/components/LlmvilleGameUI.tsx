@@ -8,6 +8,7 @@ import { useDisplayProfile } from "@jgengine/core/ui/display.view";
 import { useGameContext } from "@jgengine/core/ui/provider.view";
 import { useBuildSession } from "../../build/buildSession";
 import { BankruptOverlay } from "../../economy/components/BankruptOverlay";
+import { BillWarning } from "../../economy/components/BillWarning";
 import { buildRackSlotGpuWorkloadMap } from "../../infrastructure/computeUnits";
 import { useRackHardwareSession } from "../../infrastructure/rackHardwareSession";
 import { RouteLoadingScreen } from "../../components/RouteLoadingScreen";
@@ -25,7 +26,7 @@ import { useSceneObjectSync } from "../sceneObjects";
 import { useWorldState } from "../worldState";
 import { isReadyWorldViewModel } from "../worldViewModel";
 import { useAppSettings } from "../../settings/settings";
-import { isTabletUiBlockingGameplay } from "../../tablet/tablet";
+import { isTabletUiBlockingGameplay, TABLET_APP_ID } from "../../tablet/tablet";
 import { useTutorialState } from "../../tutorial/tutorialRuntime";
 import { localGameState } from "../../user/localGameState";
 
@@ -172,7 +173,9 @@ export function LlmvilleGameUI() {
   }
   return (
     <>
-      <GameOverlay world={world} build={build} rackHardware={rackHardware} tutorial={tutorial} isTouch={isTouch} project={project} bankrupt={<BankruptOverlay />} />
+      <GameOverlay world={world} build={build} rackHardware={rackHardware} tutorial={tutorial} isTouch={isTouch} project={project}
+        billWarning={world.canEditGame ? <BillWarning gameId={world.routeGameId} onOpen={() => tabletNav.openTabletApp(TABLET_APP_ID.bills)} /> : null}
+        bankrupt={<BankruptOverlay />} />
     </>
   );
 }
