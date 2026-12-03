@@ -1,7 +1,7 @@
 # Odd Orbit
 
 <!-- suite-score: written by `bun run gen` from proofs/suite-report.json -->
-Game suite: **0/16 proven · 16 missing** · `jgengine suite odd-orbit`
+Game suite: **4/16 proven · 12 missing** · `jgengine suite odd-orbit`
 <!-- /suite-score -->
 
 A small alien household simulation about making room for different needs and rhythms. Four named household members share six furnishing types, a pantry, credits, debt and reciprocal bonds. The existing orbital habitat and body plans remain the game's canon; interface portraits are original SVG artwork.
