@@ -9,7 +9,7 @@ Cheapest deterministic evidence first; pixels only for claims pixels alone can p
 
 ## Ladder
 
-1. Focused type-check and tests while iterating (`bun run check-types`, `bun test src`).
+1. Start with focused checks. In the engine monorepo, use `bun run verify:fast` and `bun run test <path>`; in a standalone scaffold, use `bun run check-types` and `bun test src`.
 2. Pure rules and serialized transitions in tests.
 3. Scene data through `summarizeEnvironment`, voxel summaries or authored-document queries.
 4. Gameplay progress when the loop can softlock: headless run, `drive` probes, a flow or a play script.

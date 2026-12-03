@@ -14,7 +14,7 @@ items, assets, editor-authored worlds and presentation.
 
 An engine change reaches every game in the same commit, and a change that breaks one fixes it in the same PR.
 Shared behavior must support different designs and art directions,
-not impose identical assets or layouts. [AGENTS.md](../AGENTS.md#game-changes-improve-the-framework)
+not impose identical assets or layouts. [AGENTS.md](../AGENTS.md#where-code-lives)
 owns the discovery, upstream implementation, adoption and verification workflow.
 
 ## Games
