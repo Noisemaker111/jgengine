@@ -1,5 +1,5 @@
 import { hashPassword, signHs256, verifyHs256, verifyPassword, verifyRs256, type JwtIssuer } from "./crypto";
-import { createDatabase, type DatabaseWriter } from "./database";
+import { createDatabase, type DatabaseReader, type DatabaseWriter } from "./database";
 import {
   collectFunctions,
   getFunctionName,
@@ -234,8 +234,16 @@ export class BackendRuntime {
   }
 
   /** Database work as one mutation, outside any function: tests, imports and tools. */
-  transaction<T>(work: (ctx: { db: DatabaseWriter<GenericDataModel>; scheduler: Scheduler }) => Promise<T>): Promise<T> {
-    return this.exclusive(() => this.inTransaction(work));
+  transaction<T>(
+    work: (ctx: { db: DatabaseWriter<GenericDataModel>; auth: Auth; scheduler: Scheduler }) => Promise<T>,
+    identity: UserIdentity | null = null,
+  ): Promise<T> {
+    return this.exclusive(() => this.inTransaction(({ db, scheduler }) => work({ db, auth: this.authFor(identity), scheduler })));
+  }
+
+  /** Database reads as one query, outside any function: tests and tools. */
+  read<T>(work: (ctx: { db: DatabaseReader<GenericDataModel>; auth: Auth }) => Promise<T>, identity: UserIdentity | null = null): Promise<T> {
+    return this.exclusive(async () => work({ db: createDatabase(this.store, { onRead: () => {}, now: this.now }, false), auth: this.authFor(identity) }));
   }
 
   async action(name: string, args: unknown, identity: UserIdentity | null, options: CallOptions = {}): Promise<unknown> {
@@ -539,7 +547,7 @@ function normalizeEmail(email: string): string {
 }
 
 /** What a caller receives: JSON-safe, with `undefined` as `null`, as Convex returns it. */
-function toResult(value: unknown): unknown {
+export function toResult(value: unknown): unknown {
   return value === undefined ? null : cloneValue(value);
 }
 

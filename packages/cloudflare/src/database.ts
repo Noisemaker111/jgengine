@@ -2,7 +2,7 @@ import type { GenericDataModel, IndexFields, TableNamesIn } from "./schema";
 import { newDocumentId, tableTag, type DocumentStore, type StoredDocument } from "./store";
 import { compareBytes, compareValues, encodeTuple, encodeValue, prefixEnd, readPath, type Id } from "./values";
 
-type Tail<T extends readonly unknown[]> = T extends readonly [unknown, ...infer R] ? R : [];
+type Tail<T extends readonly string[]> = T extends readonly [string, ...infer R extends readonly string[]] ? R : [];
 
 export type FieldTypeFromPath<D, P extends string> = P extends keyof D
   ? D[P]
@@ -25,8 +25,8 @@ export interface LowerBoundBuilder<D, F extends string> extends UpperBoundBuilde
   gte(field: F, value: FieldTypeFromPath<D, F>): UpperBoundBuilder<D, F>;
 }
 
-export interface IndexRangeBuilder<D, Fields extends readonly string[]> extends LowerBoundBuilder<D, Fields[0] & string> {
-  eq<F extends Fields[0] & string>(field: F, value: FieldTypeFromPath<D, F>): Fields extends readonly [string] ? IndexRange : IndexRangeBuilder<D, Tail<Fields> & readonly string[]>;
+export interface IndexRangeBuilder<D, Fields extends readonly string[]> extends LowerBoundBuilder<D, Fields[0]> {
+  eq<F extends Fields[0]>(field: F, value: FieldTypeFromPath<D, F>): Fields extends readonly [string] ? IndexRange : IndexRangeBuilder<D, Tail<Fields>>;
 }
 
 type WithCreationTime<F extends IndexFields> = F extends readonly ["_creationTime"] ? F : F extends readonly ["_id"] ? F : readonly [...F, "_creationTime"];
