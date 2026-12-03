@@ -12,6 +12,8 @@
       "three-stdlib/*": ["./layer-rules/three-js-is-for-draw-files-only"],
       "@jgengine/assets": ["../assets/src/index.ts"],
       "@jgengine/assets/*": ["../assets/src/*"],
+      "@jgengine/cloudflare": ["../cloudflare/src/index.ts"],
+      "@jgengine/cloudflare/*": ["../cloudflare/src/*"],
       "@jgengine/convex": ["../convex/src/index.ts"],
       "@jgengine/convex/*": ["../convex/src/*"],
       "@jgengine/core": ["./src/index.ts"],
