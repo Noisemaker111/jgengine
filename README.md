@@ -283,6 +283,10 @@ bun run dev:site          # jgengine.com locally; every game plays at /games/<id
 One game on its own: `bun run games:provision <id>` (links its asset packs), then
 `bun --cwd=games/<id> run dev`.
 
+To share edits as you work, run `bun run dev:share site` for the site, or
+`bun run dev:share games` and add `/?game=<id>` to the link for live game edits.
+Only share public-safe projects. The link closes when you stop the command.
+
 ## How it runs
 
 | | |

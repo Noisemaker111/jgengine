@@ -3,7 +3,7 @@ import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { findUp, pickPackageManager, readPackageJson } from "./pkg";
+import { findUp, readPackageJson } from "./pkg";
 import { PROJECT_CONFIG_FILE, readProjectConfig } from "./projectConfig";
 
 const USAGE = `usage: jgengine deploy --preview
@@ -12,13 +12,15 @@ Set JGENGINE_PREVIEW_CF_ACCOUNT_ID, JGENGINE_PREVIEW_CF_API_TOKEN and JGENGINE_P
 Use an existing Direct Upload project ending in -preview with production branch no-production.`;
 const PREVIEW_BRANCH = "jgengine-preview";
 const PRODUCTION_BRANCH = "no-production";
-const WRANGLER = "wrangler@4.127.1";
+const WRANGLER_VERSION = "4.127.1";
 const PROJECT_NAME = /^(?=.{9,63}$)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?-preview$/;
 const PAGES_HOST = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev$/;
+const RUNTIME_ENV = /^(?:PATH|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|SYSTEMROOT|WINDIR|COMSPEC|PATHEXT|TEMP|TMP|TMPDIR|XDG_CACHE_HOME|BUN_INSTALL_CACHE_DIR|NPM_CONFIG_CACHE)$/i;
+const UNSAFE_ASSET = /^(?:(?:\.env|\.dev\.vars)(?:\.|$)|\.(?:git|ssh|aws|azure|kube|config|gnupg|npmrc|netrc|git-credentials|gcloud|secrets)$|id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?$|(?:credentials|secrets|service[-_]account(?:[-_]key)?|application_default_credentials)\.json$)|\.(?:pem|key|p12|pfx|kdbx)$/i;
 const WINDOWS = process.platform === "win32";
 
 function runCommand(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv, stdio: "inherit" | "ignore") {
-  return spawnSync(command, args, { cwd, env, stdio, shell: WINDOWS }).status;
+  return spawnSync(command, args, { cwd, env, stdio, shell: WINDOWS && command !== "node" }).status;
 }
 
 async function previewHost(request: typeof fetch, account: string, token: string, name: string): Promise<string> {
@@ -26,6 +28,7 @@ async function previewHost(request: typeof fetch, account: string, token: string
   try {
     response = await request(`https://api.cloudflare.com/client/v4/accounts/${account}/pages/projects/${name}`, {
       headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(15_000),
     });
@@ -44,25 +47,33 @@ async function previewHost(request: typeof fetch, account: string, token: string
   if (project["production_branch"] !== PRODUCTION_BRANCH || project["source"] != null) {
     throw new Error(`the project must use Direct Upload and have production branch ${PRODUCTION_BRANCH}; no upload attempted`);
   }
+  if (!Array.isArray(project["domains"]) || project["domains"].length !== 1 || project["domains"][0] !== project["subdomain"]) {
+    throw new Error("the preview project must have only its default pages.dev domain; no upload attempted");
+  }
   return project["subdomain"];
 }
 
-function prepareAssets(dir: string): void {
-  if (!existsSync(dir) || !lstatSync(dir).isDirectory() || !existsSync(join(dir, "index.html")) ||
-      !lstatSync(join(dir, "index.html")).isFile()) {
-    throw new Error("the build did not produce a static index.html in the preview output directory");
-  }
+function validateAssetTree(dir: string, label: string): void {
+  const root = lstatSync(dir, { throwIfNoEntry: false });
+  if (root === undefined) return;
+  if (!root.isDirectory()) throw new Error(`${label} must be a directory, not a symlink or file`);
   const pending = [dir];
   while (pending.length > 0) {
     const folder = pending.pop()!;
     for (const asset of readdirSync(folder, { withFileTypes: true })) {
-      const name = asset.name.toLowerCase();
-      if ((!asset.isFile() && !asset.isDirectory()) || /^\.(?:env|dev\.vars)(?:\.|$)/.test(name) ||
-          (folder === dir && name === "_worker.js")) {
-        throw new Error("preview output contains a symlink, a credentials file or a Pages Worker; only static game assets may be uploaded");
+      if ((!asset.isFile() && !asset.isDirectory()) || UNSAFE_ASSET.test(asset.name) ||
+          (folder === dir && asset.name.toLowerCase() === "_worker.js")) {
+        throw new Error(`${label} contains a symlink, a credentials file or a Pages Worker; only static game assets may be uploaded`);
       }
       if (asset.isDirectory()) pending.push(join(folder, asset.name));
     }
+  }
+}
+
+function prepareAssets(dir: string): void {
+  validateAssetTree(dir, "preview output");
+  if (!lstatSync(join(dir, "index.html"), { throwIfNoEntry: false })?.isFile()) {
+    throw new Error("the build did not produce a static index.html in the preview output directory");
   }
   const headers = join(dir, "_headers");
   const existing = existsSync(headers) ? readFileSync(headers, "utf8") : "";
@@ -119,25 +130,35 @@ export async function runDeploy(
     if (!account || !/^[a-f0-9]{32}$/i.test(account) || !token?.trim() || !project || !PROJECT_NAME.test(project)) {
       throw new Error("set JGENGINE_PREVIEW_CF_ACCOUNT_ID and JGENGINE_PREVIEW_CF_API_TOKEN for a dedicated preview account, and JGENGINE_PREVIEW_CF_PROJECT to a Pages project ending in -preview");
     }
+    validateAssetTree(join(root, "public"), "the game's public directory");
     const host = await previewHost(request, account, token, project);
     const staging = mkdtempSync(join(tmpdir(), "jgengine-preview-"));
     try {
       const output = join(staging, "site");
       const lockfile = findUp(root, dir => ["bun.lock", "bun.lockb", "pnpm-lock.yaml", "package-lock.json"].some(file => existsSync(join(dir, file))));
-      const pm = pickPackageManager(lockfile === null ? undefined : existsSync(join(lockfile, "pnpm-lock.yaml")) ? "pnpm" : existsSync(join(lockfile, "package-lock.json")) ? "npm" : "bun");
-      const buildEnv = Object.fromEntries(Object.entries(env).filter(([key]) => !/^(?:JGENGINE_PREVIEW_CF_|CLOUDFLARE_|CF_)/i.test(key)));
-      buildEnv["NODE_ENV"] = "production";
+      const toolEnv = Object.fromEntries(Object.entries(env).filter(([key]) => RUNTIME_ENV.test(key)));
+      const pm = lockfile === null ? (run("bun", ["--version"], root, toolEnv, "ignore") === 0 ? "bun" : "npm")
+        : existsSync(join(lockfile, "pnpm-lock.yaml")) ? "pnpm" : existsSync(join(lockfile, "package-lock.json")) ? "npm" : "bun";
       if (WINDOWS && /["%\r\n!]/.test(output)) throw new Error("the Windows temp directory is not a safe path for the build");
       const buildArgs = pm === "bun" ? ["--no-env-file", "run", "build"] : ["run", "build", ...(pm === "npm" ? ["--"] : [])];
-      const built = run(pm, [...buildArgs, "--mode", "preview", "--outDir", WINDOWS ? `"${output}"` : output], root, buildEnv, "inherit");
+      const built = run(pm, [...buildArgs, "--mode", "preview", "--outDir", WINDOWS ? `"${output}"` : output], root, { ...toolEnv, NODE_ENV: "production" }, "inherit");
       if (built !== 0) throw new Error(`the game build failed; check that dependencies are installed and ${pm} is on PATH`);
       prepareAssets(output);
 
-      const uploadEnv = Object.fromEntries(Object.entries(env).filter(([key]) => /^(?:PATH|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|SYSTEMROOT|COMSPEC|PATHEXT|TEMP|TMP|TMPDIR)$/i.test(key)));
+      const installed = run("npm", ["install", "--no-save", "--package-lock=false", "--ignore-scripts", "--no-audit", "--no-fund", `wrangler@${WRANGLER_VERSION}`], staging, toolEnv, "inherit");
+      if (installed !== 0) throw new Error(`could not install Wrangler ${WRANGLER_VERSION}; check that Node.js 22.12+ and npm are on PATH and npm can reach its registry`);
+      const wrangler = join(staging, "node_modules", "wrangler");
+      const entry = join(wrangler, "bin", "wrangler.js");
+      if (readPackageJson(join(wrangler, "package.json"))?.version !== WRANGLER_VERSION || !existsSync(entry) || !lstatSync(entry).isFile()) {
+        throw new Error(`the isolated npm install did not produce Wrangler ${WRANGLER_VERSION}`);
+      }
       const receipt = join(staging, "deployment.jsonl");
-      Object.assign(uploadEnv, { CI: "true", WRANGLER_SEND_METRICS: "false", WRANGLER_OUTPUT_FILE_PATH: receipt, CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token });
+      const uploadEnv = { ...toolEnv, CI: "true", WRANGLER_SEND_METRICS: "false", WRANGLER_OUTPUT_FILE_PATH: receipt, CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token };
+      if (await previewHost(request, account, token, project) !== host) {
+        throw new Error("the Cloudflare Pages project's address changed during preparation; no upload attempted");
+      }
       console.error(`jgengine deploy: uploading preview to ${host}…`);
-      const upload = run("npx", ["--yes", WRANGLER, "pages", "deploy", "site", "--force", "--project-name", project, "--branch", PREVIEW_BRANCH], staging, uploadEnv, "ignore");
+      const upload = run("node", [entry, "pages", "deploy", "site", "--force", "--project-name", project, "--branch", PREVIEW_BRANCH], staging, uploadEnv, "ignore");
       if (upload !== 0) throw new Error("Cloudflare Pages upload failed; check Node/npm, the preview account token's Pages permissions and the Pages asset limits");
       const preview = confirmedPreview(receipt, project, host);
       if (!preview) throw new Error("Wrangler did not confirm a Pages preview deployment; check the project's deployments before retrying");

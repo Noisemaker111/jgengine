@@ -22,8 +22,11 @@ function checksumMatches(bytes: Uint8Array, checksum: string): boolean {
   return createHash("sha256").update(bytes).digest("hex") === checksum;
 }
 
-export async function downloadVerified(url: string, checksum: string, signal: AbortSignal): Promise<Buffer> {
-  const response = await fetch(url, { signal });
+export async function downloadVerified(
+  url: string, checksum: string, signal: AbortSignal,
+  download: (url: string, options: { signal: AbortSignal }) => Promise<Response> = fetch,
+): Promise<Buffer> {
+  const response = await download(url, { signal });
   if (!response.ok || response.body === null) throw new Error("Cloudflare release download unavailable");
   const reader = response.body.getReader();
   const chunks: Uint8Array[] = [];

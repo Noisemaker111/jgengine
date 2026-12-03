@@ -54,9 +54,11 @@ To move to a new engine release, run `npx jgengine@latest sync` in a game, or at
 
 ## Share a playtest
 
-From a scaffolded game, run `npx jgengine dev --share` when testers should see your edits as you work. The command uses an accountless Cloudflare Quick Tunnel. The link is for the running development session: leave the command running, and stop it when you're done. Treat the link and game data as public.
+From a scaffolded game with Vite installed and Node.js 22.12 or newer, run `npx jgengine dev --share` when testers should see your edits as you work. The command uses an accountless Cloudflare Quick Tunnel. The link is for the running development session: leave the command running, and stop it when you're done. Treat the link, its client source and its game data as public.
 
-Run `npx jgengine deploy --preview` when testers need a snapshot that stays online after you stop your dev server. Install your game's dependencies first (and pull the starter assets if you skipped that during creation). Node.js and npm are required to run the pinned Wrangler CLI; the game build uses the package manager from your lockfile.
+If the tunnel is unavailable, Vite keeps running locally with sharing restrictions still in place. Run `npx jgengine dev` without `--share` for private development with your normal environment and proxies. In this repository, use `bun run dev:share site` for live site edits or `bun run dev:share games` (add `/?game=<id>`) for live game edits. The site link serves the playable runner from a static build and does not expose Worker APIs.
+
+Run `npx jgengine deploy --preview` when testers need a snapshot that stays online after you stop your dev server. Install your game's dependencies first (and pull the starter assets if you skipped that during creation). Put Node.js 22.12 or newer and npm on `PATH` for the pinned Wrangler CLI, even if your game builds with Bun or pnpm. The build uses the package manager from your lockfile.
 
 **One-time Pages setup:** Use a Cloudflare account dedicated to previews. Create a Cloudflare API token with **Account → Cloudflare Pages → Edit**, restricted to this preview account. This permission is account-wide, so use the dedicated account even for a single game.
 
@@ -71,12 +73,21 @@ Set these environment variables for the command (in your shell or CI):
 To create the [Direct Upload Pages project](https://developers.cloudflare.com/pages/get-started/direct-upload/) without publishing anything, run this once from a POSIX shell. Leave its `no-production` branch unused and don't attach a custom domain.
 
 ```sh
-CLOUDFLARE_ACCOUNT_ID="$JGENGINE_PREVIEW_CF_ACCOUNT_ID" \
-CLOUDFLARE_API_TOKEN="$JGENGINE_PREVIEW_CF_API_TOKEN" \
-  npx --yes wrangler@4.127.1 pages project create "$JGENGINE_PREVIEW_CF_PROJECT" --production-branch no-production --force
+(
+  tools_dir=$(mktemp -d) || exit 1
+  trap 'rm -rf "$tools_dir"' EXIT
+  cd "$tools_dir" || exit 1
+  env -i PATH="$PATH" HOME="$HOME" npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund wrangler@4.127.1 || exit 1
+  env -i PATH="$PATH" HOME="$HOME" CI=true WRANGLER_SEND_METRICS=false \
+    CLOUDFLARE_ACCOUNT_ID="$JGENGINE_PREVIEW_CF_ACCOUNT_ID" \
+    CLOUDFLARE_API_TOKEN="$JGENGINE_PREVIEW_CF_API_TOKEN" \
+    node node_modules/wrangler/bin/wrangler.js pages project create "$JGENGINE_PREVIEW_CF_PROJECT" --production-branch no-production --force
+)
 ```
 
-Do not commit the token, put it in a `VITE_` variable, or reuse production credentials. The CLI checks the remote project's production branch, then uploads only the fresh static build to the fixed `jgengine-preview` branch. It prints a preview `pages.dev` URL. It doesn't create a project, publish production, configure DNS, or deploy a multiplayer backend. For a game with a backend, use a separate test project and data; `VITE_*` values are public, including values from `.env`, `.env.local` or Vite's `preview` mode files.
+Do not commit the token, put it in a `VITE_` variable, or reuse production credentials. The CLI installs Wrangler in a temporary directory without the token and passes the token to Wrangler only for upload. It checks the remote project before the build and again just before uploading to the fixed `jgengine-preview` branch. Don't change the production branch while a deploy is running: Cloudflare can change settings between the final check and the upload. Keep the account and project dedicated to previews. The CLI prints a `pages.dev` URL on a confirmed preview and doesn't create projects, configure DNS, or deploy a multiplayer backend.
+
+Use trusted build scripts and review the content you publish. The CLI doesn't pass application credentials or `VITE_*` variables from your shell to the build, and it rejects symlinks and common credential filenames in the scaffold's `public` folder and staged output. It can't detect secrets that your code reads, embeds or copies under other names. Vite can still load `.env`, `.env.local` and `preview` mode files from disk; their `VITE_*` values are public. For a game with a backend, use a separate test project and test data.
 
 The build adds `robots.txt` and an `X-Robots-Tag: noindex, nofollow` header. Those discourage search indexing, not access. Anyone with the link can load the build unless you separately enable [Access on the Pages preview](https://developers.cloudflare.com/pages/configuration/preview-deployments/#customize-preview-deployments-access). Remove unwanted snapshots in the Cloudflare Pages dashboard.
 

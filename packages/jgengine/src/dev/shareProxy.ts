@@ -2,23 +2,23 @@ import { randomUUID } from "node:crypto";
 import { createServer, request, type IncomingHttpHeaders, type IncomingMessage } from "node:http";
 import type { AddressInfo, Socket } from "node:net";
 
+import { privatePath } from "./shareFiles";
+
 const QUICK_TUNNEL_HOST = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.trycloudflare\.com$/;
-const PRIVATE_PATH = /^(?:\.env(?:$|\.)|\.dev\.vars(?:$|\.)|\.git$|\.wrangler$|\.ssh$|\.aws$|\.npmrc$|\.yarnrc(?:$|\.)|\.netrc$|\.pypirc$|__jgengine$|id_(?:rsa|ed25519|ecdsa|dsa)(?:$|\.)|.*\.(?:pem|key|crt|cer|der|p12|pfx)$)/i;
 
 export function quickTunnelHost(host: string): boolean {
   return QUICK_TUNNEL_HOST.test(host);
 }
 
-export function publicPath(url: string): string | null {
+export function publicPath(url: string, base = "/"): string | null {
   const raw = url.split("?", 1)[0] ?? "";
   if (!raw.startsWith("/") || raw.startsWith("//") || /%(?:2f|5c)/i.test(raw)) return null;
   try {
     const path = decodeURIComponent(raw);
     if (/[\\%#?\u0000-\u001f\u007f]/.test(path)) return null;
-    if (path.split("/").some((part) => {
-      const canonical = part.split(":", 1)[0]?.trimEnd() ?? "";
-      return canonical === "." || canonical === ".." || PRIVATE_PATH.test(canonical.replace(/\.+$/, ""));
-    })) return null;
+    const pathname = path.startsWith(base) ? path.slice(base.length - 1) : path;
+    if (!pathname.startsWith("/@id/") && pathname.replace(/^\/@fs\/[a-z]:\//i, "/@fs/").includes(":")) return null;
+    if (privatePath(path)) return null;
     return path;
   } catch {
     return null;
@@ -37,24 +37,32 @@ function upstreamHeaders(req: IncomingMessage, origin: string, upgrade = false):
   return headers;
 }
 
-export async function openShareProxy(port: number, hmrPath: string) {
+export type ShareOrigin = { port: number; base: string; allowFile?(path: string): Promise<boolean> };
+
+export async function openShareProxy(getOrigin: () => ShareOrigin | undefined) {
   let hostname: string | undefined;
   const healthPath = `/_jgengine_share_${randomUUID()}`;
-  const origin = `127.0.0.1:${port}`;
   const hasPublicHost = (req: IncomingMessage) => hostname !== undefined && req.headers.host === hostname;
   const sockets = new Set<Socket>();
-  const proxy = createServer((req, res) => {
+  const proxy = createServer(async (req, res) => {
     res.setHeader("cache-control", "no-store");
+    res.setHeader("x-robots-tag", "noindex, nofollow");
     if (!hasPublicHost(req)) { res.writeHead(421).end(); return; }
     if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405, { allow: "GET, HEAD" }).end(); return; }
-    const path = publicPath(req.url ?? "");
+    const origin = getOrigin();
+    if (origin === undefined) { res.writeHead(503).end(); return; }
+    const path = publicPath(req.url ?? "", origin.base);
     if (path === null) { res.writeHead(404).end(); return; }
     if (req.url === healthPath) { res.writeHead(204, { "x-jgengine-share": healthPath }).end(); return; }
+    if (origin.allowFile !== undefined && !(await origin.allowFile(path).catch(() => false))) { res.writeHead(404).end(); return; }
+    if (res.destroyed) return;
+    if (getOrigin() !== origin) { res.writeHead(503).end(); return; }
+    const { port } = origin;
     const upstream = request({
       hostname: "127.0.0.1", port, path: req.url, method: req.method,
-      headers: upstreamHeaders(req, origin),
+      headers: upstreamHeaders(req, `127.0.0.1:${port}`),
     }, (response) => {
-      const headers = { ...response.headers, "cache-control": "no-store" };
+      const headers = { ...response.headers, "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" };
       for (const key of ["connection", "keep-alive", "transfer-encoding", "set-cookie", "www-authenticate", "proxy-authenticate"]) {
         delete headers[key as keyof typeof headers];
       }
@@ -81,14 +89,16 @@ export async function openShareProxy(port: number, hmrPath: string) {
   proxy.on("upgrade", (req, socket, head) => {
     socket.on("error", () => socket.destroy());
     const protocol = req.headers["sec-websocket-protocol"];
-    if (!hasPublicHost(req) || req.method !== "GET" || req.headers.origin !== `https://${hostname}` ||
-        publicPath(req.url ?? "") !== hmrPath || req.headers.upgrade?.toLowerCase() !== "websocket" ||
+    const origin = getOrigin();
+    if (origin === undefined || !hasPublicHost(req) || req.method !== "GET" || req.headers.origin !== `https://${hostname}` ||
+        publicPath(req.url ?? "", origin.base) !== origin.base || req.headers.upgrade?.toLowerCase() !== "websocket" ||
         (protocol !== "vite-hmr" && protocol !== "vite-ping")) {
       socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
       return;
     }
+    const { port } = origin;
     const upstream = request({
-      hostname: "127.0.0.1", port, path: req.url, headers: upstreamHeaders(req, origin, true),
+      hostname: "127.0.0.1", port, path: req.url, headers: upstreamHeaders(req, `127.0.0.1:${port}`, true),
     });
     upstream.on("upgrade", (response, peer, initial) => {
       peer.on("error", () => socket.destroy());

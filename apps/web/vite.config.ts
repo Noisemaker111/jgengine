@@ -211,7 +211,9 @@ const sitePagesDevPlugin = (): Plugin => ({
 });
 
 export default defineConfig(({ command }) => ({
-  server: { port: 3000, fs: { allow: [repoRoot] } },
+  server: { port: 3000, fs: { allow: shared
+    ? [fileURLToPath(new URL(".", import.meta.url)), fileURLToPath(new URL("../../node_modules", import.meta.url)), fileURLToPath(new URL("../../packages/core", import.meta.url))]
+    : [repoRoot] } },
   resolve: { alias: siteAliases },
   environments: {
     // The browser entry and the stylesheet; `scripts/prerender.ts` reads the manifest to link each page's files.
@@ -231,11 +233,11 @@ export default defineConfig(({ command }) => ({
     // Dev only: publish this server (so `bun run perf live <game>` finds it) and accept the
     // in-page perf report a game pushes from the /play runner it serves.
     devServerMarkerPlugin({ kind: "website" }),
-    devReportPlugin(),
+    ...(shared ? [] : [devReportPlugin()]),
     sitePagesDevPlugin(),
     registryPlugin(),
     gamesIndexPlugin(),
     gamesPlayerPlugin(),
-    ...(shared ? [] : [gamesPlayerDevPlugin()]),
+    gamesPlayerDevPlugin(),
   ],
 }));

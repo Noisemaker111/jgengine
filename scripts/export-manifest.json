@@ -2061,6 +2061,7 @@
     "./desktopSteam",
     "./dev/cloudflared",
     "./dev/index",
+    "./dev/shareFiles",
     "./dev/shareProxy",
     "./doctor",
     "./escapeHtml",
