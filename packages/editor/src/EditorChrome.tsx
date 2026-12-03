@@ -832,7 +832,7 @@ export function EditorChrome({
   const shortcuts = onExitEditor !== undefined ? [...SHORTCUTS, { keys: "F2+Q", action: "Exit editor to game" }] : SHORTCUTS;
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-50 flex flex-col text-xs text-neutral-100">
+    <div data-jg-editor-chrome="" className="pointer-events-none absolute inset-0 z-50 flex flex-col text-xs text-neutral-100">
       <TopAppBar
         exitLabel={exitLabel}
         gameId={gameId}

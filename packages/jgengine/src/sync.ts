@@ -123,7 +123,7 @@ export function planSync(dir: string, context: SyncContext): SyncWrite[] {
       const current = read(file.path);
       if (file.path === "vite.config.ts" && current?.includes("@tailwindcss/vite")) continue;
       const contents = file.path === "src/main.tsx" && styleImports.length > 0
-        ? `${styleImports.join("\n")}\n${file.contents}`
+        ? `${file.contents.trimEnd()}\n\n${styleImports.join("\n")}\n`
         : file.contents;
       if (current === null || !sameText(current, contents)) writes.push({ path: file.path, contents });
     }

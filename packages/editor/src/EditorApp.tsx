@@ -52,6 +52,7 @@ import { shallowArrayEqual, useStoreSelector } from "./useStoreSelector";
 import { EditorDocumentSaveContext, useDocumentSave } from "./useDocumentSave";
 import { PlayModeBar } from "./shell/PlayModeBar";
 import type { CreatorPolicy } from "@jgengine/core/editor/creatorStorage";
+import "./editor.css";
 
 /** Props for mounting the scene editor over a playable game. */
 export interface EditorAppProps {
@@ -302,7 +303,7 @@ function EditorWorldOverlay({
 /** Default skin for the play/walk escape chip; swap via `EditorAppProps.modeChip`, or pass `null` to hide it (F2+E still exits). */
 function EditorModeChip({ mode, onExit }: { mode: EditorRunMode; onExit: () => void }) {
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-2 z-50 flex justify-center">
+    <div data-jg-editor-chrome="" className="pointer-events-none absolute inset-x-0 top-2 z-50 flex justify-center">
       <button
         type="button"
         className="pointer-events-auto rounded-full border border-white/10 bg-black/70 px-4 py-1.5 text-[11px] text-neutral-100 shadow-lg shadow-black/40 backdrop-blur-md transition-colors hover:bg-black/90"
@@ -792,7 +793,7 @@ export function EditorApp({ gameId, playable, layers, catalogs, save, modeChip, 
       </HudLayoutPersistProvider>
       {mode === "edit" && showElevation ? <TerrainReadoutHud readout={readout} /> : null}
       {pendingDraft !== null && mode === "edit" ? (
-        <div className="absolute left-1/2 top-14 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-950/90 px-4 py-2 text-xs text-amber-100 shadow-2xl shadow-black/50 backdrop-blur-md">
+        <div data-jg-editor-chrome="" className="absolute left-1/2 top-14 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-950/90 px-4 py-2 text-xs text-amber-100 shadow-2xl shadow-black/50 backdrop-blur-md">
           <span>Unsaved edits from a previous session found.</span>
           <button type="button" className="rounded-md bg-gradient-to-b from-amber-500 to-amber-600 px-2.5 py-1 font-semibold text-white shadow-md shadow-amber-950/50 transition-colors hover:from-amber-400 hover:to-amber-500" onClick={restoreDraft}>Restore</button>
           <button type="button" className="rounded-md bg-white/[0.07] px-2.5 py-1 ring-1 ring-inset ring-white/[0.06] transition-colors hover:bg-white/15" onClick={discardDraft}>Discard</button>

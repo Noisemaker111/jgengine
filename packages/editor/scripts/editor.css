@@ -1,0 +1,42 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+
+@layer base {
+  :where([data-jg-editor], [data-jg-standalone-editor]) {
+    position: relative;
+    height: 100%;
+    width: 100%;
+  }
+
+  :where([data-jg-editor]) {
+    background: #0a0a0a;
+  }
+
+  :where([data-jg-editor-chrome]) {
+    font: 1rem / 1.5 ui-sans-serif, system-ui, sans-serif;
+  }
+
+  :where([data-jg-editor-chrome], [data-jg-editor-chrome] *) {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+  }
+
+  :where([data-jg-editor-chrome] :is(button, input, select, textarea)) {
+    background-color: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+  }
+
+  :where([data-jg-editor-chrome] :is(img, svg)) {
+    display: block;
+  }
+}
+
+@layer utilities {
+  :where([data-jg-editor], [data-jg-standalone-editor]) {
+    @tailwind utilities;
+  }
+}

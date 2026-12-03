@@ -84,12 +84,7 @@ export function creatorAppFixture(name: string): CreatorAppFixture {
     createRoot(document.getElementById('root')).render(<Fixture/>);
   `);
     const script = buildBrowserFixture(`${scratch}/fixture.tsx`);
-    const stylePath = resolve(repoRoot, "apps/dev/src/index.css");
-    const tailwindImporter = Bun.resolveSync("@tailwindcss/vite", resolve(repoRoot, "apps/dev/vite.config.ts"));
-    const { compile } = await import(Bun.resolveSync("@tailwindcss/node", tailwindImporter));
-    const { Scanner } = await import(Bun.resolveSync("@tailwindcss/oxide", tailwindImporter));
-    const compiled = await compile(await Bun.file(stylePath).text(), { base: resolve(stylePath, ".."), from: stylePath, onDependency: () => {} });
-    const css = compiled.build(new Scanner({ sources: compiled.sources }).scan());
+    const css = await Bun.file(resolve(scratch, "node_modules/@jgengine/editor/dist/editor.css")).text();
     step("bundling the page and its CSS");
     server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: (request, held) => {
       const path = new URL(request.url).pathname;
@@ -109,7 +104,7 @@ export function creatorAppFixture(name: string): CreatorAppFixture {
       }
       if (path === "/fixture.js") return new Response(script, { headers: { "content-type": "text/javascript" } });
       if (path === "/fixture.css") return new Response(css, { headers: { "content-type": "text/css" } });
-      return new Response('<link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script>', { headers: { "content-type": "text/html" } });
+      return new Response('<style>html,body,#root{height:100%;margin:0}</style><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script>', { headers: { "content-type": "text/html" } });
     } });
     // The machine's limit on rendering browsers (scripts/renderSlots.ts), like every capture.
     slot = takeRenderSlot({ label: `creator-app fixture in ${process.cwd()}` });

@@ -1,0 +1,18 @@
+import { expect, test } from "bun:test";
+
+const css = await Bun.file(new URL("./editor.css", import.meta.url)).text();
+
+test("the editor bundle supplies scoped shell layout, theme variables, and responsive chrome without preflight", () => {
+  const scope = ":where([data-jg-editor], [data-jg-standalone-editor])";
+  expect(css).toContain(`${scope} .relative {\n    position: relative;`);
+  expect(css).toContain(`${scope} .h-full {\n    height: 100%;`);
+  expect(css).toContain(`${scope} .md\\:flex {`);
+  expect(css).toContain("var(--jg-editor-color-neutral-100)");
+  expect(css).toContain("@property --jg-editor-tw-border-style");
+  expect(css).toContain("--jg-editor-animate-pulse: jg-editor-pulse ");
+  expect(css).toContain("@keyframes jg-editor-pulse {");
+  expect(css).not.toMatch(/^\s*\.[^\n]*\{/m);
+  expect(css).not.toMatch(/^\s*(?:html|body|:root|:host|\*\s*[,\{])/m);
+  expect(css).not.toContain("@tailwind");
+  expect(css).not.toContain("@import");
+});
