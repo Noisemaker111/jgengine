@@ -3,6 +3,7 @@ import { defineGameDefinition } from "../game/defineGame";
 import { createGameContext } from "../runtime/gameContext";
 import { applyWorldDiff, diffSnapshots } from "../runtime/worldReplication";
 import { defineGameSpec } from "./gameSpec";
+import { readStoredWorldFact } from "./worldModel";
 
 const spawned: string[] = [];
 const removed: string[] = [];
@@ -68,6 +69,7 @@ describe("a game spec runs as an engine system", () => {
     live.restore(JSON.parse(JSON.stringify({ ...live.state(), store: [[bastion.store.key, legacy]] })));
     const world = bastion.of(live);
     expect(world.num("keep.gold")).toBe(50);
+    expect(readStoredWorldFact(bastion.store.read(live), "keep.gold")).toBe(50);
 
     world.set("keep.gold", 75);
     const first = bastion.store.read(live);
@@ -80,7 +82,7 @@ describe("a game spec runs as an engine system", () => {
     expect(JSON.stringify(baseline)).toBe(before);
     expect(saved.facts).toEqual({ "keep.gold": 75, "keep.lives": 10 });
     const reader = boot();
-    expect(first).toBeDefined();
+    expect(readStoredWorldFact(first, "keep.gold")).toBe(75);
     bastion.store.write(reader, first);
     expect(bastion.of(reader).num("keep.gold")).toBe(75);
     const delta = diffSnapshots(baseline, next, 2, 1);

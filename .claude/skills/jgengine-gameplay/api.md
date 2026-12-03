@@ -3267,7 +3267,7 @@
 - `WorldModelDef` (interface): interface WorldModelDef extends WorldModelDecl — A checked declaration.
 - `WorldModelOptions` (interface): interface WorldModelOptions — Hooks that connect a world model to a game: markers, storage, rewards and outputs such as heat.
 - `WorldModelState` (interface): interface WorldModelState — The saved form of a world model: facts, live mission, news log, placed instances and queued work.
-- `WorldModelStorage` (interface): interface WorldModelStorage — Where a world model keeps its state, usually a store so saves and co-op sync come for free.
+- `WorldModelStorage` (interface): interface WorldModelStorage — Where a world model keeps its state. Treat published values as immutable and replace the whole stored value on an external update.
 - `WorldModelStoredState` (type): type WorldModelStoredState = WorldModelState | IndexedWorldState — A store slot can still contain the flat record from an older world snapshot.
 - `WorldNext` (interface): interface WorldNext — The one thing the player should do next, with where to go.
 - `WorldOrderSpec` (type): type WorldOrderSpec = | { type: "place"; instance: string; takes: number; paid: WorldChanges } | { type: "act"; action: string; target: string | null; scale: number; takes: number; paid: WorldChanges } — What a queued order does when it finishes.

@@ -471,7 +471,7 @@ export interface WorldOrderView {
   active: boolean;
 }
 
-/** Where a world model keeps its state, usually a store so saves and co-op sync come for free. */
+/** Where a world model keeps its state. Treat published values as immutable and replace the whole stored value on an external update. */
 export interface WorldModelStorage {
   read(): WorldModelStoredState | undefined;
   write(next: WorldModelStoredState): void;
