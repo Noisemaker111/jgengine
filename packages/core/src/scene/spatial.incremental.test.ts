@@ -72,6 +72,46 @@ test("initially unresolved positions remain a fallback proportional to their cou
   expect(reads).toBe(0);
 });
 
+test("warm queries preserve cell and fallback order across nested radius and arc queries", () => {
+  const positions = new Map<string, EntityPosition>([
+    ["right", [8, 0, 1]],
+    ["left-first", [1, 0, 1]],
+    ["left-second", [2, 0, 1]],
+    ["far", [40, 0, 0]],
+  ]);
+  const ids = ["right", "left-first", "left-second", "far", "late"];
+  const origin: EntityPosition = [0, 0, 0];
+  const arc = { from: "origin", aim: { origin, direction: [1, 0, 0] as const }, radius: 10 };
+  let onResolve: ((id: string) => void) | undefined;
+  const api = createSpatialApi({
+    incremental: true,
+    candidates: () => ids,
+    resolvePosition: (id) => {
+      onResolve?.(id);
+      return positions.get(id);
+    },
+  });
+  api.inRadius(origin, 10);
+  positions.set("late", [3, 0, 1]);
+
+  const first = api.inRadius(origin, 10, (id) => {
+    if (id === "left-second") {
+      onResolve = (resolved) => {
+        if (resolved === "right") expect(api.inRadius([40, 0, 0], 1)).toEqual(["far"]);
+      };
+      expect(api.queryArc(arc)).toEqual(["left-first", "left-second", "right", "late"]);
+      onResolve = undefined;
+    }
+    return id !== "right";
+  });
+
+  expect(first).toEqual(["left-first", "left-second", "late"]);
+  expect(() => api.inRadius(origin, 10, () => { throw new Error("filter failed"); })).toThrow("filter failed");
+  expect(api.inRadius([40, 0, 0], 1)).toEqual(["far"]);
+  expect(api.inRadius(origin, 10)).toEqual(["left-first", "left-second", "right", "late"]);
+  expect(first).toEqual(["left-first", "left-second", "late"]);
+});
+
 test("membership bursts defer one rebuild, explicit version/invalidate still work", () => {
   const positions = new Map<string, EntityPosition>([["first", [0, 0, 0]]]);
   let enumerations = 0;
