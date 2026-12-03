@@ -52,7 +52,7 @@ function fixture(autosaveMs?: number) {
 }
 
 describe("runSuiteProof", () => {
-  test("page saves survive restart, but overlapping proofs use isolated storage and restore the caller's storage", async () => {
+  test("page saves survive restart, reject nested runs, and restore the caller's storage on success and failure", async () => {
     const game = defineGame({
       name: "Page Save Fixture",
       world: environment({ terrain: terrain() }),
@@ -73,6 +73,7 @@ describe("runSuiteProof", () => {
     const proof = (target: number) => defineProof(game, {
       proves: ["save.continue"],
       async play(p) {
+        await expect(runSuiteProof(proof(1))).rejects.toThrow("headless runs cannot overlap");
         await p.act("continue");
         await p.expect((r) => r.progress === 0, "fresh storage contains no save");
         await p.act("play");
@@ -86,9 +87,10 @@ describe("runSuiteProof", () => {
     const ambient = { getItem: () => "7" };
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: ambient });
     try {
-      const [before, failed, after] = await Promise.all([runSuiteProof(proof(1)), runSuiteProof(proof(2)), runSuiteProof(proof(1))]);
+      const before = await runSuiteProof(proof(1));
       expect(before.report.ok, before.report.ok ? undefined : before.report.failure.message).toBe(true);
-      expect(after.report.ok, after.report.ok ? undefined : after.report.failure.message).toBe(true);
+      expect(Object.getOwnPropertyDescriptor(globalThis, "localStorage")?.value).toBe(ambient);
+      const failed = await runSuiteProof(proof(2));
       if (failed.report.ok) throw new Error("expected the wrong saved value to fail");
       expect(failed.report.failure.label).toBe("expect Continue restores progress from page storage");
       expect(Object.getOwnPropertyDescriptor(globalThis, "localStorage")?.value).toBe(ambient);

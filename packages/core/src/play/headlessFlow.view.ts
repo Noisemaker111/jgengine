@@ -44,38 +44,47 @@ export function bootCaptureState(session: PlaySession, capture: GameCaptureConfi
   }
 }
 
-let pageStorageTurn = Promise.resolve();
+let pageStorageInUse = false;
+
+function freshPageStorage(): () => void {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const items = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      get length() { return items.size; },
+      key: (index: number) => [...items.keys()][index] ?? null,
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => { items.set(key, String(value)); },
+      removeItem: (key: string) => { items.delete(key); },
+      clear: () => { items.clear(); },
+    },
+  });
+  return () => {
+    if (previous === undefined) Reflect.deleteProperty(globalThis, "localStorage");
+    else Object.defineProperty(globalThis, "localStorage", previous);
+  };
+}
 
 /**
- * Scope simulated page storage to a headless run. Calls in one realm take turns owning the global;
- * suite workers in separate realms still run in parallel.
+ * Scope simulated page storage to a headless run. The global only has room for one owner per realm;
+ * overlapping calls fail immediately, and suite workers in separate realms still run in parallel.
  * @internal shared with the game suite's proof runner
  */
-export function withHeadlessPageStorage<T>(run: () => Promise<T>, reuseExisting = false): Promise<T> {
-  const result = pageStorageTurn.then(async () => {
-    if (reuseExisting && "localStorage" in globalThis) return run();
-    const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-    const items = new Map<string, string>();
-    Object.defineProperty(globalThis, "localStorage", {
-      configurable: true,
-      value: {
-        get length() { return items.size; },
-        key: (index: number) => [...items.keys()][index] ?? null,
-        getItem: (key: string) => items.get(key) ?? null,
-        setItem: (key: string, value: string) => { items.set(key, String(value)); },
-        removeItem: (key: string) => { items.delete(key); },
-        clear: () => { items.clear(); },
-      },
-    });
+export async function withHeadlessPageStorage<T>(run: () => Promise<T>, reuseExisting = false): Promise<T> {
+  if (pageStorageInUse) throw new Error("headless runs cannot overlap in one realm; run them sequentially or in separate workers");
+  pageStorageInUse = true;
+  try {
+    if (reuseExisting && "localStorage" in globalThis) return await run();
+    const restore = freshPageStorage();
     try {
       return await run();
     } finally {
-      if (previous === undefined) Reflect.deleteProperty(globalThis, "localStorage");
-      else Object.defineProperty(globalThis, "localStorage", previous);
+      restore();
     }
-  });
-  pageStorageTurn = result.then(() => undefined, () => undefined);
-  return result;
+  } finally {
+    pageStorageInUse = false;
+  }
 }
 
 /**
