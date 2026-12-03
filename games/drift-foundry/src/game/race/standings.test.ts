@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
 import { EXIT_Z } from "../run/constants";
-import { createStandings, PLAYER_RACER_ID } from "./standings";
+import { trackById } from "../tracks/catalog";
+import { createStandings, PLAYER_RACER_ID, trackCheckpoints } from "./standings";
 
 const NAMES = { [PLAYER_RACER_ID]: "YOU", rival_a: "A", rival_b: "B", rival_c: "C" } as const;
 
@@ -87,5 +88,31 @@ describe("drift-foundry standings", () => {  test("the player starts last on the
     expect(race.lastLap).toBeCloseTo(30, 5);
     expect(race.lapTime).toBeCloseTo(0, 5);
     expect(race.splits.length).toBeGreaterThanOrEqual(8);
+  });
+
+  test("a saved shortcut split can rejoin the main line and finish the original lap", () => {
+    const track = trackById("slag-river")!;
+    const { checkpoints, forks } = trackCheckpoints(track);
+    const shortcut = forks[0]!.routes.find((route) => route.id === "ladle-bridge")!;
+    const original = createStandings(NAMES, track);
+    original.tick(2);
+    original.update(2, { [PLAYER_RACER_ID]: checkpoints[0]!.center });
+    original.tick(2);
+    original.update(4, { [PLAYER_RACER_ID]: shortcut.checkpoints[0]!.center });
+    const checkpoint = original.checkpoint();
+    original.reset();
+
+    const resumed = createStandings(NAMES, track);
+    resumed.restore(checkpoint, 6);
+    expect(resumed.snapshot().splits).toEqual([2, 4]);
+    expect(resumed.snapshot().lapTime).toBe(6);
+    let time = 6;
+    for (const mark of checkpoints.slice(1)) {
+      time += 2;
+      resumed.tick(2);
+      resumed.update(time, { [PLAYER_RACER_ID]: mark.center });
+    }
+    expect(resumed.snapshot().lastLap).toBe(time);
+    expect(resumed.snapshot().splits).toEqual([2, 4, 8, 10, 12, 14, 16]);
   });
 });

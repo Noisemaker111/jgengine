@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { memorySaveBackend, type SaveBackend } from "@jgengine/core/save/saveStore";
 import { createFoundrySave } from "../foundrySave";
 import { createRunSession } from "./session";
-import { PROGRESS_KEY, readParkedRun } from "./progress";
+import { PROGRESS_KEY, readParkedRun, type ParkedRun } from "./progress";
 
 /** Writes land asynchronously; let the ones the session started settle. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -63,4 +63,18 @@ test("corrupt or future checkpoint payloads cannot install parts", async () => {
   const backend = memorySaveBackend();
   await backend.write(PROGRESS_KEY, "{");
   expect((await reload(backend)).profile.parked).toBeNull();
+});
+
+test("parked runs accept old saves and reject invalid race marks", () => {
+  const legacy = {
+    version: 1, position: [0, 0, 123], heading: 0, runTime: 12, partIds: [], collectedIds: [],
+    gateIds: ["gate_canyon_plow"], armorSaveArmed: false, armorSavesUsed: 0, nearMissCount: 0,
+    closestGap: 10, wasNear: false, announcedSurge: null,
+  } satisfies ParkedRun;
+  const split = { time: 10, position: [0, 0, 110] };
+  expect(readParkedRun(legacy)).toEqual(legacy);
+  expect(readParkedRun({ ...legacy, raceMarks: [split] })?.raceMarks).toEqual([split]);
+  for (const raceMarks of [[{ ...split, time: 13 }], [split, { ...split, time: 9 }], [{ ...split, position: [0, null, 110] }], Array(10).fill(split)]) {
+    expect(readParkedRun({ ...legacy, raceMarks })).toBeNull();
+  }
 });

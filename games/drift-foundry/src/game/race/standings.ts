@@ -64,6 +64,11 @@ export interface RaceSnapshot {
   splits: readonly number[];
 }
 
+export interface RaceMark {
+  time: number;
+  position: readonly [number, number, number];
+}
+
 export interface Standings {
   /** Advance the player's lap clock one tick, before `update`. */
   tick(dt: number): void;
@@ -72,6 +77,8 @@ export interface Standings {
   snapshot(): RaceSnapshot;
   placeOf(id: string): number;
   finishedOf(id: string): boolean;
+  checkpoint(): readonly RaceMark[];
+  restore(marks: readonly RaceMark[], runTime: number): void;
   reset(): void;
 }
 
@@ -85,6 +92,20 @@ export function trackCheckpoints(track: Track): { checkpoints: readonly Checkpoi
   return track.course.checkpoints({ at, finish: track.exitAt + track.origin, height: 10 });
 }
 
+export function validRaceMarks(value: unknown, course: Track, runTime: number): value is readonly RaceMark[] {
+  if (!Array.isArray(value)) return false;
+  const { checkpoints, forks } = trackCheckpoints(course);
+  const limit = checkpoints.length + forks.reduce((count, fork) => count + Math.max(...fork.routes.map((route) => route.checkpoints.length)), 0);
+  if (value.length > limit) return false;
+  let previous = 0;
+  for (const mark of value) {
+    if (mark === null || typeof mark !== "object" || !Number.isFinite(mark.time) || mark.time < previous || mark.time > runTime
+      || !Array.isArray(mark.position) || mark.position.length !== 3 || !mark.position.every(Number.isFinite)) return false;
+    previous = mark.time;
+  }
+  return true;
+}
+
 /** Racers are placed by their positions with `y` the road height under them (see the session). */
 export function createStandings(names: Readonly<Record<string, string>>, course: Track = ROW_SIX_TRACK): Standings {
   const ids = Object.keys(names);
@@ -93,6 +114,7 @@ export function createStandings(names: Readonly<Record<string, string>>, course:
   // classification behind them is only honest once the field has actually stopped racing for it.
   const timer: LapTimer = createLapTimer();
   let race: RaceState = seed();
+  const marks: RaceMark[] = [];
 
   function seed(): RaceState {
     const next = createRaceState({ track, win: everyoneFinishes() });
@@ -126,19 +148,29 @@ export function createStandings(names: Readonly<Record<string, string>>, course:
     };
   }
 
+  function update(now: number, positions: Record<string, readonly [number, number, number]>): readonly RaceEvent[] {
+    const events = race.update(now, positions);
+    const position = positions[PLAYER_RACER_ID];
+    if (position !== undefined && events.some((event) => event.type === "checkpoint.hit" && event.racerId === PLAYER_RACER_ID)) {
+      marks.push({ time: now, position: [...position] });
+    }
+    for (const event of events) {
+      if (event.type === "lap.completed" && event.racerId === PLAYER_RACER_ID) timer.completeLap();
+    }
+    return events;
+  }
+
+  function reset(): void {
+    race = seed();
+    timer.reset();
+    marks.length = 0;
+  }
+
   return {
     tick(dt) {
       timer.tick(dt);
     },
-    update(now, positions) {
-      const events = race.update(now, positions);
-      // `createLapTimer` is the shared lap clock; the race state machine only reports that a lap
-      // closed, so closing the timer is the one line this game owes it.
-      for (const event of events) {
-        if (event.type === "lap.completed" && event.racerId === PLAYER_RACER_ID) timer.completeLap();
-      }
-      return events;
-    },
+    update,
     snapshot,
     placeOf(id) {
       return race.progressOf(id)?.position ?? ids.length;
@@ -146,9 +178,19 @@ export function createStandings(names: Readonly<Record<string, string>>, course:
     finishedOf(id) {
       return race.progressOf(id)?.finished ?? false;
     },
-    reset() {
-      race = seed();
-      timer.reset();
+    checkpoint() {
+      return [...marks];
     },
+    restore(history, runTime) {
+      reset();
+      let elapsed = 0;
+      for (const mark of history) {
+        timer.tick(mark.time - elapsed);
+        update(mark.time, { [PLAYER_RACER_ID]: mark.position });
+        elapsed = mark.time;
+      }
+      timer.tick(runTime - elapsed);
+    },
+    reset,
   };
 }

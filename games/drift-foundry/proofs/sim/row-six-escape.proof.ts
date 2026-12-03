@@ -16,10 +16,11 @@ export default defineProof(game, {
     await p.act("startRun");
     await p.expect((s) => s.phase === RACING && s.run < 5 && s.parts === 0 && s.salvage === 0, "a new stock buggy on the grid");
 
-    await p.hold(DRIVE, { until: (s) => s.run >= 104 || s.phase !== RACING, timeoutMs: 15_000 });
+    await p.hold(DRIVE, { until: (s) => s.checkpointZ > 120 || s.phase !== RACING, timeoutMs: 15_000 });
     const before = await p.expect(
-      (s) => s.phase === RACING && s.plow === 1 && s.parts >= 3 && s.collected >= 5 && s.salvage > 0 && s.checkpointZ > 100 && s.checkpointZ < 108,
-      "the opening salvage sweep bolts on the plow and checkpoints the haul just before the first barricade",
+      (s) => s.phase === RACING && s.plow === 1 && s.parts >= 3 && s.collected >= 5 && s.salvage > 0
+        && s.clearedGates === 1 && s.splitCount === 1 && s.firstSplit > 0 && s.firstSplit < s.checkpointTime && s.checkpointZ < 140,
+      "the salvage sweep records the first barricade split before autosaving beyond it",
     );
 
     await p.restart("title");
@@ -36,6 +37,10 @@ export default defineProof(game, {
       (s) => Math.abs(s.z - before.checkpointZ) < 0.1 && Math.abs(s.runTime - before.checkpointTime) < 0.05,
       "Continue restores the road position and clock rather than restarting on the grid",
     );
+    await p.expect(
+      (s) => s.clearedGates === 1 && s.splitCount === 1 && s.firstSplit === before.firstSplit && Math.abs(s.lapTime - s.runTime) <= 1 / 60,
+      "Continue restores the first barricade split and the elapsed lap clock",
+    );
 
     for (const ramp of [150, 250, 350, 440]) {
       await p.hold(DRIVE, { until: (s) => s.run >= ramp - Math.max(5, s.speedKmh / 7.2) || s.phase !== RACING, timeoutMs: 15_000 });
@@ -46,13 +51,13 @@ export default defineProof(game, {
     await p.hold(DRIVE, { until: (s) => s.phase !== RACING, timeoutMs: 10_000 });
     await p.expect((s) => s.phase === ESCAPED && s.run >= 470 && s.clearedGates === 8, "the buggy clears all eight barricades and escapes");
     await p.expect(
-      (s) => s.lapsCompleted === 1 && s.splitCount === 9 && Number.isFinite(s.shortestSegment) && s.shortestSegment > 0,
+      (s) => s.lapsCompleted === 1 && s.splitCount === 9 && s.firstSplit === before.firstSplit && Number.isFinite(s.shortestSegment) && s.shortestSegment > 0,
       "one completed lap records increasing splits at eight barricades and the finish flag",
     );
     await p.expect(
       (s) => s.lastLap > 0 && s.finishSplit <= s.runTime && s.runTime - s.finishSplit < 1 &&
-        Math.abs(s.lastLap - (s.finishSplit - before.checkpointTime)) <= 1 / 60,
-      "the lap duration agrees with the elapsed clock from Continue to the finish flag",
+        Math.abs(s.lastLap - s.finishSplit) <= 1 / 60,
+      "the lap duration includes the time from the original grid to the finish flag",
     );
     await p.expect((s) => s.escapes === 1 && s.banked > 0 && s.credits >= fresh.credits + s.banked && s.salvage === 0, "the first escape records a result and banks the haul");
   },
