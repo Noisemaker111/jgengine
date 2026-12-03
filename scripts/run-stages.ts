@@ -95,7 +95,7 @@ export const CHECKS: readonly CheckDef[] = [
   { name: "source-paths", script: "scripts/sourcePaths.ts", args: ["--check"], jobs: ["types"], generated: true, reads: ["packages/", "apps/", "examples/", "registry/", "games/llmville/packages/"] },
   { name: "editor-styles", script: "packages/editor/scripts/styles.ts", args: ["--check"], jobs: ["types"], generated: true, reads: EDITOR_STYLE_READS, skipsTests: true },
   // Reads the whole tree: a file named `nul` anywhere breaks every Windows checkout.
-  { name: "path-portability", script: "scripts/check-path-portability.ts", jobs: ["types", "quick"] },
+  { name: "path-portability", script: "scripts/check-path-portability.ts", jobs: ["types"] },
   // Reads the whole tree: every clone pays for every big blob ever committed.
   { name: "large-files", script: "scripts/check-large-files.ts", jobs: ["types"] },
   // Three real tools; docs/architecture.md says what each one holds and where a finding's fix lives.

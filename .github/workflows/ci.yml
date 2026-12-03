@@ -77,8 +77,6 @@ jobs:
       - run: bun run check artifacts
       - run: bun run build
       - run: bun run check skill-api
-      # A test that asserts one platform's path separator passes here and fails on the other runner.
-      - run: bun run check path-portability
       # Needs the `bun run build` above.
       - run: bun run check export-manifest
 
