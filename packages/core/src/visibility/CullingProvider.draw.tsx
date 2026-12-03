@@ -151,7 +151,7 @@ export function cullingProviderDraw(
     configRaw = props.config;
     drawDistanceFor = props.drawDistance;
     enabled = nextEnabled;
-    const resolved = { ...props.config, culling: renderCullingSettings(props) };
+    const resolved = props.drawDistance === undefined ? props.config : { ...props.config, culling: renderCullingSettings(props) };
     driver?.dispose();
     driver = null;
     published.generation = -1;

@@ -11,7 +11,12 @@ import type { Traffic, TrafficCarView } from "./traffic";
 
 /** Stable model palette and game-owned presentation policies for {@link createTrafficDraw}. */
 export interface TrafficDrawOptions {
-  /** Rigid, clipless models without vertex colors. Paint-only variants with the same placement share a batch. */
+  /**
+   * Rigid, clipless models with positive finite placement scales and without vertex colors,
+   * reflected meshes, or imported instances.
+   * Paint-only variants with the same placement share a batch. Batches do not inherit per-mesh
+   * shader hooks, including the regular model's optional surface-detail shader.
+   */
   models: readonly ModelConfig[];
   /** The live simulation, or null before setup and after disposal. May change when the world reloads. */
   getTraffic(): Pick<Traffic, "forEachCar"> | null;
@@ -83,7 +88,12 @@ export function createTrafficDraw(options: TrafficDrawOptions): TrafficDraw {
     if (!crowdEligible(model)) {
       return { tint, batch: null, status: { state: "failed", error: new Error(`Traffic model "${url}" is not crowd-eligible`) } as const };
     }
-    const kind = JSON.stringify([crowdKindOf(model), model.anchor, model.dims, model.y, model.shadows]);
+    const { dims, y } = model;
+    if (!Number.isFinite(y ?? 0) || (dims !== undefined && (model.anchor ?? "center") === "center"
+      && ![dims.minY, dims.center.x, dims.center.z].every(Number.isFinite))) {
+      return { tint, batch: null, status: { state: "failed", error: new Error(`Traffic model "${url}" has nonfinite placement offsets`) } as const };
+    }
+    const kind = JSON.stringify([crowdKindOf(model), model.targetHeight === undefined, model.anchor, dims, y, model.shadows]);
     let batch = byKind.get(kind);
     if (batch === undefined) {
       batch = {

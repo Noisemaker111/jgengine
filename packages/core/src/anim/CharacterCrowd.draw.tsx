@@ -157,10 +157,17 @@ export function crowdBatchDraw(kind: string, model: ModelConfig, getEnv: () => C
     const capacity = direct?.capacity ?? characterLodPolicy(model.lod === false ? undefined : model.lod).crowdCapacity;
     if (direct !== undefined) {
       if (clipNames.length > 0) throw new Error("Traffic models must not contain animation clips");
+      gltf.scene.updateWorldMatrix(true, true);
       gltf.scene.traverse((object) => {
         const mesh = object as THREE.Mesh;
         if ((object as THREE.SkinnedMesh).isSkinnedMesh || (mesh.isMesh && Array.isArray(mesh.material))) {
           throw new Error("Traffic models must contain only rigid meshes with one material per mesh");
+        }
+        if ((object as THREE.InstancedMesh).isInstancedMesh === true) {
+          throw new Error("Traffic models must not contain imported instances");
+        }
+        if (mesh.isMesh && mesh.matrixWorld.determinant() < 0) {
+          throw new Error("Traffic models must not contain reflected meshes");
         }
       });
     }
@@ -261,6 +268,9 @@ export function crowdBatchDraw(kind: string, model: ModelConfig, getEnv: () => C
       max: rig.bounds.max.toArray() as [number, number, number],
       meshCount: 1,
     });
+    if (direct !== undefined && (!Number.isFinite(next.scale) || next.scale <= 0 || !next.position.every(Number.isFinite))) {
+      throw new Error("Traffic model placement requires a positive finite scale and finite offsets");
+    }
     const offset = new THREE.Vector3(...next.position);
     placement = { scale: next.scale, offset };
     if (direct === undefined) {

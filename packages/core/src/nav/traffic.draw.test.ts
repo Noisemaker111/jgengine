@@ -296,6 +296,51 @@ describe("createTrafficDraw", () => {
     }
   });
 
+  test.each(["reflected", "imported instances"] as const)("rejects %s instead of attaching a broken batch", async (unsupported) => {
+    const gltf = structuredClone(carGltf);
+    if (unsupported === "reflected") {
+      Object.assign(gltf.nodes[0]!, { scale: [-1, 1, 1] });
+    } else {
+      const translation = new Float32Array([0, 0, 4]);
+      gltf.buffers.push({ byteLength: translation.byteLength, uri: bufferUri(translation) });
+      gltf.bufferViews.push({ buffer: 1, byteLength: translation.byteLength });
+      gltf.accessors.push({ bufferView: 1, componentType: 5126, count: 1, type: "VEC3", min: [0, 0, 4], max: [0, 0, 4] });
+      Object.assign(gltf, { extensionsUsed: ["EXT_mesh_gpu_instancing"] });
+      Object.assign(gltf.nodes[0]!, { extensions: { EXT_mesh_gpu_instancing: { attributes: { TRANSLATION: 1 } } } });
+    }
+    const url = encode(gltf);
+    const { state, meshes } = sceneFrame();
+    const draw = createTrafficDraw({ models: [{ url }], getTraffic: () => null, modelIndex: () => 0, capacityPerKind: 1 });
+    try {
+      draw.mount?.(state);
+      await preloadSceneModel(url);
+      await Bun.sleep(0);
+      expect(draw.status(0)).toMatchObject({ state: "failed", error: expect.objectContaining({ message: expect.stringContaining(unsupported) }) });
+      expect(meshes()).toHaveLength(0);
+    } finally {
+      draw.dispose?.(state);
+    }
+  });
+
+  test("fails placement with reflected models, invalid resolved height, or nonfinite offsets", async () => {
+    const valid = { ...car, y: undefined };
+    const models = [valid, { ...valid, scale: -1 }, { ...valid, targetHeight: 0 }, { ...valid, y: Infinity }];
+    const { state, meshes } = sceneFrame();
+    const draw = createTrafficDraw({ models, getTraffic: () => null, modelIndex: () => 0, capacityPerKind: 1 });
+    try {
+      draw.mount?.(state);
+      await preloadSceneModel(car.url);
+      await Bun.sleep(0);
+      expect(draw.status(0)?.state).toBe("ready");
+      for (let index = 1; index < models.length; index++) {
+        expect(draw.status(index)).toMatchObject({ state: "failed", error: expect.objectContaining({ message: expect.stringContaining("placement") }) });
+      }
+      expect(meshes()).toHaveLength(carGltf.materials.length);
+    } finally {
+      draw.dispose?.(state);
+    }
+  });
+
   test("preserves tangent and secondary UV data, but rejects a vertex-colour model", async () => {
     const { state, meshes } = sceneFrame();
     const uv = [0, 0.5, 0.5, 1, 1, 0];
