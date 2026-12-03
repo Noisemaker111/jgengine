@@ -7,23 +7,22 @@ import { editorLayers } from "../editorLayers";
 import { stations } from "./base";
 
 /**
- * Each biome's daily mean in °C. ARK says the south coast is hottest and the north coldest; its wiki gives no table,
- * so these are approximate, set so the snow is freezing at night and the redwoods cool.
+ * Each biome's daily mean in °C: the south coast is hottest and the north coldest, set so the snow freezes a unit up
+ * at night and the tall pylon forest runs cool (approximate).
  */
 export const BIOME_C: Record<string, number> = { coast: 24, jungle: 25, swamp: 26, volcano: 27, redwood: 16, snow: -6 };
 /** Past this far from any biome's spawn marker, it is coast. */
 const BIOME_REACH = 200;
-/** A campfire's warmth at its heart, and how far it reaches (ARK: 800 units, about 8 m). The warmth is approximate. */
+/** A campfire's warmth at its heart, and how far it reaches (about 8 m). The warmth is approximate. */
 const CAMPFIRE_C = 12;
 const CAMPFIRE_RANGE = 8;
 /**
  * A closed room, roof and walls all round, holds the air this share of the way from outside toward INDOOR_C,
- * so the snow's night is bearable in a hut and a heatwave milder. ARK's indoor insulation has no published
- * figure; these are approximate.
+ * so the snow's night is bearable in a hut and a heatwave milder (approximate).
  */
 const INDOOR_HOLD = 0.5;
 const INDOOR_C = 20;
-/** Rain this heavy soaks a survivor under open sky. */
+/** Rain this heavy soaks a technician under open sky. */
 const SOAKING_RAIN = 0.2;
 
 const WATER_LEVEL = 0;
@@ -52,7 +51,7 @@ export function inWater(ctx: GameContext, position: readonly [number, number, nu
   return ctx.world.groundHeightAt(position[0], position[2]) < WATER_LEVEL + 0.3;
 }
 
-/** Warmth from lit campfires near a spot, stacking as ARK's do, fading to nothing at their range. */
+/** Warmth from lit campfires near a spot, stacking, fading to nothing at their range. */
 function campfireHeat(ctx: GameContext, position: readonly [number, number, number]): number {
   let heat = 0;
   for (const station of stations(ctx)) {
@@ -80,8 +79,8 @@ export interface ClimateHere {
 }
 
 /**
- * The air where a survivor stands, ARK-style: the biome's climate, colder with height and at night; the weather's
- * cooling (rain 3-5 °C, ARK says) unless something is overhead, which also keeps the rain off; soaked in water or
+ * The air where a technician stands: the biome's climate, colder with height and at night; the weather's
+ * cooling (rain 3-5 °C) unless something is overhead, which also keeps the rain off; soaked in water or
  * open rain; held toward indoor warmth in a closed room; and warmed by campfires.
  */
 export function climateAt(ctx: GameContext, position: readonly [number, number, number]): ClimateHere {

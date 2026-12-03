@@ -2,7 +2,7 @@ import { defineFlow } from "@jgengine/core/play/flow";
 import { game } from "../../src/game.config";
 
 /**
- * Fernwild's death, pause and save on the native Rune UI: a death leaves the body line, Esc pauses, Save writes,
+ * Wildwire's wreck, pause and save on the native Rune UI: a wrecked unit leaves the wreck line, Esc pauses, Save writes,
  * Quit to title keeps the run, and Continue on the title loads it back into play.
  */
 /** Software Rune on a busy host draws a frame every few seconds. */
@@ -37,7 +37,7 @@ export default defineFlow(game, {
     await f.waitForPage("(window.__jg?.nativeUi?.stats().frames ?? 0) > 0", { note: "native Rune submitted a frame" });
     await f.command("cheat", { give: { stone: 3 }, kill: true, destroyWild: true });
     await f.wait(3000);
-    await f.see(/Your body/, SLOW);
+    await f.see(/Your wreck/, SLOW);
     await snap("death");
     await f.press("Escape");
     await f.waitFor((p) => p.phase === 2, { timeoutMs: 60000, note: "Esc pauses" });

@@ -7,12 +7,12 @@ import { stow } from "./bags";
 import { wildFemales } from "./creatures";
 import { incubationBand } from "./data/breeding";
 import { itemLabel, SPOILS } from "./data/items";
-import { EGG_LAY_SECONDS, EGGS_NEARBY_CAP, eggItem, eggSizeFor } from "./data/kibble";
+import { EGG_LAY_SECONDS, EGGS_NEARBY_CAP, eggItem, eggSizeFor } from "./data/firmware";
 
-/** Metres an egg can be taken from, and the ground around a mother that counts as "her" eggs. */
+/** Metres a core can be taken from, and the ground around a cathode that counts as its cores. */
 const TAKE_REACH = 2.2;
 const NEST_RADIUS = 8;
-/** An egg rots where it lies on the same clock as one in the bag. */
+/** A core sours where it lies on the same clock as one in the bag. */
 const EGG_LASTS = SPOILS[eggItem("m")]?.seconds ?? 1800;
 
 export interface EggsSave {
@@ -21,15 +21,15 @@ export interface EggsSave {
 }
 
 /**
- * ARK's wild eggs: an egg-laying female drops an unfertilized egg every so often, beside her, up to a
- * couple lying around at once; they rot if nobody takes them. Live-bearers (mammals) lay none.
+ * Wild spare cores: a core-shedding cathode drops one every so often, beside it, up to a couple lying
+ * around at once; they sour if nobody takes them. Bots that build their newbuilds in-chassis shed none.
  */
 const eggsOf = perContext(() => ({
   field: createRemainsField({ lastsSeconds: EGG_LASTS }),
   next: new Map<string, number>(),
 }));
 
-/** The egg a species lays, or null when it bears live young. */
+/** The core a species sheds, or null when it builds its newbuilds in-chassis. */
 export function layerEgg(species: string, radius: number): string | null {
   return incubationBand(species) === null ? null : eggItem(eggSizeFor(radius));
 }
@@ -52,7 +52,7 @@ export function tickEggs(ctx: GameContext): void {
     state.next.set(mother.id, now + EGG_LAY_SECONDS * (0.5 + ctx.rng()));
     const nearby = state.field.list().filter((entry) => Math.hypot(entry.at[0] - mother.at[0], entry.at[2] - mother.at[2]) <= NEST_RADIUS).length;
     if (nearby >= EGGS_NEARBY_CAP) continue;
-    // Behind her a little, on the ground.
+    // Behind it a little, on the ground.
     const angle = ctx.rng() * Math.PI * 2;
     const x = mother.at[0] + Math.sin(angle) * (mother.radius + 0.4);
     const z = mother.at[2] + Math.cos(angle) * (mother.radius + 0.4);
@@ -61,7 +61,7 @@ export function tickEggs(ctx: GameContext): void {
   for (const id of state.next.keys()) if (!seen.has(id)) state.next.delete(id);
 }
 
-/** Every egg on the ground: where, and which egg. */
+/** Every core on the ground: where, and which core. */
 export function eggsOnGround(ctx: GameContext): { id: string; item: string; at: readonly [number, number, number] }[] {
   return eggsOf(ctx).field.list().flatMap((entry) => entry.contents.map((stack) => ({ id: entry.id, item: stack.item, at: entry.at })));
 }
@@ -71,7 +71,7 @@ function eggNear(ctx: GameContext) {
   return me === null ? null : eggsOf(ctx).field.nearest(me.position, TAKE_REACH);
 }
 
-/** E at an egg: into the bag. */
+/** E at a core: into the bag. */
 export function takeEgg(ctx: GameContext): void {
   const entry = eggNear(ctx);
   if (entry === null) return;
@@ -80,8 +80,8 @@ export function takeEgg(ctx: GameContext): void {
 }
 
 /**
- * Below the creature in the crosshair (2), so E on a sleeping mother opens her and not the egg she just laid
- * beside her; above a plain pick-up (1), so an egg beats the bush or stone it lies by.
+ * Below the bot in the crosshair (2), so E on a shut-down cathode opens it and not the core it just shed
+ * beside it; above a plain pick-up (1), so a core beats the coil shrub or stone it lies by.
  */
 const EGG_PRIORITY = 1.5;
 

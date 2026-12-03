@@ -3,48 +3,50 @@ import { authoredSpawnPosition, authoredSpawnRotation } from "@jgengine/core/wor
 import { defineSystem } from "@jgengine/core/shell/gameKit.draw";
 
 import { editorLayers } from "./editorLayers";
-import { baseSave, buildHut, closeStore, demolish, fuelStations, resetBase, rotateBuild, storePut, storeTake, tickBase, useStructure } from "./game/base";
+import { baseSave, buildHut, buildOnDeck, closeStore, demolish, fuelStations, resetBase, rotateBuild, storePut, storeTake, tickBase, useStructure } from "./game/base";
 import { cavesOf, cavesSave, resetCaves, takeArtifact, tickCaves } from "./game/caves";
+import { resetRootServer, rootServerSave, tickRootServer } from "./game/rootServer";
+import { placeFabricatorSolids } from "./game/machineRuins";
 import { bodiesSave, recoverBody, resetBodies, tickBodies } from "./game/deathBody";
 import { breedingSave, careForBaby, resetBreeding, setBreedingSpeed, setMutationChance, tickBreeding } from "./game/breeding";
 import { resetTameHunger, setTameFood, tameHungerSave, tickTameHunger } from "./game/tameHunger";
-import { broodSave, resetBroodmother, setBroodHealth, setBroodStrength, summonBroodmother, tickBroodmother, useObelisk } from "./game/broodmother";
-import { airlift, closeCreature, creaturesSave, knockOutNow, destroyWild, feedNarcotic, forceTame, giveTameXp, giveToCreature, loadTame, levelTame, mountBite, resetCreatures, setTamingSpeed, spawnCreature, takeFromCreature, tames, tameSummoned, tickCreatures, toggleMating, unsaddle, useCreature, whistle } from "./game/creatures";
+import { hiveSave, resetHivemind, setHiveHealth, setHiveStrength, summonHivemind, tickHivemind, useSpire } from "./game/hivemind";
+import { airlift, closeCreature, creaturesSave, knockOutNow, destroyWild, feedDrain, forceTame, giveTameXp, giveToCreature, loadTame, levelTame, mountBite, boardCarrier, resetCreatures, sendHome, setStorm, toggleHarvest, setTamingSpeed, spawnCreature, takeFromCreature, tames, tameSummoned, tickCreatures, toggleMating, unsaddle, useCreature, whistle } from "./game/creatures";
 import { TAME_STATS } from "./game/data/species";
-import { LEVEL_STATS, SURVIVOR } from "./game/data/survivor";
+import { LEVEL_STATS, TECHNICIAN } from "./game/data/technician";
 import { BAG, HOTBAR } from "./game/bags";
-import { characterSave, createSurvivor, resetCharacter, type LookInput } from "./game/character";
-import { closeNote, dossierSave, readNote, resetDossier, tickDossier } from "./game/dossier";
+import { characterSave, createTechnician, resetCharacter, type LookInput } from "./game/character";
+import { closeNote, logbookSave, readNote, resetLogbook, tickLogbook } from "./game/logbook";
 import { eggsSave, resetEggs, takeEgg, tickEggs } from "./game/eggs";
 import { callSupplyDrop, openCrate, resetSupplyDrops, supplyDropsSave, tickSupplyDrops } from "./game/supplyDrops";
 import type { NewGameConfig } from "@jgengine/core/game/newGame";
 import { START } from "./game/data/start";
-import { cancelCraft, consume, grantXp, heldItem, learn, learnFree, levelStat, repairTool, resetSurvivor, selectSlot, setUpSurvivor, shuttle, startCraft, survivorSave, swing, takeOff, tickSurvivor, use, wearArmour } from "./game/survivor";
-import { setScreen, toggleExtendedHud, toggleScreen, type SurvivorScreen } from "./game/screens";
+import { cancelCraft, consume, grantXp, heldItem, learn, learnFree, levelStat, repairTool, resetTechnician, selectSlot, setUpTechnician, shuttle, startCraft, technicianSave, swing, takeOff, tickTechnician, use, wearArmour } from "./game/technician";
+import { setScreen, toggleExtendedHud, toggleScreen, type TechnicianScreen } from "./game/screens";
 
 const ORIGIN: [number, number, number] = [0, 0, 0];
 
 type Aim = { yaw?: number };
 
-/** The survivor: vitals, gathering, crafting, engrams and levels, ticked ten times a second of game time. */
+/** The technician: vitals, gathering, crafting, schematics and levels, ticked ten times a second of game time. */
 export const systems = [
-  // Who the survivor is and where they woke: set once by the creator (or a proof), kept in the save.
+  // Who the technician is and where they woke: set once by the creator (or a proof), kept in the save.
   defineSystem({
     id: "character",
     create(ctx) {
-      ctx.game.commands.define<LookInput>("createSurvivor", { apply: (state, input) => (createSurvivor(state, input), state) });
+      ctx.game.commands.define<LookInput>("createTechnician", { apply: (state, input) => (createTechnician(state, input), state) });
     },
     save: characterSave,
     reset: resetCharacter,
   }),
   defineSystem({
-    id: "survivor",
+    id: "technician",
     tick: { type: "fixed", rate: 10 },
     create(ctx) {
       const commands = ctx.game.commands;
       commands.define<{ aim?: Aim; yaw?: number }>("fire", {
         apply(state, input) {
-          // Riding, the click is the mount's bite; on foot, the survivor's swing.
+          // Riding, the click is the mount's bite; on foot, the technician's swing.
           const bite = mountBite(state, input.aim?.yaw ?? input.yaw);
           if (bite === null) swing(state, input.aim?.yaw ?? input.yaw);
           else if (bite !== "riding" && bite.killed) grantXp(state, bite.xp);
@@ -54,15 +56,15 @@ export const systems = [
       commands.define("harvest", { apply: (state) => (use(state), state) });
       commands.define("inventory", { apply: (state) => (toggleScreen(state, "inventory"), state) });
       commands.define("hudDetail", { apply: (state) => (toggleExtendedHud(state), state) });
-      // First person looks out of the survivor's own body, so the arms and the tool in hand stay in view.
+      // First person looks out of the technician's own chassis, so the arms and the tool in hand stay in view.
       commands.define("view", {
         apply(state) {
           state.camera.setRig(state.camera.rig()?.kind === "first" ? null : "first", { rigs: { firstPerson: { body: true, viewmodel: false } } });
           return state;
         },
       });
-      commands.define<{ screen: SurvivorScreen | null }>("screen", { apply: (state, input) => (setScreen(state, input.screen), state) });
-      // The number keys reach a game through item use: equip the tool or structure in that slot, or eat what is there.
+      commands.define<{ screen: TechnicianScreen | null }>("screen", { apply: (state, input) => (setScreen(state, input.screen), state) });
+      // The number keys reach a game through item use: equip the tool or structure in that slot, or draw charge from what is there.
       ctx.item.use.register({
         hotbar: {
           apply(state, input) {
@@ -74,7 +76,7 @@ export const systems = [
       });
       commands.define<{ recipeId: string; count?: number }>("craft", { apply: (state, input) => (startCraft(state, input.recipeId, input.count ?? 1), state) });
       commands.define<{ jobId: string }>("cancelCraft", { apply: (state, input) => (cancelCraft(state, input.jobId), state) });
-      commands.define<{ engramId: string }>("learn", { apply: (state, input) => (learn(state, input.engramId), state) });
+      commands.define<{ schematicId: string }>("learn", { apply: (state, input) => (learn(state, input.schematicId), state) });
       commands.define<{ stat: string }>("levelStat", {
         apply(state, input) {
           const stat = LEVEL_STATS.find((entry) => entry.id === input.stat);
@@ -87,9 +89,9 @@ export const systems = [
       commands.define<{ itemId: string }>("repairTool", { apply: (state, input) => (repairTool(state, input.itemId), state) });
       commands.define<{ slot: string }>("takeOff", { apply: (state, input) => (takeOff(state, input.slot), state) });
     },
-    update: tickSurvivor,
-    save: survivorSave,
-    reset: resetSurvivor,
+    update: tickTechnician,
+    save: technicianSave,
+    reset: resetTechnician,
   }),
   defineSystem({
     id: "creatures",
@@ -114,12 +116,15 @@ export const systems = [
         },
       });
       commands.define("unsaddle", { apply: (state) => (unsaddle(state), state) });
-      commands.define<{ itemId: string }>("feedNarcotic", { apply: (state, input) => (feedNarcotic(state, input.itemId), state) });
-      // ARK's admin console, for proofs: give items, levels, a taming speed, a creature in front of you.
+      commands.define("sendHome", { apply: (state) => (sendHome(state), state) });
+      commands.define("toggleHarvest", { apply: (state) => (toggleHarvest(state), state) });
+      commands.define("boardCarrier", { apply: (state) => (boardCarrier(state), state) });
+      commands.define<{ itemId: string }>("feedDrain", { apply: (state, input) => (feedDrain(state, input.itemId), state) });
+      // The admin console, for proofs: give items, levels, an upload speed, a bot in front of you.
       commands.define<Cheat>("cheat", { cheat: true, apply: (state, input) => (cheat(state, input), state) });
     },
     update(ctx, dt) {
-      for (const event of tickCreatures(ctx, dt)) if (event.type === "tamed") grantXp(ctx, SURVIVOR.tameXp);
+      for (const event of tickCreatures(ctx, dt)) if (event.type === "tamed") grantXp(ctx, TECHNICIAN.tameXp);
     },
     save: creaturesSave,
     reset: resetCreatures,
@@ -143,8 +148,9 @@ export const systems = [
   defineSystem({
     id: "caves",
     create(ctx) {
-      // The rock is laid out and made solid as the world starts, not on the first step inside.
+      // The rock is laid out and made solid as the world starts, not on the first step inside; so are the fabricators.
       cavesOf(ctx);
+      placeFabricatorSolids(ctx);
       ctx.game.commands.define("takeArtifact", { apply: (state) => (takeArtifact(state), state) });
     },
     tick: { type: "fixed", rate: 4 },
@@ -183,26 +189,33 @@ export const systems = [
     reset: resetEggs,
   }),
   defineSystem({
-    id: "broodmother",
+    id: "hivemind",
     tick: { type: "fixed", rate: 10 },
     create(ctx) {
-      ctx.game.commands.define("obeliskUse", { apply: (state) => (useObelisk(state), state) });
-      ctx.game.commands.define<{ tier: string }>("summonBoss", { apply: (state, input) => (summonBroodmother(state, input.tier), state) });
+      ctx.game.commands.define("spireUse", { apply: (state) => (useSpire(state), state) });
+      ctx.game.commands.define<{ tier: string }>("summonBoss", { apply: (state, input) => (summonHivemind(state, input.tier), state) });
     },
-    update: tickBroodmother,
-    save: broodSave,
-    reset: resetBroodmother,
+    update: tickHivemind,
+    save: hiveSave,
+    reset: resetHivemind,
   }),
   defineSystem({
-    id: "dossier",
+    id: "rootServer",
+    tick: { type: "fixed", rate: 4 },
+    update: tickRootServer,
+    save: rootServerSave,
+    reset: resetRootServer,
+  }),
+  defineSystem({
+    id: "logbook",
     tick: { type: "fixed", rate: 4 },
     create(ctx) {
       ctx.game.commands.define("readNote", { apply: (state) => (readNote(state), state) });
       ctx.game.commands.define("closeNote", { apply: (state) => (closeNote(state), state) });
     },
-    update: tickDossier,
-    save: dossierSave,
-    reset: resetDossier,
+    update: tickLogbook,
+    save: logbookSave,
+    reset: resetLogbook,
   }),
   defineSystem({
     id: "breeding",
@@ -230,48 +243,52 @@ interface Cheat {
   /** Spend stat points: stat id → points. */
   spend?: Record<string, number>;
   tamingSpeed?: number;
-  /** Every tame's food set to this share of its max. */
+  /** Every uploaded bot's charge set to this share of its max. */
   tameFood?: number;
-  /** Seconds of fuel onto every campfire and cooking pot. */
+  /** Seconds of fuel onto every campfire and flash pot. */
   fuel?: number;
-  /** Spawn a creature this many metres in front of the survivor, and `side` metres to their right. */
+  /** Spawn a bot this many metres in front of the technician, and `side` metres to their right. */
   summon?: { species: string; level?: number; distance?: number; side?: number; sex?: "female" | "male"; tamed?: boolean; mating?: boolean; knockedOut?: boolean };
-  /** ARK's breeding multipliers (hatch, maturation, mating interval, imprint interval) all at once. */
+  /** The forging multipliers (core curing, build-up, pairing interval, calibration interval) all at once. */
   breedingSpeed?: number;
-  /** The chance of each of a baby's three mutation rolls, 0 to 1 (ARK's is 0.025). */
+  /** The chance of each of a newbuild's three mutation rolls, 0 to 1. */
   mutationChance?: number;
-  /** Tame the wild creature in front at once. */
+  /** Upload the wild bot in front at once. */
   forceTame?: boolean;
-  /** XP for the mount under you, or the tame whose inventory is open. */
+  /** XP for the mount under you, or the uploaded bot whose inventory is open. */
   tameXp?: number;
-  /** Items straight into the mount under you, or the tame whose inventory is open. */
+  /** Items straight into the mount under you, or the uploaded bot whose inventory is open. */
   tameLoad?: { itemId: string; count: number };
   /** Move these items' stacks from the bag to the hotbar, in order (the double-click, for proofs). */
   toHotbar?: string[];
   /** Stand `back` metres outside a cave's mouth (negative: that far inside), facing in, the camera behind. */
   goto?: { cave: string; back?: number };
-  /** ARK's admin kill: the survivor dies where they stand. */
+  /** Admin kill: the technician is wrecked where they stand. */
   kill?: boolean;
-  /** ARK's admin DestroyWildDinos: every wild creature gone; their zones refill later. */
+  /** Admin wipe: every wild bot gone; their zones refill later. */
   destroyWild?: boolean;
-  /** ARK's admin settimeofday, as a whole world clock: jump to this many seconds, weather schedule and all. */
+  /** Start or stop a Signal Storm now, whatever the night. */
+  storm?: boolean;
+  /** Admin time of day, as a whole world clock: jump to this many seconds, weather schedule and all. */
   clock?: number;
-  /** ARK's admin SetPlayerPos: stand on the ground at this x, z, facing this yaw (radians) when given, the camera behind. */
+  /** Admin teleport: stand on the ground at this x, z, facing this yaw (radians) when given, the camera behind. */
   teleport?: readonly [number, number] | readonly [number, number, number];
-  /** Send a supply crate from the drop site nearest the survivor, of this tier (true: the site's own odds). */
+  /** Send a supply crate from the drop site nearest the technician, of this tier (true: the site's own odds). */
   drop?: string | true;
-  /** ARK's admin SetHealth on the Broodmother in her lair: her health to this share of its max. */
-  broodHealth?: number;
-  /** ARK's server boss difficulty: every Broodmother summoned after this has this share of her health. */
-  broodStrength?: number;
+  /** Admin health on the Hivemind in her lair: her health to this share of its max. */
+  hiveHealth?: number;
+  /** Server boss difficulty: every Hivemind summoned after this has this share of her health. */
+  hiveStrength?: number;
   /** Wear these armour items from the bag, as a double-click would. */
   wear?: readonly string[];
-  /** Take off what these body slots hold, into the bag, as the inventory's take-off would. */
+  /** Take off what these chassis slots hold, into the bag, as the inventory's take-off would. */
   takeOff?: readonly string[];
-  /** Turn the survivor this many radians where they stand, the camera left behind: Math.PI shows their front. */
+  /** Turn the technician this many radians where they stand, the camera left behind: Math.PI shows their front. */
   turn?: number;
-  /** A closed hut of this tier (thatch, wood, stone) 4 m ahead, its shut door facing the survivor. */
+  /** A closed hut of this tier (foil, timber, stone) 4 m ahead, its shut door facing the technician. */
   hut?: string;
+  /** A foundation with a wall front and back and a roof, of this tier, on the nearest uploaded platform bot's back. */
+  deckHut?: string;
 }
 
 function cheat(ctx: GameContext, input: Cheat): void {
@@ -288,7 +305,9 @@ function cheat(ctx: GameContext, input: Cheat): void {
   if (input.fuel !== undefined) fuelStations(ctx, input.fuel);
   if (input.kill === true) ctx.scene.entity.stats.set(ctx.player.userId, "health", { current: 0 });
   if (input.hut !== undefined) buildHut(ctx, input.hut);
+  if (input.deckHut !== undefined) buildOnDeck(ctx, input.deckHut);
   if (input.destroyWild === true) destroyWild(ctx);
+  if (input.storm !== undefined) setStorm(ctx, input.storm);
   if (input.clock !== undefined) ctx.time.hydrate({ ...ctx.time.snapshot(), now: input.clock });
   if (input.teleport !== undefined) {
     const [x, z, facing] = input.teleport;
@@ -296,8 +315,8 @@ function cheat(ctx: GameContext, input: Cheat): void {
     if (facing !== undefined) ctx.camera.turnTo(facing);
   }
   if (input.drop !== undefined) callSupplyDrop(ctx, input.drop === true ? undefined : input.drop);
-  if (input.broodHealth !== undefined) setBroodHealth(ctx, input.broodHealth);
-  if (input.broodStrength !== undefined) setBroodStrength(ctx, input.broodStrength);
+  if (input.hiveHealth !== undefined) setHiveHealth(ctx, input.hiveHealth);
+  if (input.hiveStrength !== undefined) setHiveStrength(ctx, input.hiveStrength);
   const me = ctx.scene.entity.get(ctx.player.userId);
   if (input.summon !== undefined && me !== null) {
     const distance = input.summon.distance ?? 4;
@@ -341,12 +360,12 @@ function cheat(ctx: GameContext, input: Cheat): void {
   }
 }
 
-/** The fresh survivor's start, built by the engine from `data/start.ts`. */
-export const survivorStart: NewGameConfig ={ state: START, unlock: (ctx, engramId) => learnFree(ctx, engramId) };
+/** The fresh technician's start, built by the engine from `data/start.ts`. */
+export const technicianStart: NewGameConfig ={ state: START, unlock: (ctx, schematicId) => learnFree(ctx, schematicId) };
 
-/** Wake on the authored beach with nothing, like a fresh survivor. */
+/** Wake on the authored beach with nothing, like a fresh technician. */
 export function onNewPlayer(ctx: GameContext): void {
   const spawn = authoredSpawnPosition(editorLayers) ?? ORIGIN;
   ctx.scene.entity.spawn("player", { id: ctx.player.userId, position: [spawn[0], ctx.world.groundHeightAt(spawn[0], spawn[2]), spawn[2]], rotationY: authoredSpawnRotation(editorLayers), role: "player" });
-  setUpSurvivor(ctx);
+  setUpTechnician(ctx);
 }

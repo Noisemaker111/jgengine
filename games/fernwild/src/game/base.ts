@@ -14,14 +14,15 @@ import { FUEL, FUEL_MAX } from "./data/fuel";
 import { BASE_BUILDING, BEDS, CONTAINERS, STATIONS, structureDef, TIER_COLORS } from "./data/structures";
 import { itemLabel, itemTraits, SPOILS } from "./data/items";
 import { setScreen } from "./screens";
+import { carrierFrames, craneNear } from "./creatures";
 
-/** ARK's build reach: the ghost sits this far in front of the survivor. */
+/** Build reach: the ghost sits this far in front of the technician. */
 const BUILD_REACH = 3.5;
 /** Cursor height above the feet: between floor edges and wall tops, since no camera pitch reaches the sim. */
 const CURSOR_HEIGHT = 1.2;
 /** How far E and G reach a piece in front. */
 const USE_REACH = 4;
-/** Share of a piece's cost a demolish hands back. Ours: ark.wiki.gg's structure pages don't state one. */
+/** Share of a piece's cost a demolish hands back. */
 const DEMOLISH_REFUND = 0.5;
 const SOLIDS_LAYER = "fernwild:base";
 
@@ -31,13 +32,15 @@ interface Base {
   /** Rotate presses: quarter turns on the ground, the next snap variant when snapping. */
   turn: number;
   syncedVersion: number;
-  /** The piece in front of the survivor, for E (doors, fires), G (demolish) and the look readout. */
+  /** Platform bots whose backs carry pieces this session: the frames the building has been told about. */
+  frames: Set<string>;
+  /** The piece in front of the technician, for E (doors, fires), G (demolish) and the look readout. */
   aimed: string | null;
-  /** The burning station the survivor faces within reach: found by distance and facing, since a campfire sits below the eye-height ray. */
+  /** The burning station the technician faces within reach: found by distance and facing, since a campfire sits below the eye-height ray. */
   fire: string | null;
   /** Each burning station's fire, by piece id: a fuel meter that drains while it has any. */
   fires: Map<string, Vitals>;
-  /** The container the survivor faces within reach, found as fires are. */
+  /** The container the technician faces within reach, found as fires are. */
   store: string | null;
   /** Each container's items, by piece id. */
   stores: Map<string, InventoryState>;
@@ -45,17 +48,17 @@ interface Base {
   viewing: string | null;
   /** The spoil timers of what every container holds, each at its container's rate. */
   spoilage: Spoilage;
-  /** The crop plot the survivor faces within reach, found as fires are. */
+  /** The circuit bed the technician faces within reach, found as fires are. */
   plot: string | null;
-  /** Each crop plot's soil, by piece id. */
+  /** Each circuit bed's soil, by piece id. */
   plots: Map<string, Plot>;
 }
 
-const baseOf = perContext((): Base => ({ building: createBaseBuilding(BASE_BUILDING), ghost: null, turn: 0, syncedVersion: -1, aimed: null, fire: null, fires: new Map(), store: null, stores: new Map(), viewing: null, spoilage: createSpoilage(SPOILS), plot: null, plots: new Map() }));
+const baseOf = perContext((): Base => ({ building: createBaseBuilding(BASE_BUILDING), ghost: null, turn: 0, syncedVersion: -1, frames: new Set(), aimed: null, fire: null, fires: new Map(), store: null, stores: new Map(), viewing: null, spoilage: createSpoilage(SPOILS), plot: null, plots: new Map() }));
 
-const isPlot = (pieceId: string): boolean => pieceId === "crop_plot";
+const isPlot = (pieceId: string): boolean => pieceId === "circuit_bed";
 
-/** A crop plot's soil, made bare the first time it is asked for. */
+/** A circuit bed's soil, made bare the first time it is asked for. */
 function plotOf(base: Base, piece: BasePiece): Plot {
   let plot = base.plots.get(piece.id);
   if (plot === undefined) {
@@ -65,7 +68,7 @@ function plotOf(base: Base, piece: BasePiece): Plot {
   return plot;
 }
 
-/** How many of an item the survivor carries, hotbar and bag. */
+/** How many of an item the technician carries, hotbar and bag. */
 const carried = (ctx: GameContext, itemId: string): number => ctx.player.inventory.count(HOTBAR, itemId) + ctx.player.inventory.count(BAG, itemId);
 
 /** Take one of an item from the bag, else the hotbar. */
@@ -75,15 +78,15 @@ function takeOne(ctx: GameContext, itemId: string): void {
 
 type PlotStep = { kind: "harvest"; crop: string } | { kind: "plant"; seed: string } | { kind: "fertilize" } | { kind: "water" } | { kind: "none"; why: string };
 
-/** What E does at a plot: pick it when ripe, else plant, fertilize or water it with what the survivor carries. */
+/** What E does at a circuit bed: pick it when ripe, else plant, fertilize or water it with what the technician carries. */
 function plotStep(ctx: GameContext, plot: Plot): PlotStep {
   if (plot.seed !== null && plot.growth >= 1) return { kind: "harvest", crop: SEEDS[plot.seed] ?? plot.seed };
   if (plot.seed === null) {
     const seed = Object.keys(SEEDS).find((id) => carried(ctx, id) > 0);
-    return seed === undefined ? { kind: "none", why: "needs a seed" } : { kind: "plant", seed };
+    return seed === undefined ? { kind: "none", why: "needs a seed chip" } : { kind: "plant", seed };
   }
   if (plot.fertilizer <= PLOT.fertilizerMax - PLOT.fertilizerEach && carried(ctx, "fertilizer") > 0) return { kind: "fertilize" };
-  if (plot.water <= PLOT.waterMax - PLOT.pour && carried(ctx, "waterskin") > 0) return { kind: "water" };
+  if (plot.water <= PLOT.waterMax - PLOT.pour && carried(ctx, "coolant_flask") > 0) return { kind: "water" };
   const growing = `growing ${Math.floor(plot.growth * 100)}%, water ${Math.ceil(plot.water)}, fertilizer ${Math.ceil(plot.fertilizer)}`;
   return { kind: "none", why: plot.water <= 0 ? `${growing}: needs water` : plot.fertilizer <= 0 ? `${growing}: needs fertilizer` : growing };
 }
@@ -91,9 +94,9 @@ function plotStep(ctx: GameContext, plot: Plot): PlotStep {
 function plotLabel(step: PlotStep): string {
   if (step.kind === "harvest") return `Harvest ${itemLabel(step.crop)}`;
   if (step.kind === "plant") return `Plant ${itemLabel(step.seed)}`;
-  if (step.kind === "fertilize") return "Add Fertilizer";
-  if (step.kind === "water") return "Pour Waterskin";
-  return `Crop Plot: ${step.why}`;
+  if (step.kind === "fertilize") return "Add Slag Fertilizer";
+  if (step.kind === "water") return "Pour Coolant Flask";
+  return `Circuit Bed: ${step.why}`;
 }
 
 function usePlot(ctx: GameContext, base: Base, piece: BasePiece): boolean {
@@ -121,7 +124,7 @@ function usePlot(ctx: GameContext, base: Base, piece: BasePiece): boolean {
 
 const fireBody = (): Vitals => createVitals([{ id: "fuel", max: FUEL_MAX, start: 0, rate: -1 }]);
 
-/** Whether a piece burns fuel (a campfire, a cooking pot). */
+/** Whether a piece burns fuel (a campfire, a flash pot). */
 const burns = (pieceId: string): boolean => FUEL.sources(pieceId).length > 0;
 
 /** A burning station's fire, made empty the first time it is asked for; null for a piece that does not burn. */
@@ -138,15 +141,15 @@ function fireOf(base: Base, piece: BasePiece): Vitals | null {
 /** Whether a station can work: one that burns needs fuel in it. */
 const lit = (base: Base, piece: BasePiece): boolean => (fireOf(base, piece)?.value("fuel") ?? 1) > 0;
 
-/** The burning station in front of the survivor, or null. */
+/** The burning station in front of the technician, or null. */
 function aimedFire(base: Base): BasePiece | null {
   return base.fire === null ? null : base.building.get(base.fire);
 }
 
-/** Half-angle of the cone in front of the survivor that a fire must sit in to be stoked. */
+/** Half-angle of the cone in front of the technician that a fire must sit in to be stoked. */
 const FIRE_FACING = Math.cos(Math.PI / 3);
 
-/** The nearest piece `wanted` within reach inside the survivor's forward cone, or null: low pieces sit under the eye-height ray. */
+/** The nearest piece `wanted` within reach inside the technician's forward cone, or null: low pieces sit under the eye-height ray. */
 function facingPiece(base: Base, at: BaseVec3, yaw: number, wanted: (pieceId: string) => boolean): string | null {
   const ahead = forward(yaw);
   let best: string | null = null;
@@ -164,12 +167,12 @@ function facingPiece(base: Base, at: BaseVec3, yaw: number, wanted: (pieceId: st
   return best;
 }
 
-/** The fuel the survivor carries that a station would take next, or null. */
+/** The fuel the technician carries that a station would take next, or null. */
 function nextFuel(ctx: GameContext, pieceId: string): string | null {
   return FUEL.pick(pieceId, (itemId) => ctx.player.inventory.count(BAG, itemId) + ctx.player.inventory.count(HOTBAR, itemId) > 0);
 }
 
-/** E at a campfire or pot: one fuel from the survivor's bag or hotbar onto its fire. */
+/** E at a campfire or pot: one fuel from the technician's bag or hotbar onto its fire. */
 function stoke(ctx: GameContext, base: Base, piece: BasePiece): boolean {
   const fire = fireOf(base, piece);
   const itemId = nextFuel(ctx, piece.pieceId);
@@ -195,6 +198,19 @@ export function fuelNear(ctx: GameContext, at: readonly [number, number, number]
     best = fire.value("fuel");
   }
   return best;
+}
+
+/** Put `seconds` of fuel on every fuelled station within `reach` of `at` (an Arcwire powering the base); returns how many. */
+export function powerStations(ctx: GameContext, at: readonly [number, number, number], reach: number, seconds: number): number {
+  const base = baseOf(ctx);
+  let powered = 0;
+  for (const piece of base.building.list()) {
+    const fire = fireOf(base, piece);
+    if (fire === null || Math.hypot(piece.position[0] - at[0], piece.position[2] - at[2]) > reach) continue;
+    fire.change("fuel", seconds);
+    powered += 1;
+  }
+  return powered;
 }
 
 /** Put `seconds` of fuel on every burning station's fire (a cheat, for proofs). */
@@ -233,8 +249,29 @@ function planFor(ctx: GameContext, base: Base, pieceId: string, yaw: number): St
   const me = ctx.scene.entity.get(ctx.player.userId);
   if (me === null) return null;
   const ahead = forward(yaw);
-  const cursor: BaseVec3 = [me.position[0] + ahead[0] * BUILD_REACH, me.position[1] + CURSOR_HEIGHT, me.position[2] + ahead[2] * BUILD_REACH];
+  // An uploaded Craneback close by lends its crane: the ghost reaches further out and higher up.
+  const crane = craneNear(ctx);
+  const reach = BUILD_REACH + (crane?.reach ?? 0);
+  const cursor: BaseVec3 = [me.position[0] + ahead[0] * reach, me.position[1] + CURSOR_HEIGHT + (crane?.lift ?? 0), me.position[2] + ahead[2] * reach];
   return base.building.plan(pieceId, cursor, { rotationY: yaw + (base.turn * Math.PI) / 2, variant: base.turn, groundHeightAt: ctx.world.groundHeightAt });
+}
+
+/**
+ * An uploaded Hoover's back is ground to build on: pose each platform bot's frame where it walked to, so
+ * what stands on its deck walks with it; a platform bot that is gone (wrecked, released) drops what it carried.
+ */
+function syncFrames(ctx: GameContext, base: Base): void {
+  const live = new Set<string>();
+  for (const frame of carrierFrames(ctx)) {
+    base.building.setFrame(frame.id, { position: frame.position, yaw: frame.yaw }, frame.deck);
+    live.add(frame.id);
+  }
+  for (const id of base.frames) {
+    if (live.has(id)) continue;
+    const { removed } = base.building.removeFrame(id);
+    if (removed.length > 0) ctx.game.notices.push({ text: `${removed.length} piece${removed.length === 1 ? "" : "s"} fell from the platform's back`, tone: "deny" });
+  }
+  base.frames = live;
 }
 
 function syncSolids(ctx: GameContext, base: Base): void {
@@ -247,6 +284,7 @@ function syncSolids(ctx: GameContext, base: Base): void {
 /** Thirty times a second: the ghost for the structure in hand, the piece in front, and the solids. */
 export function tickBase(ctx: GameContext, heldItemId: string | null, dt: number): void {
   const base = baseOf(ctx);
+  syncFrames(ctx, base);
   const standing = new Set<string>();
   for (const piece of base.building.list()) {
     const fire = fireOf(base, piece);
@@ -258,7 +296,7 @@ export function tickBase(ctx: GameContext, heldItemId: string | null, dt: number
   for (const id of [...base.stores.keys()]) if (base.building.get(id) === null) base.stores.delete(id);
   for (const piece of base.building.list()) {
     if (!isPlot(piece.pieceId)) continue;
-    // A roof over the plot keeps the rain off it, as it does off the survivor.
+    // A roof over the bed keeps the rain off it, as it does off the technician.
     const covered = base.building.list().some((other) => other.id !== piece.id && other.position[1] > piece.position[1] + 1 && Math.hypot(other.position[0] - piece.position[0], other.position[2] - piece.position[2]) < 2.5);
     base.plots.set(piece.id, growPlot(plotOf(base, piece), dt, covered ? 0 : ctx.environment.sample(piece.position[0], piece.position[2]).rain));
   }
@@ -273,7 +311,7 @@ export function tickBase(ctx: GameContext, heldItemId: string | null, dt: number
   base.fire = facingPiece(base, me.position, yaw, burns);
   base.store = base.fire === null ? facingPiece(base, me.position, yaw, (pieceId) => CONTAINERS[pieceId] !== undefined) : null;
   base.plot = base.fire === null && base.store === null ? facingPiece(base, me.position, yaw, isPlot) : null;
-  // A fire, a box or a plot sits under the eye-height ray, so the one faced is the one aimed at when the ray finds nothing.
+  // A fire, a box or a circuit bed sits under the eye-height ray, so the one faced is the one aimed at when the ray finds nothing.
   base.aimed = base.building.raycast(eye(me.position), forward(yaw), USE_REACH)?.id ?? base.fire ?? base.store ?? base.plot;
   ctx.touch();
 }
@@ -305,7 +343,37 @@ export function placeHeld(ctx: GameContext, itemId: string, yaw: number | undefi
 }
 
 /**
- * Stand a closed hut of one tier 4 m in front of the survivor, its door shut and facing them: a foundation, a
+ * Stand a foundation of one tier in the middle of the nearest uploaded platform bot's back, with a wall on its
+ * front and back edges and a roof across them, each planned straight onto the deck or its socket. For proofs and shots of a hut that
+ * walks; false if there is no platform bot or a piece will not stand.
+ */
+export function buildOnDeck(ctx: GameContext, tier: string): boolean {
+  const base = baseOf(ctx);
+  syncFrames(ctx, base);
+  const me = ctx.scene.entity.get(ctx.player.userId);
+  const frame = carrierFrames(ctx).sort((a, b) => (me === null ? 0 : Math.hypot(a.position[0] - me.position[0], a.position[2] - me.position[2]) - Math.hypot(b.position[0] - me.position[0], b.position[2] - me.position[2])))[0];
+  if (frame === undefined) {
+    ctx.game.notices.push({ text: "No uploaded platform bot to build on", tone: "deny" });
+    return false;
+  }
+  const ahead = forward(frame.yaw);
+  const top = frame.position[1] + frame.deck.height;
+  const stand = (pieceId: string, cursor: BaseVec3, rotationY: number): boolean => {
+    const plan = base.building.plan(`${tier}_${pieceId}`, cursor, { rotationY, variant: 0, groundHeightAt: ctx.world.groundHeightAt });
+    const placed = plan.valid && base.building.place(plan, { owner: ctx.player.userId }) !== null;
+    // A proof that cannot stand its hut says which piece and why, on screen.
+    if (!placed) ctx.game.notices.push({ text: `Deck ${pieceId}: ${BLOCKED[plan.reason ?? "no-support"]}`, tone: "deny" });
+    return placed;
+  };
+  if (!stand("foundation", [frame.position[0], top, frame.position[2]], frame.yaw)) return false;
+  const floor = base.building.list().at(-1)!.position;
+  const ok = [1, -1].every((way) => stand("wall", [floor[0] + ahead[0] * 1.6 * way, floor[1] + 1, floor[2] + ahead[2] * 1.6 * way], frame.yaw)) && stand("ceiling", [floor[0], floor[1] + 3, floor[2]], frame.yaw);
+  syncSolids(ctx, base);
+  return ok;
+}
+
+/**
+ * Stand a closed hut of one tier 4 m in front of the technician, its door shut and facing them: a foundation, a
  * doorframe on the near edge, walls on the other three, the door and the roof. Each piece is planned straight onto
  * its socket. For proofs and tests about what a hut does, not how it is aimed together. False if any piece will not stand.
  */
@@ -387,14 +455,14 @@ function spoilStores(base: Base, dt: number): void {
   }
 }
 
-/** A stack from the survivor's bag or hotbar into the open container. */
+/** A stack from the technician's bag or hotbar into the open container. */
 export function storePut(ctx: GameContext, from: string, slot: number): void {
   const base = baseOf(ctx);
   const open = viewedStore(base);
   const stack = ctx.player.inventory.state(from).slots[slot] ?? null;
   if (open === null || stack === null) return;
   if (CONTAINERS[open.piece.pieceId]!.foodOnly === true && SPOILS[stack.itemId] === undefined) {
-    ctx.game.notices.push({ text: `The ${itemLabel(open.piece.pieceId)} only keeps food`, tone: "deny" });
+    ctx.game.notices.push({ text: `The ${itemLabel(open.piece.pieceId)} only keeps gel and cores`, tone: "deny" });
     return;
   }
   const put = putItem(open.items, { slots: open.slots }, itemTraits, stack.itemId, stack.count);
@@ -407,7 +475,35 @@ export function storePut(ctx: GameContext, from: string, slot: number): void {
   ctx.touch();
 }
 
-/** A stack from the open container back into the survivor's bag. */
+/**
+ * The storage box nearest `from` that takes general goods (not the cold locker), with where it stands;
+ * null when none is built. A courier bot's home.
+ */
+export function homeBox(ctx: GameContext, from: readonly [number, number]): { id: string; at: readonly [number, number, number] } | null {
+  const base = baseOf(ctx);
+  let best: { id: string; at: readonly [number, number, number]; d: number } | null = null;
+  for (const piece of base.building.list()) {
+    const spec = CONTAINERS[piece.pieceId];
+    if (spec === undefined || spec.foodOnly === true) continue;
+    const d = Math.hypot(piece.position[0] - from[0], piece.position[2] - from[1]);
+    if (best === null || d < best.d) best = { id: piece.id, at: piece.position, d };
+  }
+  return best === null ? null : { id: best.id, at: best.at };
+}
+
+/** Put a stack into a container by id; returns how many went in (0 when it is full or gone). */
+export function depositInto(ctx: GameContext, boxId: string, itemId: string, count: number): number {
+  const base = baseOf(ctx);
+  const piece = base.building.get(boxId);
+  const items = piece === null ? null : storeOf(base, piece);
+  if (piece === null || items === null) return 0;
+  const put = putItem(items, { slots: CONTAINERS[piece.pieceId]!.slots }, itemTraits, itemId, count);
+  if (put.status !== "ok") return 0;
+  base.stores.set(boxId, put.state);
+  return count;
+}
+
+/** A stack from the open container back into the technician's bag. */
 export function storeTake(ctx: GameContext, slot: number): void {
   const base = baseOf(ctx);
   const open = viewedStore(base);
@@ -433,7 +529,7 @@ export function storeView(ctx: GameContext) {
   return open === null ? null : { id: open.piece.id, label: itemLabel(open.piece.pieceId), slots: open.items.slots };
 }
 
-/** E on a fire (stoke it), a container (open it), a crop plot (tend it), or a door or its frame (swing it). */
+/** E on a fire (stoke it), a container (open it), a circuit bed (tend it), or a door or its frame (swing it). */
 export function useStructure(ctx: GameContext): boolean {
   const base = baseOf(ctx);
   const fire = aimedFire(base);
@@ -543,21 +639,21 @@ export function baseView(ctx: GameContext) {
   const def = aimed === null ? null : structureDef(aimed.pieceId);
   return {
     count: base.building.list().length,
-    ghost: base.ghost === null ? null : { piece: itemLabel(base.ghost.pieceId), valid: base.ghost.valid, why: base.ghost.reason === undefined ? null : BLOCKED[base.ghost.reason], mode: base.ghost.mode },
+    ghost: base.ghost === null ? null : { piece: itemLabel(base.ghost.pieceId), valid: base.ghost.valid, why: base.ghost.reason === undefined ? null : BLOCKED[base.ghost.reason], mode: base.ghost.mode, parent: base.ghost.parent ?? null },
     aimed: aimed === null || def === null ? null : { label: def.label, health: Math.ceil(aimed.health), max: def.health, open: aimedDoor(base)?.open === true, door: aimedDoor(base) !== null },
     open: base.building.list().filter((piece) => piece.open).length,
-    /** Where the first foundation and doorframe stand, so a proof can measure the survivor against the hut. */
-    floor: base.building.list().find((piece) => piece.pieceId === "thatch_foundation")?.position ?? null,
-    doorway: base.building.list().find((piece) => piece.pieceId === "thatch_doorframe")?.position ?? null,
-    /** The faced crop plot's soil, for the look readout and proofs. */
+    /** Where the first foundation and doorframe stand, so a proof can measure the technician against the hut. */
+    floor: base.building.list().find((piece) => piece.pieceId === "foil_foundation")?.position ?? null,
+    doorway: base.building.list().find((piece) => piece.pieceId === "foil_doorframe")?.position ?? null,
+    /** The faced circuit bed's soil, for the look readout and proofs. */
     plot: base.plot === null ? null : (base.plots.get(base.plot) ?? null),
   };
 }
 
 export type BaseView = ReturnType<typeof baseView>;
 
-/** How many pieces whose id starts with `prefix` stand in the base (`thatch_wall`, or `thatch_` for every thatch piece). */
-/** Where a dead survivor wakes: the last bed placed, used up as they wake on it; null with none. */
+/** How many pieces whose id starts with `prefix` stand in the base (`foil_wall`, or `foil_` for every foil piece). */
+/** Where a wrecked technician is rebuilt: the last cradle placed, used up as it is rebuilt on it; null with none. */
 export function takeBed(ctx: GameContext): BaseVec3 | null {
   const base = baseOf(ctx);
   const bed = base.building.list().filter((piece) => BEDS.has(piece.pieceId)).at(-1);
@@ -570,6 +666,15 @@ export function takeBed(ctx: GameContext): BaseVec3 | null {
 /** Where the last piece of this kind was placed, or undefined with none. */
 export function lastPiece(ctx: GameContext, pieceId: string): BaseVec3 | undefined {
   return baseOf(ctx).building.list().filter((piece) => piece.pieceId === pieceId).at(-1)?.position;
+}
+
+/** Every planted circuit bed: where it stands and how far its crop has grown, 0 to 1. */
+export function plantedBeds(ctx: GameContext): { id: string; at: BaseVec3; growth: number }[] {
+  const base = baseOf(ctx);
+  return base.building.list().flatMap((piece) => {
+    const plot = base.plots.get(piece.id);
+    return plot === undefined || plot.seed === null ? [] : [{ id: piece.id, at: piece.position, growth: plot.growth }];
+  });
 }
 
 export function piecesBuilt(ctx: GameContext, prefix: string): number {

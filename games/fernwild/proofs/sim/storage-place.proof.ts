@@ -2,7 +2,7 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 
 import { game } from "../../src/game.config";
 
-// A storage box is a placed piece that keeps what you put in it. Setup places one in front of the survivor
+// A storage box is a placed piece that keeps what you put in it. Setup places one in front of the technician
 // with stone in the bag; play opens it with E, puts the stone in, walks away from the screen, opens it again
 // to find the stone still there, and takes it back out.
 export default defineProof(game, {

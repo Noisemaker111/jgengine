@@ -3,14 +3,14 @@ import { defineGameDefinition } from "@jgengine/core/game/defineGame";
 import { createHeadlessRunner, type HeadlessRunner } from "@jgengine/core/runtime/headlessRunner";
 
 import { editorLayers } from "../editorLayers";
-import { onNewPlayer, survivorStart, systems } from "../loop";
+import { onNewPlayer, technicianStart, systems } from "../loop";
 import { time, world } from "../world";
 import { content } from "./content";
 import { itemDef, itemTraits } from "./data/items";
 import { SUPPLY_TIERS } from "./data/supplyDrops";
 import { BAG, BAG_SLOTS, HOTBAR, HOTBAR_SLOTS } from "./bags";
 import { DROP_HEIGHT, FALL_SECONDS, CRATE_LASTS, SUPPLY_RESPAWN, nearestSupplyDrop, resetSupplyDrops, rollCrate, supplyDropPrompts, supplyDrops, supplyDropsSave, supplySites } from "./supplyDrops";
-import { survivorLevel } from "./survivor";
+import { technicianLevel } from "./technician";
 
 function runner(): HeadlessRunner {
   const definition = defineGameDefinition({
@@ -21,7 +21,7 @@ function runner(): HeadlessRunner {
     authoredDocument: editorLayers,
     inventories: { [BAG]: { slots: BAG_SLOTS, traits: itemTraits }, [HOTBAR]: { slots: HOTBAR_SLOTS, traits: itemTraits } },
     systems,
-    newGame: survivorStart,
+    newGame: technicianStart,
     loop: { onNewPlayer },
   });
   return createHeadlessRunner({ definition, content, loop: definition.loop!, playerMovement: true });
@@ -49,7 +49,7 @@ function siteNamed(game: HeadlessRunner, id: string) {
 const atSite = (game: HeadlessRunner, site: { at: readonly [number, number, number] }) =>
   supplyDrops(game.ctx).filter((drop) => Math.hypot(drop.position[0] - site.at[0], drop.position[2] - site.at[2]) < 1);
 
-test("every crate's loot is something the survivor can hold, and the colours climb from the beaches to the snow", () => {
+test("every crate's loot is something the technician can hold, and the colours climb from the beaches to the snow", () => {
   for (const tier of SUPPLY_TIERS) for (const entry of tier.loot) expect(itemDef(entry.item!)).not.toBeNull();
   expect(SUPPLY_TIERS.map((tier) => [tier.id, tier.minLevel])).toEqual([["white", 3], ["green", 15], ["blue", 25], ["purple", 35], ["yellow", 45], ["red", 60]]);
   const game = runner();
@@ -83,7 +83,7 @@ test("a world under way already has crates down across the island", () => {
   expect(new Set(drops.map((drop) => drop.tier)).size).toBeGreaterThan(2);
 });
 
-test("a crate falls from the sky over two minutes, a fresh survivor can't open it, and at level 3 they take its loot", () => {
+test("a crate falls from the sky over two minutes, a fresh technician can't open it, and at level 3 they take its loot", () => {
   const game = runner();
   tick(game, 0.1);
   const site = supplySites(game.ctx).find((entry) => entry.id === "drop_south_coast_1")!;
@@ -101,7 +101,7 @@ test("a crate falls from the sky over two minutes, a fresh survivor can't open i
   expect(supplyDropPrompts(game.ctx)).toHaveLength(1);
 
   // Level 1: the crate stays shut.
-  expect(survivorLevel(game.ctx)).toBe(1);
+  expect(technicianLevel(game.ctx)).toBe(1);
   game.ui.tryInvoke("openCrate", {});
   tick(game, 0.1);
   expect(game.ctx.game.notices.list().at(-1)?.text).toBe("White crate: requires level 3");
@@ -110,7 +110,7 @@ test("a crate falls from the sky over two minutes, a fresh survivor can't open i
   // Level 3: everything in it comes out and the crate is gone.
   game.ui.tryInvoke("cheat", { xp: 25 });
   tick(game, 0.1);
-  expect(survivorLevel(game.ctx)).toBe(3);
+  expect(technicianLevel(game.ctx)).toBe(3);
   const before = [BAG, HOTBAR].reduce((sum, id) => sum + game.ctx.player.inventory.state(id).slots.filter((slot) => slot !== null).length, 0);
   game.ui.tryInvoke("openCrate", {});
   tick(game, 0.1);
@@ -136,7 +136,7 @@ test("a crate falls from the sky over two minutes, a fresh survivor can't open i
   expect(back).toBe(true);
 });
 
-test("a red crate in the snow stays shut to a level 30 survivor", () => {
+test("a red crate in the snow stays shut to a level 30 technician", () => {
   const game = runner();
   tick(game, 0.1);
   const site = supplySites(game.ctx).find((entry) => entry.id.startsWith("drop_snow"))!;
@@ -144,7 +144,7 @@ test("a red crate in the snow stays shut to a level 30 survivor", () => {
   tick(game, 0.1);
   game.ui.tryInvoke("cheat", { drop: "red" });
   skip(game, FALL_SECONDS + 1);
-  expect(survivorLevel(game.ctx)).toBe(30);
+  expect(technicianLevel(game.ctx)).toBe(30);
   expect(supplyDropPrompts(game.ctx)).toHaveLength(1);
   game.ui.tryInvoke("openCrate", {});
   tick(game, 0.1);

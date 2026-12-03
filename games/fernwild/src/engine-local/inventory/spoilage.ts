@@ -9,7 +9,7 @@ export interface SpoilingStack {
   key: string;
   itemId: string;
   count: number;
-  /** How fast it goes off, 1 by default: a preserving container slows it (0.25 lasts four times as long), 0 stops it. */
+  /** How fast it goes off, 1 by default: a cold locker slows it (0.25 lasts four times as long), 0 stops it. */
   rate?: number;
 }
 
@@ -32,7 +32,7 @@ export interface Spoilage {
 }
 
 /**
- * Perishables in an inventory, as ARK keeps them: each stack runs one timer, and every time it runs out
+ * Perishables in an inventory: each stack runs one timer, and every time it runs out
  * one unit spoils and the timer starts again, so a big stack lasts longer than a small one. A slot that
  * changes item starts a fresh timer.
  */

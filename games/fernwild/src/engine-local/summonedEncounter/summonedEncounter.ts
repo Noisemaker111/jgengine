@@ -146,7 +146,7 @@ function copyParty(party: Readonly<Record<string, readonly string[]>>): Record<s
 /**
  * A fight a game starts by meeting a requirement at a place: the summoner pays a tier's cost and its
  * extra condition, a portal counts down, then takes every candidate in range up to each kind's cap,
- * each remembered where they stood. The fight is won when the target dies, after which the winners
+ * each remembered where they stood. The fight is won when the target is wrecked, after which the winners
  * stay `victorySeconds` and are sent back; it is lost when no lead is left inside (or time runs out),
  * and the party still inside is lost with it. The game owns the bodies, teleports and the target;
  * this owns the rules and the clock. Deterministic in `now`; serializable.

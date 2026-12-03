@@ -2,7 +2,7 @@ import type { VitalLink } from "@jgengine/core/stats/vitals";
 
 /**
  * What a cave's air does to whoever stands in it: a shift to the temperature they feel, and vital rates a
- * second on top of their own. Each is an area that doses its occupants; the survivor's tick adds them in.
+ * second on top of their own. Each is an area that doses its occupants; the technician's tick adds them in.
  */
 export interface CaveHazard {
   label: string;
@@ -14,16 +14,16 @@ export interface CaveHazard {
   rates?: readonly VitalLink[];
 }
 
-/** The Island's hostile caves (ARK: the swamp cave's foul air, the lava cave's heat, the snow cave's cold; strengths approx). */
+/** The island's hostile caves: the Mire Vault's foul air, the Furnace Shaft's heat, the Frost Vault's cold (strengths approx). */
 export const CAVE_HAZARDS: Readonly<Record<string, CaveHazard>> = {
-  cave_swamp_cave: {
+  cave_mire_vault: {
     label: "Swamp gas",
-    warning: "Swamp gas: it burns your lungs. Get through fast.",
+    warning: "Swamp gas: it eats at your seals. Get through fast.",
     rates: [
       { vital: "oxygen", rate: -5 },
       { vital: "health", rate: -0.5 },
     ],
   },
-  cave_lava_cave: { label: "Searing heat", warning: "The air is searing. Drink, and do not linger.", temperatureC: 28 },
-  cave_snow_cave: { label: "Bitter cold", warning: "Bitter cold. Wear furs or keep moving.", temperatureC: -30 },
+  cave_furnace_shaft: { label: "Searing heat", warning: "The air is searing. Top up your coolant, and do not linger.", temperatureC: 28 },
+  cave_frost_vault: { label: "Bitter cold", warning: "Bitter cold. Wear thermal gear or keep moving.", temperatureC: -30 },
 };

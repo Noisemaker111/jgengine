@@ -6,7 +6,7 @@ export default defineFlow(game, {
   browser: true,
   async run(f) {
     await f.waitFor((p) => p.creatures > 0, { timeoutMs: 60000 });
-    await f.command("cheat", { teleport: [229.5, 1342, 0] });
+    await f.command("cheat", { teleport: [-536.6, 1194.9, 0] });
     await f.command("cheat", { clock: 2330 });
     await f.wait(5000);
     await f.timeScale(12);

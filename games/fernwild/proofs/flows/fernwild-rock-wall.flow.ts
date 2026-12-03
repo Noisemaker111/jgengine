@@ -1,7 +1,7 @@
 import { defineFlow } from "@jgengine/core/play/flow";
 import { game } from "../../src/game.config";
 
-/** Keep walking at the nearest rock from spawn: the survivor stops at its face instead of walking through it. */
+/** Keep walking at the nearest rock from spawn: the technician stops at its face instead of walking through it. */
 export default defineFlow(game, {
   browser: true,
   async run(f) {
@@ -14,6 +14,6 @@ export default defineFlow(game, {
     await f.hold("KeyW", { ms: 400 });
     await f.wait(500);
     await f.shot("rock-wall");
-    await f.expect((p) => p.rockDist > 0.6, "the rock stopped the survivor at its face");
+    await f.expect((p) => p.rockDist > 0.6, "the rock stopped the technician at its face");
   },
 });

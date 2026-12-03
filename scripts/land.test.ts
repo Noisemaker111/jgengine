@@ -552,7 +552,7 @@ test("two Fernwild lanes from one old main, each adding a proof, a probe field, 
   expect(landed("src/game/probe/bags.ts")).toMatch(/dossier: dossierProbe\(ctx\),\n\s*tranqs: tranqsProbe\(ctx\),/);
 }, 120_000);
 
-test("two lanes from one old main, each adding a game-flow command and a Fernwild feature through game.config.ts, land back to back with no hand rebase", () => {
+test("two lanes from one old main, each adding a game-flow command and a Wildwire feature through game.config.ts, land back to back with no hand rebase", () => {
   const { bare, work, partner } = originWithTrunk();
   const repo = join(import.meta.dir, "..");
   const files = [
@@ -580,7 +580,7 @@ test("two lanes from one old main, each adding a game-flow command and a Fernwil
   // What the lanes that stopped on Nov 7-8 changed, each at the same spot as the other lane: a game-flow command
   // and its name in the test's list (#3064's replay: save/continue against settings.rebind), in game.config.ts a new
   // import, a prompt source and a system, and in the probe pieces a name added to an existing import (beside
-  // BROOD_TIERS; beside speciesNear) and a probe field.
+  // HIVE_TIERS; beside speciesNear) and a probe field.
   const lane = (dir: string, name: string): void => {
     gitOk(dir, ["checkout", "-q", "-b", `agent/${name}`, oldTrunk]);
     const edit = (file: string, change: (text: string) => string) => writeFileSync(join(dir, file), change(readFileSync(join(dir, file), "utf8")));
@@ -599,7 +599,7 @@ test("two lanes from one old main, each adding a game-flow command and a Fernwil
       return insert(config, "    firstDay,\n", `    ${name}System,\n`);
     });
     edit(files[3]!, (text) => {
-      const piece = insert(text, "  BROOD_TIERS,\n", `  ${name.toUpperCase()}_TIERS,\n`);
+      const piece = insert(text, "  HIVE_TIERS,\n", `  ${name.toUpperCase()}_TIERS,\n`);
       return insert(piece, /\n(\s*stones: ctx[^\n]*\n)/.exec(piece)?.[1] ?? "stones: ctx", `    ${name}: ${name}Near(ctx),\n`);
     });
     edit(files[4]!, (text) => insert(text, "  speciesNear,\n", `  ${name}Near,\n`));

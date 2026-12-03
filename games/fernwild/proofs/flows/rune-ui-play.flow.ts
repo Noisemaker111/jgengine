@@ -3,7 +3,7 @@ import { game } from "../../src/game.config";
 
 /**
  * Fernwild's play screens on the native Rune UI: the HUD and its H detail, the inventory with a craft queued by a
- * click, engrams, dossier, a tame's inventory with an order, and the obelisk terminal, each closed again.
+ * click, schematics, logbook, a tame's inventory with an order, and the spire terminal, each closed again.
  */
 /** Software Rune on a busy host draws a frame every few seconds. */
 const SLOW = { timeoutMs: 90000 };
@@ -44,8 +44,8 @@ export default defineFlow(game, {
     await snap("hud-detail");
     await f.press("KeyH");
     await f.command("cheat", {
-      give: { stone_pick: 1, spear: 1, thatch: 40, wood: 20, stone: 30, flint: 12, fiber: 50, mejoberry: 15, cooked_meat: 3, cloth_shirt: 1, narcotic: 4, storage_box: 1 },
-      toHotbar: ["storage_box", "stone_pick", "spear", "mejoberry"],
+      give: { stone_pick: 1, spear: 1, foil: 40, timber: 20, stone: 30, flint: 12, filament: 50, glowpod: 15, gel_ration: 3, thermal_vest: 1, drain_spike: 4, storage_box: 1 },
+      toHotbar: ["storage_box", "stone_pick", "spear", "glowpod"],
       xp: 600,
     });
     await f.press("KeyI");
@@ -54,28 +54,28 @@ export default defineFlow(game, {
     await tap("Craft Stone Pick");
     await f.waitFor((p) => p.crafting >= 1, { timeoutMs: 60000, note: "a click on the recipe queues a Stone Pick" });
     await snap("inventory");
-    await tap("Engrams");
-    await f.see(/engram points/, SLOW);
-    await snap("engrams");
-    await tap("Dossier");
-    await f.see("Explorer notes", SLOW);
-    await snap("dossier");
+    await tap("Schematics");
+    await f.see(/schematic points/, SLOW);
+    await snap("schematics");
+    await tap("Logbook");
+    await f.see("Field notes", SLOW);
+    await snap("logbook");
     await f.press("KeyI");
     await f.waitFor((p) => p.screen === 0, { timeoutMs: 60000, note: "I closes the screens" });
-    await f.command("cheat", { summon: { species: "parasaur", level: 5, distance: 4, tamed: true } });
-    await f.waitFor((p) => p.aimedWild === 0 && p.aimedHealth > 0, { timeoutMs: 30000, note: "the tame stands under the aim" });
+    await f.command("cheat", { summon: { species: "sirenhorn", level: 5, distance: 4, tamed: true } });
+    await f.waitFor((p) => p.aimedWild === 0 && p.aimedHealth > 0, { timeoutMs: 30000, note: "the uploaded bot stands under the aim" });
     await f.press("KeyE");
-    await f.waitFor((p) => p.screen === 1, { timeoutMs: 60000, note: "the tame's inventory opens" });
-    await f.see(/Tamed/, SLOW);
+    await f.waitFor((p) => p.screen === 1, { timeoutMs: 60000, note: "the uploaded bot's inventory opens" });
+    await f.see(/Uploaded/, SLOW);
     await snap("creature");
     await tap("Follow (T)");
     await tap("Close");
-    await f.waitFor((p) => p.screen === 0, { timeoutMs: 60000, note: "Close shuts the tame's inventory" });
-    await f.command("screen", { screen: "obelisk" });
-    await f.see(/Green Obelisk/, SLOW);
-    await snap("obelisk");
+    await f.waitFor((p) => p.screen === 0, { timeoutMs: 60000, note: "Close shuts the uploaded bot's inventory" });
+    await f.command("screen", { screen: "spire" });
+    await f.see(/Green Spire/, SLOW);
+    await snap("spire");
     await tap("Close");
-    await f.waitFor((p) => p.screen === 0, { timeoutMs: 60000, note: "Close shuts the obelisk terminal" });
+    await f.waitFor((p) => p.screen === 0, { timeoutMs: 60000, note: "Close shuts the spire terminal" });
     await f.press("Digit1");
     await f.hold("mouse0", { until: (p) => p.boxes > 0, ms: 80, timeoutMs: 60000 });
     await f.press("KeyE");

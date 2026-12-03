@@ -2,13 +2,13 @@ import { expect, test } from "bun:test";
 import { defineGameDefinition } from "@jgengine/core/game/defineGame";
 import { createHeadlessRunner, type HeadlessRunner } from "@jgengine/core/runtime/headlessRunner";
 
-import { onNewPlayer, survivorStart, systems } from "../loop";
+import { onNewPlayer, technicianStart, systems } from "../loop";
 import { world } from "../world";
 import { content } from "./content";
 import { itemTraits } from "./data/items";
 import { BAG, BAG_SLOTS, HOTBAR, HOTBAR_SLOTS } from "./bags";
 import { bodies, BODY_LASTS, bodyView } from "./deathBody";
-import { shuttle, survivorView } from "./survivor";
+import { shuttle, technicianView } from "./technician";
 
 function runner(): HeadlessRunner {
   const definition = defineGameDefinition({
@@ -19,10 +19,10 @@ function runner(): HeadlessRunner {
     world,
     inventories: { [BAG]: { slots: BAG_SLOTS, traits: itemTraits }, [HOTBAR]: { slots: HOTBAR_SLOTS, traits: itemTraits } },
     systems,
-    newGame: survivorStart,
+    newGame: technicianStart,
     loop: { onNewPlayer },
   });
-  // Long steps are allowed so the body's hour can be skipped through; everything else steps 0.05 s.
+  // Long steps are allowed so the wreck's hour can be skipped through; everything else steps 0.05 s.
   return createHeadlessRunner({ definition, content, loop: definition.loop!, playerMovement: true, maxStepSeconds: 5 });
 }
 
@@ -41,24 +41,24 @@ function carried(game: HeadlessRunner): Record<string, number> {
 
 const me = (game: HeadlessRunner) => game.ctx.scene.entity.get(game.userId)!;
 
-test("killed by a raptor far from the beach, the survivor wakes there empty-handed, walks back and takes everything back", () => {
+test("wrecked by a lodestone far from the beach, the technician is rebuilt there empty-handed, walks back and takes everything back", () => {
   const game = runner();
   tick(game, 0.1);
-  game.ui.tryInvoke("cheat", { give: { stone: 20, wood: 12, stone_pick: 1 }, toHotbar: ["stone_pick"] });
+  game.ui.tryInvoke("cheat", { give: { stone: 20, timber: 12, stone_pick: 1 }, toHotbar: ["stone_pick"] });
   tick(game, 0.1);
   const before = carried(game);
   expect(before.stone).toBe(20);
   expect(before.stone_pick).toBe(1);
-  // On the hillside below the lower south cave, a long way from the beach, with a strong raptor beside.
-  game.ui.tryInvoke("cheat", { goto: { cave: "cave_lower_south_cave", back: 30 } });
+  // On the hillside below the Breathing Hollow, a long way from the beach, with a strong lodestone beside.
+  game.ui.tryInvoke("cheat", { goto: { cave: "cave_breathing_hollow", back: 30 } });
   tick(game, 0.1);
   const fell = [...me(game).position];
   expect(game.ctx.world.groundHeightAt(fell[0]!, fell[2]!)).toBeGreaterThan(0.5);
-  game.ui.tryInvoke("cheat", { summon: { species: "raptor", level: 120, distance: 3 } });
+  game.ui.tryInvoke("cheat", { summon: { species: "lodestone", level: 120, distance: 3 } });
   for (let t = 0; t < 120 && bodies(game.ctx).length === 0; t += 0.05) game.step(0.05);
   expect(bodies(game.ctx)).toHaveLength(1);
 
-  // Awake on the beach with nothing, full health, the body where they fell holding all of it.
+  // Rebuilt on the beach with nothing, full health, the wreck where it fell holding all of it.
   tick(game, 0.1);
   expect(carried(game)).toEqual({});
   const body = bodies(game.ctx)[0]!;
@@ -73,10 +73,10 @@ test("killed by a raptor far from the beach, the survivor wakes there empty-hand
   tick(game, 0.1);
   expect(bodies(game.ctx)).toHaveLength(1);
 
-  // Back at the body (the wild cleared off first, ARK's DestroyWildDinos), E takes everything back.
+  // Back at the wreck (the wild bots cleared off first), E takes everything back.
   game.ui.tryInvoke("cheat", { destroyWild: true });
   tick(game, 0.1);
-  expect(game.ctx.scene.entity.list().some((entity) => entity.id.startsWith("raptor_"))).toBe(false);
+  expect(game.ctx.scene.entity.list().some((entity) => entity.id.startsWith("lodestone_"))).toBe(false);
   game.ctx.scene.entity.setPose(game.userId, { position: [body.at[0] + 1, body.at[1], body.at[2]] });
   tick(game, 0.1);
   game.ui.tryInvoke("recoverBody", {});
@@ -86,7 +86,7 @@ test("killed by a raptor far from the beach, the survivor wakes there empty-hand
   expect(bodyView(game.ctx)).toBeNull();
 });
 
-test("a body left lying for an hour falls apart, and what it held is lost", () => {
+test("a wreck left lying for an hour rusts away, and what it held is lost", () => {
   const game = runner();
   tick(game, 0.1);
   game.ui.tryInvoke("cheat", { give: { stone: 5 } });
@@ -101,10 +101,10 @@ test("a body left lying for an hour falls apart, and what it held is lost", () =
   expect(carried(game).stone ?? 0).toBe(0);
 });
 
-test("a body and what it holds are kept in the save", () => {
+test("a wreck and what it holds are kept in the save", () => {
   const game = runner();
   tick(game, 0.1);
-  game.ui.tryInvoke("cheat", { give: { wood: 7 } });
+  game.ui.tryInvoke("cheat", { give: { timber: 7 } });
   game.ui.tryInvoke("cheat", { kill: true });
   tick(game, 0.2);
   // The game's save: what a hosted world writes to disk and loads back.
@@ -112,17 +112,17 @@ test("a body and what it holds are kept in the save", () => {
   const other = runner();
   tick(other, 0.1);
   other.ctx.restore(saved);
-  expect(bodies(other.ctx).map((body) => body.contents)).toEqual([[{ item: "wood", count: 7 }]]);
+  expect(bodies(other.ctx).map((body) => body.contents)).toEqual([[{ item: "timber", count: 7 }]]);
 });
 
-test("worn armour stays with the body, and the survivor wakes with every slot empty", () => {
+test("worn armour stays with the wreck, and the technician is rebuilt with every slot empty", () => {
   const game = runner();
   tick(game, 0.1);
-  game.ui.tryInvoke("cheat", { give: { cloth_shirt: 1 } });
-  shuttle(game.ctx, BAG, game.ctx.player.inventory.state(BAG).slots.findIndex((stack) => stack?.itemId === "cloth_shirt"));
-  expect(survivorView(game.ctx).gear.find((slot) => slot.id === "torso")?.item).toBe("cloth_shirt");
+  game.ui.tryInvoke("cheat", { give: { thermal_vest: 1 } });
+  shuttle(game.ctx, BAG, game.ctx.player.inventory.state(BAG).slots.findIndex((stack) => stack?.itemId === "thermal_vest"));
+  expect(technicianView(game.ctx).gear.find((slot) => slot.id === "torso")?.item).toBe("thermal_vest");
   game.ui.tryInvoke("cheat", { kill: true });
   tick(game, 0.2);
-  expect(bodies(game.ctx)[0]?.contents).toContainEqual({ item: "cloth_shirt", count: 1 });
-  expect(survivorView(game.ctx).gear.every((slot) => slot.item === null)).toBe(true);
+  expect(bodies(game.ctx)[0]?.contents).toContainEqual({ item: "thermal_vest", count: 1 });
+  expect(technicianView(game.ctx).gear.every((slot) => slot.item === null)).toBe(true);
 });

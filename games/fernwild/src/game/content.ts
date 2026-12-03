@@ -2,17 +2,17 @@ import type { GameContextEntityEntry, GameContextItemEntry } from "@jgengine/cor
 
 import { ITEMS } from "./data/items";
 import { SPECIES } from "./data/species";
-import { MAX_LEVEL, SURVIVOR } from "./data/survivor";
+import { MAX_LEVEL, TECHNICIAN } from "./data/technician";
 
-/** Every entity by catalog id: the survivor and each species. A creature's body stays where it falls, for harvesting. */
+/** Every entity by catalog id: the technician and each species. A bot's wreck stays where it falls, for salvaging. */
 const entities: Record<string, GameContextEntityEntry> = {
   player: {
     role: "player",
-    stats: { health: { max: SURVIVOR.health }, level: { max: MAX_LEVEL }, xp: { max: 5 } },
+    stats: { health: { max: TECHNICIAN.health }, level: { max: MAX_LEVEL }, xp: { max: 5 } },
     receive: { damage: { order: ["health"] } },
-    // The game handles a survivor's death (body left where they fell, a wake on the beach); the entity stays.
+    // The game handles a wrecked technician (wreck left where it fell, rebuilt on the beach); the entity stays.
     onDeath: { keep: true },
-    movement: { poses: ["standing", "running", "crouch"], walkSpeed: SURVIVOR.walkSpeed },
+    movement: { poses: ["standing", "running", "crouch"], walkSpeed: TECHNICIAN.walkSpeed },
   },
   ...Object.fromEntries(
     Object.values(SPECIES).map((def): [string, GameContextEntityEntry] => [
@@ -28,7 +28,7 @@ const entities: Record<string, GameContextEntityEntry> = {
   ),
 };
 
-/** Every item answers its hotbar key: the survivor system's "hotbar" use equips or eats it. */
+/** Every item answers its hotbar key: the technician system's "hotbar" use equips or slots it. */
 const items: Record<string, GameContextItemEntry> = Object.fromEntries(ITEMS.map((item) => [item.id, { use: "hotbar" }]));
 
 export const content = {

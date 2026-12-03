@@ -6,8 +6,8 @@ describe("remains", () => {
   test("left where someone fell with what they carried, stacks of one item merged, nothing left for nothing carried", () => {
     const field = createRemainsField({ lastsSeconds: 60 });
     expect(field.leave({ owner: "a", at: [0, 0, 0], contents: [{ item: "stone", count: 0 }], now: 0 })).toBeNull();
-    const left = field.leave({ owner: "a", at: [5, 1, 5], contents: [{ item: "stone", count: 3 }, { item: "wood", count: 2 }, { item: "stone", count: 4 }], now: 10 })!;
-    expect(left.contents).toEqual([{ item: "stone", count: 7 }, { item: "wood", count: 2 }]);
+    const left = field.leave({ owner: "a", at: [5, 1, 5], contents: [{ item: "stone", count: 3 }, { item: "timber", count: 2 }, { item: "stone", count: 4 }], now: 10 })!;
+    expect(left.contents).toEqual([{ item: "stone", count: 7 }, { item: "timber", count: 2 }]);
     expect(left.until).toBe(70);
     expect(field.list()).toHaveLength(1);
   });
@@ -23,10 +23,10 @@ describe("remains", () => {
 
   test("taking gives what fits and keeps the rest; emptied remains are gone", () => {
     const field = createRemainsField({ lastsSeconds: 60 });
-    const left = field.leave({ owner: "a", at: [0, 0, 0], contents: [{ item: "stone", count: 10 }, { item: "wood", count: 5 }], now: 0 })!;
-    // Room for only four stones, and all the wood.
+    const left = field.leave({ owner: "a", at: [0, 0, 0], contents: [{ item: "stone", count: 10 }, { item: "timber", count: 5 }], now: 0 })!;
+    // Room for only four stones, and all the timber.
     const first = field.take(left.id, (stack) => (stack.item === "stone" ? 4 : stack.count));
-    expect(first).toEqual([{ item: "stone", count: 4 }, { item: "wood", count: 5 }]);
+    expect(first).toEqual([{ item: "stone", count: 4 }, { item: "timber", count: 5 }]);
     expect(field.list()[0]!.contents).toEqual([{ item: "stone", count: 6 }]);
     expect(field.take(left.id, (stack) => stack.count)).toEqual([{ item: "stone", count: 6 }]);
     expect(field.list()).toHaveLength(0);
@@ -36,7 +36,7 @@ describe("remains", () => {
   test("remains fall apart when their time is up, and a save brings back exactly what was lying", () => {
     const field = createRemainsField({ lastsSeconds: 60 });
     field.leave({ owner: "a", at: [0, 0, 0], contents: [{ item: "stone", count: 1 }], now: 0 });
-    field.leave({ owner: "a", at: [1, 0, 0], contents: [{ item: "wood", count: 1 }], now: 30 });
+    field.leave({ owner: "a", at: [1, 0, 0], contents: [{ item: "timber", count: 1 }], now: 30 });
     expect(field.expire(59)).toHaveLength(0);
     expect(field.expire(60).map((entry) => entry.contents[0]!.item)).toEqual(["stone"]);
     const saved = field.snapshot();
@@ -74,7 +74,7 @@ describe("remains", () => {
     // Emptied remains are gone, and expiring hands back what was kept with them.
     expect(other.take(left.id, (stack) => stack.count)).toEqual([{ item: "stone", count: 1 }]);
     expect(other.list()).toHaveLength(0);
-    other.leave({ owner: "b", at: [0, 0, 0], contents: [{ item: "wood", count: 1 }], now: 10, data: { ...drop, crateId: "drop_2", tier: "red" } });
+    other.leave({ owner: "b", at: [0, 0, 0], contents: [{ item: "timber", count: 1 }], now: 10, data: { ...drop, crateId: "drop_2", tier: "red" } });
     expect(other.expire(1000).map((entry) => entry.data?.crateId)).toEqual(["drop_2"]);
   });
 

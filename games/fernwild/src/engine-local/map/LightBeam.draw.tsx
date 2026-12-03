@@ -19,7 +19,7 @@ export interface LightBeamProps {
 }
 
 /**
- * A glowing column of light rising from where it is placed, for finding something from afar: a fallen body, a supply
+ * A glowing column of light rising from where it is placed, for finding something from afar: a wreck, a supply
  * crate, an objective. Additive and unlit, so it reads by day and glows at night.
  * @capability light-beam a tall glowing column marking a spot so it can be found from far away
  */

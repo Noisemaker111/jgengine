@@ -40,7 +40,7 @@ export interface RemainsLeaveInput<T = undefined> {
   data?: T | undefined;
 }
 
-/** The remains lying in a world: left on death, taken back from, and gone when they fall apart. */
+/** The remains lying in a world: left when a unit is wrecked, taken back from, and gone when they fall apart. */
 export interface RemainsField<T = undefined> {
   /** Leave remains holding `contents` (empty stacks are dropped) and `data`. Nothing to hold leaves nothing: returns null. */
   leave(input: RemainsLeaveInput<T>): Remains<T> | null;
@@ -61,8 +61,8 @@ export interface RemainsField<T = undefined> {
 }
 
 /**
- * Remains: a heap of stacks left at a place that can be taken from, and falls apart after a while (a body
- * where someone died, a crate where it landed). The owner, or anyone the game allows, walks back and takes
+ * Remains: a heap of stacks left at a place that can be taken from, and falls apart after a while (a wreck
+ * where a unit went down, a crate where it landed). The owner, or anyone the game allows, walks back and takes
  * it; after `lastsSeconds` it falls apart and its contents are lost. Keep anything about it the game needs
  * in its typed `data`. Pure state on the game's clock; saving is a snapshot.
  *

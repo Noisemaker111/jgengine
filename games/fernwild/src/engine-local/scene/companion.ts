@@ -118,7 +118,7 @@ export interface CompanionAdoptOptions {
 /**
  * A set of tamed companions keyed by companion id, scoped to owners. Wraps allegiance/command
  * state, per-companion levelled stats, and intent resolution behind create/command/level/
- * snapshot/hydrate — the counterpart of `scene/roster` for creatures that fight beside you.
+ * snapshot/hydrate — the counterpart of `scene/roster` for bots that fight beside you.
  */
 export interface CompanionRoster {
   /** Mint a companion for an owner (optionally tied to a {@link RosterEntry}). */
@@ -215,7 +215,7 @@ function cloneRecord(record: CompanionRecord): CompanionRecord {
 /**
  * Build a {@link CompanionRoster}. Composes `scene/roster` ownership (via `ownerId`/`sourceId`),
  * `scene/entityStats` for the per-companion stat pool, and {@link resolveCompanionIntent} for
- * `ai/mobBrain`-shaped behavior — turning a captured creature into a loyal, levelling ally.
+ * `ai/mobBrain`-shaped behavior — turning a captured bot into a loyal, levelling ally.
  *
  * @capability companion-roster manage tamed companions — allegiance, commands, per-companion stats/leveling, and mobBrain-shaped intent
  */

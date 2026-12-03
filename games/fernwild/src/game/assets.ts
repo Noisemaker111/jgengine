@@ -5,7 +5,7 @@ import { quaterniusModularMen, quaterniusModularWomen } from "@jgengine/assets/g
 /** Curated props/nature/urban starter packs — resolve asset:prop_crate etc. */
 export const assets = createStarterCatalog({ basePath: "/models" });
 
-/** The survivor's body packs: Quaternius Ultimate Modular Men and Women. */
+/** The technician's chassis packs: Quaternius Ultimate Modular Men and Women. */
 const BODY_PACKS = [quaterniusModularMen, quaterniusModularWomen];
 
 export const BODY_SOURCE_IDS: readonly string[] = BODY_PACKS.map((pack) => pack.id);

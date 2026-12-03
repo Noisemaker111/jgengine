@@ -153,7 +153,7 @@ function Setting({ row }: { row: SettingsRow }): ReactNode {
   );
 }
 
-/** The engine's settings (graphics, sound, keys, accessibility) composed as Fernwild's own page. */
+/** The engine's settings (graphics, sound, keys, accessibility) composed as Wildwire's own page. */
 export function SettingsPage(): ReactNode {
   const settings = useSettings();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -235,13 +235,14 @@ export function TitleMenu(): ReactNode {
               <RuneView layout={phone ? "stack" : "row"} gap={phone ? 16 : 48} items="start">
                 <RuneView gap={14} width={phone ? width - 32 : 360}>
                   <RuneView gap={2}>
-                    <Tag color={TEAL} text="WAKE ON THE BEACH. SURVIVE THE ISLAND." />
-                    <Text family={DISPLAY} size={phone ? 54 : 84} weight={700} tracking={2} color={INK} text="FERNWILD" />
-                    <Text size={15} color={DIM} text="Gather, craft, learn engrams, build, and tame the island's dinosaurs." />
+                    <Tag color={TEAL} text="A FERAL MACHINE ISLAND. ONE TECHNICIAN." />
+                    <Text family={DISPLAY} size={phone ? 54 : 84} weight={700} tracking={2} color={INK} text="WILDWIRE" />
+                    <Text size={15} color={DIM} text="Gather, craft, learn schematics, build, and upload the island's feral machines." />
                   </RuneView>
                   <RuneView gap={6}>
                     <Verb label="Continue" hint={continueHint(slotState)} disabled={slotState !== "loaded"} run={() => void continueGame(ctx)} />
                     <Verb label="New game" hint="Start from nothing" run={startNew} />
+                    {slotState === "empty" && <Small text="Wildwire starts a new save. Saves from Fernwild stay on this device and aren’t loaded here." />}
                     <Verb label="Controls" run={() => flow.push("controls")} />
                     <Verb label="Settings" hint="Graphics, sound, keys" run={() => flow.push("settings")} />
                     <Verb label="Credits" run={() => flow.push("credits")} />

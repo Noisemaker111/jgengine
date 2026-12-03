@@ -25,7 +25,7 @@ function covers(solid: WorldSolid, x: number, z: number, low: number, high: numb
 
 /**
  * Whether something solid is overhead: a ceiling, a roof, cave rock, anything in the world's solids straight above
- * `at`, between `clearance` and `reach` over it. What keeps the rain off a survivor and lets a roof count as shelter.
+ * `at`, between `clearance` and `reach` over it. What keeps the rain off a technician and lets a roof count as shelter.
  *
  * @capability solid-overhead test whether a roof, ceiling or rock overhangs a point, from the world's solids
  */

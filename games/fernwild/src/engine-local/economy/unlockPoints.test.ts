@@ -57,13 +57,13 @@ describe("createUnlockPoints", () => {
 
   test("spend deducts and records the unlock", () => {
     const points = createUnlockPoints({ start: 10 });
-    const result = points.spend("engram.dash", 3);
+    const result = points.spend("schematic.dash", 3);
     expect(result).toEqual({ ok: true, available: 7 });
     expect(points.spent()).toBe(3);
     expect(points.available()).toBe(7);
-    expect(points.isUnlocked("engram.dash")).toBe(true);
-    expect(points.costOf("engram.dash")).toBe(3);
-    expect(points.unlockedIds()).toEqual(["engram.dash"]);
+    expect(points.isUnlocked("schematic.dash")).toBe(true);
+    expect(points.costOf("schematic.dash")).toBe(3);
+    expect(points.unlockedIds()).toEqual(["schematic.dash"]);
   });
 
   test("canAfford tracks the exact boundary", () => {
@@ -169,7 +169,7 @@ describe("createUnlockPoints", () => {
     test(`${restore} preserves __proto__ commitments and refunds after JSON reload`, () => {
       const points = createUnlockPoints({ start: 12 });
       expect(points.spend("__proto__", 3.25)).toEqual({ ok: true, available: 8.75 });
-      expect(points.spend("engram.dash", 2.75)).toEqual({ ok: true, available: 6 });
+      expect(points.spend("schematic.dash", 2.75)).toEqual({ ok: true, available: 6 });
       expect(points.spend("free", 0)).toEqual({ ok: true, available: 6 });
       expect(points.spent()).toBe(6);
 
@@ -184,10 +184,10 @@ describe("createUnlockPoints", () => {
       expect(restored.spent()).toBe(6);
       expect(restored.available()).toBe(6);
       expect(restored.spent() + restored.available()).toBe(restored.earned());
-      expect(restored.unlockedIds()).toEqual(["__proto__", "engram.dash", "free"]);
+      expect(restored.unlockedIds()).toEqual(["__proto__", "schematic.dash", "free"]);
       expect(restored.isUnlocked("__proto__")).toBe(true);
       expect(restored.costOf("__proto__")).toBe(3.25);
-      expect(restored.costOf("engram.dash")).toBe(2.75);
+      expect(restored.costOf("schematic.dash")).toBe(2.75);
       expect(restored.isUnlocked("free")).toBe(true);
       expect(restored.costOf("free")).toBe(0);
       expect(restored.refund("__proto__")).toBe(true);
@@ -202,7 +202,7 @@ describe("createUnlockPoints", () => {
       expect(reloaded.earned()).toBe(12);
       expect(reloaded.spent()).toBe(2.75);
       expect(reloaded.available()).toBe(9.25);
-      expect(reloaded.unlockedIds()).toEqual(["engram.dash", "free"]);
+      expect(reloaded.unlockedIds()).toEqual(["schematic.dash", "free"]);
       expect(reloaded.respec()).toBe(2.75);
       expect(reloaded.spent()).toBe(0);
       expect(reloaded.available()).toBe(12);

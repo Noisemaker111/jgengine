@@ -64,24 +64,24 @@ describe("createPopulationDirector", () => {
   test("a sleeping region holds its refills until it wakes", () => {
     const director = createPopulationDirector({
       regions: [
-        { region: "beach", species: [{ species: "dodo", cap: 2 }] },
-        { region: "peak", species: [{ species: "rex", cap: 1 }] },
+        { region: "beach", species: [{ species: "mowbot", cap: 2 }] },
+        { region: "peak", species: [{ species: "scrapper", cap: 1 }] },
       ],
     });
     let awake = new Set(["beach"]);
     const tick = () => director.tick(1, { isActive: (region) => awake.has(region) });
     expect(tick().map((request) => request.region)).toEqual(["beach", "beach"]);
     expect(tick()).toEqual([]);
-    expect(director.alive("peak", "rex")).toBe(0);
+    expect(director.alive("peak", "scrapper")).toBe(0);
     awake = new Set(["peak"]);
-    expect(tick()).toEqual([{ region: "peak", species: "rex" }]);
+    expect(tick()).toEqual([{ region: "peak", species: "scrapper" }]);
   });
 
   test("each region is asked whether it is awake once per tick, however many refills it has queued", () => {
     const director = createPopulationDirector({
       regions: [
-        { region: "plains", species: [{ species: "trike", cap: 40 }] },
-        { region: "swamp", species: [{ species: "sarco", cap: 30 }] },
+        { region: "plains", species: [{ species: "mowbot", cap: 40 }] },
+        { region: "swamp", species: [{ species: "snapjaw", cap: 30 }] },
       ],
     });
     const asked: string[] = [];
@@ -89,16 +89,16 @@ describe("createPopulationDirector", () => {
     expect(asked.sort()).toEqual(["plains", "swamp"]);
   });
 
-  test("a creature put away with no delay comes back as soon as its region wakes", () => {
+  test("a bot put away with no delay comes back as soon as its region wakes", () => {
     const director = createPopulationDirector({
       respawnDelay: 300,
-      regions: [{ region: "jungle", species: [{ species: "raptor", cap: 1 }] }],
+      regions: [{ region: "jungle", species: [{ species: "ripsaw", cap: 1 }] }],
     });
     director.tick(1);
-    director.notifyRemoved("jungle", "raptor", "raptor_1", { delay: 0 });
+    director.notifyRemoved("jungle", "ripsaw", "ripsaw_1", { delay: 0 });
     expect(director.tick(1, { isActive: () => false })).toEqual([]);
-    expect(director.tick(1, { isActive: () => true })).toEqual([{ region: "jungle", species: "raptor" }]);
-    director.notifyRemoved("jungle", "raptor");
+    expect(director.tick(1, { isActive: () => true })).toEqual([{ region: "jungle", species: "ripsaw" }]);
+    director.notifyRemoved("jungle", "ripsaw");
     expect(director.tick(1)).toEqual([]);
   });
 
@@ -272,4 +272,14 @@ describe("createPopulationDirector", () => {
     expect(director.tick(-5)).toEqual([]);
     expect(director.alive("a", "x")).toBe(0);
   });
+});
+
+test("each region rolls from its own stream: adding a region never changes another region's spawns", () => {
+  const beach = { region: "beach", species: [{ species: "a", weight: 1, cap: 3 }, { species: "b", weight: 1, cap: 3 }], spawnPoints: [[0, 0], [5, 0], [0, 5], [5, 5]] as const };
+  const reef = { region: "reef", species: [{ species: "c", weight: 1, cap: 4 }], spawnPoints: [[50, 0], [55, 0]] as const };
+  const run = (regions: readonly (typeof beach | typeof reef)[]) => {
+    const director = createPopulationDirector({ regions: regions.map((region) => ({ ...region, spawnPoints: region.spawnPoints.map((p) => [p[0], p[1]] as const) })), seed: 7 });
+    return director.tick(1).filter((request) => request.region === "beach").map((request) => `${request.species}@${request.point?.join(",")}`);
+  };
+  expect(run([reef, beach])).toEqual(run([beach]));
 });

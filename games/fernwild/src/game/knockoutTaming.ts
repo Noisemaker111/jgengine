@@ -4,35 +4,35 @@ import { createVitals, type VitalDose, type Vitals, type VitalsState } from "@jg
 
 import { effectivenessOf, HIT_INEFFECTIVENESS, STARVE_LOSS, type TamingDef, tamingBody, TORPOR_DRAIN, WAKES_AT } from "./data/taming";
 
-/** What changed for one creature this tick. */
+/** What changed for one bot this tick. */
 export type TamingEvent = { type: "subdued" } | { type: "ate"; itemId: string } | { type: "released" } | { type: "won"; effectiveness: number };
 
-/** A tracked creature as the HUD and the rest of the game read it. */
+/** A tracked bot as the HUD and the rest of the game read it. */
 export interface TamingRead {
   subdued: boolean;
   torpor: number;
   maxTorpor: number;
-  /** Affinity as a share of the tame, 0..1. */
+  /** Affinity as a share of the upload, 0..1. */
   progress: number;
   effectiveness: number;
-  /** Seconds of digestion left before it eats again, at taming speed 1. */
+  /** Seconds of draw left before it takes the next item, at upload speed 1. */
   belly: number;
   /** Seconds a bola or trap still holds it still. */
   held: number;
-  /** Seconds until its torpor, and the narcotics still taking effect, wear off and it wakes; 0 when awake. */
+  /** Seconds until its discharge, and the drain spikes still taking effect, wear off and it reboots; 0 when running. */
   wakesIn: number;
-  /** Tamed awake by hand-feeding rather than knocked out. */
+  /** Uploaded while running by hand-feeding rather than shut down. */
   awakeTame: boolean;
 }
 
-/** What handing an awake tame food came to. */
+/** What handing a running upload its charge came to. */
 export type OfferResult = { type: "ate"; itemId: string } | { type: "full"; seconds: number } | { type: "refuses" } | { type: "not-awake-tame" };
 
 interface Tracked {
   kind: string;
   level: number;
   down: boolean;
-  /** Tamed awake by feeding (its species' `awake`). */
+  /** Uploaded while running by feeding (its species' `awake`). */
   awake: boolean;
   body: Vitals;
 }
@@ -45,9 +45,9 @@ export interface TamingSave {
 }
 
 /**
- * Knockout taming for every creature the game tracks, each a body of vitals ({@link tamingBody}): hits
- * and doses fill torpor, the body raises `unconscious` when full and clears it when torpor wears off,
- * while out it eats the first food its diet likes from what it holds each time its belly empties, and
+ * Shutdown uploading for every bot the game tracks, each a body of vitals ({@link tamingBody}): hits
+ * and doses fill discharge, the body raises `unconscious` when full and clears it when discharge wears off,
+ * while down it draws the first item its diet likes from what it holds each time its belly empties, and
  * `tamed` rises when affinity fills. The diet is a dose table keyed by species.
  */
 export function createKnockoutTaming(defs: Readonly<Record<string, TamingDef>>) {
@@ -59,12 +59,12 @@ export function createKnockoutTaming(defs: Readonly<Record<string, TamingDef>>) 
     return def === undefined ? null : createVitals(tamingBody(def, level));
   };
 
-  /** Back to awake and untamed: torpor stays where it is, the tame so far is lost. */
+  /** Back to running and wild: discharge stays where it is, the upload so far is lost. */
   const loseTheTame = (entry: Tracked): void => {
     for (const vital of ["affinity", "ineffectiveness", "belly"]) entry.body.change(vital, -entry.body.value(vital));
   };
 
-  /** Torpor left to wear off, counting doses still landing (capped where they would overfill), over its drain. */
+  /** Discharge left to wear off, counting doses still landing (capped where they would overfill), over its drain. */
   const wakesIn = (entry: Tracked): number => {
     if (!entry.down) return 0;
     const drain = evalCurve(TORPOR_DRAIN, entry.level);
@@ -107,15 +107,15 @@ export function createKnockoutTaming(defs: Readonly<Record<string, TamingDef>>) 
       const entry = tracked.get(id);
       return entry === undefined ? null : read(entry);
     },
-    /** Foods its species eats, most preferred first. */
+    /** Foods its species takes, most preferred first. */
     foods: (kind: string): readonly string[] => diet.sources(kind),
-    /** The food it would eat next from `supply`, or null. */
+    /** The food it would take next from `supply`, or null. */
     nextFood(kind: string, supply: DoseSupply): string | null {
       return diet.pick(kind, (itemId) => supply.count(itemId) > 0);
     },
     /**
-     * An awake tame handed the first food it likes from `supply`: it eats only with its belly empty, and the
-     * meal fills affinity and the belly as a knocked-out one's would.
+     * A running upload handed the first food it likes from `supply`: it takes it only with its belly empty, and
+     * the item fills affinity and the belly as a shut-down one's would.
      */
     offer(id: string, supply: DoseSupply): OfferResult {
       const entry = tracked.get(id);
@@ -127,7 +127,7 @@ export function createKnockoutTaming(defs: Readonly<Record<string, TamingDef>>) 
       entry.body.dose(...(diet.of(entry.kind, itemId) ?? []));
       return { type: "ate", itemId };
     },
-    /** What a blow, an arrow or a bola doses into its body; true when this knocked it out. An awake tame hit is scared off its tame. */
+    /** What a blow, an arrow or a bola doses into its body; true when this shut it down. A running upload hit is scared off its upload. */
     hit(id: string, doses: readonly VitalDose[]): boolean {
       const entry = tracked.get(id);
       if (entry === undefined) return false;
@@ -137,16 +137,16 @@ export function createKnockoutTaming(defs: Readonly<Record<string, TamingDef>>) 
       entry.down = true;
       return true;
     },
-    /** Damage taken while out, as a share of its max health: costs effectiveness. */
+    /** Damage taken while down, as a share of its max health: costs effectiveness. */
     hurt(id: string, share: number): void {
       const entry = tracked.get(id);
       if (entry?.down === true) entry.body.change("ineffectiveness", HIT_INEFFECTIVENESS * Math.max(0, share));
     },
-    /** Doses into its body: a narcotic's torpor over time, a stimulant's the other way. */
+    /** Doses into its body: a drain spike's discharge over time, a jumpstart's the other way. */
     dose(id: string, ...doses: readonly VitalDose[]): void {
       tracked.get(id)?.body.dose(...doses);
     },
-    /** Advance every tracked body; a downed one eats from `supplyOf` when its belly is empty. `pace` speeds digestion only. */
+    /** Advance every tracked body; a shut-down one draws from `supplyOf` when its belly is empty. `pace` speeds the draw only. */
     tick(dt: number, supplyOf: (id: string) => DoseSupply | null, pace = 1): { id: string; event: TamingEvent }[] {
       const out: { id: string; event: TamingEvent }[] = [];
       for (const [id, entry] of tracked) {
@@ -157,7 +157,7 @@ export function createKnockoutTaming(defs: Readonly<Record<string, TamingDef>>) 
             entry.body.dose(...(diet.of(entry.kind, itemId) ?? []));
             out.push({ id, event: { type: "ate", itemId } });
           } else {
-            // Hungry with nothing it will eat: the tame slips away.
+            // Empty with nothing it will take: the upload slips away.
             entry.body.change("affinity", -STARVE_LOSS * entry.body.max("affinity") * dt);
           }
         }
@@ -174,7 +174,7 @@ export function createKnockoutTaming(defs: Readonly<Record<string, TamingDef>>) 
             tracked.delete(id);
           }
         }
-        // Awake, nothing it eats sticks (affinity only builds while out), unless it is tamed awake.
+        // Running, nothing it takes sticks (affinity only builds while down), unless it uploads while running.
         if (!entry.down && !entry.awake && entry.body.value("affinity") > 0) loseTheTame(entry);
       }
       return out;

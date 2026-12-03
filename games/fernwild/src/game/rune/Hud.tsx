@@ -11,13 +11,14 @@ import { bind, type RuneSource } from "@jgengine/core/ui/rune/primitives";
 import { useRuneViewport } from "@jgengine/core/ui/rune/elements.view";
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import { useGameStore } from "@jgengine/core/ui/hooks.view";
+import { stormView } from "../creatures";
 import { useGameContext } from "@jgengine/core/ui/provider.view";
 
 import { baseView } from "../base";
 import { HOTBAR } from "../bags";
-import { broodView } from "../broodmother";
+import { hiveView } from "../hivemind";
 import { bodyView } from "../deathBody";
-import { dossierView } from "../dossier";
+import { logbookView } from "../logbook";
 import { itemLabel } from "../data/items";
 import { PORTAL_RANGE } from "../data/bosses";
 import { VITAL_ICON } from "../data/itemIcons";
@@ -27,7 +28,7 @@ import { extendedHud, openScreen } from "../screens";
 import { cardShape, CreatureReadout } from "./Creature";
 import { glyphArtwork, ItemIcon } from "./ItemIcon";
 import { BAD, CYAN, FULL, GOLD, GOOD, GREEN, INK, PURPLE, Panel, Row, Small, Tag, Text } from "./kit";
-import { imageUrl, liveCreatures, liveSurvivor, same } from "./live";
+import { imageUrl, liveCreatures, liveTechnician, same } from "./live";
 
 /** The thermometer's span: empty at -10 °C, full at 45 °C. */
 const COLDEST = -10;
@@ -67,7 +68,7 @@ interface Vital {
   text?: (ctx: GameContext) => string;
   color?: string;
 }
-const s = liveSurvivor;
+const s = liveTechnician;
 const VITALS: Record<VitalId, Vital> = {
   temperature: {
     id: "temperature",
@@ -79,11 +80,11 @@ const VITALS: Record<VitalId, Vital> = {
   },
   xp: { id: "xp", label: (ctx) => `Level ${s(ctx).level}`, value: (ctx) => s(ctx).xp - s(ctx).xpFrom, max: (ctx) => Math.max(1, s(ctx).xpNext - s(ctx).xpFrom), warn: () => false, color: "#8fdc6a" },
   weight: { id: "weight", label: () => "Weight", value: (ctx) => s(ctx).weight.value, max: (ctx) => s(ctx).weight.max, warn: (ctx) => s(ctx).encumbered },
-  water: { id: "water", label: () => "Water", value: (ctx) => s(ctx).water.value, max: (ctx) => s(ctx).water.max, warn: (ctx) => s(ctx).flags.includes("thirsty") },
-  food: { id: "food", label: () => "Food", value: (ctx) => s(ctx).food.value, max: (ctx) => s(ctx).food.max, warn: (ctx) => s(ctx).flags.includes("hungry") },
+  water: { id: "water", label: () => "Coolant", value: (ctx) => s(ctx).water.value, max: (ctx) => s(ctx).water.max, warn: (ctx) => s(ctx).flags.includes("thirsty") },
+  food: { id: "food", label: () => "Charge", value: (ctx) => s(ctx).food.value, max: (ctx) => s(ctx).food.max, warn: (ctx) => s(ctx).flags.includes("hungry") },
   stamina: { id: "stamina", label: () => "Stamina", value: (ctx) => s(ctx).stamina.value, max: (ctx) => s(ctx).stamina.max, warn: () => false },
-  oxygen: { id: "oxygen", label: () => "Oxygen", value: (ctx) => s(ctx).oxygen.value, max: (ctx) => s(ctx).oxygen.max, warn: (ctx) => s(ctx).oxygen.value <= s(ctx).oxygen.max * 0.25 },
-  torpor: { id: "torpor", label: () => "Torpor", value: (ctx) => s(ctx).torpor.value, max: (ctx) => s(ctx).torpor.max, warn: () => false, color: PURPLE },
+  oxygen: { id: "oxygen", label: () => "Seal", value: (ctx) => s(ctx).oxygen.value, max: (ctx) => s(ctx).oxygen.max, warn: (ctx) => s(ctx).oxygen.value <= s(ctx).oxygen.max * 0.25 },
+  torpor: { id: "torpor", label: () => "Discharge", value: (ctx) => s(ctx).torpor.value, max: (ctx) => s(ctx).torpor.max, warn: () => false, color: PURPLE },
   health: { id: "health", label: () => "Health", value: (ctx) => s(ctx).health.value, max: (ctx) => s(ctx).health.max, warn: (ctx) => s(ctx).health.value <= 30 },
 };
 
@@ -94,10 +95,10 @@ function VitalTile({ vital, art, size, detail }: { vital: Vital; art: string | n
   const color = () => (vital.warn(ctx) ? BAD : (vital.color ?? CYAN));
   return (
     <RuneView items="center" gap={2} label={vital.id}>
-      <RuneView width={size} height={size} radius={size / 2} fill="#0b1418cc" border={{ width: 1, color: "#ffffff22" }} clip tooltip={vital.id}>
+      <RuneView width={size} height={size} radius={size / 2} fill="#0b1418cc" border={{ width: 1, color: "#ffffff22" }} clip tooltip={vital.label(ctx)}>
         <RuneView pin={[0, null, 0, 0]} height={bind(() => size * share())} fill={bind(() => `${color()}66`)} />
         <RuneView pin={[0, 0, 0, 0]} justify="center" items="center">
-          {art === null ? <Small color={bind(color)} text={vital.id.slice(0, 2).toUpperCase()} /> : <RuneGlyph artwork={art} size={size * 0.62} color={bind(color)} />}
+          {art === null ? <Small color={bind(color)} text={vital.label(ctx).slice(0, 2).toUpperCase()} /> : <RuneGlyph artwork={art} size={size * 0.62} color={bind(color)} />}
         </RuneView>
       </RuneView>
       {detail ? <Small size={10} color={INK} text={bind(() => (vital.text?.(ctx) ?? `${Math.floor(vital.value(ctx))}/${Math.round(vital.max(ctx))}`))} /> : null}
@@ -106,7 +107,7 @@ function VitalTile({ vital, art, size, detail }: { vital: Vital; art: string | n
   );
 }
 
-/** ARK's right-edge column: health at the foot and weight near the top; breath only once it runs out, torpor only while drugged. */
+/** The right-edge column: health at the foot and weight near the top; seal only once it drains, discharge only while it builds. */
 function Vitals(): ReactNode {
   const { width } = useRuneViewport();
   const phone = width < 600;
@@ -114,13 +115,14 @@ function Vitals(): ReactNode {
   const detail = useGameStore(extendedHud);
   const shown = useGameStore((ctx) => {
     const v = s(ctx);
-    return { oxygen: v.underwater || v.oxygen.value < v.oxygen.max, torpor: v.torpor.value > 0, levelUp: v.statPoints > 0, hazards: v.hazards.join(" · ") };
+    return { oxygen: v.underwater || v.oxygen.value < v.oxygen.max, torpor: v.torpor.value > 0, levelUp: v.statPoints > 0, hazards: v.hazards.join(" · "), storm: stormView(ctx).storm };
   }, same);
   const order: VitalId[] = ["temperature", "xp", "weight", "water", "food", "stamina", ...(shown.oxygen ? (["oxygen"] as const) : []), ...(shown.torpor ? (["torpor"] as const) : []), "health"];
   const size = phone ? 26 : 34;
   return (
     <RuneView items="end" gap={6}>
       {shown.levelUp ? <Text weight={700} size={13} color={GOOD} fill="#0b141899" radius={4} padding={[2, 6, 2, 6]} text="▲ Level up — press I" /> : null}
+      {shown.storm ? <Text weight={700} size={13} color="#ff4fd8" fill="#0b141899" radius={4} padding={[2, 6, 2, 6]} text="⚡ SIGNAL STORM — wild machines Overclocked · roof your bots" /> : null}
       {shown.hazards === "" ? null : <Text weight={700} size={13} color="#ff8a6a" fill="#0b141899" radius={4} padding={[2, 6, 2, 6]} text={shown.hazards} />}
       <RuneView gap={detail ? 4 : 6} items="end">
         {order.map((id) => <VitalTile key={id} vital={VITALS[id]} art={art[id] ?? null} size={size} detail={detail} />)}
@@ -151,7 +153,7 @@ function Hotbar(): ReactNode {
 
 const NO_MARKS: readonly MarkerView[] = [];
 
-/** A small map of the island round the survivor: the ground from above, the first-day goal starred, unread notes, obelisks, cave mouths and your tames. */
+/** A small map of the island round the technician: the ground from above, the first-day goal starred, unread notes, spires, cave mouths and your uploaded bots. */
 function MapCorner(): ReactNode {
   const ctx = useGameContext();
   const { width } = useRuneViewport();
@@ -193,7 +195,7 @@ function MapCorner(): ReactNode {
   );
 }
 
-/** ARK's item lines under the top edge: "ADDED: 3x Thatch" in cyan, "CONSUMED" in yellow, fading out. */
+/** Item lines under the top edge: "ADDED: 3x Foil" in cyan, "CONSUMED" in yellow, fading out. */
 function PickupLines(): ReactNode {
   const ctx = useGameContext();
   const ticker = pickupFeed(ctx);
@@ -249,18 +251,18 @@ function Banner(): ReactNode {
   );
 }
 
-/** ARK's boss bar across the top: her name and health, the phase tell, and the portal and return clocks. */
+/** The boss bar across the top: her name and health, the phase tell, and the portal and return clocks. */
 function BossBar(): ReactNode {
   const ctx = useGameContext();
-  const phase = useGameStore((c) => { const v = broodView(c); return { phase: v.phase, inside: v.inside, tier: v.tier }; }, same);
+  const phase = useGameStore((c) => { const v = hiveView(c); return { phase: v.phase, inside: v.inside, tier: v.tier }; }, same);
   if (phase.phase === "idle") return null;
-  const view = () => broodView(ctx);
+  const view = () => hiveView(ctx);
   const seconds = () => Math.ceil(view().secondsLeft ?? 0);
   if (phase.phase === "portal") {
     return (
       <Panel items="center" gap={4} fill="#0c0f0dcc" padding={[8, 14, 8, 14]}>
-        <Text weight={700} color={GREEN} text={`${phase.tier} Broodmother summoned`} />
-        <Small color={INK} text={bind(() => `The portal opens in ${seconds()} s · stand within ${PORTAL_RANGE} m of the Green Obelisk with your tames`)} />
+        <Text weight={700} color={GREEN} text={`${phase.tier} Hivemind summoned`} />
+        <Small color={INK} text={bind(() => `The portal opens in ${seconds()} s · stand within ${PORTAL_RANGE} m of the Green Spire with your bots`)} />
       </Panel>
     );
   }
@@ -268,11 +270,11 @@ function BossBar(): ReactNode {
   const health = () => view().boss?.health ?? 0;
   return (
     <Panel items="center" gap={4} fill="#0c0f0dcc" padding={[8, 14, 8, 14]} width={448} responsive={{ phone: { width: 340 } }}>
-      <Text weight={700} size={16} text={`${phase.tier} Broodmother Lysrix`} />
+      <Text weight={700} size={16} text={`${phase.tier} Hivemind Prime`} />
       <RuneView width={FULL} height={12} fill="#000000aa" radius={3} clip>
         <RuneView height={12} width={bind(() => ({ fraction: health() }))} gradient={{ angle: 180, stops: [[0, "#d84a3a"], [1, "#8a1f18"]] }} />
       </RuneView>
-      <Small color={INK} text={bind(() => (view().phase === "victory" ? `Victory! Back to the obelisk in ${seconds()} s` : `${Math.ceil(health() * 100)}% · ${view().brood} Araneo`))} />
+      <Small color={INK} text={bind(() => (view().phase === "victory" ? `Victory! Back to the spire in ${seconds()} s` : `${Math.ceil(health() * 100)}% · ${view().hive} Hive Drone`))} />
       <Text weight={700} size={18} color="#ffb04a" text={bind(() => (view().phase === "fight" ? (view().tell ?? "") : ""))} />
     </Panel>
   );
@@ -287,7 +289,7 @@ export function playFocus(): void {
   queueMicrotask(() => document.querySelector<HTMLElement>("[data-jg-play-surface]")?.focus({ preventScroll: true }));
 }
 
-/** The survivor's path: the current step and the next, Next for a step the player acknowledges, and Skip. */
+/** The technician's path: the current step and the next, Next for a step the player acknowledges, and Skip. */
 function Onboarding(): ReactNode {
   const ctx = useGameContext();
   const runtime = onboardingOf(ctx);
@@ -306,7 +308,7 @@ function Onboarding(): ReactNode {
   }, same);
   if (runtime === null || view === null) return null;
   return (
-    <RuneView gap={5} maxWidth={280} fill="#0b141899" radius={6} padding={10} responsive={{ phone: { maxWidth: 200, padding: 8 } }} label="Survivor's path">
+    <RuneView gap={5} maxWidth={280} fill="#0b141899" radius={6} padding={10} responsive={{ phone: { maxWidth: 200, padding: 8 } }} label="Technician's path">
       <Tag color={GOLD} text={view.title} />
       {view.steps.map((step) => (
         <Row key={step.id} gap={6} items="start">
@@ -323,12 +325,12 @@ function Onboarding(): ReactNode {
   );
 }
 
-/** Where your body lies after a death: how far, and how long before it falls apart with your things. */
+/** Where your wreck lies after the unit goes down: how far, and how long before it falls apart with your things. */
 function BodyLine(): ReactNode {
   const ctx = useGameContext();
   const has = useGameStore((c) => bodyView(c) !== null);
   if (!has) return null;
-  return <Text size={13} weight={700} color="#cfe8ff" align="right" fill="#0b141899" radius={4} padding={[3, 8, 3, 8]} text={bind(() => { const v = bodyView(ctx); return v === null ? "" : `Your body: ${Math.round(v.distance)} m · ${Math.ceil(v.secondsLeft / 60)} min left`; })} />;
+  return <Text size={13} weight={700} color="#cfe8ff" align="right" fill="#0b141899" radius={4} padding={[3, 8, 3, 8]} text={bind(() => { const v = bodyView(ctx); return v === null ? "" : `Your wreck: ${Math.round(v.distance)} m · ${Math.ceil(v.secondsLeft / 60)} min left`; })} />;
 }
 
 /** Riding: the mount's readout and how to get off. */
@@ -339,12 +341,12 @@ function Mount(): ReactNode {
   return (
     <Panel gap={4} padding={10}>
       <CreatureReadout card={riding} read={() => liveCreatures(ctx).riding} />
-      <Small color={INK} text="Click to bite · E to dismount" />
+      <Small color={INK} text="Click to strike · E to dismount" />
     </Panel>
   );
 }
 
-/** Under the crosshair: what you would hit and what E does; a creature's readout; or the build ghost or piece in front. */
+/** Under the crosshair: what you would hit and what E does; a bot's readout; or the build ghost or piece in front. */
 function Prompt(): ReactNode {
   const ctx = useGameContext();
   const look = useGameStore((c) => {
@@ -352,7 +354,7 @@ function Prompt(): ReactNode {
     if (creatures.riding !== null) return { kind: "none" as const };
     const aimed = creatures.aimed;
     if (aimed !== null) {
-      const use = aimed.dead ? (aimed.inventory.some((slot) => slot !== null) ? "E · Access inventory · Hit to carve" : "Hit to carve meat and hide") : aimed.tamed ? (aimed.saddled ? "E · Ride" : "E · Access inventory") : aimed.taming?.unconscious === true ? "E · Access inventory" : null;
+      const use = aimed.dead ? (aimed.inventory.some((slot) => slot !== null) ? "E · Access inventory · Hit to carve" : "Hit to carve biogel and salvage") : aimed.tamed ? (aimed.saddled ? "E · Ride" : "E · Access inventory") : aimed.taming?.unconscious === true ? "E · Access inventory" : null;
       return { kind: "creature" as const, card: cardShape(aimed), use };
     }
     const base = baseView(c);
@@ -360,7 +362,7 @@ function Prompt(): ReactNode {
     if (base.aimed !== null) return { kind: "piece" as const, line: `${base.aimed.label} ${base.aimed.health}/${base.aimed.max}`, use: `${base.aimed.door ? `E · ${base.aimed.open ? "Close" : "Open"} · ` : ""}G · Demolish` };
     const aim = s(c).aim;
     if (aim.strike === null && aim.pick === null && !aim.water) return { kind: "none" as const };
-    return { kind: "aim" as const, strike: aim.strike, use: aim.pick !== null ? `E · Harvest ${aim.pick}` : aim.water ? "E · Drink" : null };
+    return { kind: "aim" as const, strike: aim.strike, use: aim.pick !== null ? `E · Harvest ${aim.pick}` : aim.water ? "E · Top up coolant" : null };
   }, same);
   if (look.kind === "none") return null;
   return (
@@ -392,23 +394,23 @@ function Prompt(): ReactNode {
   );
 }
 
-/** A note just read: ARK's explorer note open over the world for a while; the dossier (I) keeps it. */
+/** A note just read: a field note open over the world for a while; the logbook (I) keeps it. */
 function NoteReader(): ReactNode {
-  const reading = useGameStore((ctx) => dossierView(ctx).reading, same);
+  const reading = useGameStore((ctx) => logbookView(ctx).reading, same);
   const { width, height } = useRuneViewport();
   if (reading === null) return null;
   return (
     <RuneView anchor="top-right" safe inset={16} padding={[width < 600 ? 150 : 210, 0, 0, 0]}>
-      <RuneView width={Math.min(380, width - 32)} maxHeight={height * 0.5} scroll fill="#f1e6c8f2" radius={4} padding={[14, 18, 14, 18]} gap={6} label="Explorer note">
+      <RuneView width={Math.min(380, width - 32)} maxHeight={height * 0.5} scroll fill="#f1e6c8f2" radius={4} padding={[14, 18, 14, 18]} gap={6} label="Field note">
         <Text size={15} weight={700} color="#3a2c18" text={reading.title} />
         <Text size={13} color="#3a2c18" text={reading.text} />
-        <Text size={11} color="#3a2c18aa" text="Kept in your dossier (I · Dossier)" />
+        <Text size={11} color="#3a2c18aa" text="Kept in your logbook (I · Logbook)" />
       </RuneView>
     </RuneView>
   );
 }
 
-/** ARK's layout: pools on the right, hotbar bottom-centre, item lines top-centre, the first-day steps top-left, the map top-right. */
+/** The layout: pools on the right, hotbar bottom-centre, item lines top-centre, the first-day steps top-left, the map top-right. */
 export function Hud({ notices }: { notices: RuneSource<{ id: string; expiresAt: number; text: string; tone?: string }> & { expire: () => void } }): ReactNode {
   const screen = useGameStore(openScreen);
   const { width } = useRuneViewport();

@@ -6,26 +6,43 @@ import { createPerception, type PerceptionPosition, type PerceptionService } fro
 import { decideTemperament, type TemperamentConfig, type TemperamentMode } from "@jgengine/core/ai/temperament";
 import { tickCooldown } from "@jgengine/core/time/cooldown";
 
-/** How a creature's body moves and strikes. Speeds are metres per second. */
+/** How a bot's body moves and strikes. Speeds are metres per second. */
 export interface CreatureBody {
   walk: number;
   sprint: number;
-  /** Its bite or strike: the effect it sends, how much, seconds between strikes and how far it reaches. Null for a creature that never fights. */
+  /** Its bite or strike: the effect it sends, how much, seconds between strikes and how far it reaches. Null for a bot that never fights. */
   attack: { effect: string; amount: number; interval: number; reach: number } | null;
   /** Grazing around home when nothing is happening: radius in metres and the seconds it lingers between walks. Default 14 m and 2-7 s. */
   wander?: { radius?: number; linger?: readonly [number, number] };
+  /**
+   * Where it may go. `land` (default) keeps off whatever the driver's `blocked` check refuses; `amphibious`
+   * goes anywhere and swims where there is water; `water` never leaves the water (the driver's `waterSurface`).
+   */
+  terrain?: CreatureTerrain;
+  /** How far under the surface a swimmer travels, metres. Default 0.6. */
+  swimDepth?: number;
 }
 
+/** Where a bot may move: on land only, on land and in water, or in water only. */
+export type CreatureTerrain = "land" | "amphibious" | "water";
+
 /**
- * What drives a creature this tick: its own temperament (wild), its owner's standing order (tamed,
- * from `scene/companion`), or nothing at all (knocked out, ridden, dead).
+ * What drives a bot this tick: its own temperament (wild), its owner's standing order (tamed,
+ * from `scene/companion`), or nothing at all (shut down, ridden, wrecked).
  */
 export type CreatureMind =
-  | { kind: "wild"; temperament: TemperamentConfig }
+  | { kind: "wild"; temperament: TemperamentConfig; focus?: CreatureFocus; lightOf?: (targetId: string) => number }
   | { kind: "tamed"; intent: CompanionIntent }
   | { kind: "still" };
 
-/** What the creature decided and did this tick, for a HUD line, an animation or a debug overlay. */
+/**
+ * A wild bot's targeting preference: a bonus added to the confidence of each remembered target, so
+ * with several in mind the one it prefers (the loudest, the most hurt, another bot...) leads the
+ * temperament's decision instead of simply the freshest. Return 0 for no preference.
+ */
+export type CreatureFocus = (targetId: string) => number;
+
+/** What the bot decided and did this tick, for a HUD line, an animation or a debug overlay. */
 export interface CreatureStep {
   mode: TemperamentMode | CompanionIntent["kind"] | "still" | "wander";
   targetId: string | null;
@@ -34,7 +51,7 @@ export interface CreatureStep {
   reason: string;
 }
 
-/** Per-creature runtime: where home is, where it is grazing toward, strike cooldown. Plain data. */
+/** Per-bot runtime: where home is, where it is grazing toward, strike cooldown. Plain data. */
 export interface CreatureDriverState {
   home: [number, number, number];
   wanderTo: [number, number, number] | null;
@@ -44,22 +61,27 @@ export interface CreatureDriverState {
   grudge: { id: string; until: number } | null;
 }
 
-/** Knobs for a creature driver: how far creatures see, how long they remember, and what blocks them. */
+/** Knobs for a bot driver: how far bots see, how long they remember, and what blocks them. */
 export interface CreatureDriverConfig {
-  /** How far wild creatures see what they react to, in metres. Default 24. */
+  /** How far wild bots see what they react to, in metres. Default 24. */
   sight?: number;
   /** Seconds a sighting or a hit stays in mind. Default 8. */
   memorySeconds?: number;
-  /** Which entities wild creatures react to. Default: player-role entities. */
+  /** Which entities wild bots react to. Default: player-role entities. */
   notices?: (ctx: GameContext, creatureId: string, candidateId: string) => boolean;
-  /** Ground a creature must not walk onto (deep water, lava): it turns back instead. */
+  /** Ground a land bot must not walk onto (deep water, lava): it turns back instead. */
   blocked?: (ctx: GameContext, x: number, z: number) => boolean;
+  /**
+   * The water surface's height at a point, or null where there is no water to swim in. Swimmers
+   * (`terrain` amphibious or water) travel just under it, and a water-only bot never leaves it.
+   */
+  waterSurface?: (ctx: GameContext, x: number, z: number) => number | null;
   /** Seconds-based [0,1) generator for grazing; default the context rng. */
   rng?: () => number;
 }
 
 /**
- * The legs and teeth under a creature's mind. Wild creatures sense what is near with their own
+ * The legs and teeth under a bot's mind. Wild bots sense what is near with their own
  * perception, decide with `ai/temperament` (oblivious, skittish, territorial, docile, aggressive are
  * all tunings of it) and graze around home when nothing is happening; tamed ones take a
  * `scene/companion` intent and follow, hold, or fight their owner's fight. The driver then walks,
@@ -73,7 +95,7 @@ export interface CreatureDriver {
   forget(id: string): void;
   /** It was hurt by `attackerId`: remembered as a damage fact, so even an oblivious grazer reacts. */
   hurt(ctx: GameContext, id: string, attackerId: string): void;
-  /** Advance one creature. */
+  /** Advance one bot. */
   step(ctx: GameContext, id: string, mind: CreatureMind, body: CreatureBody, dt: number): CreatureStep;
   state(id: string): Readonly<CreatureDriverState> | null;
   /** Move its den (a tame left to stay somewhere new). */
@@ -84,7 +106,7 @@ export interface CreatureDriver {
 }
 
 const FOLLOW_GAP = 3;
-/** A fleeing creature always runs at least this far from where it stands, whatever its flee range. */
+/** A fleeing bot always runs at least this far from where it stands, whatever its flee range. */
 const FLEE_RUN = 10;
 const RUN_TO_CATCH_UP = 9;
 
@@ -103,15 +125,30 @@ function fleeGoal(ctx: GameContext, from: PerceptionPosition, threatId: string |
 /** Headings tried, in order, when the straight step is blocked: ahead, then ever wider either side. */
 const VEERS = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2];
 
-/** Drive wild and tamed creatures each tick: temperament for wild ones, follow and stay for tames, bites within body reach, veering around obstacles. */
+/** Drive wild and tamed bots each tick: temperament for wild ones, follow and stay for tames, bites within body reach, veering around obstacles. */
 export function createCreatureDriver(config: CreatureDriverConfig = {}): CreatureDriver {
   const sight = config.sight ?? 24;
   const memorySeconds = config.memorySeconds ?? 8;
   const driven = new Map<string, { state: CreatureDriverState; senses: PerceptionService }>();
   const senses = (): PerceptionService => createPerception({ sightRange: sight, sightConeDeg: 360, hearingRange: 0, memorySeconds });
 
+  /** Whether a body of this terrain may stand at (x, z). */
+  const forbidden = (ctx: GameContext, terrain: CreatureTerrain, x: number, z: number): boolean => {
+    if (terrain === "amphibious") return false;
+    if (terrain === "water") return config.waterSurface !== undefined && config.waterSurface(ctx, x, z) === null;
+    return config.blocked?.(ctx, x, z) === true;
+  };
+  /** The height a body stands or swims at over (x, z). */
+  const heightAt = (ctx: GameContext, body: CreatureBody | undefined, x: number, z: number): number => {
+    const ground = ctx.world.groundHeightAt(x, z);
+    if (body === undefined || (body.terrain ?? "land") === "land") return ground;
+    const surface = config.waterSurface?.(ctx, x, z) ?? null;
+    return surface === null ? ground : Math.max(ground, surface - (body.swimDepth ?? 0.6));
+  };
+
   /** Walk or run toward `goal`, stopping `stop` metres short; returns whether it is there. */
-  const travel = (ctx: GameContext, id: string, goal: PerceptionPosition, speed: number, stop: number, dt: number): boolean => {
+  const travel = (ctx: GameContext, id: string, goal: PerceptionPosition, speed: number, stop: number, dt: number, body?: CreatureBody): boolean => {
+    const terrain = body?.terrain ?? "land";
     const entity = ctx.scene.entity.get(id);
     if (entity === null) return true;
     const [px, , pz] = entity.position;
@@ -126,7 +163,7 @@ export function createCreatureDriver(config: CreatureDriverConfig = {}): Creatur
     for (const veer of VEERS) {
       const turn = heading + veer;
       const step = resolveWalkerStep(ctx, entity.position, Math.sin(turn) * length, Math.cos(turn) * length, { radius: 0.6 });
-      if (config.blocked?.(ctx, px + step.stepX, pz + step.stepZ) === true) continue;
+      if (forbidden(ctx, terrain, px + step.stepX, pz + step.stepZ)) continue;
       // Progress toward the goal picks the way around; a sidestep still beats standing still.
       const moved = Math.hypot(step.stepX, step.stepZ);
       const score = (step.stepX * dx + step.stepZ * dz) / distance + moved * 0.01;
@@ -137,7 +174,7 @@ export function createCreatureDriver(config: CreatureDriverConfig = {}): Creatur
     if (moved === 0) return true;
     const nx = px + best.stepX;
     const nz = pz + best.stepZ;
-    ctx.scene.entity.setPose(id, { position: [nx, ctx.world.groundHeightAt(nx, nz), nz], rotationY: best.heading, dt });
+    ctx.scene.entity.setPose(id, { position: [nx, heightAt(ctx, body, nx, nz), nz], rotationY: best.heading, dt });
     return moved < length * 0.25;
   };
 
@@ -169,7 +206,7 @@ export function createCreatureDriver(config: CreatureDriverConfig = {}): Creatur
       const z = entry.home[2] + Math.sin(angle) * reach;
       entry.wanderTo = [x, ctx.world.groundHeightAt(x, z), z];
     }
-    if (travel(ctx, id, entry.wanderTo, body.walk, 0.4, dt)) {
+    if (travel(ctx, id, entry.wanderTo, body.walk, 0.4, dt, body)) {
       entry.wanderTo = null;
       entry.linger = lo + roll() * (hi - lo);
     }
@@ -182,7 +219,7 @@ export function createCreatureDriver(config: CreatureDriverConfig = {}): Creatur
     if (target === null || body.attack === null) return false;
     const distance = ctx.scene.entity.distance(id, targetId) ?? Infinity;
     if (distance > body.attack.reach) {
-      travel(ctx, id, target.position, body.sprint, body.attack.reach * 0.8, dt);
+      travel(ctx, id, target.position, body.sprint, body.attack.reach * 0.8, dt, body);
       return false;
     }
     face(ctx, id, targetId);
@@ -228,7 +265,7 @@ export function createCreatureDriver(config: CreatureDriverConfig = {}): Creatur
         if (intent.leashTo === null) return graze(ctx, id, state, body, dt);
         const gap = intent.anchor === "owner" ? FOLLOW_GAP : 0.5;
         const far = flat(self.position, intent.leashTo) > RUN_TO_CATCH_UP;
-        if (travel(ctx, id, intent.leashTo, far ? body.sprint : body.walk, gap, dt)) settle(ctx, id);
+        if (travel(ctx, id, intent.leashTo, far ? body.sprint : body.walk, gap, dt, body)) settle(ctx, id);
         return { mode: intent.kind, targetId: null, struck: false, reason: intent.anchor === "owner" ? "following" : "staying" };
       }
       // Wild: sense what is near, then let the temperament decide.
@@ -242,11 +279,16 @@ export function createCreatureDriver(config: CreatureDriverConfig = {}): Creatur
       const health = ctx.scene.entity.stats.get(id, "health");
       // It strikes from where its body reaches, so the temperament's charge stops where the bite lands.
       const temperament = body.attack === null ? mind.temperament : { ...mind.temperament, attackRange: body.attack.reach };
+      const focus = mind.focus;
       const intent = decideTemperament(temperament, {
         position: self.position,
         home: state.home,
         health: health === null || health.max <= 0 ? 1 : health.current / health.max,
-        memories: entry.senses.memory(id).map((memory) => (grudge !== null && memory.targetId === grudge.id ? { ...memory, cue: "damage" as const } : memory)),
+        memories: entry.senses.memory(id).map((memory) => {
+          const remembered = grudge !== null && memory.targetId === grudge.id ? { ...memory, cue: "damage" as const } : memory;
+          return focus === undefined ? remembered : { ...remembered, confidence: remembered.confidence + focus(memory.targetId) };
+        }),
+        ...(mind.lightOf === undefined ? {} : { lightOf: mind.lightOf }),
       });
       if (intent.mode === "idle") return graze(ctx, id, state, body, dt);
       if (intent.mode === "attack" && intent.targetId !== null) {
@@ -255,14 +297,14 @@ export function createCreatureDriver(config: CreatureDriverConfig = {}): Creatur
       }
       state.wanderTo = null;
       if (intent.mode === "flee") {
-        travel(ctx, id, fleeGoal(ctx, self.position, intent.targetId, intent.goal), body.sprint, 0, dt);
+        travel(ctx, id, fleeGoal(ctx, self.position, intent.targetId, intent.goal), body.sprint, 0, dt, body);
       } else if (intent.goal === null) {
         if (intent.targetId !== null) face(ctx, id, intent.targetId);
         settle(ctx, id);
       } else {
         const hurry = intent.mode === "stalk";
         const stop = intent.mode === "stalk" ? (body.attack?.reach ?? 1.5) * 0.8 : 0.5;
-        travel(ctx, id, intent.goal, hurry ? body.sprint : body.walk, stop, dt);
+        travel(ctx, id, intent.goal, hurry ? body.sprint : body.walk, stop, dt, body);
       }
       return { mode: intent.mode, targetId: intent.targetId, struck: false, reason: intent.reason };
     },
