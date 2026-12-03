@@ -57,7 +57,7 @@ World content is editor-first: anything that adds, moves or restyles something v
 2. `npx jgengine recipe <name>` prints a typechecked snippet; `npx jgengine recipe` lists them. [recipes/minimal-game.md](recipes/minimal-game.md) is the whole-game walkthrough; each domain has `recipes/`.
 3. Open `api.md` or a `.d.ts` only for exact signatures, with grep.
 
-If nothing fits, follow the [first- and second-adopter rule](../../../AGENTS.md#where-code-lives); report SDK gaps upstream outside this repo.
+If nothing fits, keep a new one-game mechanic in its game. In the engine monorepo, share it when a second game needs it and migrate both together. In standalone games, follow `jgengine/AGENTS.md` and report SDK gaps upstream.
 
 ## Finish
 

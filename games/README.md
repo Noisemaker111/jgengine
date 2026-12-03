@@ -6,11 +6,7 @@ These games use familiar genres with their own titles, settings, characters, and
 
 ## Build games through shared capabilities
 
-Every game interaction composes JGengine behavior. When a reusable capability is
-missing or broken, improve its upstream package with a real game adopter instead
-of implementing the same fix separately in each game. Adopt existing SDK behavior
-and remove redundant local machinery. Games retain their unique rules, stories,
-items, assets, editor-authored worlds and presentation.
+Reuse SDK behavior and fix engine defects at their owner. A new one-game mechanic stays in its game. When a second game needs it, move it to core and migrate both adopters together. Games retain their unique rules, stories, items, assets, editor-authored worlds and presentation.
 
 An engine change reaches every game in the same commit, and a change that breaks one fixes it in the same PR.
 Shared behavior must support different designs and art directions,
@@ -128,8 +124,7 @@ Third-party versions shared with the engine (three, Vite, Convex) come
 from the root `catalog`. The engine packages take three as a peer dependency (no React), and
 `engineSource` dedupes the ones a game declares, so each game loads one copy of each.
 
-CI's `games` job runs the games' gates on every game and the type-check, tests and boot probes of
-each game the change reaches: a changed file inside it, or a changed engine package it declares.
+CI’s `games` job runs save-state and capability checks, then type-checks and tests the games. Browser boot probes are local checks, not part of that CI job.
 
 ## Credits
 

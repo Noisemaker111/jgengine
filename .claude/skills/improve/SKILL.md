@@ -5,7 +5,7 @@ description: Work the issue backlog and cut framework friction after every shipp
 
 # Improve the framework
 
-Use this for backlog missions and every game improvement that exposes framework friction. The deliverable is the shared capability and its real adoption, not a closed ticket or another working local copy. Follow [the repository’s ownership rule](../../../AGENTS.md#where-code-lives).
+Use this for backlog missions and every game improvement that exposes framework friction. Fix engine defects at their owner. Keep a new one-game mechanic in its game; move it to core when a second game needs it and migrate both together. Follow [the repository’s ownership rule](../../../AGENTS.md#where-code-lives).
 
 ## Plan the pass
 
