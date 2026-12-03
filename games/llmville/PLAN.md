@@ -78,7 +78,7 @@ Genres: tycoon, online. 0/20 proven · 20 missing.
 - Bid for a used GPU, rack or assembled rig from another lab. The seller stakes the actual equipment in the listing. An outbid player gets their hold back, and the winner can collect the equipment into Storage after settlement. A rig preview shows what fits, the GPU mix and its power draw before the buyer commits.
 - Spend starter cash at the store and on NPC supply. Earn cash for player trades by serving accepted inference work, delivering NPC GPU work, filling an NPC model order with a fine-tune trained on the lab's own data, or selling to players. Starter grants and prepaid starter-data runs can't fund pass-through transfers.
 - A firm booking holds the price for a dated window and reserves a real host slot for the quoted fine-tune. An interruptible bid pays only for slices it wins; a higher bid or a firm window may stop the next slice. If the listing closes, the trainer can move the saved job to an equivalent slot without reserving data again. No finish time is promised for spot work.
-- Prove a contested auction with offline settlement, then use the won equipment to host a spot run. Record an outbid checkpoint, a firm delivery on the same slot, and the resumed job producing one model. Check the live Exchange on desktop and touch, with exact wallet and inventory deltas against Convex.
+- Prove a contested auction with offline settlement, then use the won equipment to host a spot run. Record an outbid checkpoint, a firm delivery on the same slot, and the resumed job producing one model. Check the live Exchange on desktop and touch, with exact wallet and inventory deltas against the backend.
 
 ### Phase 4: verified model work
 

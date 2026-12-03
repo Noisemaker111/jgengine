@@ -11,13 +11,14 @@ Live at [llmville.com](https://llmville.com).
 
 LLMville is a three-part app rather than a single Vite game: this folder is the web
 client (the engine UI runtime, its own screen list), `packages/game` is the shared pure game logic
-(`@llmville/game/*`, imported by both sides) and `packages/backend` is the Convex backend
-(accounts through Better Auth, world state, the authoritative gameplay mutations).
+(`@llmville/game/*`, imported by both sides) and `packages/backend` is the backend on
+`@jgengine/cloudflare` (engine accounts, world state, the authoritative gameplay mutations), which runs
+as a Cloudflare Worker with one SQLite Durable Object.
 
 ## Design checklist
 
 Every price, rate and requirement below lives in `packages/game/src/` (catalogs and balance)
-and is enforced by the Convex mutations in `packages/backend/convex/`.
+and is enforced by the backend mutations in `packages/backend/src/`.
 
 - **Core loop.** Buy a rack ($200) and place it, which founds your plot; buy GPUs (Sprout 60,
   $480) and install them in rack slots; dedicate each GPU to a job: collect data, train
@@ -54,7 +55,7 @@ and is enforced by the Convex mutations in `packages/backend/convex/`.
 
 Loop proof: `packages/backend/test/firstLoop.test.ts` exercises the original full production
 chain, including a trained model that earns, against the backend's own functions in memory
-(`convex-test`). The client and game-logic tests exercise the one-GPU openings separately.
+(`createTestBackend`). The client and game-logic tests exercise the one-GPU openings separately.
 `packages/backend/test/firstTrade.test.ts` exercises the three-lab lease, license and serving
 chain, with retries and reconnects, against the same authoritative functions.
 
@@ -63,19 +64,15 @@ chain, with retries and reconnects, against the same authoritative functions.
 From the repository root, after `bun install --frozen-lockfile`:
 
 ```sh
-# 1. Backend: a local Convex deployment with no account (state lives in packages/backend/.convex)
-cd games/llmville/packages/backend
-CONVEX_AGENT_MODE=anonymous bunx convex dev --typecheck disable
-#    once, in another shell:
-CONVEX_AGENT_MODE=anonymous bunx convex env set BETTER_AUTH_SECRET <any 64 hex chars>
-CONVEX_AGENT_MODE=anonymous bunx convex env set SITE_URL http://localhost:3001
-
-# 2. Web: games/llmville/.env.local holds VITE_CONVEX_URL=http://127.0.0.1:3210 and
-#    VITE_CONVEX_SITE_URL=http://127.0.0.1:3211
-bun --cwd=games/llmville run dev        # http://localhost:3001 (strict port: auth trusts it)
+bun run jgengine dev games/llmville    # the backend on a loopback port, the client at http://localhost:3001
 ```
 
-From `games/llmville`, run the browser opening proof against that local pair:
+`jgengine dev` generates the Worker in `games/llmville/.jgengine/backend/` (ignored by git), runs it with
+`wrangler dev` and points the client at it. World data persists in `.jgengine/backend/state/` between
+runs; delete that folder for an empty world. Bots need `BOT_JWT_*` in `.jgengine/backend/.dev.vars`
+(`bun --cwd=games/llmville/packages/backend run generate:bot-jwt-keys`).
+
+From `games/llmville`, run the browser opening proof against it:
 
 ```sh
 bun ../../scripts/drive-dev.ts --url http://localhost:3001 --flow from-zero
@@ -89,7 +86,7 @@ to buy and serve that checkpoint from a third guest account.
 
 Sign up with any test email on the local backend, or play as a guest. `bun run test games/llmville`
 covers the web client and `@llmville/game`; `bun --cwd=games/llmville run check-types` and
-`bun --cwd=games/llmville/packages/backend run check-types` check the client and the Convex functions.
+`bun --cwd=games/llmville/packages/backend run check-types` check the client and the backend functions.
 
 All UI draws on Rune-native primitives (`src/ui/`, see `docs/rune-port.md`). The headless play
 test `src/ui/play.test.tsx` mounts the real screens and tablet with a stubbed backend and walks
@@ -97,33 +94,29 @@ the game by pressing actions; `proofs/runeUiFixture.tsx` samples any screen's na
 
 ## Where the code lives
 
-- `packages/game/src/<domain>/` - catalogs, balance, placement and simulation, no React or Convex.
+- `packages/game/src/<domain>/` - catalogs, balance, placement and simulation, no UI or backend.
 - `src/<domain>/` - the web client's domain UI (`components/`) and runtime adapters.
-- `packages/backend/convex/` - schema, auth, permissions and gameplay: `models.ts` (unlock,
+- `packages/backend/src/` - schema, auth, permissions and gameplay: `models.ts` (unlock,
   training, stat rolls), `serving.ts` and `world.ts` (income and the world read-model),
   `inference.ts` (GPU job assignment), `frontier.ts`, `dailyMarket.ts`, `market.ts` (economy),
-  `bills.ts` (bills). `runtime.ts` and `presence.ts` call the `@jgengine/convex` factories; `multiplayer/` wires
+  `bills.ts` (bills). `runtime.ts` and `presence.ts` call the engine factories in `@jgengine/cloudflare/engine/server`; `multiplayer/` wires
   presence and chat.
 
 ## Deployment
 
-Production is llmville.com on Cloudflare Workers with Convex `adorable-oriole-506`. This
-repository carries a manual deploy procedure, `.github/workflows/deploy-llmville.yml`
-(`workflow_dispatch` only: Convex first, then the Worker built from `wrangler.jsonc`). Nothing
-here runs it automatically, and a production run from this repository has not been verified.
+Production is llmville.com: a static Worker (`wrangler.jsonc`) whose client was built against Convex
+`adorable-oriole-506`. This code no longer talks to Convex, so production keeps running the last
+build until the launch on the Cloudflare backend, which needs the owner's go: deploy
+`packages/backend` as the production Worker, import the Convex export into it, then deploy the client
+built with `VITE_JG_BACKEND_URL` set to that Worker. `.github/workflows/deploy-llmville.yml` refuses to
+run until that procedure is written. Every branch and pull request gets its own preview backend
+(`jgengine-preview-llmville-<branch>`, see `docs/previews.md`), which never touches production.
 
 ## Shared-world storage upgrade
 
-From `packages/backend`, run each internal migration against the intended deployment until it
-reports `remaining: false`:
-
-```sh
-bunx convex run --prod datacenter:migrateLegacyClaims '{}'
-bunx convex run --prod multiplayer/worldChat:migrateLegacyMessages '{}'
-bunx convex run --prod clientErrors:migrateLegacyReports '{}'
-```
-
-Omit `--prod` for a development deployment. Each is a manual one-shot, not a cron; batches move
+Three internal migrations move rows from the legacy tables of an imported Convex save:
+`datacenter:migrateLegacyClaims`, `multiplayer/worldChat:migrateLegacyMessages` and
+`clientErrors:migrateLegacyReports`. Run each until it reports `remaining: false`. Each is a manual one-shot, not a cron; batches move
 at most 128 rows and read at most 2 MiB, and a retry continues without duplicating rows. Only
 when all three source tables are empty remove `datacenterClaims`, `worldChatMessages` and
 `clientErrorReports` from the schema along with these migration exports.

@@ -39,7 +39,7 @@ export default defineConfig({
   },
   server: {
     port: 3001,
-    // Fail fast when another dev server already owns 3001 — auth SITE_URL trusts that port.
+    // Fail fast when another dev server already owns 3001, so proofs and bookmarks keep one address.
     strictPort: true,
   },
 });
