@@ -73,11 +73,12 @@ const gameAliases = existsSync(gamesDir)
       ])
   : [];
 
-const devProxyTable = parseDevProxyTable(process.env.VITE_JGENGINE_DEV_PROXY);
+const shared = process.env["JGENGINE_DEV_SHARE"] === "1";
+const devProxyTable = parseDevProxyTable(shared ? undefined : process.env.VITE_JGENGINE_DEV_PROXY);
 
 // `bun run shoot <game> --game-dir <path>` serves one game from another checkout. Its files are
 // outside the workspace root, so Vite's allow-list has to name them or every game-local import 403s.
-const servedGameDir = process.env.VITE_JG_GAME_DIR;
+const servedGameDir = shared ? undefined : process.env.VITE_JG_GAME_DIR;
 const allowedRoots = [
   searchForWorkspaceRoot(process.cwd()),
   ...(existsSync(gamesDir) ? [realpathSync(gamesDir)] : []),
@@ -99,7 +100,7 @@ export default defineConfig({
   define: {
     "import.meta.env.VITE_JG_GAME_HAS_STYLE": JSON.stringify(servedGameDir !== undefined && servedGameDir !== "" && existsSync(join(servedGameDir, "src/style.css"))),
   },
-  plugins: [devServerMarkerPlugin({ kind: "runner" }), tunableDiscoveryPlugin(), devSave(servedGameDir), devReportPlugin(), gamePublicPlugin(servedGameDir, gamesDir), viteProvisionRunner(), textureCompression(), viteJgUiWasm(), tailwindcss()],
+  plugins: [devServerMarkerPlugin({ kind: "runner" }), tunableDiscoveryPlugin(), ...(shared ? [] : [devSave(servedGameDir), devReportPlugin()]), gamePublicPlugin(servedGameDir, gamesDir), viteProvisionRunner(), textureCompression(), viteJgUiWasm(), tailwindcss()],
   clearScreen: false,
   // The engine UI runtime these names alias to is source: one module instance, never pre-bundled.
   optimizeDeps: { exclude: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime", "react-dom/client", "react-dom/server"] },

@@ -13,6 +13,7 @@ import { gamesIndexPlugin, siteAliases } from "./vite.site";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 const devAppRoot = fileURLToPath(new URL("../dev", import.meta.url));
+const shared = process.env["JGENGINE_DEV_SHARE"] === "1";
 const registryScript = fileURLToPath(
   new URL("../../scripts/build-registry.ts", import.meta.url),
 );
@@ -209,7 +210,7 @@ const sitePagesDevPlugin = (): Plugin => ({
   },
 });
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   server: { port: 3000, fs: { allow: [repoRoot] } },
   resolve: { alias: siteAliases },
   environments: {
@@ -224,7 +225,7 @@ export default defineConfig({
     worker: { build: { outDir: "dist/server" } },
   },
   plugins: [
-    cloudflare({ viteEnvironment: { name: "worker" } }),
+    ...(command === "serve" && shared ? [] : [cloudflare({ viteEnvironment: { name: "worker" } })]),
     checkAssetsBeforeUploadPlugin(),
     tailwindcss(),
     // Dev only: publish this server (so `bun run perf live <game>` finds it) and accept the
@@ -235,6 +236,6 @@ export default defineConfig({
     registryPlugin(),
     gamesIndexPlugin(),
     gamesPlayerPlugin(),
-    gamesPlayerDevPlugin(),
+    ...(shared ? [] : [gamesPlayerDevPlugin()]),
   ],
-});
+}));
