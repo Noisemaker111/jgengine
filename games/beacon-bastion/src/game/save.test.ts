@@ -8,8 +8,8 @@ import { STARTING_LIVES } from "./entities/base/catalog";
 import { keep, towerLevel } from "./keep";
 import { resetSession, session } from "./session";
 import { advanceKeep, beaconRunner } from "./testing";
-import { beaconSave, beaconSlots, captureDefense, checkpointKeep, defenseSystem, keepForNewRun, keepIsUnsaved, keepOpens, legacySystem, loadSlot, newestKeep, prepareKeep, refreshBeaconSlots, validDefenseSave, worldSystem } from "./save";
-import { drawRelics, freshLegacy, legacy, openingGold, upgradeLegacy, writeLegacy } from "./waves/legacy";
+import { beaconSave, beaconSlots, captureDefense, checkpointKeep, defenseSystem, keepCanCheckpoint, keepForNewRun, keepIsUnsaved, keepOpens, legacySystem, loadSlot, newestKeep, prepareKeep, refreshBeaconSlots, saveToSlot, validDefenseSave, worldSystem } from "./save";
+import { drawRelics, finishRun, freshLegacy, legacy, openingGold, upgradeLegacy, writeLegacy } from "./waves/legacy";
 import { MINIBOSS_ID, bossProfile } from "./waves/manifest";
 import { beginRun } from "./menu";
 import { worldHeartbeat } from "./systems";
@@ -116,6 +116,47 @@ describe("the keep's save document", () => {
       else Reflect.deleteProperty(globalThis, "localStorage");
     }
   });
+  test("the next district can checkpoint to its career's slot after the last district banks a hold", async () => {
+    const { game } = await import("../game.config");
+    const { activeMap } = await import("../maps");
+    const start = activeMap();
+    const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    const data = new Map<string, string>();
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: (key: string, value: string) => { data.set(key, value); },
+      removeItem: (key: string) => { data.delete(key); },
+      get length() { return data.size; },
+      key: (index: number) => [...data.keys()][index] ?? null,
+    } });
+    try {
+      game.scenes.build("main-street");
+      const street = beaconRunner("Main Street");
+      await prepareKeep(street.ctx, "keep");
+      beginRun(street.ctx);
+      keep.of(street.ctx).set("keep.held", true);
+      finishRun(street.ctx);
+      await saveToSlot(street.ctx, "keep");
+      game.scenes.build("downtown");
+      const downtown = beaconRunner("Downtown");
+      await loadSlot(downtown.ctx, "keep");
+      beginRun(downtown.ctx);
+      expect(keepCanCheckpoint(downtown.ctx)).toBe(true);
+      downtown.ui.invoke("beacon.place", { kind: "worker_barista", slot: "plot-1" });
+      advanceKeep(downtown, 10);
+      worldHeartbeat.update?.(downtown.ctx, 1);
+      await checkpointKeep(downtown.ctx, 0);
+      const kept = await beaconSave(downtown.ctx).peek("keep");
+      expect(kept.kind).toBe("loaded");
+      if (kept.kind !== "loaded") throw new Error("Downtown did not checkpoint");
+      expect(kept.value.systems["defense"]).toMatchObject({ map: "downtown" });
+      expect(kept.value.systems["world"]).toMatchObject({ instances: { "worker_barista-1": { kind: "worker_barista", ready: true } } });
+    } finally {
+      game.scenes.build(start);
+      if (original) Object.defineProperty(globalThis, "localStorage", original);
+      else Reflect.deleteProperty(globalThis, "localStorage");
+    }
+  });
   test("opening or preparing another keep does not overwrite the one left behind", async () => {
     const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
     const data = new Map<string, string>();
@@ -158,7 +199,7 @@ describe("the keep's save document", () => {
       const save = beaconSave(runner.ctx);
       await save.switchSlot("ward", { flush: false });
       await save.save();
-      // The newest keep on the shelf is Beacon Bastion's: an archer tower on a plot and a raider on the road.
+      // The newest keep on the shelf is Beacon Bastion's: an archer tower on a plot.
       const wardBytes = data.get("game-save:beacon-bastion:ward")!;
       const old = JSON.parse(wardBytes);
       old.value.savedAt = (old.value.savedAt ?? 0) + 1;
@@ -179,6 +220,14 @@ describe("the keep's save document", () => {
       raiders.value.systems.defense.creeps = [{ instanceId: "r1", catalogId: "raider_scout", path: { position: [0, 0, 0], target: 1, heading: 0, done: false, distanceTravelled: 0 } }];
       expect(validDefenseSave(raiders.value.systems.defense)).toBe(false);
       expect(data.get("game-save:beacon-bastion:keep")).toBe(oldBytes);
+      const emptyOldStreet = JSON.parse(wardBytes);
+      emptyOldStreet.value.systems.campaign.difficulty = "knight";
+      const emptyOldBytes = JSON.stringify(emptyOldStreet);
+      data.set("game-save:beacon-bastion:keep", emptyOldBytes);
+      await refreshBeaconSlots(runner.ctx);
+      expect(keepOpens(beaconSlots.get("keep")!)).toBe(false);
+      expect(newestKeep()).toBe("ward");
+      expect(data.get("game-save:beacon-bastion:keep")).toBe(emptyOldBytes);
     } finally {
       if (original) Object.defineProperty(globalThis, "localStorage", original);
       else Reflect.deleteProperty(globalThis, "localStorage");

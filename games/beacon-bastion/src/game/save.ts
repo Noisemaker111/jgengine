@@ -232,6 +232,9 @@ export function validWorldSave(value: unknown): value is WorldModelState {
  * day while another street is free, and its bytes stay where they are.
  */
 export function keepThisBuildRuns(systems: Readonly<Record<string, unknown>>): boolean {
+  const career = systems["campaign"];
+  if (typeof career === "object" && career !== null && "difficulty" in career
+    && (career.difficulty === "squire" || career.difficulty === "knight" || career.difficulty === "warlord")) return false;
   if (systems["world"] !== undefined && !validWorldSave(systems["world"])) return false;
   return systems["defense"] === undefined || validDefenseSave(systems["defense"]);
 }
@@ -554,5 +557,4 @@ export async function prepareKeep(ctx: GameContext, slot: string): Promise<void>
   state.failed = false;
   unsavedKeep.write(ctx, true);
 }
-
 

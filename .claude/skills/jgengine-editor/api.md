@@ -747,6 +747,7 @@
 - `DEFAULT_SCENE_FILE` (const): const DEFAULT_SCENE_FILE: "editor.scene.json" — The scene document a game ships by default.
 - `EditorCliOptions` (type): type EditorCliOptions = { gameId: string; /** The scene document under the game's `src/`; `editor.scene.json` unless `--scene` names another. */ sceneFile: string; port: number; rpcSources: RpcPayloadSource[]; save: boolean; serve: boolean; stdio: boolean; } — Parsed CLI flags for the headless editor control plane.
 - `SaveSceneResult` (type): type SaveSceneResult = { ok: true; saved: string; derivedSkipped: number } | { ok: false; error: string } — Result of a `--save` write-back: the path written and how many derived entries it left out, or why nothing was written.
+- `SceneCatalogsResult` (type): type SceneCatalogsResult = { ok: true; document: EditorDocument } | { ok: false; error: string } — What {@link keepSceneCatalogs} hands `--save`: the map document to write, or why nothing is written.
 
 ## @jgengine/editor/mcp/fieldSpec
 

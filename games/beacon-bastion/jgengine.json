@@ -10,7 +10,8 @@
   "owns": [
     "src/index.css",
     "src/index.tsx",
-    "src/main.tsx"
+    "src/main.tsx",
+    "vite.config.ts"
   ],
   "capabilities": {
     "probes": {
