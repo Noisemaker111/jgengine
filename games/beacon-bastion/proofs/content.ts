@@ -5,7 +5,7 @@ import { campaign, freshCampaign } from "../src/game/campaign";
 import { TOWER_IDS } from "../src/game/entities/towers/catalog";
 import { keep } from "../src/game/keep";
 import { gameClockMs } from "../src/game/session";
-import { gearBoost } from "../src/game/sinks";
+import { GEAR, gearBoost } from "../src/game/sinks";
 import { beaconRunner, advanceKeep } from "../src/game/testing";
 import { buyUnion, isHired, unlockAllTrades } from "../src/game/union";
 import { finishRun } from "../src/game/waves/legacy";
@@ -103,7 +103,7 @@ export function contentSheet(facts: ContentFacts): SuiteContent {
   return {
     items: [
       ...TOWER_IDS.map((kind) => ({ id: kind, placeable: true })),
-      ...TOWER_IDS.map((kind) => ({ id: gearId(kind) })),
+      ...[...new Set([...TOWER_IDS, ...Object.keys(GEAR)])].map((kind) => ({ id: gearId(kind) })),
     ],
     start: facts.starters,
     sources,
