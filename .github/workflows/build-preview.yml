@@ -35,8 +35,6 @@ jobs:
     timeout-minutes: 35
     env:
       VITE_JG_REPO_PREVIEW: "1"
-      VITE_CONVEX_URL: ""
-      VITE_CONVEX_SITE_URL: ""
       JG_ASSET_STORE: ${{ github.workspace }}/.asset-store
     steps:
       - name: Verify the requested revision

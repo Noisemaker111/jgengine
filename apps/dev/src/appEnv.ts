@@ -76,9 +76,9 @@ const resolvedSpawn = (): string | null => viewOverrides.spawn ?? SPAWN;
 export const resolvedState = (): string | null => viewOverrides.state ?? STATE_PARAM;
 export const resolvedRun = (): readonly string[] => viewOverrides.run ?? RUN;
 export const resolvedSettleMs = (): number | undefined => viewOverrides.settleMs;
-export const WS_URL = import.meta.env["VITE_JG_WS_URL"] as string | undefined;
-export const CONVEX_URL = import.meta.env["VITE_CONVEX_URL"] as string | undefined;
+const repoPreview = import.meta.env["VITE_JG_REPO_PREVIEW"] === "1";
+export const WS_URL = repoPreview ? undefined : (import.meta.env["VITE_JG_WS_URL"] as string | undefined)?.trim() || undefined;
+export const CONVEX_URL = repoPreview ? undefined : (import.meta.env["VITE_CONVEX_URL"] as string | undefined)?.trim() || undefined;
 export const P2P_ROLE = urlParams.get("p2p");
 
 if (import.meta.env.DEV && GAME_ID !== null) installSaveEndpoint("/__jgengine/save", GAME_ID);
-
