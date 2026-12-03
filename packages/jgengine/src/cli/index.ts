@@ -10,7 +10,9 @@ import { runCreate } from "../create";
 import { runHas } from "../find/has";
 import { runFind } from "../find/runFind";
 import { renderRecipe, renderRecipeList } from "../recipes";
+import { runDeploy } from "../deploy";
 import { runDesktop } from "../desktop";
+import { runDev } from "../dev";
 import { runDoctor } from "../doctor";
 import { runHarness } from "../harness";
 import { cliVersion, findUp, pickPackageManager, readPackageJson, sdkVersion } from "../pkg";
@@ -69,6 +71,9 @@ usage: jgengine <command> [...args]
   skills -p | -g        re-install skills (recovery only — create already installs them)
   doctor [dir]          diagnose version skew, missing peers, unstyled HUD, prototype look, shape drift
                        --workspace [--json]: root + declared owners' installed SDK identities only
+  dev [dir]             run the project's Vite dev server with hot reload; [--port <n>]
+                        --share opens a temporary public HTTPS link with no account
+  deploy --preview      build the game and upload static files to its dedicated Cloudflare Pages preview
   assets [...]          @jgengine/assets CLI: list, search, pull CC0 packs
   editor-mcp [...]      scene editor agent bridge (document RPC / localhost server)
   suite <game|all>      game suite score (monorepo): runs the game's headless proofs in bun test, then
@@ -250,6 +255,12 @@ switch (command) {
     break;
   case "doctor":
     process.exitCode = runDoctor(rest);
+    break;
+  case "dev":
+    process.exit(await runDev(rest));
+    break;
+  case "deploy":
+    process.exit(await runDeploy(rest));
     break;
   case "skills":
     process.exit(runSkills(rest));

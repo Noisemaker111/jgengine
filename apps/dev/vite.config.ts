@@ -6,6 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, searchForWorkspaceRoot, type Plugin, type ProxyOptions } from "vite";
 
 import { parseDevProxyTable } from "../../packages/core/src/data/devProxy";
+import { assetStoreRoot } from "../../packages/assets/src/assetStore";
 import { tunableDiscoveryPlugin } from "../../packages/core/src/devtools/transformTunables";
 import { devServerMarkerPlugin } from "../../scripts/devServerMarker";
 import { npmNameOfFolder } from "../../scripts/packageNames";
@@ -73,13 +74,16 @@ const gameAliases = existsSync(gamesDir)
       ])
   : [];
 
-const devProxyTable = parseDevProxyTable(process.env.VITE_JGENGINE_DEV_PROXY);
+const shared = process.env["JGENGINE_DEV_SHARE"] === "1";
+const devProxyTable = parseDevProxyTable(shared ? undefined : process.env.VITE_JGENGINE_DEV_PROXY);
 
 // `bun run shoot <game> --game-dir <path>` serves one game from another checkout. Its files are
 // outside the workspace root, so Vite's allow-list has to name them or every game-local import 403s.
-const servedGameDir = process.env.VITE_JG_GAME_DIR;
+const servedGameDir = shared ? undefined : process.env.VITE_JG_GAME_DIR;
 const allowedRoots = [
-  searchForWorkspaceRoot(process.cwd()),
+  ...(shared
+    ? [fileURLToPath(new URL(".", import.meta.url)), fileURLToPath(new URL("../../node_modules", import.meta.url)), fileURLToPath(new URL("../../native/wasm/jg-ui", import.meta.url)), assetStoreRoot(fileURLToPath(new URL("../..", import.meta.url))), packagesDir, studios, registryUi]
+    : [searchForWorkspaceRoot(process.cwd())]),
   ...(existsSync(gamesDir) ? [realpathSync(gamesDir)] : []),
   ...(servedGameDir !== undefined && servedGameDir !== "" && existsSync(servedGameDir) ? [realpathSync(servedGameDir)] : []),
 ];
@@ -96,15 +100,17 @@ const devProxy: Record<string, string | ProxyOptions> = Object.fromEntries(
 );
 
 export default defineConfig({
+  ...(shared ? { envDir: false, envPrefix: [] } : {}),
   define: {
     "import.meta.env.VITE_JG_GAME_HAS_STYLE": JSON.stringify(servedGameDir !== undefined && servedGameDir !== "" && existsSync(join(servedGameDir, "src/style.css"))),
   },
-  plugins: [devServerMarkerPlugin({ kind: "runner" }), tunableDiscoveryPlugin(), devSave(servedGameDir), devReportPlugin(), gamePublicPlugin(servedGameDir, gamesDir), viteProvisionRunner(), textureCompression(), viteJgUiWasm(), tailwindcss()],
+  plugins: [devServerMarkerPlugin({ kind: "runner" }), tunableDiscoveryPlugin(), ...(shared ? [] : [devSave(servedGameDir), devReportPlugin()]), gamePublicPlugin(servedGameDir, gamesDir, shared), viteProvisionRunner(), textureCompression(), viteJgUiWasm(), tailwindcss()],
   clearScreen: false,
   // The engine UI runtime these names alias to is source: one module instance, never pre-bundled.
   optimizeDeps: { exclude: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime", "react-dom/client", "react-dom/server"] },
   // The engine UI runtime these names alias to is source: one module instance, never pre-bundled.
   build: {
+    ...(shared ? { copyPublicDir: false } : {}),
     target: "es2022",
   },
   server: {

@@ -54,7 +54,7 @@ const IN_REPO_THIN_FILES = [
 /** Every scaffold carries its plan, perf budget, probe, kit and credits. */
 const PLAN_FILES = ["PLAN.md", "perf-budget.json", "src/game/probe.ts", "src/game/credits.ts", "src/game/ui/theme.ts"];
 
-const thinFiles = (variant: "standalone" | "in-repo") => [...(variant === "in-repo" ? IN_REPO_THIN_FILES : [...IN_REPO_THIN_FILES, ...PROJECT_FILES]), ...PLAN_FILES];
+const thinFiles = (variant: "standalone" | "in-repo") => [...(variant === "in-repo" ? IN_REPO_THIN_FILES : [...IN_REPO_THIN_FILES, ...PROJECT_FILES, "README.md"]), ...PLAN_FILES];
 
 /** The default set: the thin skeleton plus the world scaffold and the starter loop with its proof. */
 const worldFiles = (variant: "standalone" | "in-repo") => [
@@ -65,10 +65,19 @@ const worldFiles = (variant: "standalone" | "in-repo") => [
   "src/game/rules.ts",
   "src/game/rules.test.ts",
   "proofs/flows/from-zero.flow.ts",
-  "README.md",
+  ...(variant === "in-repo" ? ["README.md"] : []),
 ];
 
 describe("gameTemplate canonical shape (mirrors gameShape.ts)", () => {
+  test("every standalone game documents live sharing and snapshot previews", () => {
+    const options = { id: "probe-game", name: "Probe Game", variant: "standalone", engineVersion: "0.8.0" } satisfies TemplateOptions;
+    for (const extra of [{}, { dimension: "2d" }, { shape: "shared-world-builder" }, { world: false }] as const) {
+      const readme = fileOf(gameTemplate({ ...options, ...extra }), "README.md");
+      expect(readme).toContain("jgengine dev --share");
+      expect(readme).toContain("jgengine deploy --preview");
+    }
+  });
+
   test("scaffolded UI uses the engine runtime even when the host defaults to React", () => {
     const options = { id: "probe-game", name: "Probe Game", variant: "standalone", engineVersion: "0.8.0" } satisfies TemplateOptions;
     const sets = [gameTemplate(options), gameTemplate({ ...options, dimension: "2d" }), gameTemplate({ ...options, shape: "shared-world-builder" }), editorScaffold("0.8.0")];

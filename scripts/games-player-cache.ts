@@ -46,6 +46,7 @@ function computeInputHash(): string {
     hash.update(relative(root, file));
     hash.update(readFileSync(file));
   }
+  if (process.env["JGENGINE_DEV_SHARE"] === "1") hash.update("dev-share\0");
   return hash.digest("hex");
 }
 
