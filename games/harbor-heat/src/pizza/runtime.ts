@@ -16,7 +16,7 @@ type Pose = { position: Point; rotationY: number };
 type Ride = "pizza-bike" | "pizza-scooter";
 type Mode = "foot" | Ride;
 type Screen = "title" | "play" | "pause" | "credits";
-type ShopCheckpoint = { shop: ShopState; pose: Pose };
+type ShopCheckpoint = { shop: ShopState; pose: Pose; mounted?: Mode; fleet?: Partial<Record<Ride, Pose>> };
 
 export const RIDE: Record<Ride, { label: string; speed: number; capacity: number }> = {
   "pizza-bike": { label: "Bicycle", speed: 8.4, capacity: 2 },
@@ -105,8 +105,17 @@ export function selectedOrder(ctx: GameContext): PizzaOrder | undefined {
   return orders.find((o) => o.id === ui.focus && o.stage !== "delivered" && o.stage !== "failed" && o.stage !== "offered")
     ?? orders.find((o) => o.stage === "carried" && o.carrierId === ctx.player.userId)
     ?? orders.find((o) => o.stage !== "offered" && o.stage !== "delivered" && o.stage !== "failed")
-    ?? orders.find((o) => o.id === ui.selected && o.stage === "offered")
-    ?? orders.find((o) => o.stage === "offered");
+    ?? offeredOrder(ctx);
+}
+
+export function offeredOrder(ctx: GameContext): PizzaOrder | undefined {
+  const offers = shopStore.read(ctx).orders.filter((order) => order.stage === "offered");
+  return offers.find((order) => order.id === screenStore.read(ctx).selected) ?? offers[0];
+}
+
+export function atRail(ctx: GameContext): boolean {
+  const at = location("pizza-counter");
+  return at !== null && range(ctx, at) <= REACH && transport(ctx) === "foot";
 }
 
 export type Goal = {
@@ -174,7 +183,12 @@ function save(ctx: GameContext) {
   const body = actor(ctx);
   if (body === null) return;
   const checkpoint = local(ctx).save;
-  checkpoint.set({ shop: shopStore.read(ctx), pose: { position: body.position, rotationY: body.rotationY } });
+  const fleet: Partial<Record<Ride, Pose>> = {};
+  for (const ride of ["pizza-bike", "pizza-scooter"] as const) {
+    const entity = ctx.scene.entity.get(ride);
+    if (entity !== null) fleet[ride] = { position: entity.position, rotationY: entity.rotationY };
+  }
+  checkpoint.set({ shop: shopStore.read(ctx), pose: { position: body.position, rotationY: body.rotationY }, mounted: transport(ctx), fleet });
   void checkpoint.save().then((result) => {
     if (local(ctx).disposed) return;
     if (result.kind === "failed") updateScreen(ctx, { message: "Couldn’t save this shift on this device." });
@@ -182,13 +196,18 @@ function save(ctx: GameContext) {
   });
 }
 
-function putRide(ctx: GameContext, id: Ride) {
+function rideHome(ctx: GameContext, id: Ride): Pose | null {
   const at = location(id);
-  if (at === null || ctx.scene.entity.get(id) !== null) return;
+  if (at === null) return null;
   const marker = findEditorMarker(editorLayers, id);
+  return { position: [at[0], ctx.world.groundHeightAt(at[0], at[2]) + at[1], at[2]], rotationY: marker?.rotationY ?? 0 };
+}
+
+function putRide(ctx: GameContext, id: Ride) {
+  const pose = rideHome(ctx, id);
+  if (pose === null || ctx.scene.entity.get(id) !== null) return;
   ctx.scene.entity.spawn(id, {
-    id, role: "prop", position: [at[0], ctx.world.groundHeightAt(at[0], at[2]) + at[1], at[2]],
-    rotationY: marker?.rotationY ?? 0, movement: { walkSpeed: RIDE[id].speed },
+    id, role: "prop", ...pose, movement: { walkSpeed: RIDE[id].speed, runMultiplier: 1 },
   });
   local(ctx).seats.register({ id, kit: { kind: "ground" } });
 }
@@ -204,17 +223,18 @@ function leaveRide(ctx: GameContext) {
   ctx.scene.entity.setVelocity(ride, [0, 0, 0]);
 }
 
-function switchRide(ctx: GameContext, id: Ride) {
+function switchRide(ctx: GameContext, id: Ride, restored = false) {
   if (screenStore.read(ctx).screen !== "play" || transport(ctx) !== "foot") return null;
-  if (!rideInReach(ctx, id)) return `Step up to the ${RIDE[id].label.toLowerCase()} first.`;
+  if (!restored && !rideInReach(ctx, id)) return `Step up to the ${RIDE[id].label.toLowerCase()} first.`;
   const user = ctx.player.userId;
-  if (id === "pizza-scooter") {
+  if (!restored && id === "pizza-scooter") {
     const reason = perform(ctx, { type: "rent" });
     if (reason !== null) return reason;
   }
   if (!boardVehicle(ctx, local(ctx).seats, user, id).ok) return "That ride is occupied.";
   ctx.player.possession.own(user, id);
   ctx.player.possession.possess(user, id);
+  if (!restored) save(ctx);
   return null;
 }
 
@@ -237,8 +257,7 @@ export function perform(ctx: GameContext, action: ShopAction): string | null {
       if (body === null || Math.hypot(body.velocity[0], body.velocity[2]) > 1) return "Stop before handing over the box.";
     } else if (riding !== "foot" && action.type !== "pickup") return "Get off the ride to work the counter.";
   } else if (action.type === "restock") {
-    const counter = location("pizza-counter");
-    if (counter === null || range(ctx, counter) > REACH || transport(ctx) !== "foot") return "Buy stock at the ticket rail.";
+    if (!atRail(ctx)) return "Buy stock at the ticket rail.";
   }
   const next = structuredClone(prior);
   const refusal = actShop(next, ctx.player.userId, action);
@@ -267,10 +286,17 @@ function start(ctx: GameContext, keep: boolean) {
   shopStore.write(ctx, shop);
   ctx.scene.entity.setPose(id, keep ? saved.pose : startPose(ctx));
   ctx.scene.entity.setVelocity(id, [0, 0, 0]);
+  for (const ride of ["pizza-bike", "pizza-scooter"] as const) {
+    const pose = (keep ? saved.fleet?.[ride] : undefined) ?? rideHome(ctx, ride);
+    if (pose === null) continue;
+    ctx.scene.entity.setPose(ride, pose);
+    ctx.scene.entity.setVelocity(ride, [0, 0, 0]);
+  }
   session.lastSave = shop.now;
   session.dt = 0;
   screen(ctx, "play");
   updateScreen(ctx, { receipt: false, message: "", focus: "", selected: "" });
+  if (keep && saved.mounted !== undefined && saved.mounted !== "foot") switchRide(ctx, saved.mounted, true);
   save(ctx);
 }
 
@@ -293,7 +319,21 @@ function onInit(ctx: GameContext) {
   define("pizza.stock", { apply: (c) => announce(c, perform(c, { type: "restock" })) });
   define("pizza.bike", { apply: (c) => announce(c, switchRide(c, "pizza-bike")) });
   define("pizza.scooter", { apply: (c) => announce(c, switchRide(c, "pizza-scooter")) });
-  define("pizza.dismount", { apply: (c) => { if (screenStore.read(c).screen === "play") leaveRide(c); } });
+  define("pizza.dismount", { apply: (c) => {
+    if (screenStore.read(c).screen !== "play" || transport(c) === "foot") return;
+    const body = actor(c);
+    if (body !== null && Math.hypot(body.velocity[0], body.velocity[2]) > 1) return announce(c, "Stop before parking.");
+    const state = shopStore.read(c);
+    const carried = state.orders.filter((order) => order.stage === "carried" && order.carrierId === c.player.userId);
+    if (carried.length > 1) {
+      const rack = location("pizza-rack");
+      if (rack === null || range(c, rack) > REACH) return announce(c, "Deliver one box or return to the rack before parking.");
+      const extras = new Set(carried.slice(1).map((order) => order.id));
+      shopStore.write(c, { ...state, orders: state.orders.map((order) => extras.has(order.id) ? { ...order, stage: "boxed", carrierId: null } : order) });
+    }
+    leaveRide(c);
+    save(c);
+  } });
   define("pizza.ticket", { apply: (c) => {
     const offers = shopStore.read(c).orders.filter((o) => o.stage === "offered");
     if (offers.length < 2) return;
@@ -301,8 +341,7 @@ function onInit(ctx: GameContext) {
     updateScreen(c, { selected: offers[(Math.max(selected, 0) + 1) % offers.length]!.id });
   } });
   define("pizza.accept", { apply: (c) => {
-    const offers = shopStore.read(c).orders.filter((o) => o.stage === "offered");
-    const next = offers.find((o) => o.id === screenStore.read(c).selected) ?? offers[0];
+    const next = offeredOrder(c);
     if (next !== undefined) announce(c, perform(c, { type: "accept", orderId: next.id }));
   } });
   define("pizza.focus", { apply: (c) => {

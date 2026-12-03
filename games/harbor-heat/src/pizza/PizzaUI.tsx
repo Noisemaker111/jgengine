@@ -12,8 +12,8 @@ import { RuneAction, RuneLabel, RuneRoot, RuneView, RuneWorldAnchor, type RuneAc
 import { ROADS, SHORE_X } from "../game/world/districts";
 import { BODY, DISPLAY, harborTheme, registerHarborFonts } from "../game/ui/theme";
 import { PhoneSettings } from "../game/ui/PhoneSettings";
-import { bakeWindow, recipes, type PizzaOrder } from "./rules";
-import { goalFor, inReach, location, locationName, rideInReach, RIDE, screenStore, selectedOrder, shopStore, transport } from "./runtime";
+import { bakeWindow, packPrice, recipes, recoveryDeduction, scooterRental, type PizzaOrder } from "./rules";
+import { atRail, goalFor, inReach, location, locationName, offeredOrder, rideInReach, RIDE, screenStore, selectedOrder, shopStore, transport } from "./runtime";
 
 registerHarborFonts();
 
@@ -132,6 +132,7 @@ function Ticket({ compact }: { compact: boolean }) {
           color={active ? bind(() => remain() < 25 ? TOMATO : INK) : INK} />
       </RuneView>
       <RuneLabel value={locationName(order.destinationId).toUpperCase()} family={BODY} weight={800} size={11} color={INK} tracking={0.7} />
+      {!active ? <RuneLabel value={`${time(order.seconds)}  /  ${recipe.toppings.join(" + ")}`} family={BODY} weight={700} size={12} color={TOMATO} /> : null}
       <RuneView height={1} fill="#bf9b73" />
       <RuneView layout="row" items="center" justify="between">
         <RuneLabel value={order.stage === "offered" ? `${goal.label} at the rail` : goal.label} family={BODY} size={16} weight={800} color={TEAL} />
@@ -262,23 +263,21 @@ function Street() {
   const compact = width < 600;
   const current = useGameStore((c) => {
     const goal = goalFor(c);
-    const counter = location("pizza-counter");
-    const body = c.scene.entity.get(c.player.possession.active(c.player.userId));
-    const atCounter = counter !== null && body !== null && Math.hypot(counter[0] - body.position[0], counter[2] - body.position[2]) < 2.3;
-    const offers = shopStore.read(c).orders.filter((o) => o.stage === "offered");
-    const offered = offers.find((o) => o.id === screenStore.read(c).selected) ?? offers[0];
+    const shop = shopStore.read(c);
     return {
       goal: goal?.id, cursor: goal === null || !inReach(goal) ? "" : goal.ready ? goal.label : "Watch the oven",
-      atCounter, offered, many: offers.length > 1,
+      atCounter: atRail(c), offered: offeredOrder(c), many: shop.orders.filter((o) => o.stage === "offered").length > 1,
+      needAdvance: shop.cash < packPrice,
       bike: rideInReach(c, "pizza-bike"), scooter: rideInReach(c, "pizza-scooter"),
       ride: transport(c),
     };
   }, (a, b) => a.goal === b.goal && a.cursor === b.cursor && a.atCounter === b.atCounter && a.offered?.id === b.offered?.id &&
-    a.many === b.many && a.bike === b.bike && a.scooter === b.scooter && a.ride === b.ride);
+    a.many === b.many && a.needAdvance === b.needAdvance && a.bike === b.bike && a.scooter === b.scooter && a.ride === b.ride);
   const target = current.goal === undefined ? null : location(current.goal);
   const ground: readonly [number, number, number] | undefined = target === null ? undefined
     : [target[0], ctx.world.groundHeightAt(target[0], target[2]) + target[1] + 2.1, target[2]];
   const showNav = current.goal?.startsWith("pizza-drop") === true;
+  const secondSlip = current.atCounter && current.cursor !== "Take order" ? current.offered : undefined;
   return <>
     <RuneView anchor="top-left" inset={compact ? 8 : 18} gap={7}>
       <Ticket compact={compact} />
@@ -307,16 +306,22 @@ function Street() {
         <RuneLabel value={ui.message} color={CREAM} family={BODY} size={14} />
       </RuneView> : null}
       {current.cursor.length > 0 ? <Stamp command={{ name: "pizza.use" }} disabled={current.cursor === "Watch the oven"}>{current.cursor}</Stamp> : null}
-      {current.atCounter && current.ride === "foot" ? <RuneView layout="row" gap={6}>
+      {secondSlip === undefined ? null : <RuneView width={Math.min(width - 26, 262)} gap={4} padding={[6, 9, 6, 9]} fill={CREAM} border={{ width: 1, color: INK }}>
+        <RuneLabel value={locationName(secondSlip.destinationId)} family={DISPLAY} size={17} color={TOMATO} />
+        <RuneLabel value={`${money(recipes[secondSlip.recipeId].base)}  /  ${time(secondSlip.seconds)}  /  ${recipes[secondSlip.recipeId].toppings.join(" + ")}`}
+          family={BODY} size={12} weight={800} color={INK} />
+        <Stamp command={{ name: "pizza.accept" }} fill={PAPER}>{`Take ${recipes[secondSlip.recipeId].label}`}</Stamp>
+      </RuneView>}
+      {current.atCounter ? <RuneView layout="row" gap={6}>
         {current.many ? <Stamp command={{ name: "pizza.ticket" }} fill={PAPER}>Next slip</Stamp> : null}
-        {current.offered !== undefined && current.cursor !== "Take order" ?
-          <Stamp command={{ name: "pizza.accept" }} fill={PAPER}>Take another</Stamp> : null}
-        <Stamp command={{ name: "pizza.stock" }} fill={PAPER}>Stock $7</Stamp>
+        <Stamp command={{ name: "pizza.stock" }} fill={PAPER}>{current.needAdvance ? "Vendor advance" : `Stock ${money(packPrice)}`}</Stamp>
       </RuneView> : null}
+      {current.atCounter && current.needAdvance ? <RuneLabel value={`Borrowed stock costs ${money(recoveryDeduction)} from the sale`} family={BODY}
+        size={12} color={CREAM} weight={800} fill={INK} padding={[3, 6, 3, 6]} /> : null}
       <RuneView layout="row" gap={6}>
         {current.ride !== "foot" ? <Stamp command={{ name: "pizza.dismount" }} fill={PAPER}>Park</Stamp> : <>
           {current.bike ? <Stamp command={{ name: "pizza.bike" }} fill={PAPER}>{RIDE["pizza-bike"].label}</Stamp> : null}
-          {current.scooter ? <Stamp command={{ name: "pizza.scooter" }} fill={PAPER}>Scooter $2</Stamp> : null}
+          {current.scooter ? <Stamp command={{ name: "pizza.scooter" }} fill={PAPER}>{`Scooter ${money(scooterRental)}`}</Stamp> : null}
         </>}
       </RuneView>
     </RuneView> : <Slip />}

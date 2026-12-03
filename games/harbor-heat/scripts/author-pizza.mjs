@@ -1,4 +1,4 @@
-import { Batch, THREE, exportModel } from '../../scripts/author-lib.mjs';
+import { Batch, THREE, exportModel } from './author-lib.mjs';
 
 const material = (name, color, options) => Object.assign(new THREE.MeshStandardMaterial({
   color, roughness: 0.68, ...options,

@@ -66,8 +66,9 @@ export type ShopAction =
   | { type: "rent" };
 
 export const bakeWindow = { ready: 7, idealEnd: 11, burn: 15 } as const;
-const packPrice = 700;
-const recoveryDeduction = 450;
+export const packPrice = 700;
+export const scooterRental = 200;
+export const recoveryDeduction = 450;
 const startingStock: Stock = { dough: 4, sauce: 4, cheese: 4, basil: 4, mushroom: 4, pepperoni: 4 };
 const ingredients = Object.keys(startingStock) as Ingredient[];
 
@@ -186,8 +187,8 @@ export function tickShop(state: ShopState, seconds: number): void {
 
 export function actShop(state: ShopState, actorId: string, action: ShopAction): string | null {
   if (action.type === "rent") {
-    if (state.cash < 200) return "Scooter rental costs $2.";
-    state.cash -= 200;
+    if (state.cash < scooterRental) return "Scooter rental costs $2.";
+    state.cash -= scooterRental;
     return null;
   }
   if (action.type === "restock") {
