@@ -5,10 +5,9 @@ import type { CrowdMember } from "./crowdRegistry.draw";
 import { CharacterCrowdRegistry, crowdKindOf, crowdTintOf } from "./crowdRegistry.draw";
 import { overrideTargets } from "@jgengine/core/material/materialOverride.draw";
 import { poseTimeOffset, writeCrowdBatch, type CrowdPlayback } from "./crowdBatch.draw";
-import { createPointerService } from "@jgengine/core/input/pointerService.draw";
-import { POINTER_ENTITY_INSTANCES_KEY } from "@jgengine/core/input/pointerService.draw";
+import { createPointerService, POINTER_ENTITY_INSTANCES_KEY, POINTER_OBJECT_KEY } from "@jgengine/core/input/pointerService.draw";
 
-const placement = { scale: 1, offset: new THREE.Vector3(0, 0, 0) };
+const placement = { scale: 1, offset: new THREE.Vector3(0, 0, 0), radius: Math.sqrt(3) / 2 };
 const clips = ["Idle", "Walk", "Run"];
 const clipIndex = new Map(clips.map((clip, index) => [clip, index]));
 
@@ -212,6 +211,35 @@ describe("one draw per model and material", () => {
 });
 
 describe("picking a batched character", () => {
+  test("ranks hits across different crowd batches and world objects by distance", () => {
+    const far = batch(2);
+    const near = batch(2);
+    far.write([{ id: "far-guest", member: member(0) }]);
+    near.write([{ id: "near-guest", member: { ...member(0), z: 2 } }]);
+    far.mesh.userData[POINTER_ENTITY_INSTANCES_KEY] = far.ids;
+    near.mesh.userData[POINTER_ENTITY_INSTANCES_KEY] = near.ids;
+    const scene = new THREE.Scene();
+    scene.add(far.mesh, near.mesh);
+
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+    camera.position.z = 10;
+    camera.updateMatrixWorld();
+    const pointer = createPointerService();
+    pointer.bind({ scene, camera, width: 500, height: 500 });
+    expect(pointer.worldHitCenter()).toMatchObject({ entity: "near-guest", object: null });
+
+    const shop = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial());
+    shop.position.z = 4;
+    shop.userData[POINTER_OBJECT_KEY] = "shop";
+    scene.add(shop);
+    scene.updateMatrixWorld(true);
+    expect(pointer.worldHitCenter()).toMatchObject({ entity: null, object: "shop" });
+
+    scene.remove(shop);
+    near.write([]);
+    expect(pointer.worldHitCenter()).toMatchObject({ entity: "far-guest", object: null });
+  });
+
   test("a hit on an instance resolves to the entity that slot draws", () => {
     const scene = new THREE.Scene();
     const geometry = new THREE.BoxGeometry(1, 1, 1);
