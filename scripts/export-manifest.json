@@ -785,6 +785,7 @@
     "./nav/pathFollow",
     "./nav/solidRoute",
     "./nav/traffic",
+    "./nav/traffic.draw",
     "./notifications/ShellNotices.view",
     "./notifications/notices",
     "./notifications/notices.view",

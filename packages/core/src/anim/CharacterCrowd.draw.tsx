@@ -29,9 +29,10 @@ import {
 } from "./crowdRegistry.draw";
 import { applyMaterialOverrideToMaterial, overrideTargets, type MaterialOverrideTextures } from "@jgengine/core/material/materialOverride.draw";
 import { useRenderVisibility } from "@jgengine/core/visibility/CullingProvider.draw";
+import { renderSphere, type RenderSphere } from "@jgengine/core/visibility/measuredBounds";
 import { useOptionalGameContext } from "@jgengine/core/ui/provider.view";
 import { POINTER_ENTITY_INSTANCES_KEY } from "@jgengine/core/input/pointerService.draw";
-import { writeCrowdBatch, type CrowdPlayback } from "./crowdBatch.draw";
+import { writeCrowdBatch, type CrowdBatchPlacement, type CrowdPlayback } from "./crowdBatch.draw";
 import { loadModelMaterialTextures, preloadSceneModel } from "@jgengine/core/model/entityModelDraw.draw";
 import { applyMaterialAssignments } from "@jgengine/core/material/materialAsset.draw";
 import { modelPlacementTransform } from "@jgengine/core/model/modelRender.draw";
@@ -56,6 +57,16 @@ interface CrowdBatchEnv {
   visible: MutableRefObject<VisiblePredicate>;
 }
 
+/** Fixed-capacity source for a rigid batch whose members have no markers. @internal */
+interface DirectCrowdSource {
+  capacity: number;
+  members: CrowdBatchMember[];
+  ready(sphere: RenderSphere): void;
+  failed(error: unknown): void;
+}
+
+type CrowdBatchMember = { id: string; member: CrowdMember };
+
 /**
  * A copy of a loaded rig with the model's per-slot material assignments applied, resolved exactly as
  * the entity's own rig resolves them, for the crowd bake to merge. `materials` are the assigned
@@ -79,7 +90,8 @@ export function crowdSlotSource(
  * instanced draws and materials, registers the kind's readiness and capacity, then writes every
  * visible member's clip sample into the instance buffers each frame — the draw-side `CrowdBatch`.
  */
-function crowdBatchDraw(kind: string, model: ModelConfig, getEnv: () => CrowdBatchEnv): EngineDraw {
+/** @internal */
+export function crowdBatchDraw(kind: string, model: ModelConfig, getEnv: () => CrowdBatchEnv | null, direct?: DirectCrowdSource): EngineDraw {
   let cancelled = false;
   let stateRef: EngineFrameState | null = null;
   let leaveWrite: (() => void) | null = null;
@@ -91,15 +103,16 @@ function crowdBatchDraw(kind: string, model: ModelConfig, getEnv: () => CrowdBat
   let materials: THREE.Material[] = [];
   let depthMaterial: THREE.Material | null = null;
   let skipped: THREE.Material | null = null;
-  let slotTextures: { dispose(): void } | null = null;
+  let slotTextures: Awaited<ReturnType<typeof loadModelMaterialTextures>> | null = null;
   let meshes: { main: THREE.InstancedMesh; mirrors: THREE.InstancedMesh[] } | null = null;
-  let placement: { scale: number; offset: THREE.Vector3 } | null = null;
+  let placement: CrowdBatchPlacement | null = null;
   let clips: ReturnType<typeof crowdClipsOf> = [];
   let bands: CrowdSpeedBands | undefined;
   let clipIndex: ReadonlyMap<string, number> | null = null;
   const playback = new Map<string, CrowdPlayback>();
   const drawnIds: string[] = [];
-  const drawnMembers: { id: string; member: CrowdMember }[] = [];
+  const drawnMembers: CrowdBatchMember[] = [];
+  let boundsPadding: number | undefined;
   const pickRay = new THREE.Raycaster();
   const pickNdc = new THREE.Vector2();
 
@@ -133,10 +146,23 @@ function crowdBatchDraw(kind: string, model: ModelConfig, getEnv: () => CrowdBat
     const env = getEnv();
     const gltf = await preloadSceneModel(model.url);
     if (cancelled || stateRef === null) return;
+    if (direct !== undefined && gltf.userData["jgengineFallback"] === true) {
+      throw new Error(`Traffic model "${model.url}" could not be loaded`, { cause: gltf.userData["jgengineDiagnosis"] });
+    }
     const clipNames = gltf.animations.map((clip) => clip.name);
+    const override = model.material;
     clips = crowdClipsOf(model, clipNames);
     bands = crowdSpeedBandsOf(model, clipNames);
-    const capacity = characterLodPolicy(model.lod === false ? undefined : model.lod).crowdCapacity;
+    const capacity = direct?.capacity ?? characterLodPolicy(model.lod === false ? undefined : model.lod).crowdCapacity;
+    if (direct !== undefined) {
+      if (clipNames.length > 0) throw new Error("Traffic models must not contain animation clips");
+      gltf.scene.traverse((object) => {
+        const mesh = object as THREE.Mesh;
+        if ((object as THREE.SkinnedMesh).isSkinnedMesh || (mesh.isMesh && Array.isArray(mesh.material))) {
+          throw new Error("Traffic models must contain only rigid meshes with one material per mesh");
+        }
+      });
+    }
     // A model that plays clips but resolves none of them to locomotion keeps its own rig: batching it
     // would draw a frozen stance. A model with no clips at all is a static character, which batches.
     let slotMaterials: THREE.Material[] = [];
@@ -144,33 +170,43 @@ function crowdBatchDraw(kind: string, model: ModelConfig, getEnv: () => CrowdBat
       try {
         let scene: THREE.Object3D = gltf.scene;
         const assignments = model.materialAssignments ?? [];
-        if (assignments.length > 0) {
-          // Slot assignments resolve against the loaded rig exactly as the entity's own rig resolves
-          // them, on a copy, so the bake merges the painted slots that rig would draw.
+        if (assignments.length > 0 || (direct !== undefined && model.material?.maps !== undefined)) {
           const textures = await loadModelMaterialTextures(model);
           if (cancelled || stateRef === null) {
             textures.dispose();
             return;
           }
           slotTextures = textures;
-          const assigned = crowdSlotSource(gltf.scene, model, textures.assets);
-          scene = assigned.scene;
-          slotMaterials = assigned.materials;
+          if (assignments.length > 0) {
+            const assigned = crowdSlotSource(gltf.scene, model, textures.assets);
+            scene = assigned.scene;
+            slotMaterials = assigned.materials;
+          }
         }
-        baked = bakeSkinnedCrowd({ scene, animations: gltf.animations }, { clips, fps: env.fps });
-      } catch {
+        const addsTangentSpace = override !== undefined && (
+          slotTextures?.global.normal !== undefined || slotTextures?.global.clearcoatNormal !== undefined || (override.anisotropy ?? 0) > 0
+        );
+        baked = bakeSkinnedCrowd({ scene, animations: gltf.animations }, {
+          clips,
+          fps: env?.fps ?? 24,
+          rigidSurfaceAttributes: direct === undefined ? undefined : addsTangentSpace
+            ? { addsTangentSpace: (material) => overrideTargets(material, override) }
+            : {},
+        });
+      } catch (error) {
         // A model can carry clips without a skin (a node-transform prop animation), or name a slot its
         // rig lacks. It keeps its own rig rather than entering the crowd path, which is what the
         // readiness flag then reports.
-        warnOnce(`character-crowd:${model.url}`, `[jgengine] character crowd: "${model.url}" cannot be baked and stays on its own rig`);
         for (const material of slotMaterials) material.dispose();
         slotMaterials = [];
         baked = null;
+        if (direct !== undefined) throw error;
+        warnOnce(`character-crowd:${model.url}`, `[jgengine] character crowd: "${model.url}" cannot be baked and stays on its own rig`);
       }
     }
     if (baked === null) {
       setCrowdKindReady(kind, false);
-      env.registry.setCapacity(kind, 0);
+      env?.registry.setCapacity(kind, 0);
       return;
     }
     clipIndex = baked.clipIndex;
@@ -178,12 +214,11 @@ function crowdBatchDraw(kind: string, model: ModelConfig, getEnv: () => CrowdBat
     uniforms = rig.animated ? createCrowdUniforms(rig) : null;
     // A tinted kind (traffic resprayed per kind) shares one batch across its colours: the materials the
     // override names draw white, and each member's colour multiplies them per instance.
-    const override = model.material;
     const painted = override === undefined || crowdTintOf(model) === undefined
       ? []
       : rig.materials.map((material) => overrideTargets(material, override));
     materials = rig.materials.map((material, index) => {
-      const target = override === undefined ? material.clone() : applyMaterialOverrideToMaterial(material.clone(), override, false, undefined);
+      const target = override === undefined ? material.clone() : applyMaterialOverrideToMaterial(material.clone(), override, false, slotTextures?.global);
       if (painted[index] === true && "color" in target && target.color instanceof THREE.Color) target.color.set(0xffffff);
       return uniforms === null ? target : patchCrowdMaterial(target, uniforms);
     });
@@ -221,68 +256,81 @@ function crowdBatchDraw(kind: string, model: ModelConfig, getEnv: () => CrowdBat
       max: rig.bounds.max.toArray() as [number, number, number],
       meshCount: 1,
     });
-    placement = { scale: next.scale, offset: new THREE.Vector3(next.position[0], next.position[1], next.position[2]) };
-    const ready = meshes !== null && placement !== null;
-    setCrowdKindReady(kind, ready);
-    env.registry.setCapacity(kind, ready ? capacity : 0);
-    if (ready && placement !== null) {
+    placement = { scale: next.scale, offset: new THREE.Vector3(...next.position), offsetAlreadyScaled: direct !== undefined };
+    if (env !== null) {
+      setCrowdKindReady(kind, true);
+      env.registry.setCapacity(kind, capacity);
       env.registry.setGeometry(kind, { geometry: rig.geometry, position: placement.offset.toArray() as [number, number, number], scale: placement.scale });
     }
-    if (meshes === null || !ready) return;
     for (const mesh of [made.main, ...made.mirrors]) {
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      const shadows = direct === undefined ? "both" : model.shadows ?? "both";
+      mesh.castShadow = shadows === "both" || shadows === "cast";
+      mesh.receiveShadow = shadows === "both" || shadows === "receive";
       state.scene.add(mesh);
     }
+    if (direct !== undefined) {
+      const { min, max } = rig.bounds;
+      const { scale, offset } = placement;
+      const sphere = renderSphere({
+        min: [scale * min.x + offset.x, scale * min.y + offset.y, scale * min.z + offset.z],
+        max: [scale * max.x + offset.x, scale * max.y + offset.y, scale * max.z + offset.z],
+      });
+      boundsPadding = sphere.radius + Math.abs(sphere.offsetY);
+      direct.ready(sphere);
+    }
+    state.invalidate();
+  };
+
+  const write = (delta: number, env: CrowdBatchEnv | null) => {
+    if (meshes === null || placement === null || clipIndex === null) return;
+    if (uniforms !== null) {
+      const advanced = env?.ctx?.time.advancedSeconds?.();
+      uniforms.crowdTime.value = advanced !== undefined && advanced > 0 ? advanced : uniforms.crowdTime.value + delta;
+    }
+    if (env !== null) {
+      let visible = 0;
+      env.registry.forEach(kind, (id, member) => {
+        if (!env.visible.current(id)) return;
+        const existing = drawnMembers[visible];
+        if (existing === undefined) drawnMembers[visible] = { id, member };
+        else {
+          existing.id = id;
+          existing.member = member;
+        }
+        visible += 1;
+      });
+      drawnMembers.length = visible;
+    }
+    const count = writeCrowdBatch({
+      mesh: meshes.main,
+      play: uniforms === null ? null : (meshes.main.geometry.getAttribute("crowdPlay") as THREE.InstancedBufferAttribute),
+      members: direct?.members ?? drawnMembers,
+      placement,
+      clips,
+      bands,
+      clipIndex,
+      time: uniforms === null ? 0 : uniforms.crowdTime.value,
+      playback,
+      ids: drawnIds,
+      boundsPadding,
+    });
+    meshes.main.userData[ENTITY_INSTANCES_KEY] = drawnIds;
+    for (const mirror of meshes.mirrors) {
+      mirror.count = count;
+      mirror.userData[ENTITY_INSTANCES_KEY] = drawnIds;
+    }
+    if (env !== null) noteCrowdInstances(kind, count);
   };
 
   return {
     mount(state: EngineFrameState) {
       stateRef = state;
       void build(state).then(() => {
-        if (cancelled || stateRef === null || meshes === null || clipIndex === null) return;
+        if (cancelled || stateRef === null || meshes === null || clipIndex === null || direct !== undefined) return;
         const env = getEnv();
+        if (env === null) return;
         const active = meshes;
-        const index = clipIndex;
-        leaveWrite = joinFrameTask(0, (_frame, delta) => {
-          if (baked === null || placement === null || active === null) return;
-          // A crowd on a game clock stops when the game stops; an unbound preview advances on real time.
-          if (uniforms !== null) {
-            const advanced = env.ctx?.time.advancedSeconds?.();
-            uniforms.crowdTime.value = advanced !== undefined && advanced > 0 ? advanced : uniforms.crowdTime.value + delta;
-          }
-          const batches = drawnMembers;
-          let visible = 0;
-          env.registry.forEach(kind, (id, member: CrowdMember) => {
-            if (!env.visible.current(id)) return;
-            const existing = batches[visible];
-            if (existing === undefined) batches[visible] = { id, member };
-            else {
-              existing.id = id;
-              existing.member = member;
-            }
-            visible += 1;
-          });
-          batches.length = visible;
-          const count = writeCrowdBatch({
-            mesh: active.main,
-            play: uniforms === null ? null : (active.main.geometry.getAttribute("crowdPlay") as THREE.InstancedBufferAttribute),
-            members: batches,
-            placement,
-            clips,
-            bands,
-            clipIndex: index,
-            time: uniforms === null ? 0 : uniforms.crowdTime.value,
-            playback,
-            ids: drawnIds,
-          });
-          active.main.userData[ENTITY_INSTANCES_KEY] = drawnIds;
-          for (const mirror of active.mirrors) {
-            mirror.count = count;
-            mirror.userData[ENTITY_INSTANCES_KEY] = drawnIds;
-          }
-          noteCrowdInstances(kind, count);
-        });
+        leaveWrite = joinFrameTask(0, (_frame, delta) => write(delta, env), state.frameOwner);
         if (env.onPick !== undefined) {
           const dom = state.gl.domElement;
           const camera = state.camera;
@@ -298,24 +346,33 @@ function crowdBatchDraw(kind: string, model: ModelConfig, getEnv: () => CrowdBat
             const id = drawnIds[hit.instanceId];
             if (id === undefined) return;
             event.stopPropagation();
-            getEnv().onPick?.(id);
+            getEnv()?.onPick?.(id);
           };
           dom.addEventListener("pointerdown", onPointerDown);
           leavePick = () => dom.removeEventListener("pointerdown", onPointerDown);
         }
       }).catch((error) => {
+        if (cancelled) return;
+        if (direct !== undefined) {
+          cleanup(state);
+          direct.failed(error);
+          return;
+        }
         reportFallbackSeam("entity", "renderError");
         console.error("[jgengine:crowd] batch load failed", model.url, error);
       });
     },
+    ...(direct === undefined ? {} : { frame: (_state: EngineFrameState, delta: number) => write(delta, null) }),
     dispose(state: EngineFrameState) {
       cancelled = true;
       cleanup(state);
       const env = getEnv();
-      setCrowdKindReady(kind, false);
-      env.registry.setCapacity(kind, 0);
-      env.registry.setGeometry(kind, undefined);
-      clearCrowdKind(kind);
+      if (env !== null) {
+        setCrowdKindReady(kind, false);
+        env.registry.setCapacity(kind, 0);
+        env.registry.setGeometry(kind, undefined);
+        clearCrowdKind(kind);
+      }
       stateRef = null;
     },
   };

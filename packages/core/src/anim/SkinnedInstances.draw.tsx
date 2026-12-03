@@ -28,6 +28,8 @@ export interface BakeSkinnedCrowdOptions {
   /** Clips that hold their last pose instead of looping. */
   once?: readonly string[] | undefined;
   maxTextureSize?: number;
+  /** For strict rigid draws, retain secondary UVs and tangents, rejecting other extra attributes. @internal */
+  rigidSurfaceAttributes?: { addsTangentSpace?: (material: THREE.Material) => boolean } | undefined;
 }
 
 /** A rig baked for instancing: one merged geometry, the bone-matrix texture and its layout. */
@@ -137,7 +139,7 @@ function indexed(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 /** Copies the attributes a batch can draw: the vertex, its normal and its texture coordinate. */
-function bakePart(mesh: THREE.Mesh, relative: THREE.Matrix4): { geometry: THREE.BufferGeometry; layout: string; material: THREE.Material } {
+function bakePart(mesh: THREE.Mesh, relative: THREE.Matrix4, surface?: ReadonlyMap<string, number>): { geometry: THREE.BufferGeometry; layout: string; material: THREE.Material } {
   const source = mesh.geometry;
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", floatAttribute(source.getAttribute("position")));
@@ -145,9 +147,39 @@ function bakePart(mesh: THREE.Mesh, relative: THREE.Matrix4): { geometry: THREE.
   else geometry.setAttribute("normal", new THREE.Float32BufferAttribute(new Float32Array(source.getAttribute("position").count * 3), 3));
   const uv = source.getAttribute("uv");
   geometry.setAttribute("uv", uv !== undefined ? floatAttribute(uv) : new THREE.Float32BufferAttribute(new Float32Array(source.getAttribute("position").count * 2), 2));
+  if (surface !== undefined) {
+    for (const [name, size] of surface) {
+      const attribute = source.getAttribute(name);
+      geometry.setAttribute(name, attribute !== undefined ? floatAttribute(attribute) : new THREE.Float32BufferAttribute(new Float32Array(geometry.getAttribute("position").count * size), size));
+    }
+  }
   if (source.index !== null) geometry.setIndex(source.index.clone());
   geometry.applyMatrix4(relative);
   return { geometry: indexed(geometry), layout: "", material: firstMaterial(mesh.material) };
+}
+
+const RIGID_ATTRIBUTES = { tangent: 4, uv1: 2, uv2: 2, uv3: 2 } as const;
+
+function rigidSurfaceLayout(root: THREE.Object3D, addsTangentSpace: ((material: THREE.Material) => boolean) | undefined): ReadonlyMap<string, number> {
+  const layout = new Map<string, number>();
+  let requiresDerivedTangents = false;
+  root.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (mesh.isMesh !== true) return;
+    for (const [name, attribute] of Object.entries(mesh.geometry.attributes)) {
+      if (name === "position" || name === "normal" || name === "uv") continue;
+      const size = RIGID_ATTRIBUTES[name as keyof typeof RIGID_ATTRIBUTES];
+      if (size === undefined || attribute.itemSize !== size) throw new Error(`Rigid crowd bake cannot preserve vertex attribute "${name}"`);
+      layout.set(name, size);
+    }
+    const material = mesh.material as THREE.MeshPhysicalMaterial;
+    if (mesh.geometry.getAttribute("tangent") === undefined &&
+      (material.normalMap != null || material.clearcoatNormalMap != null || material.anisotropy > 0 || addsTangentSpace?.(material) === true)) {
+      requiresDerivedTangents = true;
+    }
+  });
+  if (layout.has("tangent") && requiresDerivedTangents) throw new Error("Rigid crowd bake cannot mix authored and derived tangents");
+  return layout;
 }
 
 /**
@@ -175,6 +207,7 @@ export function bakeSkinnedCrowd(source: SkinnedCrowdSource, options: BakeSkinne
   });
   const animatedClips = clips.length > 0 ? clips : (source.animations as THREE.AnimationClip[]);
   const animatedNames = animatedNodeNames(animatedClips);
+  const surface = options.rigidSurfaceAttributes === undefined ? undefined : rigidSurfaceLayout(root, options.rigidSurfaceAttributes.addsTangentSpace);
   const rootInverse = root.matrixWorld.clone().invert();
 
   const slots: BoneSlot[] = [];
@@ -223,7 +256,7 @@ export function bakeSkinnedCrowd(source: SkinnedCrowdSource, options: BakeSkinne
       const nodeInverse = slotNode.matrixWorld.clone().invert();
       const slot = slotFor(slots, slotNode, IDENTITY);
       const relative = new THREE.Matrix4().multiplyMatrices(nodeInverse, mesh.matrixWorld);
-      part = bakePart(mesh, relative);
+      part = bakePart(mesh, relative, surface);
       const count = part.geometry.getAttribute("position").count;
       const skinIndex = new Float32Array(count * 4);
       const skinWeight = new Float32Array(count * 4);
