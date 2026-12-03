@@ -4,7 +4,7 @@ import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import { perContext } from "@jgengine/core/runtime/perContext";
 import { behaviorControl } from "@jgengine/core/scene/behaviorRuntime";
 import { defineStore } from "@jgengine/core/store/defineStore";
-import { createWorldModel, type WorldEvent, type WorldModel, type WorldModelState } from "@jgengine/core/worldModel/worldModel";
+import { createWorldModel, readStoredWorldFact, type WorldEvent, type WorldModel, type WorldModelStoredState } from "@jgengine/core/worldModel/worldModel";
 import { editorLayers } from "../editorLayers";
 import { earn } from "./cash";
 import { city, CITY_PLAYER, TURF, turfWar } from "./city";
@@ -26,7 +26,7 @@ declare module "@jgengine/core/runtime/pageHandle" {
 }
 
 /** The whole world model's state: one store, so the world snapshot saves it and the host replicates it. */
-export const worldStore = defineStore<WorldModelState | undefined>("harbor.world", undefined);
+export const worldStore = defineStore<WorldModelStoredState | undefined>("harbor.world", undefined);
 
 /** Whether the phone is out: a menu, not world state. */
 export const phoneStore = defineStore<boolean | undefined>("harbor.phone", undefined);
@@ -56,9 +56,9 @@ export const isNight = (hour: number) => hour >= 20 || hour < 6;
  */
 function liveFacts(ctx: GameContext) {
   const hour = ctx.time.calendar().hour;
-  const facts = worldStore.peek(ctx)?.facts;
+  const stored = worldStore.peek(ctx);
   let held = 0;
-  for (const id of TURF) if ((facts?.[`${id}.owner`] ?? city.places?.[id]?.owner) === "player") held += 1;
+  for (const id of TURF) if ((readStoredWorldFact(stored, `${id}.owner`) ?? city.places?.[id]?.owner) === "player") held += 1;
   return { "clock.hour": hour, "clock.night": isNight(hour), "police.stars": streetPlayOf(ctx).wanted().stars, "turf.held": held };
 }
 

@@ -894,7 +894,7 @@ async function boot(ctx: GameContext): Promise<void> {
       restore: next => { restored = next as RunSnapshot | null; },
       // The descent's own section: body, gear, scans, charted strata and Marrow's base world.
       deep: {
-        snapshot: () => ({ ...viewStore.read(ctx).deep, marrow: marrowState(ctx) ?? null }),
+        snapshot: () => ({ ...viewStore.read(ctx).deep, marrow: marrowState(ctx) === undefined ? null : marrowOf(ctx).snapshot() }),
         restore: next => { viewStore.update(ctx, v => ({ ...v, deep: next, departTo: next.charted.includes(v.departTo) ? v.departTo : "vault" })); restoreMarrow(ctx, next.marrow); },
       },
     });

@@ -1,5 +1,4 @@
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
-import type { WorldModelState } from "@jgengine/core/worldModel/worldModel";
 
 import { BUILDABLES } from "../objects/catalog";
 import { park } from "../park";
@@ -17,7 +16,7 @@ const cache = new WeakMap<object, { land: unknown; net: Network }>();
 const EMPTY: Network = { reached: new Set(), access: new Map(), servedBy: new Map() };
 
 export function parkNetwork(ctx: GameContext): Network {
-  const state = park.store.read(ctx) as WorldModelState | undefined;
+  const state = park.store.read(ctx);
   const instances = state?.instances;
   if (instances === undefined) return EMPTY;
   const w = park.of(ctx);

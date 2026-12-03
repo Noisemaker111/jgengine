@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { MissionDef } from "../mission/mission";
-import { calm, createWorldModel, defineWorldModel, type WorldModelState } from "./worldModel";
+import { calm, createWorldModel, defineWorldModel, type WorldModelStoredState } from "./worldModel";
 
 const dockSweep: MissionDef = {
   id: "dock_sweep",
@@ -113,8 +113,8 @@ describe("world model", () => {
   });
 
   test("state lives in the injected storage, so a reload or a host write puts the mission back", () => {
-    let stored: WorldModelState | undefined;
-    const storage = { read: () => stored, write: (next: WorldModelState) => { stored = next; } };
+    let stored: WorldModelStoredState | undefined;
+    const storage = { read: () => stored, write: (next: WorldModelStoredState) => { stored = next; } };
     const first = createWorldModel(def, { markers, storage });
     first.startJob("dock_sweep");
     first.tick(0.1, { actors: { player: { position: { x: 0, y: 0, z: 0 } } } });

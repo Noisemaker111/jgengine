@@ -1,5 +1,5 @@
 import { defineGameSpec } from "@jgengine/core/worldModel/gameSpec";
-import type { WorldConditions, WorldModel, WorldModelState } from "@jgengine/core/worldModel/worldModel";
+import type { WorldConditions, WorldModel, WorldModelState, WorldModelStoredState } from "@jgengine/core/worldModel/worldModel";
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import type { RecipeDef } from "@jgengine/core/crafting/recipe";
 import { BAYS } from "../world";
@@ -93,7 +93,7 @@ export function setMarrowLive(ctx: GameContext, live: MarrowLive): void { lives.
 function liveOf(ctx: GameContext): MarrowLive { return lives.get(ctx) ?? { growbedKnown: false, home: true }; }
 
 export function marrowOf(ctx: GameContext): WorldModel { return marrowSpec.of(ctx); }
-export function marrowState(ctx: GameContext): WorldModelState | undefined { return marrowSpec.store.read(ctx); }
+export function marrowState(ctx: GameContext): WorldModelStoredState | undefined { return marrowSpec.store.read(ctx); }
 /** Put a saved base back (or a fresh one for a new record); the world model reads its store on every call. */
 export function restoreMarrow(ctx: GameContext, saved: WorldModelState | null): void { marrowSpec.store.write(ctx, saved ?? undefined); }
 export function powered(world: WorldModel): boolean { return world.num("marrow.power") >= 0; }
