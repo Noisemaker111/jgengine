@@ -61,7 +61,7 @@ describe("decideUnlockBaseModel", () => {
   test("blocks a research-locked model without enough data tokens", () => {
     expect(
       decideUnlockBaseModel({ baseModelId: "alpaca_2", modelCatalog: null, money: 0, dataTokens: 1000 }),
-    ).toEqual({ unlocked: false, reason: "Need 5,000 data tokens to unlock Alpaca 2" });
+    ).toEqual({ unlocked: false, reason: "Need 5,000 data tokens to unlock Farweld Archive" });
   });
 
   test("unlocks a research-locked model by spending data tokens", () => {
@@ -73,7 +73,7 @@ describe("decideUnlockBaseModel", () => {
   test("blocks a licensed model without enough money", () => {
     expect(
       decideUnlockBaseModel({ baseModelId: "qwither_2", modelCatalog: null, money: 100, dataTokens: 0 }),
-    ).toEqual({ unlocked: false, reason: "Need $2000 to unlock Qwither 2 32B" });
+    ).toEqual({ unlocked: false, reason: "Need $2000 to unlock Threadspire 32B" });
   });
 
   test("unlocks a licensed model by paying the license price", () => {

@@ -12,7 +12,7 @@ describe("scraping sources", () => {
     expect(hasLicensedScraperModel(undefined)).toBe(false);
   });
 
-  test("licensing Alpaca 1 beats every free source", () => {
+  test("licensing Farweld Index beats every free source", () => {
     expect(hasLicensedScraperModel({ alpaca_1: { isUnlocked: true } })).toBe(true);
     expect(bestScrapingTokensPerToken({ alpaca_1: { isUnlocked: true } })).toBe(
       getBaseModelDefinition("alpaca_1")!.tokensPerToken,

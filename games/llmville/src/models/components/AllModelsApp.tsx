@@ -77,6 +77,7 @@ export function AllModelsApp({
     else onStartPostTraining(baseModel.id);
   };
   const detailModel = detailBaseModelId === null ? undefined : baseModelLibrary.find((entry) => entry.id === detailBaseModelId);
+  const starterModel = baseModelLibrary.find((entry) => entry.id === TUTORIAL_TRAIN_BASE_MODEL_ID);
 
   return <Stack width={FULL} gap={12}>
     {postTrainError == null ? null : <Row gap={10} items="start" padding={[10, 12, 10, 14]} radius={12} fill="#e0a95c1a" border={{ width: 1, color: "#e0a95c40" }} width={FULL}>
@@ -87,7 +88,7 @@ export function AllModelsApp({
       <Label>BASE MODELS</Label>
       {isTraining ? <Label color={C.amber}>JOB RUNNING</Label> : null}
     </Row>
-    {servingGuide === "choose" ? <Text size={12} color={C.teal}>Llamma 3 Mini fits one Sprout 60. Larger bases can use the combined memory of multiple GPUs.</Text> : null}
+    {servingGuide === "choose" && starterModel !== undefined ? <Text size={12} color={C.teal}>{`${starterModel.name} fits one Sprout 60. Larger bases can use the combined memory of multiple GPUs.`}</Text> : null}
     {servingGuide === "assign" && onOpenGpuJobs !== undefined ? <Row width={FULL}>
       <Text size={12} color={C.teal} grow={1} shrink>Assign enough GPU memory to the base model to start earning.</Text>
       <Button tone="secondary" minHeight={40} onPress={onOpenGpuJobs}>Open GPU jobs</Button>

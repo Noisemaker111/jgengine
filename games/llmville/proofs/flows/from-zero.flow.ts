@@ -1,8 +1,12 @@
 import { defineFlow } from "@jgengine/core/play/flow";
+import { getBaseModelDefinition } from "@llmville/game/models/baseModels";
+import { TUTORIAL_TRAIN_BASE_MODEL_ID } from "@llmville/game/tutorial/tutorialProgress";
 
 export default defineFlow(null, {
   browser: true,
   async run(f) {
+    const starter = getBaseModelDefinition(TUTORIAL_TRAIN_BASE_MODEL_ID);
+    if (starter === undefined) throw new Error("The quick start is missing its base model");
     const touch = await f.page("navigator.maxTouchPoints > 0") === true;
     const capture = async (name: string) => {
       await f.wait(1000);
@@ -80,8 +84,8 @@ export default defineFlow(null, {
       await activate("Close tablet");
       await f.see("Start your first fine-tune");
       await activate("Open model library");
-      await activate("Start fine-tune Llamma 3 Mini");
-      await f.see("Data commitment · Llamma 3 Mini");
+      await activate(`Start fine-tune ${starter.name}`);
+      await f.see(`Data commitment · ${starter.name}`);
       await f.waitForPage("window.__jg?.nativeUi?.point('Start training')");
       await capture("train-commitment");
       await activate("Start training");
@@ -91,18 +95,22 @@ export default defineFlow(null, {
       await activate("Reveal ");
       await activate("Open classified model");
       await activate("Continue");
+      await f.see("No models are serving yet");
+      await f.see("data/token");
+      await f.expectPage(String.raw`!/\d+\.\d{5,} (?:tok\/s|data\/token)\b/.test(window.__jg?.nativeUi?.text() ?? '')`, "model rates use bounded display precision");
+      await f.wheel(900, 720, 550);
+      await capture("trained-model-revealed");
       await activate("Close tablet");
       await f.see("Your first model is revealed");
-      await capture("trained-model-revealed");
       return;
     }
     await f.see("Choose a base model");
     await activate("Open model library");
-    await f.see("Llamma 3 Mini");
+    await f.see(starter.name);
     await capture("model-library");
-    await activate("Serve base Llamma 3 Mini");
+    await activate(`Serve base ${starter.name}`);
     await activate("Open GPU jobs");
-    await activate("Serve Llamma 3 Mini (licensed) for Sprout 60 · slot 1");
+    await activate(`Serve ${starter.name} (licensed) for Sprout 60 · slot 1`);
     await f.see("0 UNDEDICATED");
     await capture("gpu-jobs");
     await activate("Close tablet");

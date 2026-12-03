@@ -91,6 +91,22 @@ test("one billed period on reconnect, no missed-day backfill or repeated wallet 
   });
 });
 
+test("auto-pay settles exactly the remaining wallet and leaves a single receipt", async () => {
+  const { t, lab, debt } = fixture();
+  const ownerId = "exact-debt-owner";
+  const owner = await lab(ownerId);
+  const billId = await debt(owner.gameId, 100, createdAt - gameDayMs);
+  await t.run((ctx) => seedOwnerEconomy(ctx, ownerId, { money: 109.99, data: 0 }));
+  expect(await owner.collect()).toEqual({ paid: 0, unpaid: 1, overdue: 1 });
+  expect((await owner.state()).money).toBe(109.99);
+
+  await t.run((ctx) => seedOwnerEconomy(ctx, ownerId, { money: 110, data: 0 }));
+  expect(await owner.collect()).toEqual({ paid: 1, unpaid: 0, overdue: 0 });
+  expect(await owner.collect()).toEqual({ paid: 0, unpaid: 0, overdue: 0 });
+  expect((await owner.state()).money).toBe(0);
+  expect(await owner.bills()).toMatchObject({ outstandingCount: 0, recentPayments: [{ _id: billId, totalPaid: 110 }] });
+});
+
 test("arrears preserve the lab and its neighbors; the player can reduce future costs and sell one item", async () => {
   const { t, lab, debt } = fixture();
   const ownerId = "arrears-owner";

@@ -19,6 +19,7 @@ import {
   userModelTrainingVolumeLabel,
 } from "../models";
 import { formatTrainingDurationLabel } from "@llmville/game/models/trainingDurationLabel";
+import { formatModelStat } from "../formatModelStat";
 
 import { DISPLAY } from "../../ui/theme";
 import { C, FULL, Label, Row, Text } from "../../ui/kit";
@@ -62,9 +63,9 @@ export function BaseModelCard({ model, justUnlocked, highlight = false, onPrimar
     onTitle={onViewDetail === undefined ? undefined : () => onViewDetail(model.id)}
     subtitle={<Label size={11}>{model.sourceType === "closed_source" ? "CLOSED SOURCE" : "OPEN SOURCE"}</Label>}
     stats={<>
-      <ModelStatRow color="green" value={benchmarkToBarValue(model.benchmarkScore ?? 50)} label={`${model.benchmarkScore ?? 50} quality`} title="Benchmark score" />
-      <ModelStatRow color="yellow" value={tpsToBarValue(model.tokensPerSecond)} label={`${model.tokensPerSecond} tok/s`} title="Serving speed" />
-      <ModelStatRow color="blue" value={dataTokenRateToBarValue(model.tokensPerToken)} label={`${model.tokensPerToken} data/token`} title="Data yield per inference token" />
+      <ModelStatRow color="green" value={benchmarkToBarValue(model.benchmarkScore ?? 50)} label={`${formatModelStat(model.benchmarkScore ?? 50)} quality`} title="Benchmark score" />
+      <ModelStatRow color="yellow" value={tpsToBarValue(model.tokensPerSecond)} label={`${formatModelStat(model.tokensPerSecond)} tok/s`} title="Serving speed" />
+      <ModelStatRow color="blue" value={dataTokenRateToBarValue(model.tokensPerToken)} label={`${formatModelStat(model.tokensPerToken)} data/token`} title="Data yield per inference token" />
     </>}
     action={<>
       {model.actionKind === "train" && !training ? <>
@@ -75,7 +76,7 @@ export function BaseModelCard({ model, justUnlocked, highlight = false, onPrimar
       {model.actionKind === "scrape" && !training && (serveBase === undefined || "requiredVramGb" in serveBase) ? <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.progress} label="Collect data" /> : null}
       {serveBase === undefined ? null : "launch" in serveBase
         ? <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.serve} label="Serve base" onServe={serveBase.launch} />
-        : <Label size={11} color={C.amber}>{`SERVING NEEDS ${serveBase.requiredVramGb.toFixed(1)} GB VRAM`}</Label>}
+        : <Label size={11} color={C.amber}>{`SERVING NEEDS ${formatModelStat(serveBase.requiredVramGb)} GB VRAM`}</Label>}
       {model.actionKind === "locked" && !training ? <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.locked} label={model.actionLabel} /> : null}
       {training ? <RuneView items="end">
         <Label size={10} color={C.coral}>TRAINING</Label>
@@ -122,9 +123,9 @@ export function RevealedModelCard({ model, onServe, onViewBaseModel, onViewUserM
       ? <Row gap={4}><Label size={11}>{`${tier} ·`}</Label><RuneAction variant="link" label={`Base model ${baseLabel}`} run={() => onViewBaseModel(baseId)}><Label size={11} color={C.teal}>{baseLabel.toUpperCase()}</Label></RuneAction><Label size={11}>{`· ${volume}`}</Label></Row>
       : <Label size={11}>{`${tier} · ${baseLabel.toUpperCase()} · ${volume}`}</Label>}
     stats={<>
-      <ModelStatRow color="green" value={benchmarkToBarValue(model.benchmarkScore)} label={`${model.benchmarkScore} quality`} title="Benchmark score" />
-      <ModelStatRow color="yellow" value={tpsToBarValue(tps)} label={`${tps} tok/s`} fillOpacity={tpsFillOpacity} title="Serving speed" />
-      <ModelStatRow color="blue" value={dataTokenRateToBarValue(model.tokensPerToken)} label={`${model.tokensPerToken} data/token`} title="Data yield per inference token" />
+      <ModelStatRow color="green" value={benchmarkToBarValue(model.benchmarkScore)} label={`${formatModelStat(model.benchmarkScore)} quality`} title="Benchmark score" />
+      <ModelStatRow color="yellow" value={tpsToBarValue(tps)} label={`${formatModelStat(tps)} tok/s`} fillOpacity={tpsFillOpacity} title="Serving speed" />
+      <ModelStatRow color="blue" value={dataTokenRateToBarValue(model.tokensPerToken)} label={`${formatModelStat(model.tokensPerToken)} data/token`} title="Data yield per inference token" />
     </>}
     action={<>
       {isServing ? <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.serving} /> : <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.serve} onServe={onServe} />}

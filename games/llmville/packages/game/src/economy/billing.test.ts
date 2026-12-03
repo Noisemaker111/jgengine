@@ -107,6 +107,12 @@ describe("bill collection", () => {
     expect(decision.totalDue).toBe(110);
   });
 
+  test("collects the full debt at exact affordability but not one cent below", () => {
+    const inputs = { bill, now: bill.dueAt + gameDayMs, timeScale: 1440 };
+    expect(decideBillAutoPay({ ...inputs, money: 109.99 })).toMatchObject({ kind: "past_due", totalDue: 110 });
+    expect(decideBillAutoPay({ ...inputs, money: 110 })).toMatchObject({ kind: "pay", totalDue: 110 });
+  });
+
   test("defers an unpayable bill that is still inside its grace window", () => {
     expect(
       decideBillAutoPay({

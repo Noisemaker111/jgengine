@@ -407,8 +407,8 @@ describe("LLMville plays headless on the native surface", () => {
       await ui.press("Serve");
       expect(ui.sees("Choose a base model")).toBe(true);
       await ui.press("Open model library");
-      expect(ui.labels()).toContain("Serve base Llamma 3 Mini");
-      expect(ui.labels()).not.toContain("Serve base Alpaca 1");
+      expect(ui.labels()).toContain("Serve base Lanternwick Mini");
+      expect(ui.labels()).not.toContain("Serve base Farweld Index");
       await ui.press("Back to tablet home");
       await ui.press("Skip guide");
       await ui.press("Open Stats");
@@ -436,19 +436,19 @@ describe("LLMville plays headless on the native surface", () => {
       await ui.settle();
       await ui.press("Serve");
       await ui.press("Open model library");
-      expect(ui.labels()).not.toContain("Serve base Alpaca 1");
+      expect(ui.labels()).not.toContain("Serve base Farweld Index");
       expect(ui.sees("SERVING NEEDS 16.8 GB VRAM")).toBe(true);
       await ui.run(() => {
         lab.racks[0]!.installedHardwareModuleIds = ["gpu_4", "gpu_4"];
         lab.publish();
       });
-      await ui.press("Serve base Alpaca 1");
+      await ui.press("Serve base Farweld Index");
       await ui.press("Open GPU jobs");
-      await ui.press("Serve Alpaca 1 (licensed) for Sprout 80 Ti · slot 1");
+      await ui.press("Serve Farweld Index (licensed) for Sprout 80 Ti · slot 1");
       await ui.press("Close tablet");
       expect(ui.sees("Put your base model to work")).toBe(true);
       await ui.press("Open GPU jobs");
-      await ui.press("Serve Alpaca 1 (licensed) for Sprout 80 Ti · slot 2");
+      await ui.press("Serve Farweld Index (licensed) for Sprout 80 Ti · slot 2");
       await ui.press("Close tablet");
       expect(ui.sees("Your base model is earning")).toBe(true);
     } finally {

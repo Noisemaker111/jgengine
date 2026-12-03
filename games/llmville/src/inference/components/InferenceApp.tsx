@@ -34,6 +34,7 @@ import RackSlot from "../../infrastructure/components/RackSlot";
 import { RevealedModelCard, UnknownModelCard } from "../../models/components/ModelCard";
 import { ModelDetailView } from "../../models/components/ModelDetailView";
 import type { RevealingModelStats } from "../../models/components/ModelRevealOverlay";
+import { formatModelStat } from "../../models/formatModelStat";
 import { userModelTrainingVolumeLabel, type GameUserModel } from "../../models/models";
 
 interface InferenceAppProps {
@@ -236,10 +237,10 @@ export function InferenceApp({
           return <Stack key={model.id} gap={6} width={FULL}>
             <Row justify="between" width={FULL}>
               <Text size={12} weight={800}>{model.name}</Text>
-              <Row gap={6}><Token text={`${Math.round(tflops)} TFLOPS`} color={C.teal} /><Token text={`${Math.round(vram)}/${Math.round(model.footprintGb)} GB`} color={fits ? C.creamDim : C.coral} /></Row>
+              <Row gap={6}><Token text={`${Math.round(tflops)} TFLOPS`} color={C.teal} /><Token text={`${formatModelStat(vram)}/${formatModelStat(model.footprintGb)} GB`} color={fits ? C.creamDim : C.coral} /></Row>
             </Row>
             <DropLane target={`serving:${model.id}`} cards={servingCardsByModel.get(model.id) ?? []} emptyLabel="Drag a GPU here to serve this model." onDrop={drop} />
-            {fits ? null : <Text size={12} color={C.coral} role="status">{`Needs ${(model.footprintGb - vram).toFixed(1)} GB more GPU memory to earn income. Assign another GPU or choose a supported lower precision.`}</Text>}
+            {fits ? null : <Text size={12} color={C.coral} role="status">{`Needs ${formatModelStat(model.footprintGb - vram)} GB more GPU memory to earn income. Assign another GPU or choose a supported lower precision.`}</Text>}
           </Stack>;
         })}
     </Section>

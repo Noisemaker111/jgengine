@@ -262,12 +262,12 @@ test.each([
   if (!deployment.launched) throw new Error(deployment.reason);
   const { modelId } = deployment;
   const stored = () => t.run((ctx) => ctx.db.get(modelId));
-  expect((await stored())?.moneyPerToken).toBe(0.027);
+  expect(await stored()).toMatchObject({ name: "Lanternwick Mini (licensed)", baseModelId: "llamma_3", moneyPerToken: 0.027 });
   if (legacyRate) {
-    await t.run((ctx) => ctx.db.patch(modelId, { moneyPerToken: 0.0048 }));
+    await t.run((ctx) => ctx.db.patch(modelId, { name: "Llamma 3 Mini (licensed)", moneyPerToken: 0.0048 }));
     expect(await as.mutation(api.models.launch, launch)).toEqual({ launched: true, alreadyServing: true, modelId });
   }
-  expect((await scene()).models).toMatchObject([{ _id: modelId, moneyPerToken: 0.027 }]);
+  expect((await scene()).models).toMatchObject([{ _id: modelId, name: "Lanternwick Mini (licensed)", moneyPerToken: 0.027 }]);
   expect(await as.mutation(api.inference.assignCard, {
     gameId, rackId, slotIndex: 0, lane: "serving", targetModelId: modelId,
   })).toEqual({ ok: true });
@@ -298,4 +298,8 @@ test.each([
   expect((await game()).money).toBe(afterBill);
   expect((await scene()).models).toMatchObject([{ _id: modelId, isLicensedBaseServe: true, launchState: "serving" }]);
   expect((await stored())?.moneyPerToken).toBe(legacyRate ? 0.0048 : 0.027);
+  expect(await as.mutation(api.models.rename, { modelId, newName: "My evening deployment" })).toMatchObject({ renamed: true });
+  expect((await scene()).models).toMatchObject([{ _id: modelId, name: "My evening deployment", baseModelId: "llamma_3" }]);
+  expect(await as.mutation(api.models.rename, { modelId, newName: "Llamma 3 Mini (licensed)" })).toMatchObject({ renamed: true });
+  expect((await scene()).models).toMatchObject([{ _id: modelId, name: "Llamma 3 Mini (licensed)" }]);
 }, 60_000);

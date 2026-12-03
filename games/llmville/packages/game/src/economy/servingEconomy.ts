@@ -6,7 +6,7 @@ export const BASELINE_SERVING_BONUS = 1.05;
 
 /**
  * Sub-linear TFLOP scaling for serving throughput. Calibrated so a starter build (2× Sprout 60, one
- * serving a Llamma 3 fine-tune) clears its electricity and rent bills by ~$35/hr.
+ * serving a Lanternwick Mini fine-tune) clears its electricity and rent bills by ~$35/hr.
  */
 export const SERVING_TFLOP_THROUGHPUT_FACTOR = 0.0125;
 

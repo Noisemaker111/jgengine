@@ -241,7 +241,11 @@ export const rename = mutation({
     const decision = decideRenameModel(args.newName);
     if (!decision.renamed) return decision;
 
-    await ctx.db.patch(model._id, { name: decision.name, updatedAt: Date.now() });
+    await ctx.db.patch(model._id, {
+      name: decision.name,
+      ...(model.isLicensedBaseServe === true ? { hasCustomName: true } : {}),
+      updatedAt: Date.now(),
+    });
     return decision;
   },
 });

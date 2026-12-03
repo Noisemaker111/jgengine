@@ -26,7 +26,7 @@ and is enforced by the Convex mutations in `packages/backend/convex/`.
 - **Progression.**
   - [x] Data tokens research better hardware, from the Sprout 70 (75 tokens) to the
         Cairn CR72 (27,000 tokens), plus water-cooled racks and rack coolers.
-  - [x] Base models unlock by licence or data (Alpaca 1 for $200, Alpaca 2 at 5,000 data);
+  - [x] Base models unlock by licence or data (Farweld Index for $200, Farweld Archive at 5,000 data);
         each fine-tune commits 1x to 4x the minimum data and rolls the model's stats on reveal.
   - [x] Placing more items grows the plot's tiled footprint; upgrades and store tiers unlock.
   - [x] Optional Train and Serve quick-start guides, and a shared "neighborhood of makers" goal (5 labs).
@@ -35,9 +35,9 @@ and is enforced by the Convex mutations in `packages/backend/convex/`.
   erase the lab: keep earning, reduce installed power or sell spare stock by choice. A
   model nobody serves earns $0, and served income decays as the global frontier rises.
 - **First session.** Both guides start with a rack and one Sprout 60. For Train, collect books
-  until you have 500 data tokens, move the card to Train models, start a Llamma 3 Mini
+  until you have 500 data tokens, move the card to Train models, start a Lanternwick Mini
   fine-tune, and reveal the result. No serving step is required. For Serve, launch the
-  already-unlocked Llamma 3 Mini in the model library, then assign your GPU to its serving
+  already-unlocked Lanternwick Mini in the model library, then assign your GPU to its serving
   lane for token income. No fine-tune is required. Switch or skip the guide at any point;
   your lab stays as it is. Later you can research faster cards and run jobs in parallel.
 - **Design pillars.**

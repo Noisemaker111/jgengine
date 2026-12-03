@@ -139,6 +139,7 @@ export default defineSchema({
   models: defineTable({
     gameId: v.id("games"),
     name: v.string(),
+    hasCustomName: v.optional(v.boolean()),
     qualityTier: buildLiteralUnion(MODEL_QUALITY_TIER_VALUES),
     moneyPerToken: v.number(),
     tokensPerSecond: v.number(),
