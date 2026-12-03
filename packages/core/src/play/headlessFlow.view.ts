@@ -45,17 +45,11 @@ export function bootCaptureState(session: PlaySession, capture: GameCaptureConfi
 }
 
 /**
- * Play a proof flow headless: the real game through {@link createPlaySession}, keys mapped to the game's own
- * bindings, every wait in game time, so a flow that takes a minute in the browser takes seconds here.
- * Screenshots are skipped. A failing step stops the run and the report names it with the probe readings.
- *
- * @capability headless-flow play a game's TypeScript proof flow headless in seconds, with typed keys and probe checks
- */
-/**
  * An empty `localStorage` for a headless run that has none, as a fresh browser profile has: a game that
  * keeps its record in the page's storage boots the way a new player's does. Returns the undo.
+ * @internal shared with the game suite's proof runner
  */
-function freshPageStorage(): () => void {
+export function freshPageStorage(): () => void {
   if ("localStorage" in globalThis) return () => undefined;
   const items = new Map<string, string>();
   const storage = {
@@ -70,6 +64,13 @@ function freshPageStorage(): () => void {
   return () => { Reflect.deleteProperty(globalThis, "localStorage"); };
 }
 
+/**
+ * Play a proof flow headless: the real game through {@link createPlaySession}, keys mapped to the game's own
+ * bindings, every wait in game time, so a flow that takes a minute in the browser takes seconds here.
+ * Screenshots are skipped. A failing step stops the run and the report names it with the probe readings.
+ *
+ * @capability headless-flow play a game's TypeScript proof flow headless in seconds, with typed keys and probe checks
+ */
 export async function runFlowHeadless<TProbe extends ProbeReadings>(flow: HeadlessProofFlow<TProbe>, options: HeadlessFlowOptions = {}): Promise<FlowRunReport> {
   const unstore = freshPageStorage();
   try {
