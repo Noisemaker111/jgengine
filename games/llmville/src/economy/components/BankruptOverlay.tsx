@@ -1,6 +1,6 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
-import { api } from "@llmville/backend/convex/_generated/api";
-import { useMutation } from "convex/react";
+import { api } from "@llmville/backend/src/api";
+import { useMutation } from "@jgengine/cloudflare/react";
 import { useCallback, useState } from "@jgengine/core/ui/jsx";
 
 import { useAuth } from "../../auth";
@@ -8,7 +8,7 @@ import { showActionErrorFromException } from "../../runtime/actionFeedback";
 import { BankruptScreen } from "./BankruptScreen";
 
 export function BankruptOverlay() {
-  const { convexUser } = useAuth();
+  const { profile } = useAuth();
   const clearBankruptcy = useMutation(api.user.clearBankruptcy);
   const [isDismissing, setIsDismissing] = useState(false);
 
@@ -23,7 +23,7 @@ export function BankruptOverlay() {
     }
   }, [clearBankruptcy]);
 
-  if (convexUser?.bankruptAt === undefined) return null;
+  if (profile?.bankruptAt === undefined) return null;
 
   return <BankruptScreen isDismissing={isDismissing} onDismiss={() => void dismiss()} />;
 }

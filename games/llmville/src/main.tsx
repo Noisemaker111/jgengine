@@ -2,7 +2,7 @@
 import ReactDOM from "@jgengine/core/ui/jsx/client.view";
 
 import { LlmvilleApp } from "./app";
-import { readOptimisticConvexToken } from "./auth/sessionToken";
+import { readSessionSubject } from "./auth/backendClient";
 import { registerServiceWorker } from "./pwa/serviceWorker";
 import { loadGameSessionModule } from "./runtime/gameRoutePreload";
 import { loadAuthScreenModule } from "./user/authScreenPreload";
@@ -29,7 +29,7 @@ registerServiceWorker();
 // not a 5-second wait. New visitors land on /login instead, so warm the small
 // auth-screen chunk and keep the giant game download off their critical path.
 {
-  const warm = readOptimisticConvexToken()
+  const warm = readSessionSubject()
     ? () => void loadGameSessionModule()
     : () => void loadAuthScreenModule();
   const idle = (window as typeof window & {

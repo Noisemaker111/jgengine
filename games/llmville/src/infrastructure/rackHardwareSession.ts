@@ -2,9 +2,9 @@
  * Rack hardware session — one warehouse↔rack move mutation plus cooler mutations for one play session.
  */
 
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
-import { api } from "@llmville/backend/convex/_generated/api";
-import { useMutation } from "convex/react";
+import type { Id } from "@llmville/backend/src/dataModel";
+import { api } from "@llmville/backend/src/api";
+import { useMutation } from "@jgengine/cloudflare/react";
 import { useCallback } from "@jgengine/core/ui/jsx";
 
 import type { PlacedRack } from "./infrastructure";

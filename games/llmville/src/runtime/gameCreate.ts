@@ -1,8 +1,8 @@
 import { navigate } from "../screens/screenRouter";
 import { preloadScreen } from "../screens/screens";
-import { api } from "@llmville/backend/convex/_generated/api";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
-import { useMutation } from "convex/react";
+import { api } from "@llmville/backend/src/api";
+import type { Id } from "@llmville/backend/src/dataModel";
+import { useMutation } from "@jgengine/cloudflare/react";
 import { useCallback, useEffect, useRef, useState } from "@jgengine/core/ui/jsx";
 
 import { useAuth } from "../auth";
@@ -22,11 +22,11 @@ export function preloadGameCreateRoute() {
 
 /**
  * Authenticated play entry: resume an existing world or bootstrap one, then
- * navigate to `/game/$gameId`. Uses Convex auth so remembered sessions do not
- * wait on the better-auth `/get-session` round-trip.
+ * navigate to `/game/$gameId`. Waits only on the backend accepting the stored
+ * session, so a remembered login goes straight in.
  */
 export function useGameCreateEntry() {
-  const { isConvexAuthenticated, isConvexAuthLoading, isAuthenticated, isLoading, convexUser, user } = useAuth();
+  const { isBackendAuthenticated, isBackendAuthLoading, isAuthenticated, isLoading, profile, user } = useAuth();
   const userWorld = useUserWorld();
   const bootstrapWorld = useMutation(api.world.bootstrapWorld);
 
@@ -35,7 +35,7 @@ export function useGameCreateEntry() {
   const startedRef = useRef(false);
 
   const displayName =
-    convexUser?.displayName?.trim() || resolveAuthUsername(convexUser) || user?.name?.trim() || "Player";
+    profile?.displayName?.trim() || resolveAuthUsername(profile) || user?.name?.trim() || "Player";
 
   const enterGame = useCallback(
     async (gameId: Id<"games">) => {
@@ -47,8 +47,8 @@ export function useGameCreateEntry() {
   );
 
   useEffect(() => {
-    if (isConvexAuthLoading) return;
-    if (!isConvexAuthenticated) {
+    if (isBackendAuthLoading) return;
+    if (!isBackendAuthenticated) {
       if (isLoading || isAuthenticated) return;
       void navigate({ to: "/login", search: { intent: "play" }, replace: true });
       return;
@@ -94,8 +94,8 @@ export function useGameCreateEntry() {
     displayName,
     enterGame,
     isAuthenticated,
-    isConvexAuthenticated,
-    isConvexAuthLoading,
+    isBackendAuthenticated,
+    isBackendAuthLoading,
     isLoading,
     navigate,
     userWorld,
@@ -103,7 +103,7 @@ export function useGameCreateEntry() {
   ]);
 
   const phase: GameCreatePhase = (() => {
-    if (isConvexAuthLoading || !isConvexAuthenticated) return "auth";
+    if (isBackendAuthLoading || !isBackendAuthenticated) return "auth";
     if (error !== null) return "error";
     if (userWorld === undefined) return "loading";
     if (userWorld !== null) return "redirecting";

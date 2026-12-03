@@ -7,7 +7,7 @@ import { TUTORIAL_TRAIN_BASE_MODEL_ID } from "@llmville/game/tutorial/tutorialPr
 
 import { deriveWorldSceneSummary } from "../infrastructure/infrastructure";
 
-test("the client's live rate joins a Convex model _id to its real serving assignment", () => {
+test("the client's live rate joins a model document _id to its real serving assignment", () => {
   const base = decideLaunchLicensedBaseServe({
     baseModelId: TUTORIAL_TRAIN_BASE_MODEL_ID, modelCatalog: {}, totalVramGb: 6, now: 0,
   });

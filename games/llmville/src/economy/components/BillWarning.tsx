@@ -1,7 +1,7 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
-import { useQuery } from "convex/react";
-import { api } from "@llmville/backend/convex/_generated/api";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import { useQuery } from "@jgengine/cloudflare/react";
+import { api } from "@llmville/backend/src/api";
+import type { Id } from "@llmville/backend/src/dataModel";
 import { Button, C, Text } from "../../ui/kit";
 
 export function BillWarning({ gameId, onOpen }: { gameId: Id<"games">; onOpen: () => void }) {

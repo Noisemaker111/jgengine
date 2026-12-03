@@ -1,9 +1,9 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { useEffect, useRef, useState } from "@jgengine/core/ui/jsx";
-import { useMutation, useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
-import { api } from "@llmville/backend/convex/_generated/api";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import { useMutation, useQuery } from "@jgengine/cloudflare/react";
+import type { FunctionReturnType } from "@jgengine/cloudflare/server";
+import { api } from "@llmville/backend/src/api";
+import type { Id } from "@llmville/backend/src/dataModel";
 import type { VerifierId } from "@llmville/game/models/verification";
 import { Button, C, ErrorText, FULL, Heading, Label, Muted, Panel, Stack, Text } from "../../ui/kit";
 

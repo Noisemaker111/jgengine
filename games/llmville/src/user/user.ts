@@ -1,6 +1,6 @@
 import { navigate } from "../screens/screenRouter";
-import { api } from "@llmville/backend/convex/_generated/api";
-import { useMutation, useQuery } from "convex/react";
+import { api } from "@llmville/backend/src/api";
+import { useMutation, useQuery } from "@jgengine/cloudflare/react";
 import { useEffect, useState } from "@jgengine/core/ui/jsx";
 
 import { BASE_POWER_CAPACITY_KW } from "@llmville/game/infrastructure/infrastructure";
@@ -25,7 +25,7 @@ function normalizeProfileRouteUsername(raw: string): string {
 }
 
 export function useProfileScreen({ usernameParam }: UseProfileScreenParams) {
-  const { isAuthenticated, convexUser, logout } = useAuth();
+  const { isAuthenticated, profile, logout } = useAuth();
   const normalizedUsername = normalizeProfileRouteUsername(usernameParam);
   const publicProfile = useQuery(api.user.getPublicProfileByUsername, { username: normalizedUsername });
   const updateProfile = useMutation(api.user.updateProfile);
@@ -38,9 +38,9 @@ export function useProfileScreen({ usernameParam }: UseProfileScreenParams) {
 
   const isOwnProfile =
     isAuthenticated
-    && convexUser !== null
-    && convexUser !== undefined
-    && convexUser.username?.toLowerCase() === normalizedUsername;
+    && profile !== null
+    && profile !== undefined
+    && profile.username?.toLowerCase() === normalizedUsername;
 
   useEffect(() => {
     if (publicProfile?.username) {
@@ -80,8 +80,8 @@ export function useProfileScreen({ usernameParam }: UseProfileScreenParams) {
 
   const usernameAvailable = useQuery(
     api.user.isUsernameAvailable,
-    isOwnProfile && usernameCheck && convexUser
-      ? { username: usernameCheck, excludeExternalId: convexUser.externalId }
+    isOwnProfile && usernameCheck && profile
+      ? { username: usernameCheck, excludeExternalId: profile.externalId }
       : "skip",
   );
 

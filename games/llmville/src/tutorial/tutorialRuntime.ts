@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "@jgengine/core/ui/jsx";
-import { useMutation } from "convex/react";
+import { useMutation } from "@jgengine/cloudflare/react";
 
-import { api } from "@llmville/backend/convex/_generated/api";
+import { api } from "@llmville/backend/src/api";
 import { RACK_CATALOG } from "@llmville/game/infrastructure/catalog";
 import { computeAssignmentStats } from "@llmville/game/infrastructure/infrastructure";
 import { defaultOpeningChoice, openingGuideStep, parseOpeningChoice, type OpeningChoice, type OpeningStep } from "@llmville/game/tutorial/openingGuide";

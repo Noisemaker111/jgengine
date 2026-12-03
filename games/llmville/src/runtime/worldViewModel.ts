@@ -22,7 +22,7 @@ import type { TutorialStage } from "@llmville/game/tutorial/tutorialStages";
 import type { DatacenterClaim, PlacementCellPolicy } from "@llmville/game/datacenter/claims";
 import type { CellCoord } from "@llmville/game/datacenter/grid";
 import type { GamePlayerProfile } from "../user/user";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import type { Id } from "@llmville/backend/src/dataModel";
 
 export interface RuntimeGame {
   _id: Id<"games">;

@@ -32,9 +32,9 @@ import { readPlayerPosition } from "../runtime/playerPosition";
 import { showActionError, showActionErrorThrottled } from "../runtime/actionFeedback";
 import type { ShopCatalogItem } from "../store/store";
 import { formatFacing } from "@llmville/game/world/cardinal";
-import { api } from "@llmville/backend/convex/_generated/api";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
-import { useMutation } from "convex/react";
+import { api } from "@llmville/backend/src/api";
+import type { Id } from "@llmville/backend/src/dataModel";
+import { useMutation } from "@jgengine/cloudflare/react";
 import { INTERACTION_TARGET_TYPE } from "@llmville/game/simulation/interaction";
 import { useCallback, useMemo } from "@jgengine/core/ui/jsx";
 

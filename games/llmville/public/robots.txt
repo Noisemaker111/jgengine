@@ -7,7 +7,7 @@ Disallow: /game/
 Disallow: /dashboard
 Disallow: /settings
 
-# Coding agents: agent API discovery (Convex site URL, not the game UI)
+# Coding agents: agent API discovery (the backend URL, not the game UI)
 # https://llmville.com/.well-known/llmville-agent.json
 
 Sitemap: https://llmville.com/sitemap.xml

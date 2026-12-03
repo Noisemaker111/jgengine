@@ -1,6 +1,6 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
-import { api } from "@llmville/backend/convex/_generated/api";
-import { useMutation } from "convex/react";
+import { api } from "@llmville/backend/src/api";
+import { useMutation } from "@jgengine/cloudflare/react";
 import { useCallback, useEffect, useMemo, useState } from "@jgengine/core/ui/jsx";
 import { RuneView } from "@jgengine/core/ui/rune/primitives.view";
 
