@@ -11,7 +11,7 @@ function withPreview(run: (dir: string) => void): void {
   const dir = mkdtempSync(join(tmpdir(), "repo-preview-"));
   try {
     mkdirSync(join(dir, "play"));
-    for (const file of ["index.html", "previews.html", "play/index.html", "_headers"]) {
+    for (const file of ["index.html", "previews.html", "games.html", "play/index.html", "_headers"]) {
       writeFileSync(join(dir, file), "untrusted build output");
     }
     run(dir);

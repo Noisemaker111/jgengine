@@ -33,7 +33,7 @@ export function preparePreview(directory: string, branch: string, commit: string
   }
   visit(directory);
   if (count + 4 > 20_000) throw new Error("Exceeds the Pages 20,000 asset limit");
-  for (const name of ["index.html", "previews.html", "play/index.html"]) {
+  for (const name of ["index.html", "previews.html", "games.html", "play/index.html"]) {
     if (!lstatSync(join(directory, name)).isFile()) throw new Error(`Missing preview entry: ${name}`);
   }
   writeFileSync(join(directory, "__preview.json"), JSON.stringify({ branch, commit }));
@@ -44,6 +44,8 @@ export function preparePreview(directory: string, branch: string, commit: string
     "  Cache-Control: public, max-age=31536000, immutable",
     "/play/assets/*",
     "  Cache-Control: public, max-age=31536000, immutable",
+    "/play/*",
+    "  Content-Security-Policy: connect-src 'self' blob: http://127.0.0.1:3210 http://127.0.0.1:3211 ws://127.0.0.1:3210 ws://127.0.0.1:4625",
     "/__preview.json",
     "  Cache-Control: no-store",
     "  Access-Control-Allow-Origin: *",

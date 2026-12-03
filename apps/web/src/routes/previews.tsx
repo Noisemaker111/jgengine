@@ -2,7 +2,7 @@
 import { useEffect, useState } from "@jgengine/core/ui/jsx";
 
 import { Page } from "../components/Layout";
-import { loadPreviews, type PreviewEntry } from "../lib/previews";
+import { loadPreviews, type PreviewEntry } from "../api/github/previews";
 import { definePage } from "../site/routes";
 
 export const Route = definePage({
@@ -38,12 +38,12 @@ function Previews() {
           <ul className="mt-8 divide-y divide-line border-y border-line">
             {entries.map(({ branch, title, number, origin, commit, head }) => (
               <li key={branch} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4">
-                <div className="min-w-0">
+                <div className="min-w-0 max-w-full break-words">
                   {number === null
                     ? <h2 className="font-semibold text-fg">Main</h2>
                     : <a className="link font-semibold" href={`https://github.com/Noisemaker111/jgengine/pull/${number}`}>#{number} {title}</a>}
                   <p className="mt-1 text-sm text-muted">
-                    {commit === null ? "No published build" : `Built from ${commit.slice(0, 9)}${head !== null && head !== commit ? " · newer commit pending" : ""}`}
+                    {commit === null ? "No verified build" : `Built from ${commit.slice(0, 9)}${head !== null && head !== commit ? " · newer commit not published" : ""}`}
                   </p>
                 </div>
                 {commit !== null && (

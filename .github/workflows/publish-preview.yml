@@ -22,6 +22,7 @@ jobs:
     outputs:
       branch: ${{ steps.ref.outputs.branch }}
       pr: ${{ steps.ref.outputs.pr }}
+      sha: ${{ steps.ref.outputs.sha }}
     steps:
       - name: Resolve the current preview from GitHub’s run metadata
         id: ref
@@ -34,8 +35,18 @@ jobs:
           case "$(jq -r '.workflow_run.event' "$GITHUB_EVENT_PATH")" in
             push|workflow_dispatch)
               [[ $ref == main && $source == "$GITHUB_REPOSITORY" ]] || exit 0
-              [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) == "$sha" ]] || exit 0
-              echo "branch=main" >> "$GITHUB_OUTPUT"
+              title=$(jq -r '.workflow_run.display_title' "$GITHUB_EVENT_PATH")
+              if [[ $(jq -r '.workflow_run.event' "$GITHUB_EVENT_PATH") == workflow_dispatch && $title =~ ^Backfill\ PR\ ([1-9][0-9]*)\ at\ ([a-f0-9]{40})$ ]]; then
+                pr=${BASH_REMATCH[1]}
+                sha=${BASH_REMATCH[2]}
+                head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr" --jq 'select(.state == "open" and .base.ref == "main") | .head.sha')
+                [[ $head == "$sha" ]] || exit 0
+                echo "branch=pr-$pr" >> "$GITHUB_OUTPUT"
+                echo "pr=$pr" >> "$GITHUB_OUTPUT"
+              else
+                [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) == "$sha" ]] || exit 0
+                echo "branch=main" >> "$GITHUB_OUTPUT"
+              fi
               ;;
             pull_request)
               pr=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f base=main -f "head=${source%%/*}:$ref" |
@@ -45,6 +56,7 @@ jobs:
               echo "pr=$pr" >> "$GITHUB_OUTPUT"
               ;;
           esac
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: identify
@@ -63,7 +75,7 @@ jobs:
     env:
       BRANCH: ${{ needs.identify.outputs.branch }}
       PR: ${{ needs.identify.outputs.pr }}
-      SHA: ${{ github.event.workflow_run.head_sha }}
+      SHA: ${{ needs.identify.outputs.sha }}
     steps:
       - name: Check out trusted publisher code
         uses: actions/checkout@v4
@@ -88,7 +100,7 @@ jobs:
         run: |
           assets="$RUNNER_TEMP/preview-assets"
           bun scripts/repo-preview.ts "$assets" "$BRANCH" "$SHA"
-          bun build apps/web/src/previewWorker.ts --target=browser --define 'process.env.GITHUB_TOKEN=undefined' --outfile "$assets/_worker.js"
+          bun build apps/web/src/previewWorker.ts --target=browser --outfile "$assets/_worker.js"
       - name: Ignore builds superseded while waiting to publish
         id: current
         env:
@@ -131,6 +143,15 @@ jobs:
           for attempt in {1..12}; do
             if curl --silent --show-error --fail --max-time 10 "$url/__preview.json" |
               jq -e --arg commit "$SHA" --arg branch "$BRANCH" '.commit == $commit and .branch == $branch' > /dev/null; then
+              pages=(/ /previews /games /play/ /llms.txt)
+              for file in "$RUNNER_TEMP"/preview-assets/games/*.html; do
+                [[ -f $file ]] || break
+                game=${file##*/}
+                pages+=("/games/${game%.html}")
+              done
+              for path in "${pages[@]}"; do
+                curl --silent --show-error --fail --head --max-time 10 "$url$path" | grep -i '^x-robots-tag:.*noindex' > /dev/null
+              done
               printf 'Preview for `%s`: [Site](%s) · [Games](%s/games) · [All previews](%s/previews)\n' "$SHA" "$url" "$url" "$url" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
@@ -145,10 +166,13 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
+    concurrency:
+      group: preview-report-${{ needs.identify.outputs.pr }}
+      cancel-in-progress: false
     env:
       GH_TOKEN: ${{ github.token }}
       PR: ${{ needs.identify.outputs.pr }}
-      SHA: ${{ github.event.workflow_run.head_sha }}
+      SHA: ${{ needs.identify.outputs.sha }}
       BUILD_RESULT: ${{ github.event.workflow_run.conclusion }}
       DEPLOY_RESULT: ${{ needs.deploy.result }}
       DEPLOY_STATE: ${{ needs.deploy.outputs.state }}
@@ -161,7 +185,7 @@ jobs:
           run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           url="https://pr-$PR.jgengine-preview.pages.dev"
           if [[ $DEPLOY_RESULT == success && $DEPLOY_STATE == published ]]; then
-            detail="[Open preview]($url) · [Play games]($url/games) · [All previews](https://main.jgengine-preview.pages.dev/previews)"
+            detail=$(printf '%s\n\n%s' "[Open preview]($url) · [Play games]($url/games) · [All previews](https://main.jgengine-preview.pages.dev/previews)" 'Public test build, potentially from a fork. Do not enter real credentials or private data.')
           elif [[ $DEPLOY_STATE == unconfigured ]]; then
             detail='The build passed, but Cloudflare Pages preview credentials are not configured yet.'
           elif [[ $BUILD_RESULT != success ]]; then

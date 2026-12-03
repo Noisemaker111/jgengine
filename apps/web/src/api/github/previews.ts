@@ -1,4 +1,4 @@
-export const PREVIEW_DOMAIN = "jgengine-preview.pages.dev";
+const PREVIEW_DOMAIN = "jgengine-preview.pages.dev";
 const PULLS = "https://api.github.com/repos/Noisemaker111/jgengine/pulls?state=open&base=main&per_page=100";
 
 export interface PreviewEntry {

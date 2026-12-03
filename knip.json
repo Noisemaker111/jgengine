@@ -101,6 +101,7 @@
     "apps/web": {
       "entry": [
         "src/client.tsx",
+        "src/previewWorker.ts",
         "src/styles.css",
         "src/site/render.tsx",
         "**/*.test.{ts,tsx}",

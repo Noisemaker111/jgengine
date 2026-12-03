@@ -23,7 +23,18 @@ open PRs only; old preview deployments are subject to
 3. Push to main or run **Build playable preview** on main. A successful build stages the site and
    games even before credentials exist. **Publish playable preview** uploads only after checking the
    separate project's identity, reserved production branch and domains, then checks the stable
-   URL against the commit it uploaded. Open PRs get a build on their next push.
+   URL against the commit it uploaded.
+
+To backfill existing PRs (or build a conflicted PR or a fork waiting on Actions approval) from a
+shell authenticated to GitHub:
+
+```sh
+gh pr list --base main --state open --limit 100 --json number,headRefOid \
+  --jq '.[] | [.number, .headRefOid] | @tsv' |
+while read -r pr sha; do
+  gh workflow run build-preview.yml --ref main -f "pull_request=$pr" -f "head_sha=$sha"
+done
+```
 
 The first workflow builds and provisions assets using read-only GitHub access. The separate
 publisher runs from the default branch and receives only static files from the build. Its own
@@ -41,8 +52,7 @@ VITE_JG_REPO_PREVIEW=1 bun --cwd=apps/web run build:checked
 preview=$(mktemp -d)
 cp -a apps/web/dist/client/. "$preview/"
 bun scripts/repo-preview.ts "$preview" main "$(git rev-parse HEAD)"
-bun build apps/web/src/previewWorker.ts --target=browser \
-  --define 'process.env.GITHUB_TOKEN=undefined' --outfile "$preview/_worker.js"
+bun build apps/web/src/previewWorker.ts --target=browser --outfile "$preview/_worker.js"
 (cd "$preview" && bunx wrangler@4.127.1 pages dev . --port 3001)
 ```
 
