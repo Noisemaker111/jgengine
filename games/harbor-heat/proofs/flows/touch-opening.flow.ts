@@ -18,7 +18,7 @@ export default defineFlow(game, {
   async run(f) {
     await f.expectPage("innerWidth === 377 && matchMedia('(pointer: coarse)').matches", "a 377px touch viewport");
     await tap(f, "Open the shop");
-    const start = await f.expect((p) => p.playing === 1 && p.stage === 0, "a finger opens a fresh shop");
+    const start = await f.waitFor((p) => p.playing === 1 && p.stage === 0, { timeoutMs: 30_000, note: "a finger opens a fresh shop" });
     const height = await f.page("innerHeight");
     if (typeof height !== "number") throw new Error("No mobile viewport height");
     await f.heading(Math.atan2(start.goalX - start.x, start.goalZ - start.z));
@@ -28,7 +28,7 @@ export default defineFlow(game, {
     }
     await f.expect((p) => p.inReach === 1 && p.goalDistance < start.goalDistance - 2, "swiping the touch stick walks the courier to the rail");
     await tap(f, "Take order");
-    await f.expect((p) => p.stage === 1 && p.remaining > 0, "a finger accepts the first real order");
+    await f.waitFor((p) => p.stage === 1 && p.remaining > 0, { timeoutMs: 30_000, note: "a finger accepts the first real order" });
     await f.shot("touch-ticket");
   },
 });

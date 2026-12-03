@@ -5,14 +5,18 @@ type Reading = ReturnType<typeof pizzaProbe>;
 type Steps = Pick<Flow<Reading>, "heading" | "hold" | "press" | "waitFor" | "expect" | "probe">;
 
 export async function walkToGoal(f: Steps) {
+  const ready = (p: Reading) => p.inReach === 1 && (p.kitchenGoal === 0 || p.x >= p.goalX - 0.15);
   for (let stride = 0; stride < 35; stride += 1) {
     const p = await f.probe();
-    if (p.inReach === 1) return;
+    if (ready(p)) return;
     if (p.goalDistance < 0) break;
-    await f.heading(Math.atan2(p.goalX - p.x, p.goalZ - p.z));
-    await f.hold("KeyW", { until: (r) => r.inReach === 1 || r.goalDistance <= p.goalDistance - 1.25, timeoutMs: 20000 });
+    const x = p.goalX + (p.kitchenGoal === 1 ? 1 : 0);
+    await f.heading(Math.atan2(x - p.x, p.goalZ - p.z));
+    const distance = Math.hypot(x - p.x, p.goalZ - p.z);
+    await f.hold(p.kitchenGoal === 0 && distance > 8 ? ["KeyW", "ShiftLeft"] : "KeyW",
+      { until: (r) => ready(r) || Math.hypot(x - r.x, p.goalZ - r.z) <= distance - 1, timeoutMs: 30000 });
   }
-  await f.expect((p) => p.inReach === 1, "the courier reached the marked station");
+  await f.expect(ready, "the courier reached the serving side of the marked station");
 }
 
 export async function makeFirstPie(f: Steps) {

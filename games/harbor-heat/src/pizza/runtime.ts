@@ -410,6 +410,7 @@ export function pizzaProbe(ctx: GameContext) {
     goalX: goal?.at[0] ?? 0,
     goalZ: goal?.at[2] ?? 0,
     goalDistance: goal?.distance ?? -1,
+    kitchenGoal: goal !== null && STATION[goal.id] !== undefined ? 1 : 0,
     inReach: goal !== null && inReach(goal) ? 1 : 0,
     ready: goal?.ready === true ? 1 : 0,
     stage: order === undefined ? -1 : ["offered", "dough", "sauce", "toppings", "oven", "baked", "boxed", "carried", "delivered", "failed"].indexOf(order.stage),

@@ -17,6 +17,7 @@ export default defineFlow(game, {
     await boxAndCarry(f);
     await f.shot("ready-to-deliver");
     await makeDelivery(f);
+    await f.report("paid pizza");
     await f.shot("paid-receipt");
   },
 });

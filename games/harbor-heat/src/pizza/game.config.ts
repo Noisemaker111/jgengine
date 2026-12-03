@@ -78,12 +78,14 @@ export const game = defineGame({
   sceneFlockModels: flockModels,
   scenePathKinds: [],
   controls: {
-    touch: { buttons: [{ action: "sprint", label: "Sprint" }] },
+    touch: { look: true, buttons: [{ action: "sprint", label: "Sprint" }] },
     movement: { collideObjects: true, turnSpeed: 9 },
   },
   input: {
     ...DEFAULT_WALK_CODES,
     sprint: ["ShiftLeft"],
+    turnLeft: ["ArrowLeft"],
+    turnRight: ["ArrowRight"],
     "pizza.use": ["KeyE"],
     "pizza.pause": ["KeyP"],
     "pizza.dismount": ["KeyF"],
@@ -104,7 +106,7 @@ export const game = defineGame({
   },
   camera: {
     rig: "chase",
-    rigs: { chase: { distance: 5.7, height: 2.7, lookHeight: 1.25, springDamping: 8, fov: { base: 64, speedForMax: 0 } } },
+    rigs: { chase: { headingSource: "input", distance: 5.7, height: 2.7, lookHeight: 1.25, springDamping: 8, fov: { base: 64, speedForMax: 0 } } },
     lens: { frustum: { far: 750 } },
   },
   time: { dayLength: 720, start: 460 },

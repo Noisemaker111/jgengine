@@ -8,7 +8,7 @@ Make and deliver pizza at Vell’s, a boardwalk shop on the Mainsail coast. Buil
 
 ## Play a shift
 
-- Walk with **WASD** or the touch stick. At the station highlighted by your ticket, press **E** or tap the marked action. **Shift** sprints on foot. You can stop an offline shift with **P** or Pause; Continue restores your active orders and courier position.
+- Walk with **WASD** or the touch stick. Turn the view with the **left/right arrow keys** or drag on the street on touch. At the station highlighted by your ticket, press **E** or tap the marked action. **Shift** sprints on foot. You can stop an offline shift with **P** or Pause; Continue restores your active orders, courier position and fleet.
 - Go to the rail, prep bench, deck oven, boxing pass and delivery rack in that order. Pull when the needle goes green. If you burn a pie, remake it or let the ticket expire, then check the receipt and take another.
 - Walk, take the shop bicycle for free, or rent the scooter for $2 beside the pass. Park with **F** or Park. A bike or scooter can carry more pies, but stop before handing one over. Check the paper route chart once you have a box.
 
