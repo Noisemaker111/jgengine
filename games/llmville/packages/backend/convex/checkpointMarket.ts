@@ -1,6 +1,6 @@
 import { paginationOptsValidator } from "convex/server";
 import { v, type Infer } from "convex/values";
-import { fromMinorUnits, toMinorUnits } from "@jgengine/core/economy/currency";
+import { fromMinorUnits } from "@jgengine/core/economy/currency";
 import { CURRENCIES } from "@llmville/game/economy/currency";
 import { getBaseModelDefinition } from "@llmville/game/models/baseModels";
 import { computeModelVramFootprintGb } from "@llmville/game/models/quantization";
@@ -12,8 +12,9 @@ import {
   checkpointListingIdValidator,
   type checkpointManifestValidator,
 } from "./checkpointMarketSchema";
-import { addCurrency, currencyBalanceForOwner, deductCurrency, hasCashCreditRoom, isExactCashBalance, moneyCents } from "./currency";
+import { currencyBalanceForOwner, earnedPeerCashCents, hasCashCreditRoom, isExactCashBalance, moneyCents, settleReservedCash } from "./currency";
 import { resolveActor } from "./permissions";
+import { readPlayerState } from "./playerProfile";
 
 type CheckpointManifest = Infer<typeof checkpointManifestValidator>;
 const GRANT_KIND = "serve_only_v1" as const;
@@ -72,14 +73,6 @@ async function walletCents(ctx: QueryCtx, owner: string) {
 
 async function canCreditWallet(ctx: QueryCtx, owner: string, cents: number) {
   return isExactCashBalance(cents) && await hasCashCreditRoom(ctx, owner, cents);
-}
-
-async function settleWallet(ctx: MutationCtx, gameId: Id<"games">, before: number, delta: number) {
-  const dollars = fromMinorUnits(CURRENCIES.money, Math.abs(delta));
-  const result = await (delta < 0 ? deductCurrency : addCurrency)(ctx, gameId, "money", dollars);
-  if (!result.success || toMinorUnits(CURRENCIES.money, result.newBalance) !== before + delta) {
-    throw new Error("Checkpoint settlement did not apply its exact cents");
-  }
 }
 
 async function usage(ctx: QueryCtx, lane: string, epoch: number, bucket: string) {
@@ -260,15 +253,17 @@ export const buyCheckpoint = mutation({
     }
     if (args.quotedPriceCents !== priceCents) return fail("stale_quote");
 
-    const buyerBalance = await walletCents(ctx, owner);
+    const buyer = await readPlayerState(ctx, owner);
+    const buyerBalance = moneyCents(buyer.economy["money"] ?? 0);
     const sellerBalance = seller && await walletCents(ctx, seller.createdBy);
     if (buyerBalance === null || (seller && (sellerBalance === null || !await canCreditWallet(ctx, seller.createdBy, sellerBalance + priceCents)))) {
       return fail("wallet_limit");
     }
     if (buyerBalance < priceCents) return fail("insufficient_funds");
+    if (seller && earnedPeerCashCents(buyer) < priceCents) return fail("insufficient_earned_cash");
     if (!isExactCashBalance(buyerBalance - priceCents)) return fail("wallet_limit");
-    await settleWallet(ctx, game._id, buyerBalance, -priceCents);
-    if (seller && sellerBalance !== null) await settleWallet(ctx, seller._id, sellerBalance, priceCents);
+    await settleReservedCash(ctx, owner, -priceCents, seller ? "earned" : "regular");
+    if (seller) await settleReservedCash(ctx, seller.createdBy, priceCents, "earned");
     if (npc) await recordUsage(ctx, NPC_SUPPLY_LANE, epoch, GLOBAL_BUCKET, stock, 1, priceCents);
     const license = {
       listingId: args.listingId,
@@ -362,10 +357,13 @@ export const sellCheckpointToNpc = mutation({
     const balance = await walletCents(ctx, owner);
     if (balance === null || !await canCreditWallet(ctx, owner, balance + NPC_ORDER_PRICE_CENTS)) return fail("wallet_limit");
 
-    await settleWallet(ctx, game._id, balance, NPC_ORDER_PRICE_CENTS);
+    const earnedCash = model.trainedWithLabData === true;
+    await settleReservedCash(ctx, owner, NPC_ORDER_PRICE_CENTS, earnedCash ? "earned" : "regular");
     await recordUsage(ctx, NPC_BUYER_LANE, epoch, bucket, ownerUsage, 1, NPC_ORDER_PRICE_CENTS);
     await recordUsage(ctx, NPC_BUYER_LANE, epoch, GLOBAL_BUCKET, pool, 1, NPC_ORDER_PRICE_CENTS);
-    const npcSale = { requestId: args.requestId, orderId: args.orderId, priceCents: NPC_ORDER_PRICE_CENTS, soldAt: now };
+    const npcSale = { requestId: args.requestId, orderId: args.orderId, priceCents: NPC_ORDER_PRICE_CENTS, soldAt: now,
+      ...(earnedCash ? { earnedCash: true as const } : {}),
+    };
     if (checkpoint) {
       await ctx.db.patch(checkpoint._id, { npcSale });
       return npcSaleResult(checkpoint._id, npcSale);
@@ -402,7 +400,7 @@ export async function settleCheckpointServing(
   const totalUnits = NPC_APP_UNIT_LIMIT - remaining - (existing?.units ?? 0);
   const totalCents = totalUnits * NPC_APP_CENTS_PER_UNIT;
   if (totalCents <= 0 || !await canCreditWallet(ctx, game.createdBy, balance + totalCents)) return 0;
-  await settleWallet(ctx, game._id, balance, totalCents);
+  await settleReservedCash(ctx, game.createdBy, totalCents, "earned");
   await recordUsage(ctx, NPC_APP_LANE, epoch, bucket, existing, totalUnits, totalCents);
   for (const [licenseId, units] of accepted) {
     const previous = await usage(ctx, NPC_APP_LICENSE_LANE, epoch, licenseId);
@@ -502,6 +500,7 @@ export const modelsForSale = query({
         modelId: model._id, name: model.name,
         canList: !checkpoint?.publication,
         canSellToNpc: !checkpoint?.npcSale && fitsNpcOrder(pinned),
+        earnsPeerCash: model.trainedWithLabData === true,
       };
     }));
     return { ...result, page: models.filter(model => model !== null) };
@@ -536,6 +535,7 @@ export const receipts = query({
       })),
       npcSales: listings.flatMap((row) => row.npcSale ? [{
         listingId: row._id, sourceModelId: row.sourceModelId, priceCents: row.npcSale.priceCents, soldAt: row.npcSale.soldAt,
+        earnedCash: row.npcSale.earnedCash === true,
       }] : []),
       serving: {
         appId: NPC_APP_ID, epoch, servedUnits: appUsage?.units ?? 0, earnedCents: appUsage?.cents ?? 0,

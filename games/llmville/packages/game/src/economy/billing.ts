@@ -56,6 +56,9 @@ interface BillCalendar {
 
 export interface DailyBillsInputs extends BillCalendar {
   racks: readonly RackSnapshot[];
+  electricityRacks?: readonly RackSnapshot[];
+  electricityCoolerOverheadKw?: number;
+  meteredComputeCents?: number;
   hasActiveCompute: boolean;
   claimedCellCount: number;
 }
@@ -88,7 +91,8 @@ export function nextDailyBillingPeriod(inputs: BillCalendar): { gameDay: number;
 }
 
 export function computeDailyBillSnapshot(inputs: DailyBillsInputs, gameDay: number): DailyBillRow[] {
-  const hw = computeRackHardwareStats(inputs.racks);
+  const electricityRacks = inputs.electricityRacks ?? inputs.racks;
+  const hw = computeRackHardwareStats(electricityRacks);
   const dueAt = computeBillDueAt(inputs.now, inputs.gameTimeScale, GRACE_PERIOD_DAYS);
   const bills: DailyBillRow[] = [];
 
@@ -109,7 +113,7 @@ export function computeDailyBillSnapshot(inputs: DailyBillsInputs, gameDay: numb
   };
 
   const coolingInputs = rackThermalInputs(inputs.racks);
-  const coolingOverheadKw = getRackCoolerOverheadKw(coolingInputs);
+  const coolingOverheadKw = inputs.electricityCoolerOverheadKw ?? getRackCoolerOverheadKw(rackThermalInputs(electricityRacks));
   const kW = hw.totalPowerDrawWatts / 1000 + coolingOverheadKw;
   const electricityRate = ELECTRICITY_RATE_PER_KW * getDailyModifier(new Date(inputs.now)).electricityMult;
   if (kW > 0 && inputs.hasActiveCompute) {
@@ -118,6 +122,21 @@ export function computeDailyBillSnapshot(inputs: DailyBillsInputs, gameDay: numb
       `Electricity: ${kW.toFixed(3)} kW × $${Math.round(electricityRate * 100) / 100}/kW`,
       kW * electricityRate,
     );
+  }
+
+  const meteredCents = Math.floor(inputs.meteredComputeCents ?? 0);
+  if (meteredCents > 0) {
+    const electricity = bills.find(bill => bill.billType === "electricity");
+    if (electricity) {
+      electricity.amount += meteredCents / 100;
+      electricity.description += "; includes metered GPU exchange work";
+    } else {
+      bills.push({
+        billType: "electricity", billCategory: "daily", description: "Electricity: metered GPU exchange work",
+        amount: meteredCents / 100, dueAt, gracePeriodDays: GRACE_PERIOD_DAYS, aprRate: APR_RATES.electricity,
+        lateFeeAccrued: 0, isOverdue: false, billingPeriod: `Game day ${gameDay}`, createdAt: inputs.now,
+      });
+    }
   }
 
   // Water bill only from cooling units that declare waterConsumption > 0 (bad water tiers + high-demand best tier).

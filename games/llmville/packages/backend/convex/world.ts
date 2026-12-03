@@ -48,6 +48,8 @@ import {
 import { placedObjectsNear } from "./worldObjects";
 import { activeTrainingSessionsForGame, readTrainingStateForOwner, writeTrainingStateForOwner } from "./training";
 import { currentLab, labsByLastUse, leasesBlockingClose, withdrawOpenGpuOffers } from "./computeLeaseState";
+import { releaseCapacityForLab } from "./computeCapacity";
+import { carryUnpaidComputeEnergy } from "./computeEnergy";
 import { isBotActorExternalId } from "./botActor";
 
 
@@ -143,6 +145,8 @@ const WORLD_GRAPH_TABLES = [
 
 export async function closeLabForReset(ctx: MutationCtx, game: Doc<"games">) {
   if (game.closingAt === undefined) {
+    await releaseCapacityForLab(ctx, game);
+    await carryUnpaidComputeEnergy(ctx, game._id, game.createdBy);
     await ctx.db.patch(game._id, { closingAt: Date.now() });
     await withdrawOpenGpuOffers(ctx, game.createdBy, { gameId: game._id });
   }
@@ -174,10 +178,10 @@ export const wipeAllGameplayData = internalMutation({
     const ownerIds = new Set(games.map(game => game.createdBy));
     for (const owner of ownerIds) {
       if (await leasesBlockingClose(ctx, owner) !== null) throw new Error("Cannot wipe labs with active GPU leases");
-      await clearResetRuntimeJobs(ctx, owner, games.filter(game => game.createdBy === owner).map(game => game._id), true);
     }
+    for (const game of games) await closeLabForReset(ctx, game);
+    for (const owner of ownerIds) await clearResetRuntimeJobs(ctx, owner, games.filter(game => game.createdBy === owner).map(game => game._id), true);
     for (const game of games) {
-      await closeLabForReset(ctx, game);
       await deleteGameObjects(ctx, game._id, game.createdBy);
     }
     for (const game of games) {

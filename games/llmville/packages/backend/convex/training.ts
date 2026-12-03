@@ -34,7 +34,7 @@ export async function trainingJobsForGame(
   options: { includeLeased?: boolean } = {},
 ): Promise<readonly TrainingJob[]> {
   return (await readTrainingStateForOwner(ctx, game.createdBy, nowMs)).queue.jobs.filter(
-    (job) => (options.includeLeased || job.spec.leaseOfferId === undefined)
+    (job) => job.spec.capacityBookingId === undefined && (options.includeLeased || job.spec.leaseOfferId === undefined)
       && (job.spec.gameId === undefined || job.spec.gameId === game._id),
   );
 }

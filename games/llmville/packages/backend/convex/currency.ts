@@ -13,9 +13,12 @@ import {
   type CurrencyId,
 } from "@llmville/game/economy/currency";
 import { hostLeases, MAX_ACTIVE_HOST_LEASES, renterLease } from "./computeLeaseState";
-import { patchPlayerState, readPlayerState } from "./playerProfile";
+import { MAX_RESERVED_CAPACITY_CENTS, reservedCapacityCash } from "./computeCapacityState";
+import { MAX_RESERVED_EQUIPMENT_CENTS, reservedEquipmentCash } from "./equipmentAuctionState";
+import { earnedPeerCashCents, moneyCents, patchPlayerState, readPlayerState } from "./playerProfile";
 
 export type { CurrencyId } from "@llmville/game/economy/currency";
+export { earnedPeerCashCents, moneyCents } from "./playerProfile";
 
 export type AdjustCurrencyResult = { success: true; newBalance: number } | { success: false; reason: string };
 const ERRORS = {
@@ -23,36 +26,54 @@ const ERRORS = {
 } as const;
 export const MAX_LEASE_PRICE_CENTS = 100_000_000;
 export const LEASE_WALLET_CEILING_CENTS = 2 ** 51;
-const MAX_RESERVED_LEASE_CENTS = (MAX_ACTIVE_HOST_LEASES + 1) * MAX_LEASE_PRICE_CENTS;
-
-export function moneyCents(balance: number) {
-  try {
-    return toMinorUnits(CURRENCIES.money, balance);
-  } catch (error) {
-    if (!(error instanceof RangeError)) throw error;
-    return null;
-  }
-}
+const MAX_MARKET_RESERVE_CENTS = (MAX_ACTIVE_HOST_LEASES + 1) * MAX_LEASE_PRICE_CENTS
+  + MAX_RESERVED_CAPACITY_CENTS + MAX_RESERVED_EQUIPMENT_CENTS;
 
 export function isExactCashBalance(cents: number) {
   return Number.isSafeInteger(cents) && moneyCents(fromMinorUnits(CURRENCIES.money, cents)) === cents;
 }
 
-async function reservedLeaseCash(ctx: QueryCtx, owner: string) {
-  const [hosts, renter] = await Promise.all([hostLeases(ctx, owner, "active"), renterLease(ctx, owner)]);
-  return hosts.reduce((total, lease) => total + lease.priceCents, renter?.heldCents ?? 0);
+async function reservedMarketCash(ctx: QueryCtx, owner: string) {
+  const [hosts, renter, capacity, equipment] = await Promise.all([
+    hostLeases(ctx, owner, "active"), renterLease(ctx, owner), reservedCapacityCash(ctx, owner), reservedEquipmentCash(ctx, owner),
+  ]);
+  return hosts.reduce((total, lease) => total + lease.priceCents, (renter?.heldCents ?? 0) + capacity + equipment);
 }
 
-export async function canReserveLeaseCash(ctx: QueryCtx, owner: string, balanceAfterCents: number, newReserveCents: number) {
-  const balanceWithNewReserve = balanceAfterCents + newReserveCents;
-  if (balanceAfterCents < 0 || !Number.isSafeInteger(balanceWithNewReserve) || balanceWithNewReserve > LEASE_WALLET_CEILING_CENTS) return false;
-  return balanceWithNewReserve <= LEASE_WALLET_CEILING_CENTS - MAX_RESERVED_LEASE_CENTS ||
-    balanceWithNewReserve + await reservedLeaseCash(ctx, owner) <= LEASE_WALLET_CEILING_CENTS;
+export async function canReserveLeaseCash(ctx: QueryCtx, owner: string, balanceAfterCents: number, newReserveCents: number, replacedReserveCents = 0) {
+  const balanceWithNewReserve = balanceAfterCents + newReserveCents - replacedReserveCents;
+  if (!Number.isSafeInteger(balanceAfterCents) || balanceAfterCents < 0 ||
+    !Number.isSafeInteger(newReserveCents) || newReserveCents < 0 ||
+    !Number.isSafeInteger(replacedReserveCents) || replacedReserveCents < 0 ||
+    !Number.isSafeInteger(balanceWithNewReserve) || balanceWithNewReserve > LEASE_WALLET_CEILING_CENTS) return false;
+  return balanceWithNewReserve <= LEASE_WALLET_CEILING_CENTS - MAX_MARKET_RESERVE_CENTS ||
+    balanceWithNewReserve + await reservedMarketCash(ctx, owner) <= LEASE_WALLET_CEILING_CENTS;
+}
+
+export async function settleReservedCash(ctx: MutationCtx, owner: string, deltaCents: number, source: "regular" | "earned" = "regular") {
+  if (!Number.isSafeInteger(deltaCents)) throw new Error("Invalid market wallet adjustment");
+  if (deltaCents === 0) return;
+  await patchPlayerState(ctx, owner, (state) => {
+    const balance = moneyCents(state.economy["money"] ?? 0);
+    const next = balance === null ? -1 : balance + deltaCents;
+    if (next < 0 || !isExactCashBalance(next)) throw new Error("Invalid market wallet balance");
+    const earned = earnedPeerCashCents(state) + (source === "earned" ? deltaCents : 0);
+    if (earned < 0) throw new Error("Insufficient earned cash for market settlement");
+    return {
+      ...state,
+      economy: { ...state.economy, money: fromMinorUnits(CURRENCIES.money, next) },
+      earnedPeerCashCents: earned,
+    };
+  });
+}
+
+export async function earnedPeerCashForOwner(ctx: QueryCtx, owner: string) {
+  return earnedPeerCashCents(await readPlayerState(ctx, owner));
 }
 
 export async function hasCashCreditRoom(ctx: QueryCtx, owner: string, newBalanceCents: number) {
-  if (newBalanceCents <= LEASE_WALLET_CEILING_CENTS - MAX_RESERVED_LEASE_CENTS) return true;
-  const reserved = await reservedLeaseCash(ctx, owner);
+  if (newBalanceCents <= LEASE_WALLET_CEILING_CENTS - MAX_MARKET_RESERVE_CENTS) return true;
+  const reserved = await reservedMarketCash(ctx, owner);
   return reserved === 0 || newBalanceCents + reserved <= LEASE_WALLET_CEILING_CENTS;
 }
 
@@ -73,11 +94,10 @@ export async function seedOwnerEconomy(ctx: MutationCtx, ownerExternalId: string
   await patchPlayerState(ctx, ownerExternalId, (state) => ({ ...state, economy }));
 }
 
-async function writeBalance(ctx: MutationCtx, ownerExternalId: string, currency: CurrencyId, balance: number) {
-  await patchPlayerState(ctx, ownerExternalId, (state) => ({ ...state, economy: { ...state.economy, [currency]: balance } }));
-}
-
-export async function adjustCurrency(ctx: MutationCtx, gameId: Id<"games">, currency: CurrencyId, operation: CurrencyOperation, amount: number): Promise<AdjustCurrencyResult> {
+async function adjustCurrency(
+  ctx: MutationCtx, gameId: Id<"games">, currency: CurrencyId, operation: CurrencyOperation, amount: number,
+  source: "regular" | "earned" = "regular",
+): Promise<AdjustCurrencyResult> {
   const game = await ctx.db.get(gameId);
   if (!game) return sanitizeCurrencyAmount(amount, CURRENCIES[currency]) === 0 ? { success: true, newBalance: 0 } : { success: false, reason: ERRORS.gameNotFound };
   const current = await currencyBalance(ctx, game, currency);
@@ -89,12 +109,26 @@ export async function adjustCurrency(ctx: MutationCtx, gameId: Id<"games">, curr
   }
   const adjustment = applyCurrencyOperation(CURRENCIES[currency], current, operation, amount);
   if (!adjustment.success) return adjustment;
-  if (adjustment.appliedDelta !== 0) await writeBalance(ctx, game.createdBy, currency, adjustment.newBalance);
+  if (adjustment.appliedDelta !== 0) {
+    if (currency === "money") {
+      const delta = toMinorUnits(CURRENCIES.money, adjustment.appliedDelta);
+      if (!isExactCashBalance(toMinorUnits(CURRENCIES.money, current) + delta)) return { success: false, reason: "wallet_limit" };
+      await settleReservedCash(ctx, game.createdBy, delta, source);
+    } else {
+      await patchPlayerState(ctx, game.createdBy, state => ({
+        ...state, economy: { ...state.economy, [currency]: adjustment.newBalance },
+      }));
+    }
+  }
   return { success: true, newBalance: adjustment.newBalance };
 }
 
 export function addCurrency(ctx: MutationCtx, gameId: Id<"games">, currency: CurrencyId, amount: number): Promise<AdjustCurrencyResult> {
   return adjustCurrency(ctx, gameId, currency, "add", amount);
+}
+
+export function addEarnedCash(ctx: MutationCtx, gameId: Id<"games">, amount: number): Promise<AdjustCurrencyResult> {
+  return adjustCurrency(ctx, gameId, "money", "add", amount, "earned");
 }
 
 export function deductCurrency(ctx: MutationCtx, gameId: Id<"games">, currency: CurrencyId, amount: number): Promise<AdjustCurrencyResult> {

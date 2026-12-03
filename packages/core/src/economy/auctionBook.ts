@@ -150,8 +150,11 @@ interface CollectionBoxState {
  *
  * @capability auction-book timed bid auctions with escrowed bids, buyout, anti-snipe close extension, and collection-box settlement
  */
-export function createAuctionBook(config: AuctionBookConfig): AuctionBook {
-  const auctions = new Map<string, AuctionState>();
+export function createAuctionBook(config: AuctionBookConfig, initialAuctions: readonly Auction[] = []): AuctionBook {
+  const auctions = new Map<string, AuctionState>(initialAuctions.map(auction => [auction.id, {
+    ...auction,
+    highBid: auction.highBid === null ? null : { ...auction.highBid },
+  }]));
   const boxes = new Map<string, CollectionBoxState>();
   let counter = 0;
 
@@ -183,7 +186,7 @@ export function createAuctionBook(config: AuctionBookConfig): AuctionBook {
   }
 
   function snapshot(state: AuctionState): Auction {
-    return { ...state, highBid: state.highBid };
+    return { ...state, highBid: state.highBid === null ? null : { ...state.highBid } };
   }
 
   function minimumBid(state: AuctionState): number {

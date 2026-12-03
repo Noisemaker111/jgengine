@@ -16,6 +16,9 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { hostLeases } from "./computeLeaseState";
+import { capacityHostOffers } from "./computeCapacityState";
+import { computeEnergyAccount, meteredSlotKey } from "./computeEnergy";
+import { getRackCoolingUnitDefinition } from "@llmville/game/infrastructure/catalog";
 import { loadGlobalFrontierOffset } from "./dailyMarket";
 import { ownedClaimCount } from "./datacenter";
 import { getEditorAccess, getReadAccess } from "./permissions";
@@ -40,21 +43,43 @@ function billCalendar(game: Doc<"games">, now: number) {
 
 async function dailyBillInputs(ctx: QueryCtx, game: Doc<"games">, now: number) {
   const gameId = game._id;
-  const [racks, trainingJobs, models, hostedModels, datacenterClaims, reservations] = await Promise.all([
+  const [racks, trainingJobs, models, hostedModels, datacenterClaims, leases, capacity, energy] = await Promise.all([
     gameRacks(ctx, game),
     trainingJobsForGame(ctx, game, now),
     ctx.db.query("models").withIndex("by_game_id", (q) => q.eq("gameId", gameId)).collect(),
     ctx.db.query("hostedModels").withIndex("by_game_id_and_active", (q) => q.eq("gameId", gameId).eq("active", true)).collect(),
     ownedClaimCount(ctx, gameId),
     hostLeases(ctx, game.createdBy, "active"),
+    capacityHostOffers(ctx, game.createdBy),
+    computeEnergyAccount(ctx, game.createdBy),
   ]);
-  const hasActiveReservation = reservations.some(lease => lease.hostGameId === gameId &&
+  const hasActiveLegacyLease = leases.some(lease => lease.hostGameId === gameId &&
     lease.startsAt !== undefined && lease.startsAt <= now && lease.endsAt !== undefined && now < lease.endsAt);
+  const reserved = new Set([
+    ...(energy?.meteredSlots ?? []),
+    ...capacity.filter(offer => offer.hostGameId === gameId).map(offer => meteredSlotKey(gameId, offer.rackId, offer.slotIndex)),
+  ]);
+  const snapshots = rackSnapshots(racks);
+  const electricityRacks = reserved.size === 0 ? snapshots : snapshots.map(rack => rack.installedHardwareModuleIds === undefined ? rack : ({
+    ...rack,
+    installedHardwareModuleIds: rack.installedHardwareModuleIds.map((id, slot) =>
+      reserved.has(meteredSlotKey(gameId, rack.rackId, slot)) ? null : id),
+  }));
+  const electricityCoolerOverheadKw = reserved.size === 0 ? undefined : snapshots.reduce((kw, rack, index) => {
+    if (!rack.installedCoolerId) return kw;
+    const installed = rack.installedHardwareModuleIds?.filter(Boolean).length ?? 0;
+    const nonMarket = electricityRacks[index]?.installedHardwareModuleIds?.filter(Boolean).length ?? 0;
+    return kw + getRackCoolingUnitDefinition(rack.installedCoolerId).powerOverheadKw * (installed === 0 ? 1 : nonMarket / installed);
+  }, 0);
   return {
     ...billCalendar(game, now),
-    racks: rackSnapshots(racks),
+    racks: snapshots,
+    electricityRacks,
+    ...(electricityCoolerOverheadKw === undefined ? {} : { electricityCoolerOverheadKw }),
+    meteredComputeCents: energy?.cents ?? 0,
+    energy,
     hasActiveCompute:
-      hasActiveReservation || trainingJobs.length > 0 || models.some((m) => m.launchState === "serving") || hostedModels.length > 0,
+      hasActiveLegacyLease || trainingJobs.length > 0 || models.some((m) => m.launchState === "serving") || hostedModels.length > 0,
     claimedCellCount: datacenterClaims,
   };
 }
@@ -63,10 +88,17 @@ export async function trySpawnDailyBills(ctx: MutationCtx, gameId: Id<"games">, 
   const game = await ctx.db.get(gameId);
   if (!game || game.closingAt !== undefined || !shouldSpawnDailyBills(billCalendar(game, now))) return 0;
 
-  const decision = computeDailyBills(await dailyBillInputs(ctx, game, now));
+  const inputs = await dailyBillInputs(ctx, game, now);
+  const decision = computeDailyBills(inputs);
   if (decision.kind === "skip") return 0;
 
-  await Promise.all(decision.bills.map((bill) => ctx.db.insert("bills", { gameId, ...bill })));
+  const meteredComputeCents = Math.floor(inputs.meteredComputeCents);
+  await Promise.all(decision.bills.map((bill) => ctx.db.insert("bills", {
+    gameId, ...bill, ...(bill.billType === "electricity" && meteredComputeCents > 0 ? { meteredComputeCents } : {}),
+  })));
+  if (inputs.energy) {
+    await ctx.db.patch(inputs.energy._id, { cents: inputs.energy.cents - meteredComputeCents, meteredSlots: undefined });
+  }
   await ctx.db.patch(game._id, { lastBilledGameDay: decision.gameDay, updatedAt: Date.now() });
   if (decision.bills.length > 0) await autoPayBillsForGame(ctx, gameId, now);
   return decision.bills.length;

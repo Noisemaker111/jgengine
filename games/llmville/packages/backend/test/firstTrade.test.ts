@@ -3,6 +3,7 @@ import { convexTest } from "convex-test";
 
 import { api, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
+import { earnedPeerCashForOwner } from "../convex/currency";
 import schema from "../convex/schema";
 
 process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
@@ -52,6 +53,22 @@ test("three labs rent real compute, trade a pinned license, and earn without own
     return rackId;
   }
 
+  type Lab = Awaited<ReturnType<typeof joinLab>>;
+  const earned = (lab: Lab) => t.query(ctx => earnedPeerCashForOwner(ctx, lab.userId));
+  async function completeNpcWork(lab: Lab, rackId: string) {
+    const work = await lab.client.mutation(api.computeExchange.acceptNpcGpuWork, {
+      gameId: lab.gameId, rackId, slotIndex: 0, orderId: "warmup", requestId: "trade-npc-work",
+    });
+    if (!work.ok || work.endsAt === undefined) throw new Error("Expected NPC work booking");
+    expect(await earned(lab)).toBe(0);
+    const before = (await lab.game()).money;
+    setSystemTime(work.endsAt);
+    await t.mutation(internal.computeExchange.finishLease, { offerId: work.offerId });
+    await t.mutation(internal.computeExchange.finishLease, { offerId: work.offerId });
+    expect((await lab.game()).money).toBe(before + 65);
+    expect(await earned(lab)).toBe(6_500);
+  }
+
   const host = await joinLab("trade-host");
   const operator = await joinLab("trade-operator");
   const trainer = await joinLab("trade-trainer");
@@ -62,7 +79,6 @@ test("three labs rent real compute, trade a pinned license, and earn without own
   expect((await trainer.scene()).racks).toEqual([]);
   expect((await trainer.game()).dataTokens).toBe(0);
   const hostStart = (await host.game()).money;
-  const trainerStart = (await trainer.game()).money;
   const rentCents = 2_000;
   const offer = await host.client.mutation(api.computeExchange.offerGpu, {
     gameId: host.gameId, rackId: hostRack, slotIndex: 0, durationCode: "short", priceCents: rentCents, requestId: "trade-offer-1",
@@ -73,6 +89,17 @@ test("three labs rent real compute, trade a pinned license, and earn without own
   const rent = () => trainer.client.mutation(api.computeExchange.rentAndTrain, {
     gameId: trainer.gameId, offerId: offer.offerId, quotedPriceCents: rentCents, baseModelId: "llamma_3", requestId: "trade-rent-1",
   });
+  expect((await trainer.game()).money).toBe(1_500);
+  expect(await rent()).toEqual({ ok: false, reason: "insufficient_earned_cash" });
+  const trainerRack = await installStarterCard(trainer, 77.2);
+  await completeNpcWork(trainer, trainerRack);
+  expect(await trainer.client.mutation(api.rack.moveHardware, {
+    gameId: trainer.gameId, rackId: trainerRack, from: { kind: "slot", slot: 0 }, to: { kind: "stock" },
+  })).toEqual({ moved: true });
+  expect(await trainer.client.mutation(api.build.pickup, {
+    gameId: trainer.gameId, itemId: "starter_rack", playerX: 77.2, playerZ: 10.5,
+  })).toMatchObject({ pickedUp: true });
+  const trainerStart = (await trainer.game()).money;
   const lease = await rent();
   if (!lease.ok || lease.endsAt === undefined) throw new Error(lease.ok ? "Lease has no delivery time" : lease.reason);
   expect(await rent()).toEqual(lease);
@@ -92,6 +119,8 @@ test("three labs rent real compute, trade a pinned license, and earn without own
   await host.join();
 
   expect((await host.game()).money).toBe(hostStart + rentCents / 100);
+  expect(await earned(host)).toBe(rentCents);
+  expect(await earned(trainer)).toBe(6_500 - rentCents);
   expect((await host.scene()).racks).toMatchObject([{ id: hostRack, installedHardwareModuleIds: ["gpu_1", null] }]);
   expect((await trainer.scene()).racks).toEqual([]);
   expect((await trainer.scene()).models).toHaveLength(1);
@@ -99,23 +128,27 @@ test("three labs rent real compute, trade a pinned license, and earn without own
   expect(trained).toMatchObject({ baseModelId: "llamma_3", trainingDataTokens: 500, launchState: "owned" });
   expect(await trainer.client.mutation(api.models.reveal, { modelId: trained._id })).toEqual({ revealed: true });
 
-  const licenseCents = 3_200;
+  const licenseCents = 6_500;
   const listing = await trainer.client.mutation(api.checkpointMarket.listCheckpoint, {
     modelId: trained._id, priceCents: licenseCents, requestId: "trade-list-1",
   });
   if (!listing.ok) throw new Error(listing.reason);
   expect((await trainer.game()).money).toBe(trainerStart - rentCents / 100);
 
-  const operatorStart = (await operator.game()).money;
   const buy = () => operator.client.mutation(api.checkpointMarket.buyCheckpoint, {
     buyerGameId: operator.gameId, listingId: listing.listingId, quotedPriceCents: licenseCents, requestId: "trade-license-1",
   });
+  expect(await buy()).toEqual({ ok: false, reason: "insufficient_earned_cash" });
+  await completeNpcWork(operator, operatorRack);
+  const operatorStart = (await operator.game()).money;
   const license = await buy();
   if (!license.ok) throw new Error(license.reason);
   expect(await buy()).toEqual(license);
   expect((await trainer.game()).money).toBe(trainerStart - rentCents / 100 + licenseCents / 100);
   expect((await trainer.scene()).models).toMatchObject([{ _id: trained._id, launchState: "owned" }]);
   expect((await operator.game()).money).toBe(operatorStart - licenseCents / 100);
+  expect(await earned(operator)).toBe(0);
+  expect(await earned(trainer)).toBe(6_500 - rentCents + licenseCents);
   expect((await operator.game()).dataTokens).toBe(0);
 
   expect(await trainer.client.mutation(api.checkpointMarket.delistCheckpoint, { listingId: listing.listingId })).toMatchObject({ ok: true });
@@ -129,10 +162,20 @@ test("three labs rent real compute, trade a pinned license, and earn without own
     gameId: operator.gameId, rackId: operatorRack, slotIndex: 0, lane: "serving", targetModelId: deployment.modelId,
   })).toEqual({ ok: true });
 
+  const auction = await trainer.client.mutation(api.equipmentAuctions.postLot, {
+    gameId: trainer.gameId, requestId: "trade-equipment", lot: { kind: "gpu", gpuId: "gpu_1" },
+    startPriceCents: 100, durationCode: "quick",
+  });
+  if (!auction.ok || auction.endsAt === undefined) throw new Error("Expected the trainer's GPU lot");
+  const bid = () => operator.client.mutation(api.equipmentAuctions.bid, {
+    gameId: operator.gameId, requestId: "trade-bid-1", auctionId: auction.auctionId, amountCents: 100,
+  });
+  expect(await bid()).toEqual({ ok: false, reason: "insufficient_earned_cash" });
   const beforeServing = (await operator.game()).money;
+  const servingStart = Date.now();
   const players = [{ serverId: operator.serverId, userId: operator.userId, homeGameId: operator.gameId }];
   for (let elapsed = 2_000; elapsed <= 60_000; elapsed += 2_000) {
-    const nowMs = lease.endsAt + elapsed;
+    const nowMs = servingStart + elapsed;
     setSystemTime(new Date(nowMs));
     await t.mutation(internal.serving.tickServingIncomeBatch, { players, nowMs });
   }
@@ -148,4 +191,14 @@ test("three labs rent real compute, trade a pinned license, and earn without own
   expect((await operator.scene()).activeTrainingSessions).toEqual([]);
   await t.mutation(internal.serving.tickServingIncomeBatch, { players, nowMs: Date.now() });
   expect((await operator.game()).money).toBe(afterServing);
+  expect(await earned(operator)).toBe(page[0]!.earnedCents);
+  expect(await bid()).toMatchObject({ ok: true, amountCents: 100 });
+  expect(await earned(operator)).toBe(page[0]!.earnedCents - 100);
+  setSystemTime(auction.endsAt);
+  const finishAuction = () => t.mutation(internal.equipmentAuctions.finishAuction, {
+    auctionId: auction.auctionId, expectedEndsAt: auction.endsAt!,
+  });
+  await finishAuction();
+  await finishAuction();
+  expect(await earned(trainer)).toBe(6_500 - rentCents + licenseCents + 100);
 });

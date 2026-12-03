@@ -178,7 +178,7 @@ class NativeSurface {
       text: () => this.visibleNodes().filter(node => node.tag === "rune-text").map(nativeLabel).join("\n"),
       point: (label: string) => {
         const wanted = label.toLowerCase();
-        const node = this.visibleNodes().filter(node => nativeEnabled(node) && node.props.onPress !== undefined && nativeLabel(node).toLowerCase().includes(wanted))
+        const node = this.visibleNodes().filter(node => nativeEnabled(node) && (node.props.onPress !== undefined || node.tag === "rune-field") && nativeLabel(node).toLowerCase().includes(wanted))
           .sort((a,b) => nativeLabel(a).length - nativeLabel(b).length)[0];
         if (node === undefined || this.ui === null) return null;
         const rect = this.ui.nativeRects.get(node.id);

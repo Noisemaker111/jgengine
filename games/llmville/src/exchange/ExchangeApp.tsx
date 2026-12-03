@@ -1,55 +1,23 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { useRef, useState, type ReactNode } from "@jgengine/core/ui/jsx";
-import { RuneView } from "@jgengine/core/ui/rune/primitives.view";
 import { formatModelStat } from "../models/formatModelStat";
-import { Button, C, ErrorText, Field, FULL, Heading, Label, Muted, Panel, Row, Stack, Text } from "../ui/kit";
+import { Button, FULL, Muted, Stack, Text } from "../ui/kit";
+import { CapacityHost, FirmMarket, SpotMarket, WorkloadChoice } from "./CapacityMarket";
+import { EquipmentMarket } from "./EquipmentMarket";
+import { Action, Availability, Card, Choices, PriceForm, Screen, ScrollPage, Section, Terms, duration, exchangeFirmQuoteKey, price, time, type Actions, type Activity } from "./ExchangeViewParts";
 import {
-  exchangeFailureText,
-  parseExchangePrice,
   type CheckpointManifestView,
   type CheckpointsView,
   type ComputeView,
   type ExchangeAdapter,
-  type ExchangeAvailability,
-  type ExchangeFailure,
-  type ExchangeIntent,
   type ExchangePageControl,
   type ExchangeReceiptView,
   type ExchangeScreen,
 } from "./exchange";
 
-type Tab = "checkpoints" | "compute";
-type Activity = { kind: "idle" } | { kind: "pending" | "accepted"; key: string }
-  | { kind: "error"; key: string; reason: ExchangeFailure };
-type Actions = { activity: Activity; run: (intent: ExchangeIntent) => void };
-
-const money = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" });
-const time = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
-const price = (cents: number): string => money.format(cents / 100);
-function duration(ms: number): string {
-  const seconds = Math.ceil(ms / 1000);
-  return seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} sec`;
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return <Stack width={FULL} gap={8}>
-    <Heading size={18} width={FULL}>{title}</Heading>
-    {children}
-  </Stack>;
-}
-
-function Card({ name, tag, children }: { name: string; tag?: string; children: ReactNode }) {
-  return <Panel shell="inset" width={FULL} padding={12} gap={8}>
-    {tag === undefined ? null : <Label color={C.teal} width={FULL}>{tag}</Label>}
-    <Text size={16} weight={800} width={FULL}>{name}</Text>
-    {children}
-  </Panel>;
-}
-
-function Terms({ children }: { children: string }) {
-  return <Text size={14} width={FULL}>{children}</Text>;
-}
-
+const tabs = [{ id: "checkpoints", label: "Checkpoints" }, { id: "compute", label: "Compute" }, { id: "equipment", label: "Equipment" }] as const;
+const computeModes = [{ id: "firm", label: "Firm" }, { id: "spot", label: "Interruptible" }, { id: "instant", label: "Instant" }, { id: "host", label: "Host" }] as const;
+type Tab = (typeof tabs)[number]["id"];
 function Manifest({ model }: { model: CheckpointManifestView }) {
   return <>
     <Terms>{`Base: ${model.baseName} · ${model.precision}`}</Terms>
@@ -57,35 +25,6 @@ function Manifest({ model }: { model: CheckpointManifestView }) {
     {model.benchmark === undefined ? null : <Terms>{`Simulated benchmark: ${formatModelStat(model.benchmark)}`}</Terms>}
     {model.lineage === undefined ? null : <Muted width={FULL}>{model.lineage}</Muted>}
   </>;
-}
-
-function Availability({ value }: { value: ExchangeAvailability }) {
-  return value.kind === "blocked" ? <Muted width={FULL}>{exchangeFailureText(value.reason)}</Muted> : null;
-}
-
-function Action({ actions, intent, available, label, disabled = false, primary = false }: {
-  actions: Actions; intent: ExchangeIntent; available: ExchangeAvailability; label: string; disabled?: boolean; primary?: boolean;
-}) {
-  const { activity, run } = actions;
-  const here = activity.kind !== "idle" && activity.key === JSON.stringify(intent);
-  const blocked = disabled || available.kind === "blocked" || activity.kind === "pending";
-  return <Stack width={FULL} gap={4}>
-    <Button tone={primary ? "primary" : "secondary"} width={FULL} minHeight={44} busy={here && activity.kind === "pending"} busyLabel="Working…" label={label}
-      disabled={blocked} onPress={() => { if (!blocked) run(intent); }}>{label}</Button>
-    <Availability value={available} />
-    {here && activity.kind === "accepted" ? <Text role="status" size={13} color={C.teal} width={FULL}>Request accepted.</Text> : null}
-    {here && activity.kind === "error" ? <ErrorText width={FULL}>{exchangeFailureText(activity.reason)}</ErrorText> : null}
-  </Stack>;
-}
-
-function PriceForm({ actions, label, createIntent }: { actions: Actions; label: string; createIntent: (priceCents: number) => ExchangeIntent }) {
-  const [draft, setDraft] = useState("");
-  const cents = parseExchangePrice(draft);
-  return <Stack width={FULL} gap={6}>
-    <Field label="Price in dollars" value={draft} placeholder="12.50" maxLength={20} onChange={setDraft} />
-    <Action actions={actions} intent={createIntent(cents ?? 0)} label={label} disabled={cents === null}
-      available={draft !== "" && cents === null ? { kind: "blocked", reason: { code: "denied", message: "Enter a positive price with up to two decimal places." } } : { kind: "ready" }} />
-  </Stack>;
 }
 
 const receiptStates: Record<ExchangeReceiptView["state"], string> = {
@@ -103,12 +42,6 @@ function Receipts({ rows }: { rows: readonly ExchangeReceiptView[] }) {
       {receipt.endsAt === undefined ? null : <Muted width={FULL}>{`Window ends ${time.format(receipt.endsAt)}`}</Muted>}
     </Card>)}
   </Section>;
-}
-
-function Screen<T>({ screen, children }: { screen: ExchangeScreen<T>; children: (data: T) => ReactNode }) {
-  if (screen.kind === "loading") return <Muted role="status" width={FULL}>Loading current exchange terms…</Muted>;
-  if (screen.kind === "error") return <ErrorText width={FULL}>{exchangeFailureText(screen.reason)}</ErrorText>;
-  return children(screen.data);
 }
 
 function More({ screen }: { screen: ExchangeScreen<unknown> }) {
@@ -168,6 +101,9 @@ function Checkpoints({ data, actions, more, onOpenModels, onOpenGpuJobs }: {
         {model.list.kind === "ready" ?
           <PriceForm actions={actions} label="List checkpoint" createIntent={(priceCents) => ({ kind: "list-checkpoint", modelId: model.id, priceCents })} />
           : <Availability value={model.list} />}
+        {model.sellToNpc?.kind === "ready" && model.earnsPeerCash !== undefined ? <Muted width={FULL}>{model.earnsPeerCash
+          ? "This NPC order pays cash that you can use for player trades."
+          : "This NPC order pays shop cash. Train with your lab’s own data to earn cash for player trades."}</Muted> : null}
         {order === undefined || model.sellToNpc === undefined ? null : <Action actions={actions}
           available={order.availability.kind === "blocked" ? order.availability : model.sellToNpc}
           label={`Fill NPC order · ${price(order.priceCents)}`}
@@ -191,14 +127,16 @@ const gpuStatus: Record<ComputeView["listings"][number]["status"], string> = {
   open: "AVAILABLE", active: "LEASED", settled: "SETTLED", refunded: "REFUNDED", withdrawn: "WITHDRAWN", expired: "EXPIRED",
 };
 
-function Compute({ data, actions, more, onOpenGpuJobs }: { data: ComputeView; actions: Actions; more: ReactNode; onOpenGpuJobs: () => void }) {
+type ComputeProps = { data: ComputeView; actions: Actions; more: ReactNode; onOpenGpuJobs: () => void };
+
+function InstantCompute({ data, actions, more, onOpenGpuJobs }: ComputeProps) {
   const order = data.npcOrder;
   const rentable = data.offers.filter(offer => offer.availability.kind === "ready" && offer.quotes.kind === "ready"
     && offer.quotes.data.some(quote => quote.admission.kind === "ready"));
   const rentNext = rentable.find(offer => offer.source === "player") ?? rentable[0];
   return <>
     <Muted width={FULL}>Rent one GPU for one fine-tune. The card stays in the host’s rack, and you keep the trained model.</Muted>
-    <Section title="Rent compute">
+    <Section title="Rent compute now">
       {data.offers.length === 0 ? <Muted width={FULL}>No GPU offers right now.</Muted> : null}
       {data.offers.map((offer) => <Card key={offer.id} name={offer.hardware} tag={offer.source === "npc" ? "NPC CLOUD SUPPLY" : "PLAYER GPU"}>
         {offer.counterparty === undefined ? null : <Muted width={FULL}>{`From ${offer.counterparty}`}</Muted>}
@@ -259,6 +197,25 @@ function Compute({ data, actions, more, onOpenGpuJobs }: { data: ComputeView; ac
   </>;
 }
 
+function Compute(props: ComputeProps) {
+  const { data, actions } = props;
+  const [mode, setMode] = useState<(typeof computeModes)[number]["id"]>("firm");
+  const modes = computeModes.filter(({ id }) => id === "instant" || (id === "firm" ? data.firm !== undefined
+    : id === "spot" ? data.spot !== undefined : data.slots.some((slot) => slot.capacity !== undefined)));
+  const selected = modes.some(({ id }) => id === mode) ? mode : modes[0]?.id ?? "instant";
+  return <>
+    {modes.length < 2 ? null : <Stack width={FULL} padding={[0, 16, 4, 16]}><Choices options={modes} value={selected} select={setMode} /></Stack>}
+    <ScrollPage key={selected}>
+      {selected === "host" ? <CapacityHost slots={data.slots} actions={actions} />
+        : selected === "instant" ? <InstantCompute {...props} /> : <>
+          {data.workload === undefined ? null : <WorkloadChoice workload={data.workload} />}
+          {selected === "spot" && data.spot !== undefined ? <Screen screen={data.spot}>{(spot) => <SpotMarket data={spot} actions={actions} />}</Screen>
+            : data.firm === undefined ? null : <Screen screen={data.firm}>{(firm) => <FirmMarket data={firm} actions={actions} />}</Screen>}
+        </>}
+    </ScrollPage>
+  </>;
+}
+
 export function ExchangeApp({ adapter, onOpenModels, onOpenGpuJobs }: {
   adapter?: ExchangeAdapter | undefined; onOpenModels: () => void; onOpenGpuJobs: () => void;
 }) {
@@ -273,7 +230,8 @@ export function ExchangeApp({ adapter, onOpenModels, onOpenGpuJobs }: {
     void (async () => {
       try {
         const result = await adapter.onIntent(intent);
-        setActivity(result.ok ? { kind: "accepted", key } : { kind: "error", key, reason: result.reason });
+        const quoteKey = !result.ok && result.reason.code === "price-changed" ? exchangeFirmQuoteKey(intent) : undefined;
+        setActivity(result.ok ? { kind: "accepted", key } : { kind: "error", key, ...(quoteKey ? { quoteKey } : {}), reason: result.reason });
       } catch {
         setActivity({ kind: "error", key, reason: { code: "connection" } });
       } finally {
@@ -281,24 +239,21 @@ export function ExchangeApp({ adapter, onOpenModels, onOpenGpuJobs }: {
       }
     })();
   } };
+  const equipment = adapter?.view.equipment;
+  const selectedTab = tab === "equipment" && equipment === undefined ? "checkpoints" : tab;
   return <Stack width={FULL} grow={1} gap={0}>
-    <Row width={FULL} gap={6} padding={[10, 16, 8, 16]}>
-      {(["checkpoints", "compute"] as const).map(id => {
-        const selected = tab === id;
-        const label = id === "checkpoints" ? "Checkpoints" : "Compute";
-        return <Button key={id} minHeight={44} grow={1} label={label} onPress={() => setTab(id)}
-          {...(selected ? { fill: "#5fc2a828", border: { width: 1, color: C.teal } } : {})}>
-          <Text size={15} weight={800} color={selected ? C.teal : C.cream}>{label}</Text>
-        </Button>;
-      })}
-    </Row>
-    <RuneView key={tab} scroll grow={1} width={FULL} padding={[8, 16, 24, 16]} gap={16}>
-      {adapter === undefined ? <Muted width={FULL}>Exchange data isn’t connected in this view.</Muted>
-        : tab === "checkpoints" ? <Screen screen={adapter.view.checkpoints}>{(data) =>
+    <Stack width={FULL} padding={[10, 16, 8, 16]}>
+      <Choices options={equipment === undefined ? tabs.filter(({ id }) => id !== "equipment") : tabs} value={selectedTab} select={setTab} />
+    </Stack>
+    {adapter === undefined ? <ScrollPage><Muted width={FULL}>Exchange data isn’t connected in this view.</Muted></ScrollPage>
+      : selectedTab === "equipment" && equipment !== undefined ? <Screen screen={equipment}>{(data) =>
+        <EquipmentMarket data={data} actions={actions} />
+      }</Screen>
+      : selectedTab === "checkpoints" ? <ScrollPage key="checkpoints"><Screen screen={adapter.view.checkpoints}>{(data) =>
           <Checkpoints data={data} actions={actions} more={<More screen={adapter.view.checkpoints} />} onOpenModels={onOpenModels} onOpenGpuJobs={onOpenGpuJobs} />}
-        </Screen> : <Screen screen={adapter.view.compute}>{(data) =>
-          <Compute data={data} actions={actions} more={<More screen={adapter.view.compute} />} onOpenGpuJobs={onOpenGpuJobs} />}
-        </Screen>}
-    </RuneView>
+        </Screen></ScrollPage>
+      : <Screen screen={adapter.view.compute}>{(data) =>
+        <Compute data={data} actions={actions} more={<More screen={adapter.view.compute} />} onOpenGpuJobs={onOpenGpuJobs} />
+      }</Screen>}
   </Stack>;
 }

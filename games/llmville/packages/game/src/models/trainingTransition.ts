@@ -57,6 +57,13 @@ export interface TrainingJobSpec {
   startedAt: number;
   gameId?: string;
   leaseOfferId?: string;
+  capacityBookingId?: string;
+  committedQuality?: {
+    unresolvedEventCount: number;
+    trainingEfficiencyBoost: number;
+    unresolvedEventPenaltyReduction: number;
+    frontierBenchmark: number;
+  };
 }
 
 const seededFloat = (seed: string, salt: string) => (hashString(`${seed}:${salt}`) % 10000) / 10000;
