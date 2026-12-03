@@ -54,11 +54,12 @@ describe("brightway-park rating math", () => {
     expect(down.totalAppeal).toBeCloseTo(up.totalAppeal - buildableDef("ride_carousel").appeal);
   });
 
-  test("rating rewards happiness and punishes litter", () => {
+  test("rating falls with litter or guest complaints", () => {
     const m = parkMetrics(world([["ride_carousel", -40, -40], ["stall_food", 0, 0]]));
     const clean = ratingTarget(m, 80, 100, 0);
     const dirty = ratingTarget(m, 80, 100, 90);
     expect(clean).toBeGreaterThan(dirty);
+    expect(clean).toBeGreaterThan(ratingTarget(m, 80, 100, 0, 0.5));
     expect(ratingTarget(m, 0, 0, 0)).toBeGreaterThanOrEqual(0);
   });
 
