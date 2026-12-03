@@ -344,6 +344,11 @@ export function createRunSession(
   let standings: Standings = createGrid();
   let FIELD_SIZE = eventRivals(event, RIVAL_DEFS).length + 1;
   let announcedPlace = standings.placeOf(PLAYER_RACER_ID);
+  function placedRacers(): Record<string, readonly [number, number, number]> {
+    const placed: Record<string, readonly [number, number, number]> = { [PLAYER_RACER_ID]: [pose.position[0], pose.roadY ?? 0, pose.position[2]] };
+    for (const body of opponents.bodies()) placed[body.id] = [body.position[0], body.roadY, body.position[2]];
+    return placed;
+  }
   const restPose = (position: readonly [number, number, number], heading: number): VehicleTelemetry => {
     const fix = track.locate(position[0], position[2]);
     return { position, heading, speedKmh: 0, slip: 0, surface: 1, airborne: false, blockedByGate: false, run: track.run(fix), lateral: fix.offset, route: fix.route, roadY: fix.elevation, hazards: [] };
@@ -388,26 +393,23 @@ export function createRunSession(
     return result;
   }
 
-  function applyPickup(consent: boolean): void {
+  function applyPickup(consent: boolean): boolean {
     const found: PickupDef | null = nearestUncollected(pose.position, collected, track.pickups);
-    if (found === null) return;
+    if (found === null) return false;
     const incoming = partById(found.partId);
     // Preserve safe route-capability lessons; engine/frame swaps are commitments.
-    if (incoming !== null && (incoming.slot === "engine" || incoming.slot === "frame") && partInSlotId(installed, incoming.slot) !== null && !consent) return;
+    if (incoming !== null && (incoming.slot === "engine" || incoming.slot === "frame") && partInSlotId(installed, incoming.slot) !== null && !consent) return false;
     const grant = grantPickup(found, installed, collected);
-    if (grant.status !== "accepted") return;
+    if (grant.status !== "accepted") return false;
     const { part, ejected } = grant;
     installed = grant.installed;
     rebuildTuning();
     collected.add(found.id);
-    loop.carry(SALVAGE_CREDITS);
-    // The loop has just written what the kart carries; write where it is too, so the reload resumes
-    // the route instead of handing the haul back at the start line.
-    checkpointLiveRun();
     notify(part.radioLine, "success");
     pushRadio(part.radioLine);
     if (ejected !== null) pushRadio(`${ejected.label.toUpperCase()} FLEW OFF THE BACK`);
     if ((part.grants?.armor ?? 0) > 0) armorSaveArmed = true;
+    return true;
   }
 
   function announceGates(): void {
@@ -548,18 +550,7 @@ export function createRunSession(
 
   /** The live run as the pit would restore it: parts, route, clocks, haul-side details. */
   function checkpointNow(): ParkedRun {
-    return { version: 1, track: track.id, position: pose.position, heading: pose.heading, runTime, partIds: installed.map(entry => entry.id), collectedIds: [...collected], gateIds: [...gateAnnounced], armorSaveArmed, armorSavesUsed, nearMissCount, closestGap: Number.isFinite(closestGap) ? closestGap : 0, wasNear, announcedSurge };
-  }
-
-  /**
-   * Write the checkpoint the loop's own persistence hook fires on each carry, so a reload finds the
-   * route too. A pause or a banner is not written: only what the run has already earned.
-   */
-  function checkpointLiveRun(): void {
-    if (phaseNow() !== "running" || runTime <= 0) return;
-    const checkpoint = checkpointNow();
-    profile.parked = checkpoint;
-    if (persist()) parkedRun = checkpoint;
+    return { version: 1, track: track.id, position: pose.position, heading: pose.heading, runTime, partIds: installed.map(entry => entry.id), collectedIds: [...collected], gateIds: [...gateAnnounced], race: { marks: standings.checkpoint(), rivals: opponents.checkpoint() }, armorSaveArmed, armorSavesUsed, nearMissCount, closestGap: Number.isFinite(closestGap) ? closestGap : 0, wasNear, announcedSurge };
   }
 
   function parkRun(): void {
@@ -774,6 +765,8 @@ export function createRunSession(
           collected = new Set(checkpoint.collectedIds);
           gateAnnounced = new Set(checkpoint.gateIds);
           runTime = checkpoint.runTime;
+          if (checkpoint.race !== undefined) opponents.restore(checkpoint.race.rivals);
+          standings.restore(checkpoint.race?.marks ?? [], runTime);
           armorSaveArmed = checkpoint.armorSaveArmed;
           armorSavesUsed = checkpoint.armorSavesUsed;
           nearMissCount = checkpoint.nearMissCount;
@@ -782,6 +775,8 @@ export function createRunSession(
           announcedSurge = checkpoint.announcedSurge;
           vehicle.resetTo(checkpoint.position, checkpoint.heading);
           pose = restPose(checkpoint.position, checkpoint.heading);
+          if (checkpoint.race !== undefined) standings.update(runTime, placedRacers());
+          announcedPlace = standings.placeOf(PLAYER_RACER_ID);
           // A parked build is restored undamaged: the checkpoint stores parts, not dents.
           damage.reset();
           damageEffect = damage.effect();
@@ -862,7 +857,7 @@ export function createRunSession(
         }
       }
 
-      applyPickup(input.salvageSwap === true);
+      const pickedUp = applyPickup(input.salvageSwap === true);
       announceGates();
       adviseStop();
       meetHazards(approachKmh);
@@ -874,9 +869,13 @@ export function createRunSession(
       standings.tick(dt);
       // The ring is placed on the road: every kart is measured at the road height under it, so a
       // checkpoint 26 m up the smelter still sees a kart that hopped.
-      const placed: Record<string, readonly [number, number, number]> = { [PLAYER_RACER_ID]: [pose.position[0], pose.roadY ?? 0, pose.position[2]] };
-      for (const body of opponents.bodies()) placed[body.id] = [body.position[0], body.roadY, body.position[2]];
-      standings.update(runTime, placed);
+      standings.update(runTime, placedRacers());
+      if (pickedUp) {
+        const checkpoint = checkpointNow();
+        profile.parked = checkpoint;
+        loop.carry(SALVAGE_CREDITS);
+        if (runSaved) parkedRun = checkpoint;
+      }
       const place = standings.placeOf(PLAYER_RACER_ID);
       if (place !== announcedPlace) {
         pushRadio(place < announcedPlace ? `P${place} OF ${FIELD_SIZE} — TOOK HIM` : `P${place} OF ${FIELD_SIZE} — PASSED`);
