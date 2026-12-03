@@ -1,0 +1,85 @@
+name: Build playable preview
+run-name: ${{ inputs.pull_request && format('Backfill PR {0} at {1}', inputs.pull_request, inputs.head_sha) || 'Build playable preview' }}
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Open PR number (leave blank to build main)
+        type: string
+      head_sha:
+        description: Full current head SHA for the PR
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: preview-build-${{ github.event.action == 'edited' && !github.event.changes.base && github.run_id || github.event.pull_request.number || inputs.pull_request || 'main' }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: (github.event_name != 'workflow_dispatch' || github.ref_name == 'main') && (github.event.action != 'edited' || github.event.changes.base)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      VITE_JG_REPO_PREVIEW: "1"
+      VITE_CONVEX_URL: ""
+      VITE_CONVEX_SITE_URL: ""
+      JG_ASSET_STORE: ${{ github.workspace }}/.asset-store
+    steps:
+      - name: Verify the requested revision
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pull_request }}
+          PR_SHA: ${{ inputs.head_sha }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [[ -n $PR ]]; then
+            [[ $PR =~ ^[1-9][0-9]*$ && $PR_SHA =~ ^[a-f0-9]{40}$ ]]
+            head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq 'select(.state == "open" and .base.ref == "main") | .head.sha')
+            [[ $head == "$PR_SHA" ]] || { echo 'The PR is closed, targets another branch, or has a newer head.'; exit 1; }
+            SOURCE_SHA=$PR_SHA
+          fi
+          echo "sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.source.outputs.sha }}
+          persist-credentials: false
+          filter: blob:none
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.bun/install/cache
+            .asset-store
+          key: preview-v1-${{ runner.os }}-${{ hashFiles('bun.lock', 'packages/assets/src/sources/**', 'games/*/jgengine.json') }}
+          restore-keys: preview-v1-${{ runner.os }}-
+      - run: bun install --frozen-lockfile
+      - name: Provision playable game assets
+        env:
+          JG_DEV_PROVISION: "1"
+          GH_TOKEN: ${{ github.token }}
+        run: bun run games:provision
+      - run: bun --cwd=apps/web run build:checked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-client
+          path: apps/web/dist/client
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 2

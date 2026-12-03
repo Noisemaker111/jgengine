@@ -59,7 +59,8 @@ function GamePage() {
       </Page>
     );
   }
-  const playUrl = `/play/?game=${id}`;
+  const localLlmville = id === "llmville" && import.meta.env?.["VITE_JG_REPO_PREVIEW"] === "1";
+  const playUrl = `/play/?game=${id}${localLlmville ? "&preview" : ""}`;
   const credit = gameCredit(id);
 
   const handleFullscreenClick = async () => {
@@ -124,6 +125,15 @@ function GamePage() {
           />
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-faint">
+          {localLlmville && (
+            <p className="basis-full text-muted">
+              This preview only connects to a local Convex backend.{" "}
+              <a href="https://github.com/Noisemaker111/jgengine/blob/main/docs/previews.md#play-llmville-locally" className="link">
+                Set up local gameplay
+              </a>
+              {" "}to try accounts, the shared world and the economy.
+            </p>
+          )}
           <p>
             Runs in your browser on jgengine. Source:{" "}
             <a href={`https://github.com/Noisemaker111/jgengine/tree/main/games/${id}`} className="link">

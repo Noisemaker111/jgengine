@@ -300,7 +300,7 @@ function Footer() {
               Noisemaker111/jgengine
             </a>
           </p>
-          <p>Visits are counted with Databuddy analytics.</p>
+          {import.meta.env?.["VITE_JG_REPO_PREVIEW"] !== "1" && <p>Visits are counted with Databuddy analytics.</p>}
           <p>Not related to automotive “JG Engines”.</p>
         </div>
       </div>
