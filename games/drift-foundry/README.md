@@ -34,8 +34,9 @@ Read from `src/game/{run,parts,route,compactor,vehicle}`. Numbers are what the b
     plow and jump. A jump needs 0.65 m of air, so coil springs are mandatory, not decorative.
   - Records. Attempts, escapes, best time and farthest distance save to the `records` section of the
     yard's one save document (`drift-foundry.yard:yard`, the shared `saveDocument`); pausing while
-    stopped and grounded parks the build, clock and player splits in its `parked` section. A yard an older build
-    kept under its six `drift-foundry.*.v1` keys lifts into the document on the first read.
+    stopped and grounded parks the build, race clock, checkpoint splits and rival field in its
+    `parked` section. A yard an older build kept under its six `drift-foundry.*.v1` keys lifts into
+    the document on the first read.
   - Run. Every run carries salvage - 25 cr per part swept plus 100 cr at the gate - and an escape
     banks it scaled by the line: `×0.5` to `×1.8`, from barriers cleared (+0.05 each), finish place
     (+0.30/+0.15/+0.05), beating par (+0.20 under 36 s) and minus 0.10 per folded-nose stage and per

@@ -41,6 +41,10 @@ export default defineProof(game, {
       (s) => s.clearedGates === 1 && s.splitCount === 1 && s.firstSplit === before.firstSplit && Math.abs(s.lapTime - s.runTime) <= 1 / 60,
       "Continue restores the first barricade split and the elapsed lap clock",
     );
+    await p.expect(
+      (s) => before.rivalLead > before.checkpointZ + 20 && Math.abs(s.rivalLead - before.rivalLead) < 1,
+      "Continue keeps the leading rival on the course rather than resetting the field to the grid",
+    );
 
     for (const ramp of [150, 250, 350, 440]) {
       await p.hold(DRIVE, { until: (s) => s.run >= ramp - Math.max(5, s.speedKmh / 7.2) || s.phase !== RACING, timeoutMs: 15_000 });
@@ -58,6 +62,10 @@ export default defineProof(game, {
       (s) => s.lastLap > 0 && s.finishSplit <= s.runTime && s.runTime - s.finishSplit < 1 &&
         Math.abs(s.lastLap - s.finishSplit) <= 1 / 60,
       "the lap duration includes the time from the original grid to the finish flag",
+    );
+    await p.expect(
+      (s) => s.finishPlace === 2 && s.rivalsFinished === 1 && s.banked === 465,
+      "the continued run takes second behind a real rival and receives the second-place haul",
     );
     await p.expect((s) => s.escapes === 1 && s.banked > 0 && s.credits >= fresh.credits + s.banked && s.salvage === 0, "the first escape records a result and banks the haul");
   },

@@ -344,6 +344,11 @@ export function createRunSession(
   let standings: Standings = createGrid();
   let FIELD_SIZE = eventRivals(event, RIVAL_DEFS).length + 1;
   let announcedPlace = standings.placeOf(PLAYER_RACER_ID);
+  function placedRacers(): Record<string, readonly [number, number, number]> {
+    const placed: Record<string, readonly [number, number, number]> = { [PLAYER_RACER_ID]: [pose.position[0], pose.roadY ?? 0, pose.position[2]] };
+    for (const body of opponents.bodies()) placed[body.id] = [body.position[0], body.roadY, body.position[2]];
+    return placed;
+  }
   const restPose = (position: readonly [number, number, number], heading: number): VehicleTelemetry => {
     const fix = track.locate(position[0], position[2]);
     return { position, heading, speedKmh: 0, slip: 0, surface: 1, airborne: false, blockedByGate: false, run: track.run(fix), lateral: fix.offset, route: fix.route, roadY: fix.elevation, hazards: [] };
@@ -545,7 +550,7 @@ export function createRunSession(
 
   /** The live run as the pit would restore it: parts, route, clocks, haul-side details. */
   function checkpointNow(): ParkedRun {
-    return { version: 1, track: track.id, position: pose.position, heading: pose.heading, runTime, partIds: installed.map(entry => entry.id), collectedIds: [...collected], gateIds: [...gateAnnounced], raceMarks: standings.checkpoint(), armorSaveArmed, armorSavesUsed, nearMissCount, closestGap: Number.isFinite(closestGap) ? closestGap : 0, wasNear, announcedSurge };
+    return { version: 1, track: track.id, position: pose.position, heading: pose.heading, runTime, partIds: installed.map(entry => entry.id), collectedIds: [...collected], gateIds: [...gateAnnounced], raceMarks: standings.checkpoint(), rivals: opponents.checkpoint(), armorSaveArmed, armorSavesUsed, nearMissCount, closestGap: Number.isFinite(closestGap) ? closestGap : 0, wasNear, announcedSurge };
   }
 
   function parkRun(): void {
@@ -760,8 +765,8 @@ export function createRunSession(
           collected = new Set(checkpoint.collectedIds);
           gateAnnounced = new Set(checkpoint.gateIds);
           runTime = checkpoint.runTime;
+          if (checkpoint.rivals !== undefined) opponents.restore(checkpoint.rivals);
           standings.restore(checkpoint.raceMarks ?? [], runTime);
-          announcedPlace = standings.placeOf(PLAYER_RACER_ID);
           armorSaveArmed = checkpoint.armorSaveArmed;
           armorSavesUsed = checkpoint.armorSavesUsed;
           nearMissCount = checkpoint.nearMissCount;
@@ -770,6 +775,8 @@ export function createRunSession(
           announcedSurge = checkpoint.announcedSurge;
           vehicle.resetTo(checkpoint.position, checkpoint.heading);
           pose = restPose(checkpoint.position, checkpoint.heading);
+          if (checkpoint.rivals !== undefined) standings.update(runTime, placedRacers());
+          announcedPlace = standings.placeOf(PLAYER_RACER_ID);
           // A parked build is restored undamaged: the checkpoint stores parts, not dents.
           damage.reset();
           damageEffect = damage.effect();
@@ -862,9 +869,7 @@ export function createRunSession(
       standings.tick(dt);
       // The ring is placed on the road: every kart is measured at the road height under it, so a
       // checkpoint 26 m up the smelter still sees a kart that hopped.
-      const placed: Record<string, readonly [number, number, number]> = { [PLAYER_RACER_ID]: [pose.position[0], pose.roadY ?? 0, pose.position[2]] };
-      for (const body of opponents.bodies()) placed[body.id] = [body.position[0], body.roadY, body.position[2]];
-      standings.update(runTime, placed);
+      standings.update(runTime, placedRacers());
       if (pickedUp) {
         const checkpoint = checkpointNow();
         profile.parked = checkpoint;

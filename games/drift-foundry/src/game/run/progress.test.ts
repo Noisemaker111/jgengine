@@ -71,10 +71,11 @@ test("parked runs accept old saves and reject invalid race marks", () => {
     gateIds: ["gate_canyon_plow"], armorSaveArmed: false, armorSavesUsed: 0, nearMissCount: 0,
     closestGap: 10, wasNear: false, announcedSurge: null,
   } satisfies ParkedRun;
-  const split = { time: 10, position: [0, 0, 110] };
+  const split = { time: 10, positions: { player: [0, 0, 110] } };
   expect(readParkedRun(legacy)).toEqual(legacy);
   expect(readParkedRun({ ...legacy, raceMarks: [split] })?.raceMarks).toEqual([split]);
-  for (const raceMarks of [[{ ...split, time: 13 }], [split, { ...split, time: 9 }], [{ ...split, position: [0, null, 110] }], Array(10).fill(split)]) {
+  for (const raceMarks of [[{ ...split, time: 13 }], [split, { ...split, time: 9 }], [{ ...split, positions: { player: [0, null, 110] } }],
+    [{ ...split, positions: { player: [0, 0, 150] } }], Array(10).fill(split)]) {
     expect(readParkedRun({ ...legacy, raceMarks })).toBeNull();
   }
 });

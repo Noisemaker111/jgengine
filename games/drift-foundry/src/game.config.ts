@@ -15,6 +15,7 @@ import { GameUI } from "./game/ui/GameUI";
 import { lifecycle, onInit, onNewPlayer, onTick } from "./loop";
 import { physics, world } from "./world";
 import { RUN_PHASES, runSessionStore } from "./game/run/session";
+import { PLAYER_RACER_ID } from "./game/race/standings";
 import { TRACKS } from "./game/tracks/catalog";
 
 export const game = defineGame({
@@ -130,6 +131,9 @@ export const game = defineGame({
         lastLap: snap?.race.lastLap ?? 0,
         splitCount: splits.length,
         firstSplit: splits[0] ?? 0,
+        rivalLead: Math.max(0, ...(snap?.rivals.map((rival) => rival.run) ?? [])),
+        rivalsFinished: snap?.race.standings.filter((st) => st.id !== PLAYER_RACER_ID && st.finished).length ?? 0,
+        finishPlace: snap?.outcome?.place ?? 0,
         shortestSegment: splits.length === 0 ? 0 : Math.min(...splitSegments(splits)),
         finishSplit: splits.at(-1) ?? 0,
         escapes: snap?.records.escapes ?? 0,
