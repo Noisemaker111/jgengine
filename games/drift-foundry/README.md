@@ -34,8 +34,9 @@ Read from `src/game/{run,parts,route,compactor,vehicle}`. Numbers are what the b
     plow and jump. A jump needs 0.65 m of air, so coil springs are mandatory, not decorative.
   - Records. Attempts, escapes, best time and farthest distance save to the `records` section of the
     yard's one save document (`drift-foundry.yard:yard`, the shared `saveDocument`); pausing while
-    stopped and grounded parks the build and clock in its `parked` section. A yard an older build
-    kept under its six `drift-foundry.*.v1` keys lifts into the document on the first read.
+    stopped and grounded parks the build, race clock, checkpoint splits and rival field in its
+    `parked` section. A yard an older build kept under its six `drift-foundry.*.v1` keys lifts into
+    the document on the first read.
   - Run. Every run carries salvage - 25 cr per part swept plus 100 cr at the gate - and an escape
     banks it scaled by the line: `×0.5` to `×1.8`, from barriers cleared (+0.05 each), finish place
     (+0.30/+0.15/+0.05), beating par (+0.20 under 36 s) and minus 0.10 per folded-nose stage and per
@@ -108,8 +109,8 @@ Read from `src/game/{run,parts,route,compactor,vehicle}`. Numbers are what the b
 - **Gap to target.** Every track is a single lap: no circuit returns through a different yard.
   Ghosts are local only; there is no shared leaderboard.
 
-Loop proof: `row-six-escape` (headless) races from a fresh yard, reloads its salvage checkpoint
-through Continue, then clears all eight barricades and banks an escape. The `to-corridor` browser
+Loop proof: `row-six-escape` (headless) races from a fresh yard, autosaves after the first barricade,
+then Continues with that split and completes the full timed lap and escape. The `to-corridor` browser
 flow checks launch and the live HUD separately.
 
 Part stats live in `src/game/parts/catalog.ts`, zone palettes in `src/game/zones/catalog.ts`, and

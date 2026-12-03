@@ -17,7 +17,7 @@ import { partById, type PartIconId } from "../parts/catalog";
 import { ROUTE_GATES } from "../route/gates";
 import { EXIT_Z, RUN_SEED, SPAWN_Z } from "../run/constants";
 import { ROW_SIX_TRACK, type Track } from "../tracks/catalog";
-import { createVehicleController, type VehicleController, type VehicleTelemetry } from "../vehicle/controller";
+import { createVehicleController, type VehicleCheckpoint, type VehicleController } from "../vehicle/controller";
 
 /**
  * Three yard karts that race the same authored corridor as the player. The driving itself is the
@@ -158,6 +158,17 @@ export interface RivalBody {
   roadY: number;
 }
 
+type RivalPose = Pick<ReturnType<VehicleController["tick"]>, "position" | "heading" | "speedKmh" | "run" | "lateral" | "route" | "roadY">;
+
+export interface RivalCheckpoint {
+  id: string;
+  vehicle: VehicleCheckpoint;
+  pose: RivalPose;
+  driver: DriverState;
+  rngCursor: number;
+  recoverSeconds: number;
+}
+
 export interface OpponentField {
   /**
    * Advance every rival one tick. `player` is the player's world position, for contact; `playerRun`
@@ -169,8 +180,67 @@ export interface OpponentField {
   positions(): Record<string, readonly [number, number, number]>;
   /** Push a rival by a world-space offset - a knock from contact. False when it was out of reach. */
   knock(id: string, dx: number, dz: number): boolean;
+  checkpoint(): readonly RivalCheckpoint[];
+  /** Restore only rivals active in this event, regardless of stored order. */
+  restore(checkpoint: readonly RivalCheckpoint[]): void;
   /** Back to the grid, every driver state fresh. */
   reset(): void;
+}
+
+const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+const nonnegative = (value: unknown): value is number => finite(value) && value >= 0;
+const text = (value: unknown): value is string => typeof value === "string" && value.length > 0;
+const int32 = (value: unknown): value is number => finite(value) && (value | 0) === value;
+const nonnegativeInt = (value: unknown): value is number => nonnegative(value) && Number.isSafeInteger(value);
+const numberTuple = (value: unknown, length: number): boolean =>
+  Array.isArray(value) && value.length === length && Array.from(value).every(finite);
+
+function record(value: unknown, length: number): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length === length;
+}
+
+function numbers(value: unknown, keys: readonly string[], extra = 0): value is Record<string, unknown> {
+  return record(value, keys.length + extra) && keys.every((key) => Object.hasOwn(value, key) && finite(value[key]));
+}
+
+function isRivalCheckpoint(value: unknown): value is RivalCheckpoint {
+  if (!record(value, 6)) return false;
+  const { id, rngCursor, recoverSeconds, pose, driver, vehicle } = value;
+  if (!text(id) || !int32(rngCursor) || !nonnegative(recoverSeconds)) return false;
+  if (!numbers(pose, ["speedKmh", "run", "lateral", "roadY"], 3)) return false;
+  const { position, route, heading } = pose;
+  if (!numberTuple(position, 3) || !text(route) || !finite(heading) || Math.abs(heading) > 2048 * Math.PI) return false;
+  if (!numbers(driver, ["targetX", "targetZ", "sampleCooldown", "jitter", "jitterCooldown", "grindSeconds", "reverseRemaining"])) return false;
+  if (!record(vehicle, 4)) return false;
+  const { dynamics, fix, airHeight, time } = vehicle;
+  if (!nonnegative(airHeight) || !(time === null || nonnegative(time))) return false;
+  if (fix !== null && (!numbers(fix, ["s", "progress", "offset", "halfWidth", "heading", "elevation"], 2) || !text(fix["route"]) || typeof fix["inside"] !== "boolean")) return false;
+  if (!record(dynamics, 6)) return false;
+  const { motion, drivetrain, body, air, rider, tires } = dynamics;
+  return numbers(motion, ["x", "y", "z", "heading", "vx", "vz", "yawRate", "steerAngle", "time"])
+    && motion["heading"] === heading
+    && numbers(drivetrain, ["shiftRemaining", "rpm", "brakeLevel", "brakeTemperature"], 2)
+    && nonnegativeInt(drivetrain["gearIndex"]) && typeof drivetrain["reversing"] === "boolean"
+    && numbers(body, ["longitudinalAccel", "lateralAccel", "bodyPitch", "bodyRoll", "vy", "pitchRate", "rollRate"], 1)
+    && numberTuple(body["compression"], 4)
+    && numbers(air, ["airTime", "hopHeight"], 2) && nonnegativeInt(air["jumpsUsed"]) && typeof air["airborne"] === "boolean"
+    && numbers(rider, ["lean", "leanTrim"])
+    && numbers(tires, ["slipFront", "slipRear", "forceFront", "forceRear", "frontOuterLoad", "frontInnerLoad"]);
+}
+
+/** Decode the field as a whole; duplicate ids make a checkpoint ambiguous. */
+export function readRivalCheckpoints(raw: unknown, track: Track = ROW_SIX_TRACK): readonly RivalCheckpoint[] | null {
+  if (!Array.isArray(raw) || raw.length > RIVAL_IDS.length) return null;
+  const ids = new Set<string>();
+  const checkpoints: RivalCheckpoint[] = [];
+  for (const entry of raw) {
+    if (!isRivalCheckpoint(entry) || !RIVAL_IDS.includes(entry.id) || ids.has(entry.id) || entry.vehicle.fix === null
+      || !track.course.routes.some((route) => route.id === entry.vehicle.fix?.route)
+      || !track.course.routes.some((route) => route.id === entry.pose.route)) return null;
+    ids.add(entry.id);
+    checkpoints.push(entry);
+  }
+  return checkpoints;
 }
 
 /** Rivals roll past the arch and park in the run-out, so they never stop on the finish line. */
@@ -223,7 +293,7 @@ interface Rival {
   rng: SeededRng;
   line: readonly DrivePathPoint[];
   vehicle: VehicleController;
-  pose: VehicleTelemetry;
+  pose: RivalPose;
   recoverSeconds: number;
 }
 
@@ -250,26 +320,23 @@ function createRival(def: RivalDef, groundHeightAt: (x: number, z: number) => nu
     rng: seededRng(`${seed}:rival:${def.id}`),
     line: rivalLine(def, track),
     vehicle: createVehicleController({ position: [grid.x, groundHeightAt(grid.x, grid.z), grid.z], heading: grid.heading }, track),
-    pose: { position: [grid.x, grid.elevation, grid.z], heading: grid.heading, speedKmh: 0, slip: 0, surface: 1, airborne: false, blockedByGate: false, run: def.grid.z, lateral: def.grid.x, route: MAIN_ROUTE, roadY: grid.elevation },
+    pose: { position: [grid.x, grid.elevation, grid.z], heading: grid.heading, speedKmh: 0, run: def.grid.z, lateral: def.grid.x, route: MAIN_ROUTE, roadY: grid.elevation },
     recoverSeconds: 0,
   };
 }
 
 /** Springs under the nose: a rival hops the ramp it is about to reach, exactly like the HUD cue tells the player to. */
-function rampAhead(pose: VehicleTelemetry, track: Track): boolean {
-  const run = pose.run ?? pose.position[2];
-  const route = pose.route ?? MAIN_ROUTE;
-  const gate = track.gates.find((entry) => entry.requirement === "jump" && entry.route === route && entry.atZ >= run);
+function rampAhead(pose: RivalPose, track: Track): boolean {
+  const gate = track.gates.find((entry) => entry.requirement === "jump" && entry.route === pose.route && entry.atZ >= pose.run);
   if (gate === undefined) return false;
   const lead = Math.max(5, (pose.speedKmh / 3.6) * 0.5);
-  return gate.atZ - run <= lead;
+  return gate.atZ - pose.run <= lead;
 }
 
 /** `others` in track terms - lateral offset and run metres - so a switchback's next leg is never "ahead". */
 function gapToCarAhead(rival: Rival, others: readonly { x: number; z: number }[]): number | null {
   let nearest: number | null = null;
-  const run = rival.pose.run ?? rival.pose.position[2];
-  const lateral = rival.pose.lateral ?? rival.pose.position[0];
+  const { run, lateral } = rival.pose;
   for (const other of others) {
     const dz = other.z - run;
     if (dz <= 0 || dz > CAR_SIGHT) continue;
@@ -324,12 +391,12 @@ export function createOpponentField(options: {
           z: target?.[1] ?? rival.pose.position[2],
           // The field's catch-up band on the shared goal: the kart stays reachable without ever
           // driving faster than its authored build allows.
-          paceGap: (rival.pose.run ?? rival.pose.position[2]) - playerRun,
+          paceGap: rival.pose.run - playerRun,
           paceBand: rival.pace,
         };
         const others = [
           { x: playerLateral, z: playerRun },
-          ...rivals.filter((entry) => entry !== rival).map((entry) => ({ x: entry.pose.lateral ?? entry.pose.position[0], z: entry.pose.run ?? entry.pose.position[2] })),
+          ...rivals.filter((entry) => entry !== rival).map((entry) => ({ x: entry.pose.lateral, z: entry.pose.run })),
         ];
         const step = driveStep(
           rival.driver,
@@ -386,8 +453,8 @@ export function createOpponentField(options: {
         heading: rival.pose.heading,
         speedKmh: rival.pose.speedKmh,
         recovering: rival.recoverSeconds > 0 || rival.driver.reverseRemaining > 0,
-        run: rival.pose.run ?? rival.pose.position[2],
-        roadY: rival.pose.roadY ?? 0,
+        run: rival.pose.run,
+        roadY: rival.pose.roadY,
       }));
     },
     positions() {
@@ -400,6 +467,28 @@ export function createOpponentField(options: {
       if (rival === undefined) return false;
       nudge(rival, dx, dz);
       return true;
+    },
+    checkpoint() {
+      return rivals.map(({ def, vehicle, pose, driver, rng, recoverSeconds }) => ({
+        id: def.id,
+        vehicle: vehicle.checkpoint(),
+        pose: { position: [...pose.position], heading: pose.heading, speedKmh: pose.speedKmh, run: pose.run, lateral: pose.lateral, route: pose.route, roadY: pose.roadY },
+        driver: { ...driver },
+        rngCursor: rng.state(),
+        recoverSeconds,
+      }));
+    },
+    restore(checkpoint) {
+      const byId = new Map(checkpoint.map((entry) => [entry.id, entry]));
+      for (const rival of rivals) {
+        const saved = byId.get(rival.def.id);
+        if (saved === undefined) continue;
+        rival.vehicle.restore(saved.vehicle, rival.tuning);
+        rival.pose = { ...saved.pose, position: [...saved.pose.position] };
+        rival.driver = { ...saved.driver };
+        rival.rng.restore(saved.rngCursor);
+        rival.recoverSeconds = saved.recoverSeconds;
+      }
     },
     reset() {
       rivals = defs.map((def) => createRival(def, groundHeightAt, seed, track));

@@ -1,7 +1,7 @@
 import { NEUTRAL_AXIS } from "@jgengine/core/input/axisInput";
 import { tickDrivableVehicle } from "@jgengine/core/physics/drivableVehicle";
 import type { TireMarks } from "@jgengine/core/physics/tireMarks";
-import { createVehicleDynamics, type VehicleDynamics, type VehicleDynamicsModifiers, type VehicleDynamicsTuning } from "@jgengine/core/physics/vehicleDynamics";
+import { createVehicleDynamics, type VehicleDynamics, type VehicleDynamicsModifiers, type VehicleDynamicsState, type VehicleDynamicsTuning } from "@jgengine/core/physics/vehicleDynamics";
 import type { CourseFix } from "@jgengine/core/roads/routeCourse";
 
 import { blockedZ, courseBlock } from "../route/gates";
@@ -47,6 +47,13 @@ export interface VehicleTelemetry {
   hazards?: readonly ActiveHazard[];
 }
 
+export interface VehicleCheckpoint {
+  dynamics: VehicleDynamicsState;
+  fix: CourseFix | null;
+  airHeight: number;
+  time: number | null;
+}
+
 export interface VehicleController {
   tick(
     dt: number,
@@ -54,12 +61,14 @@ export interface VehicleController {
     tuning: KartTuning,
     input: { jumpPressed: boolean; plowBracing: boolean; time?: number; marks?: TireMarks; particles?: { play(name: string, request?: { position?: readonly [number, number, number]; burst?: number }): void } },
     groundHeightAt: (x: number, z: number) => number,
-  ): VehicleTelemetry;
+  ): VehicleTelemetry & Required<Pick<VehicleTelemetry, "run" | "lateral" | "route" | "roadY">>;
   resetTo(position: readonly [number, number, number], heading: number): void;
   /** Displace the kart without costing it its momentum - a shove from another bumper. */
   shove(dx: number, dz: number): void;
   /** Where the kart sits on the track, or `null` off a track. */
   fix(): CourseFix | null;
+  checkpoint(): VehicleCheckpoint;
+  restore(checkpoint: VehicleCheckpoint, tuning: KartTuning): void;
 }
 
 /** A braced plow stiffens the whole drivetrain: more push and stopping power, less turn-in. */
@@ -237,6 +246,18 @@ export function createVehicleController(
     shove,
     fix() {
       return fix;
+    },
+    checkpoint() {
+      return { dynamics: vehicle.snapshot(), fix: fix === null ? null : { ...fix }, airHeight, time: frameTuning === null ? null : time };
+    },
+    restore(checkpoint, tuning) {
+      vehicle.restore(checkpoint.dynamics);
+      fix = checkpoint.fix === null ? null : { ...checkpoint.fix };
+      airHeight = checkpoint.airHeight;
+      time = checkpoint.time ?? 0;
+      frameTuning = checkpoint.time === null ? null : tuning;
+      blockedByGate = false;
+      blockedByTrain = null;
     },
   };
 }
