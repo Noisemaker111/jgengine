@@ -93,25 +93,27 @@ describe("tickShields", () => {
   });
 
   test("a hit that lands on health also stalls shield regen", () => {
-    const { ctx, shieldOf, damage } = makeCtx({ p1: { shield: 50, shieldMax: 100 } });
+    const shieldMax = 100;
+    const { ctx, shieldOf, damage } = makeCtx({ p1: { shield: 50, shieldMax } });
     let now = 0;
     // Get past the grace period so regen is live.
-    for (let i = 0; i < 400; i += 1) {
+    for (let i = 0; i < 120; i += 1) {
       now += STEP_MS;
       tickShields(ctx, now, DT);
     }
     const before = shieldOf("p1");
     expect(before).toBeGreaterThan(50);
+    expect(before).toBeLessThan(shieldMax);
 
     damage("p1", "health", 25);
     now += STEP_MS;
     tickShields(ctx, now, DT);
-    const afterHit = shieldOf("p1");
+    expect(shieldOf("p1")).toBe(before);
     for (let i = 0; i < 100; i += 1) {
       now += STEP_MS;
       tickShields(ctx, now, DT);
     }
-    expect(shieldOf("p1")).toBe(afterHit);
+    expect(shieldOf("p1")).toBe(before);
   });
 
   test("records when the player was last hurt, for the damage vignette", () => {
