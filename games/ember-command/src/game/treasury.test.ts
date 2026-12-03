@@ -16,6 +16,17 @@ function boot(): GameContext {
 const balance = (ctx: GameContext, currency: string) => ctx.game.economy.balance("commander", currency);
 
 describe("the vale's stockpile moves only through its books", () => {
+  test("can spend the exact remaining balance in both currencies", () => {
+    const ctx = boot();
+    const stockpile = { [GOLD]: 12, [LUMBER]: 5 };
+    openTreasury(ctx, stockpile);
+
+    expect(spend(ctx, stockpile, "build")).toBe(true);
+    expect(balance(ctx, GOLD)).toBe(0);
+    expect(balance(ctx, LUMBER)).toBe(0);
+    expect(treasuryBooks(ctx).totals()["build"]).toEqual({ count: 2, net: -17 });
+  });
+
   test("opening, a haul, bounty, the trickle and spends each post their reason, and the history explains the balance", () => {
     const ctx = boot();
     resetSession();
