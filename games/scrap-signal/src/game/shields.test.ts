@@ -96,7 +96,6 @@ describe("tickShields", () => {
     const shieldMax = 100;
     const { ctx, shieldOf, damage } = makeCtx({ p1: { shield: 50, shieldMax } });
     let now = 0;
-    // Get past the grace period so regen is live.
     for (let i = 0; i < 120; i += 1) {
       now += STEP_MS;
       tickShields(ctx, now, DT);
