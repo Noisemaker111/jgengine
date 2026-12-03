@@ -132,7 +132,8 @@ Edit, Workers Tail Read) in the `jgengine-preview` environment; without it, prev
   game outgrows it.
 - Realtime invalidation is by table. A busy table re-runs every subscription that reads it; queries should
   stay index-bounded.
-- Not supported: search and vector indexes, file storage, `ctx.db.replace`, schema validation on write,
+- `ctx.db.system` reads `_scheduled_functions` (crons excluded), in Convex's shape.
+- Not supported: search and vector indexes, file storage, schema validation on write,
   Node-only APIs in functions.
 
 ## Moving a Convex game

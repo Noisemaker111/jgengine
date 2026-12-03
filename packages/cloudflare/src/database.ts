@@ -83,7 +83,25 @@ export interface QueryInitializer<DM extends GenericDataModel, T extends TableNa
   fullTableScan(): Query<DM[T]["document"]>;
 }
 
+/** A scheduled job as `ctx.db.system` shows it, the shape Convex gives `_scheduled_functions` rows. */
+export type ScheduledFunction = {
+  _id: Id<"_scheduled_functions">;
+  _creationTime: number;
+  name: string;
+  args: unknown[];
+  scheduledTime: number;
+  completedTime?: number;
+  state: { kind: "pending" | "inProgress" | "success" | "failed" | "canceled"; error?: string };
+};
+
+export interface SystemReader {
+  get(id: Id<"_scheduled_functions">): Promise<ScheduledFunction | null>;
+  query(table: "_scheduled_functions"): Query<ScheduledFunction>;
+}
+
 export interface DatabaseReader<DM extends GenericDataModel> {
+  /** Read-only views of engine tables: scheduled jobs (crons excluded). */
+  system: SystemReader;
   get<T extends TableNamesIn<DM>>(id: Id<T>): Promise<DM[T]["document"] | null>;
   get<T extends TableNamesIn<DM>>(table: T, id: Id<T>): Promise<DM[T]["document"] | null>;
   query<T extends TableNamesIn<DM>>(table: T): QueryInitializer<DM, T>;
@@ -190,6 +208,8 @@ type QueryState = {
   range: Range;
   order: "asc" | "desc";
   filters: ((document: Record<string, unknown>) => boolean)[];
+  /** How a stored row looks to the caller; null hides it. System tables use it to present Convex's shape. */
+  view?: (document: StoredDocument) => StoredDocument | null;
 };
 
 class QueryImpl {
@@ -236,7 +256,8 @@ class QueryImpl {
       for (const row of rows) {
         read += 1;
         cursor = row.key;
-        if (this.state.filters.every((matches) => matches(row.document)) && !visit(row.document, row.key)) return { exhausted: false, lastKey: cursor };
+        const document = this.state.view ? this.state.view(row.document) : row.document;
+        if (document && this.state.filters.every((matches) => matches(document)) && !visit(document, row.key)) return { exhausted: false, lastKey: cursor };
       }
       if (rows.length < limit) return { exhausted: true, lastKey: cursor };
     }
@@ -335,7 +356,23 @@ export function createDatabase(store: DocumentStore, hooks: DatabaseHooks, writa
     if (!found || hidden(found.table) || (table !== undefined && found.table !== table)) throw new Error(`Document ${id} does not exist`);
     return found.table;
   };
+  const scheduledView = (document: StoredDocument): StoredDocument | null => {
+    if (document["cron"] !== undefined) return null;
+    const { state, args, error, ...rest } = document as StoredDocument & { state: string; args: unknown; error?: string };
+    return { ...rest, args: [args], state: { kind: state, ...(error !== undefined ? { error } : {}) } } as unknown as StoredDocument;
+  };
   const db = {
+    system: {
+      async get(id: string) {
+        const found = store.get(id);
+        hooks.onRead("_scheduled_functions");
+        return found?.table === "_scheduled_functions" ? scheduledView(found.document) : null;
+      },
+      query(table: string) {
+        if (table !== "_scheduled_functions") throw new Error(`System table ${table} is not readable`);
+        return new QueryImpl(store, { table, index: "by_creation_time", range: { lower: null, upper: null }, order: "asc", filters: [], view: scheduledView }, hooks.onRead);
+      },
+    },
     async get(first: string, second?: string) {
       const { id, table } = resolve(first, second);
       const found = store.get(id);
