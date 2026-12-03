@@ -337,20 +337,11 @@ export function ownTests(file: string, testFiles: readonly string[]): string[] {
 }
 
 /**
- * The `quick` job's cheap static gates that can cover this change. Each of these
- * already runs in CI, so running it here never invents a rule.
- *
- * Both generated-file checks belong here because they are cheap against what a missed
- * one costs: `check export-manifest` reads package.json and the build tsconfig (0.1 s),
- * and `check skill-api` parses every package source through ts-morph (21.5 s on this PC,
- * measured 2026-10-24, and it needs no build - it fails the same without `dist`). The
- * manifest check runs on every package change; `api.md` drift is far more expensive to
- * find, so it waits for `--skill-api`; `preflight` (the first half of `lane:close`) runs
- * `bun run gen`, which regenerates it. The inner loop stays under 5 s and a push still cannot
- * ship a stale generated file.
+ * Local gates for an in-progress change. CI checks generated files; landing preflight
+ * regenerates them. The slower API-doc check runs during iteration only with `--skill-api`.
  */
 export function gatesFor(changed: readonly string[]): string[] {
-  const gates = new Set(["artifacts", "path-portability", "large-files", "layers", "games-save-states", "games-sync"]);
+  const gates = new Set(["artifacts", "path-portability", "large-files", "games-save-states", "games-sync"]);
   if (changed.some((path) => path.startsWith("packages/"))) gates.add("skill-api");
   return [...gates].filter((gate) => gate === "skill-api" || keepGate(gate, changed));
 }
@@ -1217,10 +1208,9 @@ export function parseVerifyArgs(argv: readonly string[]) {
   return { base, jobs, full, planOnly, json, cheap, landing, skillApi: parsed.values["skill-api"] === true };
 }
 
-async function main(argv: readonly string[]): Promise<number> {
-  const root = fileURLToPath(new URL("..", import.meta.url));
+export async function runVerifyFast(argv: readonly string[], root = fileURLToPath(new URL("..", import.meta.url))): Promise<number> {
   const { base, jobs, full, planOnly, json, cheap, landing, skillApi } = parseVerifyArgs(argv);
-  if (!planOnly) assertCheckoutReady("verify:fast");
+  if (!planOnly) assertCheckoutReady("verify:fast", root);
   const started = Date.now();
   const runDir = `.scratch/verify-fast/runs/${crypto.randomUUID()}`;
   const receipt = planOnly ? null : createVerifyReceipt(root, { argv, jobs, runtime: `bun ${Bun.version}` }, [], join(root, runDir));
@@ -1274,8 +1264,10 @@ async function main(argv: readonly string[]): Promise<number> {
 
   try {
   let changed: string[];
+  let deleted: string[];
   try {
     changed = changedFiles(root, base);
+    deleted = deletedFiles(root, base);
   } catch (error) {
     const message = (error as Error).message;
     finish(false);
@@ -1288,7 +1280,7 @@ async function main(argv: readonly string[]): Promise<number> {
     return EXIT_FAILED;
   }
 
-  if (changed.length === 0) {
+  if (changed.length === 0 && deleted.length === 0 && !full) {
     receipt?.plan(receiptPlan(root, base, argv, changed, [], [], jobs, started), []);
     finish(true);
     if (json) {
@@ -1300,8 +1292,9 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   if (full) {
-    const steps = await fullSteps(root, changed);
-    note(`verify:fast --full: ${steps.length} step(s), what CI runs for ${changed.length} changed file(s)`);
+    const paths = [...changed, ...deleted];
+    const steps = await fullSteps(root, paths);
+    note(`verify:fast --full: ${steps.length} step(s) for ${paths.length} changed file(s)`);
     note(`  ${Math.min(jobs, steps.length)} at a time in this checkout, the same work CI runs as parallel jobs.`);
     if (planOnly) {
       for (const step of steps) {
@@ -1341,7 +1334,6 @@ async function main(argv: readonly string[]): Promise<number> {
   // Shared by every worktree of this clone: a unit another lane proved on the same bytes is proven.
   const shared = sharedVerifyDir(root);
   const loadsFile = join(shared, "test-loads.json");
-  const deleted = deletedFiles(root, base);
   const planned = verifyPlan({
     changed,
     deleted,
@@ -1351,11 +1343,11 @@ async function main(argv: readonly string[]): Promise<number> {
     graph,
     exempt: pureRenames(root, base),
     landing,
-    docReaders: docReaderTests(changed, testFiles, (path) => readFileSync(join(root, path), "utf8")),
+    docReaders: docReaderTests([...changed, ...deleted], testFiles, (path) => readFileSync(join(root, path), "utf8")),
   });
   // Every CI gate the change reaches, not the iteration subset: a passing hand run is then all a landing
   // needs, and lane:close reuses it instead of running it again.
-  const plan = { ...planned, gates: landingGates(planned.changed) };
+  const plan = { ...planned, gates: landingGates([...planned.changed, ...planned.deleted]) };
   const cache = argv.includes("--no-cache") ? null : openPassCache({ file: join(shared, "passed.json"), digest, tree: () => tree });
   const skipped: string[] = [];
   // The plan uses a placeholder and never creates or clears evidence.
@@ -1466,7 +1458,7 @@ if (import.meta.main) {
   try {
     parseVerifyArgs(argv);
     if (printHelpIfAsked("verify-fast", VERIFY_FAST_USAGE, argv)) process.exit(EXIT_VERIFIED);
-    const code = await main(argv);
+    const code = await runVerifyFast(argv);
     process.exit(code);
   } catch (error) {
     console.error(`verify:fast: ${(error as Error).message}`);

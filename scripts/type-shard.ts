@@ -48,6 +48,7 @@ const EXCLUSIVE = new Set(["types"]);
  * leave the gate by being skipped here.
  */
 export const PROVEN_IN_QUICK: Readonly<Record<string, string>> = {
+  artifacts: "bun run check artifacts",
   "skill-api": "bun run check skill-api",
 };
 
