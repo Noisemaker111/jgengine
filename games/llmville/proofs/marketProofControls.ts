@@ -43,7 +43,7 @@ export async function marketProofControls<T extends ProbeReadings>(f: BrowserFlo
   const dollars = async (label: string, value: string) => {
     const draft = "window.__jg?.nativeUi?.tree().focused?.props.value";
     const focused = `window.__jg?.nativeUi?.tree().focused?.props.label === ${JSON.stringify(label)}`;
-    const editingOnPhone = `(${focused}) && document.activeElement?.matches('input, textarea') && document.activeElement.inputMode !== 'none'`;
+    const editingOnPhone = `(${focused}) && document.activeElement?.matches('input, textarea') && document.activeElement.getAttribute('aria-label') === ${JSON.stringify(label)}`;
     if (phone) {
       await downTo(label);
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -58,16 +58,11 @@ export async function marketProofControls<T extends ProbeReadings>(f: BrowserFlo
         }
       }
       const focus = await f.page("({ active: document.activeElement?.tagName, label: document.activeElement?.getAttribute('aria-label'), pointer: matchMedia('(pointer: coarse)').matches, selection: window.__jg?.nativeUi?.tree().focused?.props.label })");
-      console.log(`Rune phone field before keyboard retry: ${JSON.stringify(focus)}`);
+      throw new Error(`Touch did not give ${label} the keyboard: ${JSON.stringify(focus)}`);
     }
     for (let i = 0; i < 24 && !(await f.page(focused)); i++) await f.press("Tab");
     await f.expectPage(focused, `keyboard reaches ${label}`);
     await f.press("Enter");
-    if (phone && await f.page(editingOnPhone)) {
-      await f.type(value);
-      await f.waitForPage(draft, { value });
-      return;
-    }
     await f.waitForPage(`document.activeElement?.matches('canvas[data-rune-live]') && document.activeElement.getAttribute('aria-label') === ${JSON.stringify(label)}`);
     for (let i = 0; i < value.length; i++) {
       await f.press(digits[Number(value[i])]!);

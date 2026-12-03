@@ -82,6 +82,9 @@ const POINTER_PAGE = `<!doctype html><html><meta name="viewport" content="width=
   window.setModal(false);
 </script></body></html>`;
 
+const FIELD_PAGE = `<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body>
+<script type="module" src="/field-host.js"></script></body></html>`;
+
 let server: ReturnType<typeof Bun.serve>;
 
 beforeAll(() => {
@@ -93,9 +96,11 @@ beforeAll(() => {
       if (path === "/") return new Response(PAGE, { headers: { "content-type": "text/html" } });
       if (path === "/two") return new Response(MULTI_LAYER_AND_REOPEN, { headers: { "content-type": "text/html" } });
       if (path === "/pointer") return new Response(POINTER_PAGE, { headers: { "content-type": "text/html" } });
+      if (path === "/field") return new Response(FIELD_PAGE, { headers: { "content-type": "text/html" } });
       if (path === "/rune-host.js") return new Response(buildBrowserFixture(resolve(import.meta.dir, "runeUi.view.ts")), { headers: { "content-type": "text/javascript" } });
+      if (path === "/field-host.js") return new Response(buildBrowserFixture(resolve(import.meta.dir, "rune/testFixtures/nativeField.view.ts")), { headers: { "content-type": "text/javascript" } });
       if (path === "/favicon.ico") return new Response(null, { status: 204 });
-      const file = Bun.file(join(bundle, ...path.split("/").filter((part) => part !== "" && part !== "..")));
+      const file = Bun.file(join(bundle, ...path.replace(/^\/jg-ui\//, "/").split("/").filter((part) => part !== "" && part !== "..")));
       return file.size > 0 ? new Response(file) : new Response("missing", { status: 404 });
     },
   });
@@ -128,6 +133,24 @@ function browserArgs(disableWebGpu: boolean): string[] {
     "--enable-unsafe-webgpu",
   ];
 }
+
+test("a real touch tap hands a Rune field to the phone keyboard after native activation", async () => {
+  const browser = await chromium.launch({ executablePath: findChromeExecutable(), args: browserArgs(true) });
+  try {
+    const page = await browser.newPage({ viewport: { width: 377, height: 812 }, hasTouch: true, isMobile: true });
+    await page.addInitScript(() => { delete (Navigator.prototype as { gpu?: unknown }).gpu; });
+    await page.goto(new URL("/field", server.url).href);
+    const point = await (await page.waitForFunction(() => window.__jg?.nativeUi?.point("Offer price"), null, { timeout: 10000 })).jsonValue();
+    if (!point) throw new Error("No touch point for the Rune field");
+    await page.touchscreen.tap(point.x, point.y);
+    await page.waitForFunction(() => document.activeElement?.matches('input[aria-label="Offer price"]'), null, { timeout: 5000 });
+    await page.keyboard.insertText("12.50");
+    await page.waitForFunction(() => window.__jg?.nativeUi?.tree().focused?.props.value === "12.50", null, { timeout: 5000 });
+    expect(await page.locator('input[aria-label="Offer price"]').inputValue()).toBe("12.50");
+  } finally {
+    await browser.close();
+  }
+});
 
 test("real touch targets non-modal Rune first, owns its drag, and leaves the world and modal routing intact", async () => {
   const browser = await chromium.launch({ executablePath: findChromeExecutable(), args: browserArgs(true) });

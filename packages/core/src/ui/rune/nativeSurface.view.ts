@@ -348,7 +348,13 @@ class NativeSurface {
     this.editing = node;
     if (this.root.focused !== node) node.focus();
     const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-    if (coarse) { this.raiseKeyboard(node); if (ask) this.ui?.focusNative(node.id); return; }
+    if (coarse) {
+      if (ask) this.ui?.focusNative(node.id);
+      queueMicrotask(() => {
+        if (!this.dead && this.editing === node && (this.proxy === null || document.activeElement !== this.proxy)) this.raiseKeyboard(node);
+      });
+      return;
+    }
     this.ui?.surfaceCanvas.focus({ preventScroll: true });
     if (ask) this.ui?.focusNative(node.id);
   }
