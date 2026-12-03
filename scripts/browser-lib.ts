@@ -160,7 +160,7 @@ export function chromeGraphicsArgs(
  * WebGPU on a machine with no GPU: Dawn on SwiftShader's Vulkan. Every game's Rune UI draws on a
  * WebGPU canvas, so a software capture without these flags shows only the adapter error.
  */
-export const SOFTWARE_WEBGPU_ARGS = ["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-vulkan=swiftshader", "--use-webgpu-adapter=swiftshader"];
+const SOFTWARE_WEBGPU_ARGS = ["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-vulkan=swiftshader", "--use-webgpu-adapter=swiftshader"];
 
 /** Frame clock a capture browser runs requestAnimationFrame on. */
 export type FrameClock = "capped" | "uncapped";
