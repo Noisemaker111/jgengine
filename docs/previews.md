@@ -63,11 +63,11 @@ bun build apps/web/src/previewWorker.ts --target=browser --outfile "$preview/_wo
 
 Open `http://localhost:3001/previews` for the index or `http://localhost:3001/games` to play.
 
-## Play LLMville locally
+## Play LLMville
 
-The LLMville preview shows the actual game screens and is compiled to use only the loopback Convex
-endpoints (`127.0.0.1:3210` and `:3211`). Cloud previews do not offer accounts or shared worlds.
-For full gameplay, serve the local preview above on port 3001, and follow the **Develop** steps in the
-[LLMville README](../games/llmville/README.md) to start an anonymous local Convex deployment. Set
-the local backend's `SITE_URL` to `http://localhost:3001`, then open
-`http://localhost:3001/games/llmville`. No Convex account or production credentials are needed.
+Each preview of main or a same-repository pull request has its own LLMville backend Worker,
+`jgengine-preview-llmville-<branch>`, listed in that preview's `__preview.json`. Its world starts
+empty, belongs to that branch only and never touches production; a closed PR's Worker is deleted. Fork
+PRs and a preview without the Workers credentials show LLMville's no-backend message instead. To play
+against a local backend, follow the **Develop** steps in the
+[LLMville README](../games/llmville/README.md).

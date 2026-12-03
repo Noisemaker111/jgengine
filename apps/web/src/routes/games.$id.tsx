@@ -127,11 +127,10 @@ function GamePage() {
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-faint">
           {localLlmville && (
             <p className="basis-full text-muted">
-              This preview only connects to a local Convex backend.{" "}
-              <a href="https://github.com/Noisemaker111/jgengine/blob/main/docs/previews.md#play-llmville-locally" className="link">
-                Set up local gameplay
+              This preview has its own LLMville world, empty at first and separate from llmville.com.{" "}
+              <a href="https://github.com/Noisemaker111/jgengine/blob/main/docs/previews.md#play-llmville" className="link">
+                How preview backends work
               </a>
-              {" "}to try accounts, the shared world and the economy.
             </p>
           )}
           <p>
