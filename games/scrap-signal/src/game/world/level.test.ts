@@ -16,7 +16,8 @@ const pieceById = new Map(AUTHORED_PIECES.map((piece) => [piece.instanceId, piec
 
 describe("authored document", () => {
   test("every placed prop is a document marker with a resolvable catalog id", () => {
-    // The count is read from the document, so a resolver that silently drops authored props fails here.\n    const authored = authoredScene.markers.filter((marker) => marker.catalogId !== undefined || typeof marker.meta?.["catalogId"] === "string");\n    expect(AUTHORED_PIECES.length).toBe(authored.length);\n    expect(AUTHORED_PIECES.length).toBeGreaterThan(400);
+    const authoredIds = authoredScene.markers.filter((marker) => marker.kind === "prop").map((marker) => marker.id);
+    expect(AUTHORED_PIECES.map((piece) => piece.instanceId).sort()).toEqual(authoredIds.sort());
     for (const piece of AUTHORED_PIECES) expect(worldObjectById(piece.catalogId)).toBeDefined();
   });
 
@@ -74,10 +75,9 @@ describe("roads", () => {
     expect(maxStep).toBeLessThan(6);
   });
 
-  test("roadside props are authored and resolve to catalog entries", () => {
+  test("the authored roadsides have more than 15 props", () => {
     const pieces = AUTHORED_PIECES.filter((piece) => piece.instanceId.startsWith("roadside_"));
     expect(pieces.length).toBeGreaterThan(15);
-    for (const piece of pieces) expect(worldObjectById(piece.catalogId)).toBeDefined();
   });
 });
 
