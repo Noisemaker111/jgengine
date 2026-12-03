@@ -212,6 +212,7 @@ export function createTabletPreviewBuild(): BuildViewModel {
     placementFacingLabel: "North",
     placementClaimHint: null,
     onRotatePlacement: noop,
+    onCancelPlacement: noop,
     buildItemCount: 0,
   };
 }
@@ -222,7 +223,6 @@ export function createTabletPreviewTutorial(): TutorialViewModel {
     step: null,
     select: noop,
     isTouch: false,
-    maxSingleGpuVramGb: 0,
     tutorialStarted: false,
     tutorialCompleted: false,
     tutorialStage: "complete",

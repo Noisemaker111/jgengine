@@ -1,4 +1,4 @@
-import { afterEach, expect, setSystemTime, test } from "bun:test";
+import { afterEach, expect, setSystemTime, spyOn, test } from "bun:test";
 import { convexTest } from "convex-test";
 import { GRACE_PERIOD_DAYS, MAX_LATE_FEE_DAYS } from "@llmville/game/economy/billing";
 import { getHardwareDefinition } from "@llmville/game/infrastructure/catalog";
@@ -13,6 +13,7 @@ process.env["BETTER_AUTH_SECRET"] ??= "0".repeat(64);
 
 const { seedOwnerEconomy } = await import("../convex/currency");
 const { grantTerritoryCells, ownedClaimCount } = await import("../convex/datacenter");
+const { authComponent } = await import("../convex/auth");
 
 const modules = Object.fromEntries(
   [...new Bun.Glob("**/*.{ts,js}").scanSync({ cwd: `${import.meta.dir}/../convex` })]
@@ -27,9 +28,9 @@ const gameDayMs = 3_600_000;
 function fixture() {
   setSystemTime(new Date(createdAt));
   const t = convexTest(schema, modules);
-  const batchArgs = (gameId: Id<"games">) => ({
+  const batchArgs = (gameId: Id<"games">, nowMs = Date.now()) => ({
     players: [{ serverId: "server", userId: "owner", homeGameId: gameId }],
-    nowMs: Date.now(),
+    nowMs,
   });
   return {
     t,
@@ -43,7 +44,7 @@ function fixture() {
         state: async () => (await player.query(api.world.state, { gameId })).game!,
         scene: () => player.query(api.world.scene, { gameId }),
         bills: async () => (await player.query(api.bills.overview, { gameId }))!,
-        spawn: () => t.mutation(internal.bills.spawnBillsBatch, batchArgs(gameId)),
+        spawn: (scheduledAt?: number) => t.mutation(internal.bills.spawnBillsBatch, batchArgs(gameId, scheduledAt)),
         collect: () => t.mutation(internal.bills.autoPayBillsBatch, batchArgs(gameId)),
         serveTick: () => t.mutation(internal.serving.tickServingIncomeBatch, {
           nowMs: Date.now(),
@@ -80,7 +81,7 @@ test("one billed period on reconnect, no missed-day backfill or repeated wallet 
 
   setSystemTime(new Date(createdAt + 8 * gameDayMs + 900));
   expect((await owner.bills()).forecast).toMatchObject({ gameDay: 8, startsAt: createdAt + 8 * gameDayMs });
-  expect(await owner.spawn()).toEqual({ dailySpawned: 1 });
+  expect(await owner.spawn(createdAt + 2 * gameDayMs)).toEqual({ dailySpawned: 1 });
   expect(await owner.spawn()).toEqual({ dailySpawned: 0 });
   expect((await owner.state()).money).toBe(start - 4);
   expect(await owner.bills()).toMatchObject({
@@ -141,6 +142,13 @@ test("arrears preserve the lab and its neighbors; the player can reduce future c
   expect(afterSale.buildInventory["starter_rack"]).toBe(1);
   expect(await player.mutation(api.bills.pay, { gameId, billId: smallBill })).toEqual({ paid: true, newBalance: refund - 4 });
   expect(await owner.bills()).toMatchObject({ overdueCount: 1, recentPayments: [{ _id: smallBill, totalPaid: 4 }] });
+  const visitorAuth = spyOn(authComponent, "safeGetAuthUser").mockResolvedValue(undefined);
+  try {
+    expect(await neighbor.player.query(api.bills.overview, { gameId })).toBeNull();
+    expect(await neighbor.player.query(api.bills.list, { gameId })).toHaveLength(1);
+  } finally {
+    visitorAuth.mockRestore();
+  }
   expect(await player.mutation(api.bills.pay, { gameId, billId: neighborBill })).toMatchObject({ paid: false });
 
   expect(await player.mutation(api.inference.assignCard, { gameId, rackId, slotIndex: 0, lane: "serving", targetModelId: modelId })).toEqual({ ok: true });
@@ -152,6 +160,67 @@ test("arrears preserve the lab and its neighbors; the player can reduce future c
   expect(await player.mutation(api.rack.moveHardware, { gameId, rackId, from: { kind: "slot", slot: 0 }, to: { kind: "stock" } })).toEqual({ moved: true });
   expect((await owner.bills()).forecast.bills.map((bill) => bill.billType)).toEqual(["rent"]);
   expect((await owner.scene()).models).toEqual([expect.objectContaining({ _id: modelId })]);
+});
+
+test("a small payment ceiling tolerates fee movement without charging the ceiling itself", async () => {
+  const { lab, debt } = fixture();
+  const { player, gameId, state, bills } = await lab("late-payment-owner");
+  const billId = await debt(gameId, 100, createdAt - gameDayMs);
+  const shownTotal = (await bills()).unpaid[0]!.totalDue;
+  expect(shownTotal).toBe(110);
+  const cash = (await state()).money;
+  setSystemTime(new Date(createdAt + 10_000));
+  expect(await player.mutation(api.bills.pay, { gameId, billId, maxTotalDue: shownTotal + 0.50 })).toEqual({ paid: true, newBalance: cash - 110.03 });
+  expect(await bills()).toMatchObject({ outstandingCount: 0, recentPayments: [{ totalPaid: 110.03 }] });
+});
+
+test("open collection rotates through bounded windows and skips long paid history", async () => {
+  const { t, lab } = fixture();
+  const owner = await lab("billing-history-owner");
+  const { gameId } = owner;
+  const startingMoney = (await owner.state()).money;
+  const cheapBill = await t.run(async (ctx) => {
+    const base = {
+      gameId, billType: "rent", billCategory: "daily", description: "Historical rent", billingPeriod: "Game day 1", createdAt,
+      dueAt: createdAt - 1, gracePeriodDays: GRACE_PERIOD_DAYS, aprRate: 0.1, lateFeeAccrued: 0, isOverdue: false,
+    } as const;
+    for (let i = 0; i < 200; i++) await ctx.db.insert("bills", { ...base, amount: 2, paidAt: createdAt - 200 + i });
+    for (let i = 0; i < 55; i++) await ctx.db.insert("bills", { ...base, amount: 2000 });
+    return ctx.db.insert("bills", { ...base, amount: 25, dueAt: createdAt + gameDayMs });
+  });
+  const first = await owner.bills();
+  expect(first).toMatchObject({ hasMoreOpenBills: true, outstandingCount: 50, overdueCount: 50, outstandingTotal: 100_000 });
+  expect(first.unpaid).toHaveLength(50);
+  expect(first.recentPayments.map((bill) => bill.paidAt)).toEqual([-1, -2, -3, -4, -5].map((offset) => createdAt + offset));
+  expect(await owner.collect()).toEqual({ paid: 0, unpaid: 20, overdue: 20 });
+  expect(await owner.collect()).toEqual({ paid: 0, unpaid: 20, overdue: 20 });
+  expect((await owner.state()).money).toBe(startingMoney);
+  expect(await owner.collect()).toEqual({ paid: 1, unpaid: 15, overdue: 15 });
+  expect((await owner.state()).money).toBe(startingMoney - 25);
+  expect((await owner.bills()).recentPayments[0]).toMatchObject({ _id: cheapBill, totalPaid: 25 });
+  expect(await owner.collect()).toEqual({ paid: 0, unpaid: 20, overdue: 20 });
+});
+
+test("the next estimate uses the next UTC tariff when the billing boundary crosses midnight", async () => {
+  const { t, lab } = fixture();
+  const { player, gameId, scene, bills, spawn } = await lab("tariff-owner");
+  expect(await player.mutation(api.store.buy, { gameId, itemId: "starter_rack" })).toMatchObject({ ok: true });
+  expect(await player.mutation(api.build.place, { gameId, itemId: "starter_rack", x: 63.8, y: 0, z: 10.5, direction: 0 })).toEqual({ placed: true });
+  expect(await player.mutation(api.store.buy, { gameId, itemId: "gpu_1" })).toMatchObject({ ok: true });
+  const rackId = (await scene()).racks[0]!.id;
+  expect(await player.mutation(api.rack.moveHardware, { gameId, rackId, from: { kind: "stock", hardwareId: "gpu_1" }, to: { kind: "slot", slot: 0 } })).toEqual({ moved: true });
+  await t.run(async (ctx) => {
+    await ctx.db.patch(gameId, { lastBilledGameDay: 11 });
+    await ctx.db.insert("hostedModels", { gameId, active: true, revenueShareHost: 0.5, createdAt, updatedAt: createdAt });
+  });
+  setSystemTime(new Date(Date.UTC(2026, 10, 19, 23, 30)));
+  const forecast = (await bills()).forecast;
+  const midnight = Date.UTC(2026, 10, 20);
+  expect(forecast).toMatchObject({ gameDay: 12, startsAt: midnight });
+  expect(forecast.bills.find((bill) => bill.billType === "electricity")).toMatchObject({ description: "Electricity: 0.120 kW × $600/kW", amount: 72, createdAt: midnight });
+  setSystemTime(new Date(midnight));
+  expect(await spawn()).toMatchObject({ dailySpawned: 2 });
+  expect((await bills()).recentPayments.find((bill) => bill.billType === "electricity")).toMatchObject({ amount: 72, billingPeriod: "Game day 12" });
 });
 
 test("manual settlement matches the capped invoice and rejects stale quotes or repeat charges", async () => {

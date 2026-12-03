@@ -100,16 +100,16 @@ export function labGuideState(world: ReadyWorldViewModel, tutorial: TutorialView
         return guide("Your first fine-tune is ready", "Scroll to the model deck in GPU jobs and choose Reveal to see the result's stats.", "Open GPU jobs", open("inference"));
       case "choose_base":
         if (world.isTraining) return guide("Finish your running fine-tune", "The model library enables base serving once the current run finishes. Switching guides doesn't cancel it.", "Open GPU jobs", open("inference"));
-        return guide("Choose a base model", `${starterModel.name} is free and fits a Sprout 60. Choose Serve base on an unlocked model that fits your GPU.`, "Open model library", open("models"));
+        return guide("Choose a base model", `${starterModel.name} is free and fits one Sprout 60. Choose Serve base on an unlocked model that fits your installed GPU memory.`, "Open model library", open("models"));
       case "assign_serving":
-        return guide("Put your base model to work", "In GPU jobs, pick Serve on your base model's lane for the installed GPU. You'll start earning once the model has enough memory.", "Open GPU jobs", open("inference"));
+        return guide("Put your base model to work", "In GPU jobs, assign your GPU to the base model. If your model needs more memory than one GPU has, assign more cards to it.", "Open GPU jobs", open("inference"));
       case "complete":
         return {
           heading,
           title: choice === "train" ? "Your first model is revealed" : "Your base model is earning",
           detail: choice === "train"
             ? "You've finished a fine-tune on one GPU. Check its stats in the model deck; you don't have to serve it to finish this guide."
-            : "Your deployed base model is earning from served tokens. Keep its GPU assigned to keep earning.",
+            : "Your deployed base model is earning from served tokens. Keep its GPUs assigned to keep earning.",
           primary: { label: "Continue on your own", action: skipGuide.action },
           controls: [switchGuide],
         };

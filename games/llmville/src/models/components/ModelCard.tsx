@@ -44,13 +44,13 @@ function ReportCard({ title, subtitle, onTitle, titleColor = C.cream, highlight 
 }
 
 /** State A: base model — train, license, scrape progress, serve the base or locked. */
-export function BaseModelCard({ model, justUnlocked, highlight = false, onPrimaryAction, onServeBase, onViewDetail, trainingSecondsRemaining, estimatedTrainingDurationSeconds }: {
+export function BaseModelCard({ model, justUnlocked, highlight = false, onPrimaryAction, serveBase, onViewDetail, trainingSecondsRemaining, estimatedTrainingDurationSeconds }: {
   model: BaseModelLibraryEntry;
   justUnlocked?: boolean;
   /** The tutorial points at this card. */
   highlight?: boolean;
   onPrimaryAction: () => void;
-  onServeBase?: (() => void) | undefined;
+  serveBase?: { launch: () => void } | { requiredVramGb: number } | undefined;
   onViewDetail?: (baseModelId: string) => void;
   /** When this base model is currently being trained, seconds until completion */
   trainingSecondsRemaining?: number | null;
@@ -72,8 +72,10 @@ export function BaseModelCard({ model, justUnlocked, highlight = false, onPrimar
         <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.train} label={model.actionLabel} disabled={!model.canTrain} onClick={onPrimaryAction} />
       </> : null}
       {model.actionKind === "unlock" ? <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.unlock} label={model.actionLabel} disabled={!model.canUnlock} onClick={onPrimaryAction} /> : null}
-      {model.actionKind === "scrape" && !training && onServeBase === undefined ? <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.progress} label="Collect data" /> : null}
-      {onServeBase === undefined ? null : <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.serve} label="Serve base" onServe={onServeBase} />}
+      {model.actionKind === "scrape" && !training && (serveBase === undefined || "requiredVramGb" in serveBase) ? <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.progress} label="Collect data" /> : null}
+      {serveBase === undefined ? null : "launch" in serveBase
+        ? <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.serve} label="Serve base" onServe={serveBase.launch} />
+        : <Label size={11} color={C.amber}>{`SERVING NEEDS ${serveBase.requiredVramGb.toFixed(1)} GB VRAM`}</Label>}
       {model.actionKind === "locked" && !training ? <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.locked} label={model.actionLabel} /> : null}
       {training ? <RuneView items="end">
         <Label size={10} color={C.coral}>TRAINING</Label>

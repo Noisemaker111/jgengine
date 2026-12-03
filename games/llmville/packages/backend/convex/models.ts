@@ -34,6 +34,7 @@ import { requireGameId } from "./world";
 import { runWorldCommand } from "./runtime";
 import { loadGlobalFrontierOffset } from "./dailyMarket";
 import { adjustCurrencyByDelta, currencyBalance, deductCurrency } from "./currency";
+import { ownedClaimChunkKeys } from "./datacenter";
 import { readTrainingStateForOwner, writeTrainingStateForOwner } from "./training";
 import { grantUnlock, modelUnlockId, readModelCatalog } from "./unlocks";
 import { gameModelIds, gameRacks, rackSnapshots } from "./worldObjects";
@@ -175,9 +176,10 @@ export const train = mutation({
 
     const baseModel = getBaseModelDefinition(args.baseModelId);
     if (baseModel === undefined) return { started: false, reason: "Unknown base model" };
-    const [liveModelIds, modelCatalog, ownerUser] = await Promise.all([
+    const [liveModelIds, modelCatalog, chunkKeys, ownerUser] = await Promise.all([
       gameModelIds(ctx, args.gameId),
       readModelCatalog(ctx, game),
+      ownedClaimChunkKeys(ctx, game._id),
       ctx.db
         .query("users")
         .withIndex("by_external_id", (q) => q.eq("externalId", game.createdBy))
@@ -196,6 +198,7 @@ export const train = mutation({
         trainingDurationMultiplier: upgradeEffects.trainingDurationMultiplier,
         powerCapacityKw: upgradeEffects.powerCapacityKw,
         liveModelIds: [...liveModelIds],
+        chunkKeys,
       } satisfies StartTrainingCommandInput,
     );
     if (!outcome.ok) return { started: false, reason: outcome.reason };

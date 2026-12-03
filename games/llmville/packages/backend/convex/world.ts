@@ -1,6 +1,7 @@
 import { forEachOnlinePlayer } from "@jgengine/convex/server";
 import { v } from "convex/values";
 import { normalizeBuildInventory } from "@llmville/game/build/catalog";
+import { modelMoneyPerToken } from "@llmville/game/models/baseModels";
 import { DEFAULT_TIME_SCALE } from "@jgengine/core/time/gameClock";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -522,7 +523,7 @@ async function loadGameScene(ctx: QueryCtx, gameId: Id<"games">) {
   return {
     racks: selectRacks(objects).map(toSceneRack),
     placedBuildItems: selectDecor(objects).map(toSceneBuildItem),
-    models,
+    models: models.map((model) => ({ ...model, moneyPerToken: modelMoneyPerToken(model) })),
     activeTrainingSessions,
     unresolvedEvents: unresolvedEvents.map((event) => ({ _id: event._id })),
   };

@@ -30,9 +30,10 @@ and is enforced by the Convex mutations in `packages/backend/convex/`.
         each fine-tune commits 1x to 4x the minimum data and rolls the model's stats on reveal.
   - [x] Placing more items grows the plot's tiled footprint; upgrades and store tiers unlock.
   - [x] Optional Train and Serve quick-start guides, and a shared "neighborhood of makers" goal (5 labs).
-- **Failure states.** Nothing kills a lab: money is the risk. Utility and rent bills arrive
-  daily and monthly with a grace period, then accrue late fees and APR; a model nobody serves
-  earns $0, and served income decays as the global frontier benchmark rises (~0.5 a day).
+- **Failure states.** Utilities and floor rent are charged once per online game day. After
+  the grace period, late fees accrue for a limited time. Unpaid bills never sell gear or
+  erase the lab: keep earning, reduce installed power or sell spare stock by choice. A
+  model nobody serves earns $0, and served income decays as the global frontier rises.
 - **First session.** Both guides start with a rack and one Sprout 60. For Train, collect books
   until you have 500 data tokens, move the card to Train models, start a Llamma 3 Mini
   fine-tune, and reveal the result. No serving step is required. For Serve, launch the

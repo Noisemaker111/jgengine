@@ -87,23 +87,27 @@ export function AllModelsApp({
       <Label>BASE MODELS</Label>
       {isTraining ? <Label color={C.amber}>JOB RUNNING</Label> : null}
     </Row>
-    {servingGuide === "choose" ? <Text size={12} color={C.teal}>Serve base appears on unlocked models that fit one installed GPU.</Text> : null}
+    {servingGuide === "choose" ? <Text size={12} color={C.teal}>Llamma 3 Mini fits one Sprout 60. Larger bases can use the combined memory of multiple GPUs.</Text> : null}
     {servingGuide === "assign" && onOpenGpuJobs !== undefined ? <Row width={FULL}>
-      <Text size={12} color={C.teal} grow={1} shrink>Assign your GPU to the base model to start earning.</Text>
+      <Text size={12} color={C.teal} grow={1} shrink>Assign enough GPU memory to the base model to start earning.</Text>
       <Button tone="secondary" minHeight={40} onPress={onOpenGpuJobs}>Open GPU jobs</Button>
     </Row> : null}
-    {baseModelLibrary.map((baseModel) => <BaseModelCard
-      key={baseModel.id}
-      model={baseModel}
-      highlight={highlighted(baseModel.id)}
-      justUnlocked={baseModel.id === lastUnlockedBaseModelId}
-      estimatedTrainingDurationSeconds={baseModel.actionKind === "train" ? estimateTrainingDurationSeconds(baseModel) : undefined}
-      onPrimaryAction={() => act(baseModel)}
-      onServeBase={baseModel.canServeBase === true && computeModelVramFootprintGb(baseModel.paramsB, "fp16") <= servingVramGb
-        ? () => onLaunchLicensedBaseServe(baseModel.id) : undefined}
-      onViewDetail={setDetailBaseModelId}
-      trainingSecondsRemaining={baseModel.id === trainingBaseModelId ? trainingCountdownSeconds : null}
-    />)}
+    {baseModelLibrary.map((baseModel) => {
+      const footprintGb = computeModelVramFootprintGb(baseModel.paramsB, "fp16");
+      return <BaseModelCard
+        key={baseModel.id}
+        model={baseModel}
+        highlight={highlighted(baseModel.id)}
+        justUnlocked={baseModel.id === lastUnlockedBaseModelId}
+        estimatedTrainingDurationSeconds={baseModel.actionKind === "train" ? estimateTrainingDurationSeconds(baseModel) : undefined}
+        onPrimaryAction={() => act(baseModel)}
+        serveBase={!baseModel.canServeBase ? undefined : footprintGb <= servingVramGb
+          ? { launch: () => onLaunchLicensedBaseServe(baseModel.id) }
+          : { requiredVramGb: footprintGb }}
+        onViewDetail={setDetailBaseModelId}
+        trainingSecondsRemaining={baseModel.id === trainingBaseModelId ? trainingCountdownSeconds : null}
+      />;
+    })}
     {detailBaseModelId === null ? null : <ModelDetailView
       baseModelId={detailBaseModelId}
       initialMode="base"

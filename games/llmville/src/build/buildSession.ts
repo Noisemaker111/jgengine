@@ -305,6 +305,7 @@ export interface BuildViewModel {
   placementFacingLabel: string;
   placementClaimHint: ClaimHint | null;
   onRotatePlacement: () => void;
+  onCancelPlacement: () => void;
   buildItemCount: number;
 }
 
@@ -514,6 +515,7 @@ export function useBuildSession({
     onSetBuildItemIndex: (index: number) => world.engine.dispatch(engineActions.setBuildItemIndex(index)),
     placementFacingLabel,
     placementClaimHint,
+    onCancelPlacement: () => world.engine.dispatch(engineActions.clearPlacementDraft()),
     onRotatePlacement: () => {
       if (buildPlacementModeActive) {
         world.engine.dispatch(engineActions.rotateBuildDraft());

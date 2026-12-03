@@ -17,6 +17,7 @@ import { summarizeRackSiteThermal } from "@llmville/game/infrastructure/infrastr
 import {
   getBaseModelDefinition,
   getResearchUnlockDataTokens,
+  licensedBaseMoneyPerToken,
   type BaseModelDefinition,
 } from "@llmville/game/models/baseModels";
 import { isBaseModelUnlockedForGame } from "@llmville/game/models/scraping";
@@ -434,12 +435,10 @@ export function buildLicensedBaseServeModel(
   base: BaseModelDefinition,
   now: number,
 ): LicensedBaseServeModelRow {
-  const revenueShare = base.licensedServingRevenueShare ?? 0.08;
-  const licensedMoneyPerToken = Math.max(0.0001, Math.round((base.moneyPerToken * revenueShare) * 10000) / 10000);
   return {
     name: `${base.name} (licensed)`,
     qualityTier: "common",
-    moneyPerToken: licensedMoneyPerToken,
+    moneyPerToken: licensedBaseMoneyPerToken(base),
     tokensPerSecond: base.tokensPerSecond,
     tokensPerToken: base.tokensPerToken,
     paramsB: base.paramsB,

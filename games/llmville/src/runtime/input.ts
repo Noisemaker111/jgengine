@@ -222,15 +222,13 @@ export function useGameEngineInput({
       suppressToggleKeyUpRef.current = false;
     };
 
-    const handleMouseUp = (event: MouseEvent) => {
-      if (event.button !== 0) return;
+    const handleWorldPointerUp = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" || event.button !== 0 || !(event.target instanceof HTMLCanvasElement)
+        || !event.target.hasAttribute("data-jg-play-surface")) return;
       const state =
-        // llmville-allow-engine-getstate-in-hooks: mouseup handler reads placement draft at click time.
+        // llmville-allow-engine-getstate-in-hooks: pointer release handler reads placement draft at click time.
         engine.getState();
-      const clickedCanvas = event.target instanceof HTMLCanvasElement;
-      if (state.build.placementDraft !== null && (document.pointerLockElement instanceof HTMLCanvasElement || clickedCanvas)) {
-        confirmPlacementRef.current();
-      }
+      if (state.build.placementDraft !== null) confirmPlacementRef.current();
     };
 
     const handleBlur = () => {
@@ -243,7 +241,7 @@ export function useGameEngineInput({
     window.addEventListener("keyup", handleKeyUp);
     window.addEventListener("keydown", handleMenuKeys, { capture: true });
     window.addEventListener("keyup", handleMenuKeyUp, { capture: true });
-    window.addEventListener("mouseup", handleMouseUp);
+    window.addEventListener("pointerup", handleWorldPointerUp);
     window.addEventListener("blur", handleBlur);
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
@@ -251,7 +249,7 @@ export function useGameEngineInput({
       window.removeEventListener("keyup", handleKeyUp);
       window.removeEventListener("keydown", handleMenuKeys, { capture: true });
       window.removeEventListener("keyup", handleMenuKeyUp, { capture: true });
-      window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("pointerup", handleWorldPointerUp);
       window.removeEventListener("blur", handleBlur);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };

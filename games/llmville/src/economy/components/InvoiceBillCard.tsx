@@ -9,6 +9,7 @@ import type { BillType } from "../events";
 interface InvoiceBillCardProps {
   label: string;
   amountUsd: number;
+  maxPaymentUsd?: number;
   billType: BillType;
   canAfford: boolean;
   disabled?: boolean;
@@ -19,8 +20,9 @@ interface InvoiceBillCardProps {
 }
 
 /** A paper invoice: what it is for, the amount, a line-art watermark, the period and Pay. */
-export function InvoiceBillCard({ label, amountUsd, billType, canAfford, disabled = false, isOverdue = false, onPay, readOnly = false, children }: InvoiceBillCardProps) {
-  const amount = `$${amountUsd.toLocaleString()}`;
+export function InvoiceBillCard({ label, amountUsd, maxPaymentUsd = amountUsd, billType, canAfford, disabled = false, isOverdue = false, onPay, readOnly = false, children }: InvoiceBillCardProps) {
+  const amount = `$${amountUsd.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+  const payLabel = maxPaymentUsd > amountUsd ? `Pay up to $${maxPaymentUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "Pay";
   return <RuneView variant="sticky" width={FULL} gap={8} border={{ width: isOverdue ? 2 : 0, color: C.destructive }}>
     <Row justify="between" items="start" width={FULL} gap={12}>
       <Text size={12} weight={800} color={C.paperInk} grow={1} shrink>{label.toUpperCase()}</Text>
@@ -31,8 +33,8 @@ export function InvoiceBillCard({ label, amountUsd, billType, canAfford, disable
     {children}
     {readOnly ? <Label color={C.paperMuted} align="center">AUTO-DEDUCTS</Label>
       : <Button tone={canAfford ? "primary" : "secondary"} width={FULL} disabled={disabled || !canAfford} opacity={disabled && canAfford ? 0.6 : 1}
-        label={canAfford ? `Pay ${amount} for ${label}` : `Insufficient funds for ${amount}`} onPress={() => void onPay?.()}>
-        <Text weight={800} color={canAfford ? C.ink : C.cream}>Pay</Text>
+        label={canAfford ? `${payLabel === "Pay" ? `Pay ${amount}` : payLabel} for ${label}` : `Insufficient funds for ${amount}`} onPress={() => void onPay?.()}>
+        <Text weight={800} color={canAfford ? C.ink : C.cream}>{payLabel}</Text>
       </Button>}
   </RuneView>;
 }

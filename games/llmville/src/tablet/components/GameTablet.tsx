@@ -61,8 +61,8 @@ function AppTile({ app, onOpen }: { app: TabletAppShortcut; onOpen: () => void }
 }
 
 /** The clock and date from the game's calendar, or the phone-ad time before one exists. */
-function StatusBar({ world }: { world: ReadyWorldViewModel }) {
-  return <Row justify="between" width={FULL} padding={[6, 18, 6, 18]}>
+function StatusBar({ world, onClose }: { world: ReadyWorldViewModel; onClose: () => void }) {
+  return <Row justify="between" width={FULL} padding={[0, 12, 0, 18]}>
     <Row gap={8}>
       <Text size={13} weight={800}>{world.gameTime ? world.gameTime.formattedTime : "9:41"}</Text>
       <Text size={12} color={C.muted}>{world.gameTime ? `${world.gameTime.monthName} ${world.gameTime.dayOfMonth}` : "—"}</Text>
@@ -70,6 +70,8 @@ function StatusBar({ world }: { world: ReadyWorldViewModel }) {
     <Row gap={6}>
       <Icon name="cpu" size={14} />
       <RuneView width={24} height={12} radius={3} border={{ width: 1, color: "#ffffffaa" }} padding={1}><RuneView height={8} width={18} radius={1} fill="#ffffff" /></RuneView>
+      <Button tone="ghost" label="Close tablet" width={36} minHeight={32} padding={0}
+        responsive={{ phone: { width: 44, minHeight: 44 } }} onPress={onClose}><Icon name="close" size={18} /></Button>
     </Row>
   </Row>;
 }
@@ -113,7 +115,7 @@ export function GameTablet({ world, build, tutorial, isTouch, embedded = false, 
   let app: ReactNode = null;
   if (activeTab === TABLET_APP_ID.models) app = <AllModelsApp
     tutorialStarted={tutorial.tutorialStarted} tutorialCompleted={tutorial.tutorialCompleted} tutorialStage={tutorial.tutorialStage}
-    servingVramGb={tutorial.choice === "serve" && !tutorial.tutorialCompleted ? tutorial.maxSingleGpuVramGb : world.totalVramGb}
+    servingVramGb={world.totalVramGb}
     servingGuide={tutorial.step === "choose_base" ? "choose" : tutorial.step === "assign_serving" ? "assign" : undefined}
     onOpenGpuJobs={() => openTab(TABLET_APP_ID.inference)}
     baseModelLibrary={world.baseModelLibrary} isTraining={world.isTraining} trainingEndsAt={world.activeTraining?.endTime ?? null}
@@ -179,11 +181,11 @@ export function GameTablet({ world, build, tutorial, isTouch, embedded = false, 
     <RuneView anchor={embedded ? "fill" : "bottom"} {...(embedded ? {} : { safe: true })} modal onBack={nav.closeMenu} label="Tablet" role="dialog">
       <RuneView width={tabletWidth} height={tabletHeight} radius={phone ? 0 : 28} fill="#0b0f0e" border={{ width: phone ? 0 : 10, color: "#1d2321" }} clip gap={0}
         shadow={{ y: 24, blur: 60, color: "#000000aa" }}>
-        <RuneAction label="Close tablet" run={nav.closeMenu} width={FULL} height={24} items="center" justify="center"
+        <RuneView width={FULL} height={24} items="center" justify="center"
           onDrag={(gesture) => { if (gesture.phase === "up" && !gesture.cancelled && gesture.y > gesture.height) nav.closeMenu(); }}>
           <RuneView width={56} height={5} radius={3} fill="#ffffff40" />
-        </RuneAction>
-        <StatusBar world={world} />
+        </RuneView>
+        <StatusBar world={world} onClose={nav.closeMenu} />
         {body}
       </RuneView>
     </RuneView>

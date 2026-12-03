@@ -17,7 +17,7 @@ import {
   type TrainedModelRollInputs,
   type TrainingStartInputs,
 } from "@llmville/game/models/trainingTransition";
-import { getBaseModelDefinition } from "@llmville/game/models/baseModels";
+import { getBaseModelDefinition, modelMoneyPerToken } from "@llmville/game/models/baseModels";
 import { estimateModelIncomePerSecond } from "@llmville/game/economy/servingEconomy";
 
 describe("unitFromUint32", () => {
@@ -253,6 +253,12 @@ describe("decideLaunchLicensedBaseServe", () => {
       now: 0,
     });
     expect(decision).toMatchObject({ launched: true, model: { moneyPerToken: 0.0072 } });
+  });
+
+  test("only saved licensed starter deployments use the new catalog rate", () => {
+    expect(modelMoneyPerToken({ baseModelId: "llamma_3", isLicensedBaseServe: true, moneyPerToken: 0.0048 })).toBe(0.027);
+    expect(modelMoneyPerToken({ baseModelId: "llamma_3", moneyPerToken: 0.063 })).toBe(0.063);
+    expect(modelMoneyPerToken({ baseModelId: "qwither_2", isLicensedBaseServe: true, moneyPerToken: 0.0071 })).toBe(0.0071);
   });
 });
 

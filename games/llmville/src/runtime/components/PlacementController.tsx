@@ -22,8 +22,8 @@ function ClaimHint({ hint }: { hint: PlacementClaimHint }) {
 }
 
 /** The pinned placement note: rotate, the facing, the land claim and place. */
-export default function PlacementControls({ onRotate, onPlace, canPlace, facingLabel, claimHint, isTouch = false }: {
-  onRotate: () => void; onPlace: () => void; canPlace: boolean; facingLabel: string; claimHint: PlacementClaimHint | null; isTouch?: boolean;
+export default function PlacementControls({ onRotate, onPlace, onCancel, canPlace, facingLabel, claimHint, isTouch = false }: {
+  onRotate: () => void; onPlace: () => void; onCancel: () => void; canPlace: boolean; facingLabel: string; claimHint: PlacementClaimHint | null; isTouch?: boolean;
 }) {
   return <Panel shell="sticky" width={220} gap={10} padding={12} label="Placement">
     <Row gap={8}><Icon name="rotate" size={16} color={C.tealDeep} /><Text size={14} weight={800} color={C.paperInk}>Placement</Text></Row>
@@ -35,5 +35,6 @@ export default function PlacementControls({ onRotate, onPlace, canPlace, facingL
     </Row>
     {claimHint === null ? null : <ClaimHint hint={claimHint} />}
     <Button tone="primary" width={FULL} disabled={!canPlace} onPress={onPlace}>{isTouch ? "Place" : "Place (E or click)"}</Button>
+    <Button tone="ghost" width={FULL} color={C.paperInk} onPress={onCancel}>Cancel placement</Button>
   </Panel>;
 }

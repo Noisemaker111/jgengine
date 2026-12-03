@@ -32,6 +32,7 @@ export interface StartTrainingCommandInput {
   trainingDurationMultiplier: number;
   powerCapacityKw: number;
   liveModelIds: string[];
+  chunkKeys: string[];
 }
 
 function parseStartTrainingInput(input: unknown): StartTrainingCommandInput | null {
@@ -41,12 +42,14 @@ function parseStartTrainingInput(input: unknown): StartTrainingCommandInput | nu
   const trainingDurationMultiplier = readFiniteNumber(input["trainingDurationMultiplier"]);
   const powerCapacityKw = readFiniteNumber(input["powerCapacityKw"]);
   const liveModelIds = readStringArray(input["liveModelIds"]);
+  const chunkKeys = readStringArray(input["chunkKeys"]);
   const overtrainBracket = readFiniteNumber(rawBracket);
   if (
     baseModelId === null
     || trainingDurationMultiplier === null
     || powerCapacityKw === null
     || liveModelIds === null
+    || chunkKeys === null
     || (rawBracket != null && overtrainBracket === null)
     || typeof isUnlocked !== "boolean"
   ) {
@@ -59,6 +62,7 @@ function parseStartTrainingInput(input: unknown): StartTrainingCommandInput | nu
     trainingDurationMultiplier,
     powerCapacityKw,
     liveModelIds,
+    chunkKeys,
   };
 }
 
@@ -93,7 +97,7 @@ function decide(
 export const startTrainingCommand = defineCommand({
   access: "server",
   parse: parseStartTrainingInput,
-  scope: () => ({ players: "actor" }),
+  scope: ({ chunkKeys }) => ({ players: "actor", chunkKeys }),
   validate(snapshot, input, actorUserId, nowMs) {
     if (snapshot.players[actorUserId] === undefined) return { reason: UNKNOWN_PLAYER };
     const decision = decide(snapshot, input, actorUserId, nowMs);

@@ -7,14 +7,13 @@
  * f32 value buffer in wasm linear memory (`bind`/`write`), and receives events plus hit regions
  * back through one per-frame payload.
  *
- * Pointer pass-through: the UI canvas covers the viewport but its `pointer-events`
- * follows the hit regions Rune reports — over empty UI space events land on the
- * game canvas underneath, over a widget they land on Rune.
+ * Pointer pass-through: a transparent surface uses the hit regions Rune reports so
+ * the browser targets Rune widgets even before a pointer has moved. Empty UI space
+ * is never part of that surface; the game still receives its own native events.
  */
 
 import { resolveAssetBaseUrl } from "../assets/assetBase";
 import { RuneValueSlots, type RuneTextSlots } from "./rune/valueSlots";
-import { createRunePassThrough } from "./runePassThrough";
 
 export interface RuneUiNode {
   k: string;
@@ -45,28 +44,105 @@ export interface RuneUiFrame {
 
 const DEFAULT_BASE = "/jg-ui";
 
-/**
- * The move to hand Rune's canvas when a pointer move switched it on. That move was delivered to the
- * world below, so Rune never saw the pointer arrive, and a press right after it would land where Rune
- * last saw the pointer. The copy goes to the canvas alone: it does not bubble, so the page's own move
- * listeners see the move once, and a move already aimed at the canvas is never copied again.
- * @internal
- */
-export function arrivalMove(
-  event: Pick<PointerEvent, "clientX" | "clientY" | "screenX" | "screenY" | "pointerId" | "pointerType" | "isPrimary" | "buttons">,
-  pointerEventsBefore: string,
-  pointerEventsAfter: string,
-  aimedAtCanvas: boolean,
-): PointerEventInit | null {
-  if (aimedAtCanvas || pointerEventsBefore !== "none" || pointerEventsAfter !== "auto") return null;
-  return {
-    clientX: event.clientX, clientY: event.clientY, screenX: event.screenX, screenY: event.screenY,
-    pointerId: event.pointerId, pointerType: event.pointerType, isPrimary: event.isPrimary,
-    buttons: event.buttons, bubbles: false, cancelable: true, composed: false,
-  };
-}
 const DEFAULT_CANVAS_ID = "jg-ui";
 const DEFAULT_Z_INDEX = 40;
+
+/**
+ * The browser hit-tests this surface before dispatching a press. Only its input is clipped,
+ * leaving Rune's drawing intact. Capturing routed presses by pointer ID lets each
+ * drag finish on its own surface without changing where another finger can land.
+ * @internal
+ */
+export function createRunePointerSurface(canvas: HTMLCanvasElement, zIndex: () => string) {
+  const surface = canvas.ownerDocument.createElement("div");
+  surface.style.cssText = "position:fixed;inset:0;pointer-events:none;touch-action:none";
+  canvas.before(surface);
+
+  let modal = false;
+  let clipPath = "";
+  let worldMouse: number | null = null;
+  const listeners = new AbortController();
+  const syncTarget = () => {
+    surface.style.pointerEvents = !modal && worldMouse === null && surface.style.clipPath !== "" ? "auto" : "none";
+  };
+  const endWorldMouse = () => {
+    worldMouse = null;
+    syncTarget();
+  };
+  const capture = { capture: true, passive: true, signal: listeners.signal };
+  window.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "mouse" || modal || event.target === canvas || event.target === surface) return;
+    worldMouse = event.pointerId;
+    syncTarget();
+  }, capture);
+  for (const type of ["pointerup", "pointercancel", "pointermove"] as const) {
+    window.addEventListener(type, event => {
+      if (event.pointerId === worldMouse && (type !== "pointermove" || event.buttons === 0)) endWorldMouse();
+    }, capture);
+  }
+  window.addEventListener("blur", endWorldMouse, capture);
+  const syncStyle = () => {
+    const style = canvas.style;
+    const target = modal ? "auto" : "none";
+    if (style.pointerEvents !== target) style.pointerEvents = target;
+    const z = zIndex();
+    if (style.zIndex !== z) style.zIndex = z;
+    surface.style.left = style.left || "0px";
+    surface.style.top = style.top || "0px";
+    surface.style.width = style.width || "100%";
+    surface.style.height = style.height || "100%";
+    surface.style.zIndex = z;
+    surface.style.cursor = style.cursor;
+  };
+  const observer = new MutationObserver(syncStyle);
+  observer.observe(canvas, { attributes: true, attributeFilter: ["style"] });
+  syncStyle();
+
+  const forward = (event: PointerEvent) => {
+    if (event.type === "pointerout" && event.relatedTarget === canvas) return;
+    const { pointerId, pointerType, isPrimary, pressure, clientX, clientY, screenX, screenY,
+      movementX, movementY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, cancelable } = event;
+    const init = { pointerId, pointerType, isPrimary, pressure, clientX, clientY, screenX, screenY,
+      movementX, movementY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, cancelable };
+    const dispatch = (type: string) => {
+      const copy = new PointerEvent(type, init);
+      if (type === "pointermove") Object.defineProperty(copy, "getCoalescedEvents", { value: () => [copy] });
+      return canvas.dispatchEvent(copy);
+    };
+    if (event.type === "pointerdown" && pointerType === "mouse") dispatch("pointermove");
+    if (!dispatch(event.type)) event.preventDefault();
+    if (event.type === "pointerdown" && pointerType === "mouse" && event.isTrusted) surface.setPointerCapture(pointerId);
+  };
+  for (const type of ["pointerover", "pointerout", "pointermove", "pointerdown", "pointerup", "pointercancel"] as const) {
+    surface.addEventListener(type, forward);
+  }
+  surface.addEventListener("wheel", (event) => {
+    const { clientX, clientY, deltaMode, deltaX, deltaY, deltaZ, shiftKey, ctrlKey, altKey, metaKey, cancelable } = event;
+    if (!canvas.dispatchEvent(new WheelEvent("wheel", {
+      clientX, clientY, deltaMode, deltaX, deltaY, deltaZ, shiftKey, ctrlKey, altKey, metaKey, cancelable,
+    }))) event.preventDefault();
+    event.stopImmediatePropagation();
+  }, { passive: false });
+
+  return {
+    update(regions: RuneUiFrame["regions"], isModal: boolean): void {
+      modal = isModal;
+      const path = modal ? "" : regions.map(([x1, y1, x2, y2]) => `M${x1} ${y1}H${x2}V${y2}H${x1}Z`).join("");
+      if (path !== clipPath) {
+        clipPath = path;
+        surface.style.clipPath = "";
+        if (path) surface.style.clipPath = `path("${path}")`;
+      }
+      syncTarget();
+      syncStyle();
+    },
+    destroy(): void {
+      listeners.abort();
+      observer.disconnect();
+      surface.remove();
+    },
+  };
+}
 
 /**
  * The jg-ui module URL, under the app base installed with `setAssetBase`: a runner served from
@@ -175,7 +251,7 @@ class RuneHost {
   private regions: [number, number, number, number][] = [];
   private modalFlag = false;
   private zIndexCss: string;
-  private readonly pointer = createRunePassThrough((x, y) => this.overUi(x, y));
+  private readonly pointer?: ReturnType<typeof createRunePointerSurface>;
   private readonly cleanups: (() => void)[] = [];
 
   get isDestroyed(): boolean { return this.destroyed; }
@@ -213,7 +289,8 @@ class RuneHost {
     }
     canvas.dataset["runeLive"] = "1";
     this.canvas = canvas;
-    this.wirePassThrough();
+    this.pointer = createRunePointerSurface(canvas, () => this.zIndexCss);
+    this.cleanups.push(this.pointer.destroy);
 
     this.ready = loadModule(baseUrl).then(({ mod, memory }) => {
         if (this.destroyed) return;
@@ -249,7 +326,6 @@ class RuneHost {
     }
     this.send(() => this.api?.remove_layer(layer.layerId));
     this.syncCanvasZIndex();
-    this.applyPointerEvents();
   }
 
   addFonts(urls: readonly string[]): void {
@@ -404,7 +480,7 @@ class RuneHost {
     }
     this.regions = frame.regions ?? [];
     this.modalFlag = frame.modal === true;
-    this.applyPointerEvents();
+    this.pointer?.update(this.regions, this.modalFlag);
     const revByLayer = new Map<number, number>(frame.revisions ?? []);
     const liveLayers = [...this.layers.values()];
     for (const layer of liveLayers) {
@@ -423,41 +499,6 @@ class RuneHost {
       }
       for (const layer of liveLayers) layer.dispatchEvent(ev);
     }
-  }
-
-  /**
-   * Pointer pass-through: the canvas only takes pointer events while the pointer
-   * is over a hit region (or a drag is in flight, or the UI is modal), so clicks
-   * on empty UI space reach the game canvas below. Rune rewrites the canvas's
-   * inline style once at mount, so this re-applies on every pointer event and
-   * every reported frame.
-   */
-  private applyPointerEvents(): void {
-    if (this.canvas.style.zIndex !== this.zIndexCss) this.canvas.style.zIndex = this.zIndexCss;
-    const next = this.pointer.takes(this.modalFlag) ? "auto" : "none";
-    if (this.canvas.style.pointerEvents !== next) this.canvas.style.pointerEvents = next;
-  }
-
-  private wirePassThrough(): void {
-    const move = (event: PointerEvent) => {
-      const before = this.canvas.style.pointerEvents;
-      this.pointer.move(event.clientX, event.clientY, event.buttons);
-      this.applyPointerEvents();
-      const arrival = arrivalMove(event, before, this.canvas.style.pointerEvents, event.target === this.canvas);
-      if (arrival !== null) this.canvas.dispatchEvent(new PointerEvent("pointermove", arrival));
-    };
-    const down = (event: PointerEvent) => { this.pointer.down(event.clientX, event.clientY, event.target === this.canvas); this.applyPointerEvents(); };
-    const up = (event: PointerEvent) => { this.pointer.up(event.clientX, event.clientY); this.applyPointerEvents(); };
-    window.addEventListener("pointermove", move, { capture: true, passive: true });
-    window.addEventListener("pointerdown", down, { capture: true, passive: true });
-    window.addEventListener("pointerup", up, { capture: true, passive: true });
-    window.addEventListener("pointercancel", up, { capture: true, passive: true });
-    this.cleanups.push(() => {
-      window.removeEventListener("pointermove", move, { capture: true });
-      window.removeEventListener("pointerdown", down, { capture: true });
-      window.removeEventListener("pointerup", up, { capture: true });
-      window.removeEventListener("pointercancel", up, { capture: true });
-    });
   }
 
   private destroy(): void {

@@ -1,14 +1,15 @@
-import { afterAll, expect, setSystemTime, test } from "bun:test";
+import { afterAll, expect, setSystemTime, spyOn, test } from "bun:test";
 import { convexTest } from "convex-test";
 
 import { SERVER_ONLY_COMMAND_REASON } from "@jgengine/core/commands/commandRunner";
+import { createEmptyChunkRow } from "@jgengine/core/runtime/worldChunks";
 import { sanitizeGameTimeScale, SECONDS_PER_GAME_DAY } from "@jgengine/core/time/gameClock";
-import { START_TRAINING_COMMAND } from "@llmville/game/game/runtime/trainingCommands";
+import { START_TRAINING_COMMAND, startTrainingCommand } from "@llmville/game/game/runtime/trainingCommands";
 import { getBaseModelDefinition } from "@llmville/game/models/baseModels";
 import { MIN_SCRAPED_DATA_TOKENS, REQUIRED_TUTORIAL_GPU_COUNT, TUTORIAL_SCRAPE_MODEL_ID, TUTORIAL_TRAIN_BASE_MODEL_ID } from "@llmville/game/tutorial/tutorialProgress";
 
 import { api, internal } from "../convex/_generated/api";
-import { patchPlayerState } from "../convex/playerProfile";
+import { patchPlayerState, playerProfileRow } from "../convex/playerProfile";
 import schema from "../convex/schema";
 import { readTrainingStateForOwner } from "../convex/training";
 
@@ -121,6 +122,74 @@ test("a new player plays from zero to a served model that earns", async () => {
   expect(earnedPerHour).toBeLessThan(400);
 }, 120_000);
 
+test("one card collects free data, then trains and reveals using only its lab's chunks", async () => {
+  const start = Date.UTC(2026, 10, 19, 12);
+  setSystemTime(new Date(start));
+  const t = convexTest(schema, modules);
+  const player = "train-only-player";
+  const as = t.withIdentity({ subject: player, name: "Ada" });
+  await as.mutation(api.user.createOrUpdate, { displayName: "Ada" });
+  const { gameId } = await as.mutation(api.world.bootstrapWorld, { displayName: "Ada" });
+  const { serverId } = (await as.mutation(api.runtime.joinServer, { gameId: "llmville", externalId: player })) as { serverId: never };
+  const players = [{ serverId, userId: player, homeGameId: gameId }];
+  const game = async () => (await as.query(api.world.state, { gameId }))!.game!;
+  const scene = () => as.query(api.world.scene, { gameId });
+
+  expect(await as.mutation(api.store.buy, { gameId, itemId: "starter_rack" })).toMatchObject({ ok: true });
+  expect(await as.mutation(api.build.place, { gameId, itemId: "starter_rack", x: 63.9999, y: 0, z: 10.5, direction: 0 })).toEqual({ placed: true });
+  const rackId = (await scene()).racks[0]!.id;
+  expect(rackId).toBe("obj_64_0_10.5");
+  expect(await as.mutation(api.store.buy, { gameId, itemId: "gpu_1" })).toMatchObject({ ok: true });
+  expect(await as.mutation(api.rack.moveHardware, {
+    gameId, rackId, from: { kind: "stock", hardwareId: "gpu_1" }, to: { kind: "slot", slot: 0 },
+  })).toEqual({ moved: true });
+  expect((await game()).dataTokens).toBe(0);
+  expect((await game()).modelCatalog).toEqual({});
+  expect(await as.mutation(api.inference.assignCard, { gameId, rackId, slotIndex: 0, lane: "scraping" })).toEqual({ ok: true });
+  expect(await as.mutation(api.inference.setScrapeTier, { gameId, tier: "books" })).toEqual({ ok: true });
+  const nowMs = start + 100_000;
+  setSystemTime(new Date(nowMs));
+  expect(await t.mutation(internal.serving.tickScrapingBatch, { players, nowMs })).toEqual({ gamesProcessed: 1, totalTokens: 500 });
+  expect((await game()).dataTokens).toBe(500);
+  expect(await as.mutation(api.inference.assignCard, { gameId, rackId, slotIndex: 0, lane: "training" })).toEqual({ ok: true });
+
+  await t.run(async (ctx) => {
+    const storage = await ctx.db.query("jgWorldChunks")
+      .withIndex("by_server_and_chunk", (q) => q.eq("serverId", serverId).eq("chunkKey", "0,0")).unique();
+    expect(storage?.snapshot.objects).toMatchObject([{ instanceId: rackId }]);
+    expect(storage?.snapshot.territory).toEqual({ "63,10": player });
+    const profile = (await playerProfileRow(ctx, player))!;
+    expect([...profile.playerState.ownedTerritoryChunkKeys].sort()).toEqual(["0,0", "1,0"]);
+    await ctx.db.patch(storage!._id, { snapshot: { ...storage!.snapshot, territory: {}, territoryReceipts: {} } });
+    await ctx.db.patch(profile._id, { playerState: { ...profile.playerState, ownedTerritoryChunkKeys: ["1,0"], territoryOwnedCount: 1 } });
+    await ctx.db.insert("datacenterClaims", {
+      cx: 63, cz: 10, chunkKey: "0,0", gameId, ownerExternalId: player, ownerName: "Ada", claimedAt: start, costPaid: 25,
+    });
+    await ctx.db.insert("jgWorldChunks", { serverId, chunkKey: "9,9", snapshot: createEmptyChunkRow("9,9") });
+  });
+
+  const validate = spyOn(startTrainingCommand, "validate");
+  try {
+    expect(await as.mutation(api.models.train, { gameId, baseModelId: "llamma_3" })).toEqual({ started: true });
+    expect(validate).toHaveBeenCalledTimes(1);
+    const [snapshot] = validate.mock.calls[0]!;
+    expect(Object.keys(snapshot.players)).toEqual([player]);
+    expect(Object.keys(snapshot.chunks).sort()).toEqual(["0,0", "1,0"]);
+  } finally {
+    validate.mockRestore();
+  }
+
+  expect((await game()).dataTokens).toBe(0);
+  const completeAt = nowMs + 30_000;
+  setSystemTime(new Date(completeAt));
+  await t.mutation(internal.models.tickTrainingQueuesBatch, { players, nowMs: completeAt });
+  const trained = await scene();
+  expect(trained.activeTrainingSessions).toEqual([]);
+  expect(trained.models).toMatchObject([{ baseModelId: "llamma_3", launchState: "owned", trainingDataTokens: 500 }]);
+  expect(await as.mutation(api.models.reveal, { modelId: trained.models[0]!._id })).toEqual({ revealed: true });
+  expect((await scene()).models).toMatchObject([{ launchState: "owned", isRevealed: true }]);
+});
+
 test("a saved distill job completes with its original work count and TFLOPs, not the lab balance", async () => {
   const startedAt = Date.UTC(2026, 10, 19, 12);
   setSystemTime(new Date(startedAt));
@@ -163,9 +232,9 @@ test("a saved distill job completes with its original work count and TFLOPs, not
 });
 
 test.each([
-  { market: "standard tariff", day: 19, electricity: 60 },
-  { market: "heat wave", day: 20, electricity: 72 },
-])("one starter card pays its first bill without a model cash-out: $market", async ({ day, electricity }) => {
+  { market: "standard tariff, saved deployment", day: 19, electricity: 60, legacyRate: true },
+  { market: "heat wave, new deployment", day: 20, electricity: 72, legacyRate: false },
+])("one starter card pays its first bill without a model cash-out: $market", async ({ day, electricity, legacyRate }) => {
   const start = Date.UTC(2026, 10, day, 12);
   setSystemTime(new Date(start));
   const t = convexTest(schema, modules);
@@ -192,6 +261,13 @@ test.each([
   expect(deployment).toMatchObject({ launched: true });
   if (!deployment.launched) throw new Error(deployment.reason);
   const { modelId } = deployment;
+  const stored = () => t.run((ctx) => ctx.db.get(modelId));
+  expect((await stored())?.moneyPerToken).toBe(0.027);
+  if (legacyRate) {
+    await t.run((ctx) => ctx.db.patch(modelId, { moneyPerToken: 0.0048 }));
+    expect(await as.mutation(api.models.launch, launch)).toEqual({ launched: true, alreadyServing: true, modelId });
+  }
+  expect((await scene()).models).toMatchObject([{ _id: modelId, moneyPerToken: 0.027 }]);
   expect(await as.mutation(api.inference.assignCard, {
     gameId, rackId, slotIndex: 0, lane: "serving", targetModelId: modelId,
   })).toEqual({ ok: true });
@@ -204,6 +280,7 @@ test.each([
     await t.mutation(internal.serving.tickServingIncomeBatch, { players, nowMs });
   }
   const earned = (await game()).money - before.money;
+  expect(earned).toBeCloseTo(90, 2);
   await t.mutation(internal.bills.spawnBillsBatch, { players, nowMs: Date.now() });
   const afterBill = (await game()).money;
   const bills = await t.run((ctx) => ctx.db.query("bills").withIndex("by_game_id", (q) => q.eq("gameId", gameId)).collect());
@@ -220,4 +297,5 @@ test.each([
   });
   expect((await game()).money).toBe(afterBill);
   expect((await scene()).models).toMatchObject([{ _id: modelId, isLicensedBaseServe: true, launchState: "serving" }]);
+  expect((await stored())?.moneyPerToken).toBe(legacyRate ? 0.0048 : 0.027);
 }, 60_000);

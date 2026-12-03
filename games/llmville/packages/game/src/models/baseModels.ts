@@ -103,7 +103,7 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
     id: "llamma_3",
     name: "Llamma 3 Mini",
     creator: "Meta Mind",
-    description: "A compact 2B starter that fits one entry-level GPU. Train your first model while another GPU gathers data.",
+    description: "A compact 2B starter that fits one entry-level GPU. Gather data and then train on the same card, or serve this base directly.",
     requiredDataTokens: 500,
     trainingDurationMs: BASE_MODEL_TRAINING_REFERENCE_DURATION_MS,
     tier: "community",
@@ -274,6 +274,21 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
 
 export function getBaseModelDefinition(id: string): BaseModelDefinition | undefined {
   return BASE_MODELS.find((model) => model.id === id);
+}
+
+export function licensedBaseMoneyPerToken(base: BaseModelDefinition): number {
+  const revenueShare = base.licensedServingRevenueShare ?? 0.08;
+  return Math.max(0.0001, Math.round(base.moneyPerToken * revenueShare * 10000) / 10000);
+}
+
+export function modelMoneyPerToken(model: {
+  baseModelId?: string | undefined;
+  isLicensedBaseServe?: boolean | undefined;
+  moneyPerToken: number;
+}): number {
+  if (model.isLicensedBaseServe !== true || model.baseModelId === undefined) return model.moneyPerToken;
+  const base = getBaseModelDefinition(model.baseModelId);
+  return base?.licensedServingRevenueShare === undefined ? model.moneyPerToken : licensedBaseMoneyPerToken(base);
 }
 
 export function getResearchUnlockDataTokens(model: BaseModelDefinition): number {

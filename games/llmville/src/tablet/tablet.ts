@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "@jgengine/core/ui/jsx";
 import { requestRawPointerLock } from "@jgengine/core/input/pointerLock";
+import { useDisplayProfile } from "@jgengine/core/ui/display.view";
 import { flushSync } from "@jgengine/core/ui/jsx/client.view";
 
 import type { WorldViewModel } from "../runtime/worldState";
@@ -148,8 +149,10 @@ function writeGameUiSession(gameId: string, menu: PersistedGameMenuState): void 
 }
 
 export function useTabletNav({ gameId }: UseTabletNavParams): TabletNavBundle {
+  const { coarsePointer } = useDisplayProfile();
   const containerRef = useRef<HTMLDivElement>(null);
   const pointerLockRetryFrameRef = useRef<number | null>(null);
+  const restorePointerLockRef = useRef(false);
   const [restoredMenu] = useState(() => readGameUiSession(gameId));
   const [hydratedGameId, setHydratedGameId] = useState(gameId);
   const [tabletOpen, setTabletOpen] = useState(
@@ -170,6 +173,8 @@ export function useTabletNav({ gameId }: UseTabletNavParams): TabletNavBundle {
   }, []);
 
   const requestGameFocus = useCallback(() => {
+    const restorePointerLock = restorePointerLockRef.current;
+    restorePointerLockRef.current = false;
     const canvas = containerRef.current?.querySelector<HTMLCanvasElement>("canvas");
     if (!canvas) return;
 
@@ -178,6 +183,7 @@ export function useTabletNav({ gameId }: UseTabletNavParams): TabletNavBundle {
       document.activeElement.blur();
     }
     canvas.focus({ preventScroll: true });
+    if (coarsePointer || !restorePointerLock) return;
 
     let attemptsRemaining = 12;
     const retryPointerLock = () => {
@@ -191,26 +197,33 @@ export function useTabletNav({ gameId }: UseTabletNavParams): TabletNavBundle {
     };
 
     retryPointerLock();
-  }, [cancelPointerLockRetry]);
+  }, [cancelPointerLockRetry, coarsePointer]);
+
+  const releaseGamePointer = useCallback(() => {
+    cancelPointerLockRetry();
+    const canvas = containerRef.current?.querySelector<HTMLCanvasElement>("canvas");
+    if (canvas && document.pointerLockElement === canvas) {
+      restorePointerLockRef.current = !coarsePointer;
+    }
+    document.exitPointerLock?.();
+  }, [cancelPointerLockRetry, coarsePointer]);
 
   const openTabletHome = useCallback(() => {
-    cancelPointerLockRetry();
+    releaseGamePointer();
     setTabletOpen(true);
     setActiveTabletApp(null);
     setRackMenuOverlayRackId(null);
-    document.exitPointerLock?.();
-  }, [cancelPointerLockRetry]);
+  }, [releaseGamePointer]);
 
   const openTabletApp = useCallback((appId: TabletAppId, storeTab?: TabletStoreTabId) => {
-    cancelPointerLockRetry();
+    releaseGamePointer();
     setTabletOpen(true);
     setActiveTabletApp(appId);
     if (appId === TABLET_APP_ID.store && storeTab !== undefined) {
       setActiveStoreTab(storeTab);
     }
     setRackMenuOverlayRackId(null);
-    document.exitPointerLock?.();
-  }, [cancelPointerLockRetry]);
+  }, [releaseGamePointer]);
 
   const closeMenu = useCallback(() => {
     flushSync(() => {
@@ -223,11 +236,10 @@ export function useTabletNav({ gameId }: UseTabletNavParams): TabletNavBundle {
 
   const openMenu = useCallback((menuRequest: GameMenuRequest) => {
     if (menuRequest.type === "rack-config") {
-      cancelPointerLockRetry();
+      releaseGamePointer();
       setTabletOpen(false);
       setActiveTabletApp(null);
       setRackMenuOverlayRackId(menuRequest.rackId);
-      document.exitPointerLock?.();
       return;
     }
 
@@ -237,7 +249,7 @@ export function useTabletNav({ gameId }: UseTabletNavParams): TabletNavBundle {
     }
 
     openTabletHome();
-  }, [cancelPointerLockRetry, openTabletApp, openTabletHome]);
+  }, [openTabletApp, openTabletHome, releaseGamePointer]);
 
   const toggleTablet = useCallback((nextOpen?: boolean) => {
     const menuOpen = rackMenuOverlayRackId !== null || tabletOpen;
@@ -251,6 +263,7 @@ export function useTabletNav({ gameId }: UseTabletNavParams): TabletNavBundle {
 
   useEffect(() => {
     cancelPointerLockRetry();
+    restorePointerLockRef.current = false;
     const nextMenu = readGameUiSession(gameId);
     setTabletOpen(nextMenu.type === "tablet-home" || nextMenu.type === "tablet-app");
     setActiveTabletApp(nextMenu.type === "tablet-app" ? nextMenu.appId : null);

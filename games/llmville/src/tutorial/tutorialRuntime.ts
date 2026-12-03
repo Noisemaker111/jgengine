@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "@jgengine/cor
 import { useMutation } from "convex/react";
 
 import { api } from "@llmville/backend/convex/_generated/api";
-import { RACK_CATALOG, getHardwareDefinition } from "@llmville/game/infrastructure/catalog";
-import { computeAssignmentStats, getRackInstalledHardware } from "@llmville/game/infrastructure/infrastructure";
+import { RACK_CATALOG } from "@llmville/game/infrastructure/catalog";
+import { computeAssignmentStats } from "@llmville/game/infrastructure/infrastructure";
 import { defaultOpeningChoice, openingGuideStep, parseOpeningChoice, type OpeningChoice, type OpeningStep } from "@llmville/game/tutorial/openingGuide";
 import { normalizeTutorialStage } from "@llmville/game/tutorial/tutorialMachine";
 import type { TutorialStage } from "@llmville/game/tutorial/tutorialStages";
@@ -34,7 +34,6 @@ export interface TutorialViewModel {
   tutorialStarted: boolean;
   tutorialCompleted: boolean;
   tutorialStage: TutorialStage;
-  maxSingleGpuVramGb: number;
 }
 
 export function openingTutorialView(
@@ -44,7 +43,6 @@ export function openingTutorialView(
   const models = world.userModels ?? [];
   const trained = models.filter((model) => model.isLicensedBaseServe !== true);
   const bases = models.filter((model) => model.isLicensedBaseServe === true && model.launchState === "serving");
-  const maxSingleGpuVramGb = Math.max(0, ...world.racks.flatMap(getRackInstalledHardware).map((id) => getHardwareDefinition(id).vramGb));
   const liveBaseIncome = world.servingIncomeRate > 0 && bases.length > 0 && (() => {
     const { servingByModel } = computeAssignmentStats(placedRackAssignmentInputs(world.racks), world.computeAssignments);
     return bases.some((model) => {
@@ -57,16 +55,16 @@ export function openingTutorialView(
     rackPlaced: world.racks.length > 0,
     rackInStock: RACK_CATALOG.some((rack) => (world.buildInventory[rack.id] ?? 0) > 0),
     gpuInStock: Object.values(world.hardwareInventory).some((amount) => amount > 0),
-    gpuInstalled: maxSingleGpuVramGb > 0,
+    gpuInstalled: world.totalGpus > 0,
     dataTokens: world.dataTokens,
     trainingGpuAssigned: world.trainingGpus > 0,
     training: world.isTraining,
     trainingResult: trained.some((model) => model.isRevealed) ? "revealed" : trained.length > 0 ? "hidden" : null,
-    baseDeployed: bases.some((model) => model.footprintGb <= maxSingleGpuVramGb + 1e-6),
+    baseDeployed: bases.some((model) => model.footprintGb <= world.totalVramGb),
     baseEarning: served || liveBaseIncome,
   });
   return {
-    choice, step, select, isTouch, maxSingleGpuVramGb,
+    choice, step, select, isTouch,
     tutorialStarted: path !== null,
     tutorialCompleted: choice === "skipped" || step === "complete",
     tutorialStage: (step === null ? undefined : HIGHLIGHT[step]) ?? "complete",

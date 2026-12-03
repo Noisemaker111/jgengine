@@ -22,6 +22,17 @@ import { currencyBalance, deductCurrency } from "./currency";
 import { trainingJobsForGame } from "./training";
 import { gameRacks, rackSnapshots } from "./worldObjects";
 
+const BILL_COLLECTION_LIMIT = 20;
+const BILL_LIST_LIMIT = 50;
+const RECENT_PAYMENT_LIMIT = 5;
+
+function openBills(ctx: QueryCtx, gameId: Id<"games">, afterCreationTime?: number) {
+  return ctx.db.query("bills").withIndex("by_game_id_and_paid_at", (q) => {
+    const open = q.eq("gameId", gameId).eq("paidAt", undefined);
+    return afterCreationTime === undefined ? open : open.gt("_creationTime", afterCreationTime);
+  });
+}
+
 function billCalendar(game: Doc<"games">, now: number) {
   return { now, createdAt: game.createdAt, gameTimeScale: game.gameTimeScale, lastBilledGameDay: game.lastBilledGameDay };
 }
@@ -84,7 +95,12 @@ export async function autoPayBillsForGame(
   const game = await ctx.db.get(gameId);
   if (!game) return { paid: 0, unpaid: 0, overdue: 0 };
 
-  const unpaidBills = orderBillsForAutoPay(await billsForGame(ctx, gameId));
+  const after = game.billCollectionAfterCreationTime;
+  const page = await openBills(ctx, gameId, after).take(BILL_COLLECTION_LIMIT + 1);
+  const unpaidBills = orderBillsForAutoPay(page.slice(0, BILL_COLLECTION_LIMIT));
+  const nextAfter = page.length > BILL_COLLECTION_LIMIT ? page[BILL_COLLECTION_LIMIT - 1]!._creationTime : undefined;
+  if (nextAfter !== after) await ctx.db.patch(gameId, { billCollectionAfterCreationTime: nextAfter });
+
   let paid = 0;
   let overdue = 0;
   let money = unpaidBills.length > 0 ? await currencyBalance(ctx, game, "money") : 0;
@@ -105,12 +121,6 @@ export async function autoPayBillsForGame(
   return { paid, unpaid: unpaidBills.length - paid, overdue };
 }
 
-const BILL_LIST_LIMIT = 50;
-
-function billsForGame(ctx: QueryCtx, gameId: Id<"games">) {
-  return ctx.db.query("bills").withIndex("by_game_id", (q) => q.eq("gameId", gameId)).collect();
-}
-
 function unpaidReceipt(bill: Doc<"bills">, game: Doc<"games">, now: number) {
   return { ...bill, id: bill._id, type: bill.billType, category: bill.billCategory, ...outstandingBill(bill, now, game.gameTimeScale) };
 }
@@ -122,32 +132,35 @@ export const list = query({
     const game = await ctx.db.get(args.gameId);
     if (!game) return [];
     const now = Date.now();
-    return orderBillsForAutoPay(await billsForGame(ctx, args.gameId))
-      .slice(0, BILL_LIST_LIMIT).map((bill) => unpaidReceipt(bill, game, now));
+    return orderBillsForAutoPay(await openBills(ctx, args.gameId).take(BILL_LIST_LIMIT)).map((bill) => unpaidReceipt(bill, game, now));
   },
 });
 
 export const overview = query({
   args: { gameId: v.id("games") },
   handler: async (ctx, args) => {
-    if (!(await getReadAccess(ctx, args.gameId, undefined))) return null;
+    if (!(await getReadAccess(ctx, args.gameId, undefined))?.canEdit) return null;
     const game = await ctx.db.get(args.gameId);
     if (!game) return null;
     const now = Date.now();
-    const [rows, inputs] = await Promise.all([billsForGame(ctx, args.gameId), dailyBillInputs(ctx, game, now)]);
-    const unpaid = orderBillsForAutoPay(rows).map((bill) => unpaidReceipt(bill, game, now));
-    const overdue = unpaid.filter((bill) => bill.isOverdue);
+    const [rows, paid, inputs] = await Promise.all([
+      openBills(ctx, args.gameId).take(BILL_LIST_LIMIT + 1),
+      ctx.db.query("bills").withIndex("by_game_id_and_paid_at", (q) => q.eq("gameId", args.gameId).gt("paidAt", undefined))
+        .order("desc").take(RECENT_PAYMENT_LIMIT),
+      dailyBillInputs(ctx, game, now),
+    ]);
+    const unpaid = orderBillsForAutoPay(rows.slice(0, BILL_LIST_LIMIT)).map((bill) => unpaidReceipt(bill, game, now));
     const next = nextDailyBillingPeriod(inputs);
+    const tariffAt = Math.max(now, next.startsAt);
     return {
       now,
+      hasMoreOpenBills: rows.length > BILL_LIST_LIMIT,
       outstandingCount: unpaid.length,
-      overdueCount: overdue.length,
+      overdueCount: unpaid.filter((bill) => bill.isOverdue).length,
       outstandingTotal: unpaid.reduce((sum, bill) => sum + bill.totalDue, 0),
-      unpaid: unpaid.slice(0, BILL_LIST_LIMIT),
-      recentPayments: rows.flatMap((bill) => bill.paidAt === undefined ? [] : [{ ...bill, paidAt: bill.paidAt }])
-        .sort((a, b) => b.paidAt - a.paidAt).slice(0, 5)
-        .map((bill) => ({ ...bill, totalPaid: computeBillTotalDue(bill) })),
-      forecast: { ...next, bills: computeDailyBillSnapshot(inputs, next.gameDay) },
+      unpaid,
+      recentPayments: paid.flatMap((bill) => bill.paidAt === undefined ? [] : [{ ...bill, paidAt: bill.paidAt, totalPaid: computeBillTotalDue(bill) }]),
+      forecast: { ...next, bills: computeDailyBillSnapshot({ ...inputs, now: tariffAt }, next.gameDay) },
     };
   },
 });
@@ -162,6 +175,7 @@ export const spawnBillsForAllGames = internalMutation({
 export const spawnBillsBatch = internalMutation({
   args: { players: v.array(v.object({ serverId: v.string(), userId: v.string(), homeGameId: v.optional(v.string()) })), nowMs: v.number() },
   handler: async (ctx, args) => {
+    // The scheduled timestamp filters presence. The live snapshot belongs to the period when it is read.
     const now = Date.now();
     let dailySpawned = 0;
     for (const homeGameId of new Set(args.players.map(player => player.homeGameId))) {

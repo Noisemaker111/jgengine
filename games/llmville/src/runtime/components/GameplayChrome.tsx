@@ -40,7 +40,7 @@ export function GameplayChrome({ world, build, tutorial, isTouch, chatOpen = fal
     {world.launchCelebrationActive ? <LaunchCelebration /> : null}
     {build.buildPlacementModeActive ? <RuneView anchor={isTouch ? "bottom-left" : "top-right"} safe inset={isTouch ? 16 : 48} padding={isTouch ? [0, 0, 176, 0] : [48, 0, 0, 0]}>
       <PlacementControls facingLabel={build.placementFacingLabel} onRotate={build.onRotatePlacement} onPlace={build.onConfirmPlacement}
-        canPlace={build.placementPreview?.isValid ?? false} claimHint={build.placementClaimHint} isTouch={isTouch} />
+        onCancel={build.onCancelPlacement} canPlace={build.placementPreview?.isValid ?? false} claimHint={build.placementClaimHint} isTouch={isTouch} />
     </RuneView> : null}
   </>;
 }
