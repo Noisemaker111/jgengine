@@ -1,14 +1,14 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { convexTest } from "convex-test";
-import { RACK_COOLING_UNIT_ID_VALUES } from "@llmville/game/infrastructure/catalog";
 import { api, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { NPC_CHECKPOINT_ID } from "../convex/checkpointMarketSchema";
-import { addCurrency, adjustCurrencyByDelta, currencyBalanceForOwner, LEASE_WALLET_CEILING_CENTS } from "../convex/currency";
+import { addCurrency, adjustCurrencyByDelta, canReserveLeaseCash, currencyBalanceForOwner, earnedPeerCashForOwner, LEASE_WALLET_CEILING_CENTS, settleReservedCash } from "../convex/currency";
 import { readStockForOwner, STOCK_ID, writeStock } from "../convex/inventory";
 import { patchPlayerState } from "../convex/playerProfile";
 import schema from "../convex/schema";
 import { readTrainingStateForOwner, writeTrainingStateForOwner } from "../convex/training";
+import { RACK_COOLING_UNIT_ID_VALUES } from "@llmville/game/infrastructure/catalog";
 
 process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
 process.env["SITE_URL"] ??= "http://localhost:3001";
@@ -40,9 +40,12 @@ function fixture() {
       ...state, economy: { ...state.economy, money: cents / 100 },
     })));
     const cash = () => t.run(async ctx => Math.round((await currencyBalanceForOwner(ctx, owner, "money")) * 100));
+    const earned = () => t.query(ctx => earnedPeerCashForOwner(ctx, owner));
+    const seedEarned = (earnedPeerCashCents: number) =>
+      t.run(ctx => patchPlayerState(ctx, owner, state => ({ ...state, earnedPeerCashCents })));
     const rent = (offerId: Id<"gpuLeaseOffers"> | "cloud-starter", quotedPriceCents: number) =>
       as.mutation(api.computeExchange.rentAndTrain, { gameId, offerId, quotedPriceCents, baseModelId: "llamma_3", requestId: "rent" });
-    return { as, owner, gameId, setCash, cash, rent };
+    return { as, owner, gameId, setCash, cash, rent, earned, seedEarned };
   }
   const finish = (offerId: Id<"gpuLeaseOffers">) => t.mutation(internal.computeExchange.finishLease, { offerId });
   return { t, lab, finish };
@@ -52,6 +55,7 @@ test("cash headroom covers two host payouts and a renter refund on the same acco
   const { t, lab, finish } = fixture();
   const host = await lab("host");
   const peer = await lab("peer");
+  await peer.seedEarned(PEER_PRICE);
   await host.as.mutation(api.runtime.joinServer, { gameId: "llmville" });
   expect(await host.as.mutation(api.store.buy, { gameId: host.gameId, itemId: "starter_rack" })).toMatchObject({ ok: true });
   expect(await host.as.mutation(api.build.place, {
@@ -104,6 +108,8 @@ test("cash headroom covers two host payouts and a renter refund on the same acco
   expect(await t.run(ctx => ctx.db.get(booking.offerId))).toMatchObject({ status: "settled", paidCents: PEER_PRICE });
   expect(await t.run(ctx => ctx.db.get(cloud.offerId))).toMatchObject({ status: "refunded", refundedCents: CLOUD_PRICE });
   expect(await host.cash()).toBe(CEILING);
+  expect(await host.earned()).toBe(WORK_PRICE + PEER_PRICE);
+  expect(await peer.earned()).toBe(0);
   expect(await t.run(ctx => addCurrency(ctx, host.gameId, "money", 0.01))).toMatchObject({ success: true });
   expect(await host.cash()).toBe(CEILING + 1);
 });
@@ -112,6 +118,7 @@ test("checkpoint credits cannot spend cash set aside for a lease refund", async 
   const { t, lab } = fixture();
   const seller = await lab("seller");
   const buyer = await lab("buyer");
+  await buyer.seedEarned(5);
   const starter = await seller.as.mutation(api.checkpointMarket.buyCheckpoint, {
     buyerGameId: seller.gameId, listingId: NPC_CHECKPOINT_ID, quotedPriceCents: 4_000, requestId: "buy-npc-starter",
   });
@@ -140,6 +147,58 @@ test("checkpoint credits cannot spend cash set aside for a lease refund", async 
   expect(await buyer.cash()).toBe(150_000);
   expect(await seller.cash()).toBe(CEILING - CLOUD_PRICE);
   expect(await t.run(ctx => ctx.db.query("npcMarketUsage").withIndex("by_lane_epoch_bucket", q => q.eq("lane", "checkpoint-app")).first())).toBeNull();
+});
+
+test("a larger hold can replace its old reserve without counting those cents twice", async () => {
+  const { t, lab } = fixture();
+  const renter = await lab("reserve-replacement");
+  await renter.setCash(CEILING);
+  expect(await renter.rent("cloud-starter", CLOUD_PRICE)).toMatchObject({ ok: true });
+  const afterAdditionalHold = CEILING - CLOUD_PRICE - 200;
+  const totalHold = CLOUD_PRICE + 200;
+  const affordable = (replace: number) => t.query(ctx =>
+    canReserveLeaseCash(ctx, renter.owner, afterAdditionalHold, totalHold, replace));
+  expect(await affordable(0)).toBe(false);
+  expect(await affordable(CLOUD_PRICE)).toBe(true);
+  expect(await affordable(-1)).toBe(false);
+
+  await t.run(ctx => settleReservedCash(ctx, renter.owner, -200));
+  expect(await renter.cash()).toBe(afterAdditionalHold);
+  await t.run(ctx => settleReservedCash(ctx, renter.owner, 200));
+  expect(await renter.cash()).toBe(CEILING - CLOUD_PRICE);
+  await expect(t.run(ctx => settleReservedCash(ctx, renter.owner, 0.5))).rejects.toThrow("Invalid market wallet adjustment");
+});
+
+test("an equipment bid cannot consume headroom already promised to the same owner's leased compute", async () => {
+  const { t, lab } = fixture();
+  const host = await lab("auction-and-compute-host");
+  const bidder = await lab("auction-only-renter");
+  await bidder.seedEarned(101);
+  await host.as.mutation(api.runtime.joinServer, { gameId: "llmville" });
+  expect(await host.as.mutation(api.store.buy, { gameId: host.gameId, itemId: "starter_rack" })).toMatchObject({ ok: true });
+  expect(await host.as.mutation(api.build.place, { gameId: host.gameId, itemId: "starter_rack", x: 63.8, y: 0, z: 10.5, direction: 0 })).toMatchObject({ placed: true });
+  expect(await host.as.mutation(api.store.buy, { gameId: host.gameId, itemId: "gpu_1", quantity: 2 })).toMatchObject({ ok: true });
+  const rackId = (await host.as.query(api.world.scene, { gameId: host.gameId })).racks[0]!.id;
+  expect(await host.as.mutation(api.rack.moveHardware, {
+    gameId: host.gameId, rackId, from: { kind: "stock", hardwareId: "gpu_1" }, to: { kind: "slot", slot: 0 },
+  })).toEqual({ moved: true });
+  const work = await host.as.mutation(api.computeExchange.acceptNpcGpuWork, {
+    gameId: host.gameId, rackId, slotIndex: 0, orderId: "warmup", requestId: "reserved-npc-job",
+  });
+  expect(work).toMatchObject({ ok: true });
+  const sale = await host.as.mutation(api.equipmentAuctions.postLot, {
+    gameId: host.gameId, lot: { kind: "gpu", gpuId: "gpu_1" }, startPriceCents: 100, requestId: "reserved-gpu-sale",
+  });
+  if (!sale.ok) throw new Error(sale.reason);
+  await host.setCash(CEILING - WORK_PRICE - 100);
+  const bid = (amountCents: number, requestId: string) => bidder.as.mutation(api.equipmentAuctions.bid, {
+    gameId: bidder.gameId, auctionId: sale.auctionId, amountCents, requestId,
+  });
+  expect(await bid(101, "too-much-credit")).toEqual(LIMIT);
+  expect(await bidder.cash()).toBe(150_000);
+  expect(await bid(100, "one-cent-lower")).toMatchObject({ ok: true, amountCents: 100 });
+  expect(await t.run(ctx => addCurrency(ctx, host.gameId, "money", 0.01))).toEqual({ success: false, reason: "wallet_limit" });
+  expect(await bidder.cash()).toBe(149_900);
 });
 
 test("resales preserve every stock category when the lease refund reserves the wallet's last cents", async () => {

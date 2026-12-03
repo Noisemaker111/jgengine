@@ -119,7 +119,7 @@ class NativeSurface {
   /** The native field that owns the keyboard, if any. */
   private editing: RuneNode | null = null;
   private readonly autoFocused = new WeakSet<RuneNode>();
-  /** Offscreen input that raises the phone keyboard for {@link editing} on touch devices. */
+  /** Offscreen input for programmatic field focus on touch devices. */
   private proxy: HTMLInputElement | HTMLTextAreaElement | null = null;
 
   constructor(private readonly root: RuneNode) {
@@ -178,7 +178,7 @@ class NativeSurface {
       text: () => this.visibleNodes().filter(node => node.tag === "rune-text").map(nativeLabel).join("\n"),
       point: (label: string) => {
         const wanted = label.toLowerCase();
-        const node = this.visibleNodes().filter(node => nativeEnabled(node) && node.props.onPress !== undefined && nativeLabel(node).toLowerCase().includes(wanted))
+        const node = this.visibleNodes().filter(node => nativeEnabled(node) && (node.props.onPress !== undefined || node.tag === "rune-field") && nativeLabel(node).toLowerCase().includes(wanted))
           .sort((a,b) => nativeLabel(a).length - nativeLabel(b).length)[0];
         if (node === undefined || this.ui === null) return null;
         const rect = this.ui.nativeRects.get(node.id);
@@ -345,10 +345,18 @@ class NativeSurface {
 
   /** Give `node` the keyboard. `ask`: the page chose it (keyboard or pad), so Rune focuses it too. */
   private enterField(node: RuneNode, ask: boolean): void {
+    if (this.editing !== node && this.proxy !== null) {
+      const previous = this.proxy;
+      this.proxy = null;
+      previous.remove();
+    }
     this.editing = node;
     if (this.root.focused !== node) node.focus();
     const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-    if (coarse) { this.raiseKeyboard(node); if (ask) this.ui?.focusNative(node.id); return; }
+    if (coarse) {
+      if (ask) { this.raiseKeyboard(node); this.ui?.focusNative(node.id); }
+      return;
+    }
     this.ui?.surfaceCanvas.focus({ preventScroll: true });
     if (ask) this.ui?.focusNative(node.id);
   }
@@ -365,8 +373,8 @@ class NativeSurface {
   }
 
   /**
-   * Phones show their keyboard only for a focused DOM text input, so a touch device edits through one
-   * offscreen proxy: its text replaces the field's and its send key submits. Loader boundary only.
+   * Programmatic focus on a phone opens the keyboard through an offscreen proxy;
+   * its text replaces the field's and its send key submits.
    */
   private raiseKeyboard(node: RuneNode): void {
     const multi = node.props.multiline === true;

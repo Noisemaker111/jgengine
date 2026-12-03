@@ -12,6 +12,7 @@ import { mutation } from "./_generated/server";
 import { getEditorAccess, ownerExternalIdForActor } from "./permissions";
 import { runWorldCommand } from "./runtime";
 import { hostLeases, SLOT_LEASED, withdrawOpenGpuOffers } from "./computeLeaseState";
+import { capacityHostLocked } from "./computeCapacityState";
 import { clearCheckpointServingWindow } from "./checkpointMarket";
 
 export const place = mutation({
@@ -60,7 +61,7 @@ export const pickup = mutation({
   handler: async (ctx, args) => {
     const owned = await getEditorAccess(ctx, args.gameId, args.externalId);
     const picksUpRack = isBuildItemId(args.itemId) && isInfrastructureBuildItem(args.itemId);
-    if (picksUpRack && (await hostLeases(ctx, owned.game.createdBy, "active")).length) {
+    if (picksUpRack && (await capacityHostLocked(ctx, owned.game.createdBy) || (await hostLeases(ctx, owned.game.createdBy, "active")).length)) {
       return { pickedUp: false, reason: SLOT_LEASED } as const;
     }
     const outcome = await runWorldCommand(

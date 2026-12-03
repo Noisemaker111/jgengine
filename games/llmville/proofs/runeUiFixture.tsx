@@ -23,7 +23,7 @@ import { GameCreateView } from "../src/screens/gameCreateScreen";
 import { GameHud } from "../src/runtime/components/GameOverlay";
 import { WorldChatView } from "../src/chat/components/WorldChat";
 import { BankruptScreen } from "../src/economy/components/BankruptScreen";
-import { ExchangeTabletFixture } from "../src/exchange/exchangeFixture";
+import { ExchangeTabletFixture, phase3ExchangeFixtureAdapter } from "../src/exchange/exchangeFixture";
 import { WORLD_CHAT_PREVIEW_MESSAGES } from "../src/chat/worldChatPreviewFixtures";
 import type { MainMenuState } from "../src/runtime/mainMenu";
 import { MAIN_MENU_KIND, type MainMenuPhase } from "../src/runtime/mainMenuPhase";
@@ -37,6 +37,7 @@ export const STATES = [
   "landing", "landing-continue", "landing-delete", "settings", "settings-keybinds", "about", "login", "signup",
   "loading", "error", "dashboard", "profile", "profile-edit", "create-error", "hud", "hud-chat", "hud-placing", "bankrupt",
   "exchange-checkpoints", "exchange-compute",
+  "exchange-equipment", "exchange-firm", "exchange-interruptible",
 ] as const;
 export type NativeFixture = (typeof STATES)[number];
 
@@ -83,7 +84,7 @@ function Hud({ chatOpen, placing }: { chatOpen: boolean; placing: boolean }) {
   </TabletNavProvider>;
 }
 
-function screen(state: NativeFixture): ReactNode {
+function screen(state: NativeFixture, isTouch: boolean): ReactNode {
   switch (state) {
     case "landing": return <LandingPageView account={signedOut} menu={menu({ kind: MAIN_MENU_KIND.new })} />;
     case "landing-continue": return <LandingPageView account={signedIn} menu={continuing} />;
@@ -103,6 +104,8 @@ function screen(state: NativeFixture): ReactNode {
     case "hud-placing": return <Hud chatOpen={false} placing />;
     case "bankrupt": return <BankruptScreen isDismissing={false} onDismiss={noop} />;
     case "exchange-checkpoints": case "exchange-compute": return <ExchangeTabletFixture />;
+    case "exchange-equipment": case "exchange-firm": case "exchange-interruptible":
+      return <ExchangeTabletFixture adapter={phase3ExchangeFixtureAdapter} isTouch={isTouch} />;
   }
 }
 
@@ -120,14 +123,17 @@ export async function runeUiFixture(state: NativeFixture, width = 1280, height =
     const tree = new Root(nativeTreeHost(() => {}), container, "fixture", false);
     // The HUD's prompt projects to a fixed point a little above the screen centre.
     const project = state.startsWith("hud") ? () => ({ x: width / 2, y: height * 0.42, visible: true }) : undefined;
-    tree.render(<RuneViewport width={width} height={height}><LlmRoot project={project}>{screen(state)}</LlmRoot></RuneViewport>);
+    tree.render(<RuneViewport width={width} height={height}><LlmRoot project={project}>{screen(state, width < 640)}</LlmRoot></RuneViewport>);
     const surface = container.children[0];
     if (surface?.tag !== "rune-surface") throw new Error("LLMville did not mount a native surface");
-    if (state === "exchange-compute") {
-      const tab = visibleNativeNodes(surface).find((node) => node.props.onPress !== undefined && nativeLabel(node) === "Compute");
-      if (tab === undefined) throw new Error("Exchange Compute tab did not mount");
+    const selectTab = (label: string) => {
+      const tab = visibleNativeNodes(surface).find((node) => node.props.onPress !== undefined && nativeLabel(node) === label);
+      if (tab === undefined) throw new Error(`Exchange ${label} tab did not mount`);
       flushSync(() => tab.props.onPress?.());
-    }
+    };
+    if (state === "exchange-compute" || state === "exchange-firm" || state === "exchange-interruptible") selectTab("Compute");
+    if (state === "exchange-equipment") selectTab("Equipment");
+    if (state === "exchange-interruptible") selectTab("Interruptible");
     const unused = () => { throw new Error("headless sampling must not bind slots"); };
     const sink: RuneTreeSink = { setSpec: unused, bindNumber: unused, writeNumber: unused, bindText: unused };
     const spec = nativeSpec(surface, sink, true);

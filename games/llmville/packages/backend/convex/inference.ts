@@ -11,6 +11,7 @@ import { getEditorAccess, ownerExternalIdForActor } from "./permissions";
 import { runWorldCommand } from "./runtime";
 import { computeLaneValidator, scrapeTierValidator } from "./schema";
 import { slotLease, SLOT_LEASED, withdrawOpenGpuOffers } from "./computeLeaseState";
+import { capacitySlotOffer } from "./computeCapacityState";
 import { clearCheckpointServingWindow, licensedCheckpointManifest } from "./checkpointMarket";
 import { getHardwareDefinition } from "@llmville/game/infrastructure/catalog";
 import { placedObjectChunkKeys } from "@llmville/game/datacenter/placedObjects";
@@ -28,7 +29,8 @@ export const assignCard = mutation({
   handler: async (ctx, args) => {
     const owned = await getEditorAccess(ctx, args.gameId, args.externalId);
     const slotIndex = Math.floor(args.slotIndex);
-    if (Number.isSafeInteger(slotIndex) && await slotLease(ctx, owned.game.createdBy, args.rackId, slotIndex, "active")) {
+    if (Number.isSafeInteger(slotIndex) && (await capacitySlotOffer(ctx, owned.game.createdBy, args.rackId, slotIndex)
+      || await slotLease(ctx, owned.game.createdBy, args.rackId, slotIndex, "active"))) {
       return { ok: false, reason: SLOT_LEASED };
     }
     const targetModel = args.targetModelId ? await ctx.db.get(args.targetModelId) : null;
@@ -78,7 +80,8 @@ export const unassignCard = mutation({
   handler: async (ctx, args) => {
     const owned = await getEditorAccess(ctx, args.gameId, args.externalId);
     const slotIndex = Math.floor(args.slotIndex);
-    if (Number.isSafeInteger(slotIndex) && await slotLease(ctx, owned.game.createdBy, args.rackId, slotIndex, "active")) {
+    if (Number.isSafeInteger(slotIndex) && (await capacitySlotOffer(ctx, owned.game.createdBy, args.rackId, slotIndex)
+      || await slotLease(ctx, owned.game.createdBy, args.rackId, slotIndex, "active"))) {
       return { ok: false, reason: SLOT_LEASED };
     }
     const outcome = await runWorldCommand(

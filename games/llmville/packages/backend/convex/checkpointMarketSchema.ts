@@ -45,6 +45,7 @@ export const checkpointMarketTables = {
       orderId: v.string(),
       priceCents: v.number(),
       soldAt: v.number(),
+      earnedCash: v.optional(v.literal(true)),
     })),
   })
     .index("by_source", ["sourceModelId"])

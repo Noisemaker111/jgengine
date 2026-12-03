@@ -1,4 +1,5 @@
 import { defineFlow } from "@jgengine/core/play/flow";
+import { marketProofControls } from "../marketProofControls";
 
 export default defineFlow(null, {
   browser: true,
@@ -58,6 +59,10 @@ export default defineFlow(null, {
       await activate("Back to tablet home");
       await f.see("Storage");
     };
+    const openInstant = async () => {
+      await activate("Compute");
+      await activate("Instant");
+    };
     const enterPrice = async (price: "20" | "32") => {
       const focused = "window.__jg?.nativeUi?.tree().focused?.props.label === 'Price in dollars'";
       for (let step = 0; step < 16 && !(await f.page(focused)); step++) await f.press("Tab");
@@ -102,7 +107,7 @@ export default defineFlow(null, {
     if (role === "host") {
       await installCard();
       await openExchange();
-      await activate("Compute");
+      await openInstant();
       await f.see("YOUR GPU SLOT");
       await downTo("Accept NPC GPU job");
       await enterPrice("20");
@@ -114,9 +119,14 @@ export default defineFlow(null, {
     }
     if (!phone) {
       const rent = role === "trainer" ? "$20.00" : "$40.00";
-      await activate("Skip guide");
-      await openExchange();
-      await activate("Compute");
+      if (role === "trainer") {
+        await installCard();
+        await (await marketProofControls(f)).earnCash();
+      } else {
+        await activate("Skip guide");
+        await openExchange();
+        await openInstant();
+      }
       await f.see("From your lab: 0 tokens");
       await f.see("Offer includes 500 starter tokens.");
       await downTo(`Rent & train · ${rent}`);
@@ -148,7 +158,8 @@ export default defineFlow(null, {
     }
 
     await installCard();
-    await openExchange();
+    await (await marketProofControls(f)).earnCash();
+    await activate("Checkpoints");
     await downTo("Buy license · $32.00");
     await capture("checkpoints");
     await activate("Buy license · $32.00");

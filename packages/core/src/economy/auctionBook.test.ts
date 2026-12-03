@@ -28,6 +28,27 @@ function posted(book: ReturnType<typeof bookFixture>, buyoutPrice?: number) {
 }
 
 describe("economy/auctionBook", () => {
+  test("hydrates an active row without replaying escrow or sharing mutable bid state", () => {
+    const original = bookFixture();
+    const postedAuction = posted(original);
+    original.bid(postedAuction.id, "bob", 100, 95);
+    const saved = JSON.parse(JSON.stringify(original.active())) as ReturnType<typeof original.active>;
+    const restored = createAuctionBook({
+      maxAuctionsPerSeller: 3, durationSeconds: 100, cutRate: 0.05,
+      antiSnipeWindowSeconds: 10, antiSnipeExtensionSeconds: 30,
+    }, saved);
+    expect(restored.active()).toEqual(saved);
+    expect(restored.collectionOf("bob").currency).toEqual({});
+    expect(restored.settleExpired(100)).toEqual([]);
+    Object.assign(saved[0]!.highBid!, { amount: 1 });
+    expect(restored.get(postedAuction.id)?.highBid?.amount).toBe(100);
+    expect(restored.bid(postedAuction.id, "cal", 110, 110)).toMatchObject({ status: "ok", escrowed: 110 });
+    expect(restored.claimCurrency("bob")).toEqual({ copper: 100 });
+    expect(restored.settleExpired(125)).toMatchObject([{ status: "sold", winnerId: "cal", price: 110 }]);
+    expect(restored.settleExpired(125)).toEqual([]);
+    expect(original.get(postedAuction.id)?.highBid?.bidderId).toBe("bob");
+  });
+
   test("post rejects invalid counts, prices, increments, and sub-start buyouts", () => {
     const book = bookFixture();
     const base = { sellerId: "amy", itemId: "sword", currency: "copper", now: 0 };

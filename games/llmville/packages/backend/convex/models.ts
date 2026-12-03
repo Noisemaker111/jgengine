@@ -26,7 +26,7 @@ import { computeEffectiveFrontierBenchmark } from "@llmville/game/economy/fronti
 import { modelPrecisionValidator } from "./schema";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import type { MutationCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation } from "./_generated/server";
 import { canEdit, getEditorAccess, resolveActor } from "./permissions";
@@ -41,6 +41,7 @@ import { gameModelIds, gameRacks, rackSnapshots } from "./worldObjects";
 import { computeRackHardwareStats, installedSupportsPrecision } from "@llmville/game/infrastructure/infrastructure";
 import { computeUpgradeEffects } from "@llmville/game/user/personalUpgrades";
 import { checkpointForSource, clearCheckpointServingWindow } from "./checkpointMarket";
+import { capacityRenter } from "./computeCapacityState";
 
 const ERRORS = {
   unauthorized: "Unauthorized",
@@ -48,47 +49,51 @@ const ERRORS = {
   modelNotFound: "Model not found",
 } as const;
 
+export async function readTrainingQuality(ctx: QueryCtx, game: Doc<"games">, owner: string, now: number) {
+  const [events, user, frontierOffset] = await Promise.all([
+    ctx.db.query("events").withIndex("by_game_id", (queryBuilder) => queryBuilder.eq("gameId", game._id)).collect(),
+    ctx.db.query("users").withIndex("by_external_id", (queryBuilder) => queryBuilder.eq("externalId", owner)).unique(),
+    loadGlobalFrontierOffset(ctx),
+  ]);
+  const upgradeEffects = computeUpgradeEffects(user);
+  return {
+    unresolvedEventCount: events.filter(event => !event.resolvedAt).length,
+    trainingEfficiencyBoost: upgradeEffects.trainingEfficiencyBoost,
+    unresolvedEventPenaltyReduction: upgradeEffects.unresolvedEventPenaltyReduction,
+    frontierBenchmark: computeEffectiveFrontierBenchmark({
+      nowMs: now, gameCreatedAtMs: game.createdAt, frontierOffset, gameOverride: game.frontierBenchmark,
+    }),
+  };
+}
+
 /**
  * The queue lives in the runtime snapshot but a trained model is a `models` row, so the roll is
  * written here — in the same Convex transaction that persists the job leaving the queue.
  */
 export async function writeTrainedModel(ctx: MutationCtx, game: Doc<"games">, job: TrainingJob, now: number) {
-  const [unresolvedEvents, user] = await Promise.all([
-    ctx.db.query("events").withIndex("by_game_id", (queryBuilder) => queryBuilder.eq("gameId", game._id)).collect(),
-    ctx.db.query("users").withIndex("by_external_id", (queryBuilder) => queryBuilder.eq("externalId", job.spec.startedBy)).unique(),
-  ]);
-  const activeEvents = unresolvedEvents.filter((event) => !event.resolvedAt);
-  const upgradeEffects = computeUpgradeEffects(user);
-  const frontierOffset = await loadGlobalFrontierOffset(ctx);
-  const frontierBenchmark = computeEffectiveFrontierBenchmark({
-    nowMs: now,
-    gameCreatedAtMs: game.createdAt,
-    frontierOffset,
-    gameOverride: game.frontierBenchmark,
-  });
-
   const seed = `${job.id}:${job.spec.startedBy}:${job.spec.startedAt}`;
+  const quality = job.spec.committedQuality ?? await readTrainingQuality(ctx, game, job.spec.startedBy, now);
   const roll = rollTrainedModel({
     seed,
     baseModelId: job.spec.baseModelId,
     trainingType: job.spec.trainingType,
     tflopsUsed: job.spec.tflopsUsed,
     trainingWorkTokens: job.spec.workTokens,
-    unresolvedEventCount: activeEvents.length,
-    trainingEfficiencyBoost: upgradeEffects.trainingEfficiencyBoost,
-    unresolvedEventPenaltyReduction: upgradeEffects.unresolvedEventPenaltyReduction,
+    ...quality,
     overtrainBracket: job.spec.overtrainBracket,
-    frontierBenchmark,
     rngUnits: trainingRngUnits(seed),
     now,
   });
 
-  const modelId = await ctx.db.insert("models", { gameId: game._id, ...roll.model });
+  const trainedWithLabData = job.spec.workTokens > 0 && job.spec.reservedDataTokens === job.spec.workTokens;
+  const modelId = await ctx.db.insert("models", {
+    gameId: game._id, ...roll.model, ...(trainedWithLabData ? { trainedWithLabData: true as const } : {}),
+  });
 
   if (roll.reputationGain > 0) {
     await ctx.db.patch(game._id, {
       reputation: (game.reputation ?? 0) + roll.reputationGain,
-      updatedAt: now,
+      updatedAt: Math.max(game.updatedAt, now),
     });
   }
   return modelId;
@@ -97,7 +102,7 @@ export async function writeTrainedModel(ctx: MutationCtx, game: Doc<"games">, jo
 async function advanceTrainingQueue(ctx: MutationCtx, game: Doc<"games">, now: number) {
   const state = await readTrainingStateForOwner(ctx, game.createdBy, now);
   if (game.closingAt !== undefined || state.queue.jobs.length === 0 || now <= state.lastTickAtMs
-    || state.queue.jobs.some((job) => job.spec.leaseOfferId !== undefined
+    || state.queue.jobs.some((job) => job.spec.leaseOfferId !== undefined || job.spec.capacityBookingId !== undefined
       || (job.spec.gameId !== undefined && job.spec.gameId !== game._id))) return;
 
   const result = tickTraining({
@@ -175,7 +180,8 @@ export async function startTrainingForGame(
   args: { baseModelId: string; overtrainBracket?: number },
   lease?: StartTrainingCommandInput["lease"],
 ): Promise<{ started: true } | { started: false; reason: string }> {
-    if (game.closingAt !== undefined) return { started: false, reason: "lab_closing" };
+  if (game.closingAt !== undefined) return { started: false, reason: "lab_closing" };
+  if (await capacityRenter(ctx, game.createdBy)) return { started: false, reason: "already_training" };
     const baseModel = getBaseModelDefinition(args.baseModelId);
     if (baseModel === undefined) return { started: false, reason: "Unknown base model" };
     const [liveModelIds, modelCatalog, chunkKeys, ownerUser] = await Promise.all([
