@@ -1,6 +1,7 @@
 import { defineGame } from "@jgengine/core/shell/defineGame.draw";
 import { hdriEnvironment } from "@jgengine/assets/catalogs/hdriLibrary";
 import { lutGrade } from "@jgengine/assets/catalogs/lutGrades";
+import { gamePhase } from "@jgengine/core/game/gamePhase";
 
 import { editorCatalogs } from "./editorCatalogs";
 import { editorLayers } from "./editorLayers";
@@ -8,7 +9,7 @@ import { assets } from "./game/assets";
 import { EMBER_SOUNDS } from "./game/audio";
 import { content } from "./game/content";
 import { entityModels, flockModels, scatterModels } from "./game/models";
-import { isPlayerSelectable, livingUnits } from "./game/session";
+import { isPlayerSelectable, livingUnits, session } from "./game/session";
 import { missionMarkers } from "@jgengine/core/mission/triggers";
 import { campaignReadout, campaignStore, MUSTER_MARKER } from "./game/campaign";
 import { HERO_ID } from "./game/hero";
@@ -102,23 +103,32 @@ export const game = defineGame({
       const hero = ctx.scene.entity.get(HERO_ID)?.position;
       const keep = units.find((unit) => unit.catalogId === "keep_player")?.guardPoint;
       const muster = missionMarkers(editorLayers)[MUSTER_MARKER];
+      const campaign = campaignReadout(ctx);
+      const progress = campaignStore.read(ctx);
       return {
         gold: ctx.game.economy.balance(ctx.player.userId, GOLD),
         lumber: ctx.game.economy.balance(ctx.player.userId, LUMBER),
         barracks: units.filter((unit) => unit.catalogId === "barracks").length,
-        footmen: units.filter((unit) => unit.catalogId === "footman").length,
+        footmen: ctx.scene.entity.list().filter((entity) => entity.name === "footman").length,
+        towers: units.filter((unit) => unit.catalogId === "guard_tower").length,
+        scoutsSent: session.enemyWave.scouts.length,
+        fieldDesk: Number(gamePhase(ctx) === "menu" && ctx.time.isPaused()),
         heroX: hero?.[0] ?? 0,
         heroZ: hero?.[2] ?? 0,
         keepX: keep?.x ?? 0,
         keepZ: keep?.z ?? 0,
         musterX: muster?.x ?? 0,
         musterZ: muster?.z ?? 0,
-        won: campaignStore.read(ctx).won.length,
+        won: progress.won.length,
+        bankedGold: progress.stores.gold,
+        bankedLumber: progress.stores.lumber,
+        mission: campaign?.index ?? 0,
+        missionRemaining: campaign?.remaining ?? 0,
         // The open campaign mission's objective, 1-based, and how far its counter has come (0 with none open).
-        missionStep: campaignReadout(ctx)?.step ?? 0,
-        missionCounted: campaignReadout(ctx)?.counted ?? 0,
+        missionStep: campaign?.step ?? 0,
+        missionCounted: campaign?.counted ?? 0,
         // ready 0, live 1, cleared 2, failed 3, finished 4 (-1 off the campaign).
-        missionPhase: ["ready", "live", "cleared", "failed", "finished"].indexOf(campaignReadout(ctx)?.phase ?? ""),
+        missionPhase: ["ready", "live", "cleared", "failed", "finished"].indexOf(campaign?.phase ?? ""),
       };
     },
     // `mission-live` is the campaign mission as the player receives it: `match.start` opens the

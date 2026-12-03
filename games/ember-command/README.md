@@ -1,7 +1,7 @@
 # Ember Command
 
 <!-- suite-score: written by `bun run gen` from proofs/suite-report.json -->
-Game suite: **0/17 proven · 17 missing** · `jgengine suite ember-command`
+Game suite: **5/17 proven · 12 missing** · `jgengine suite ember-command`
 <!-- /suite-score -->
 
 A highland RTS campaign: the Vanguard holds a keep against Marauder waves across five missions and
@@ -75,6 +75,12 @@ does now.
   mid-battle save: those are what hour five still needs.
 
 Loop proof: to-skirmish (from a live match: pause, return to title, free skirmish, and the five footmen on the field are the arrival)
+
+The headless [campaign opening proof](proofs/sim/campaign-opening.proof.ts) takes command from a clean
+field desk, gathers lumber, raises a Barracks, trains four Footmen and marches Bram to win First
+Muster. A fresh game reloads that victory and its banked pay from the automatic campaign checkpoint,
+then builds a Guard Tower and clears The Long Watch. This checks the default campaign checkpoint,
+not the named records menu or the last three missions.
 
 Placement lives in `src/editor.scene.json` (including the `campaign_muster` and
 `campaign_crossroads` waypoints); the roster, costs and wave cadence live in the files above.
