@@ -270,7 +270,11 @@ class QueryImpl {
       bytes += JSON.stringify(document).length;
       return page.length < options.numItems && bytes < maxBytes;
     });
-    return { page, isDone: result.exhausted, continueCursor: result.lastKey ? toHex(result.lastKey) : (options.cursor ?? "") };
+    let isDone = result.exhausted;
+    if (!isDone && page.length >= options.numItems && bytes < maxBytes && options.maximumRowsRead === undefined) {
+      isDone = this.walk(result.lastKey, Number.MAX_SAFE_INTEGER, () => false).exhausted;
+    }
+    return { page, isDone, continueCursor: result.lastKey ? toHex(result.lastKey) : (options.cursor ?? "") };
   }
 
   async *[Symbol.asyncIterator](): AsyncIterator<StoredDocument> {
