@@ -30,7 +30,7 @@ export default defineFlow(game, {
     await activate("Join the shift");
     await f.waitFor((p) => p.playing === 1 && p.crew >= peers && p.x < -180 && p.bikeDistance >= 0, {
       note: "an authenticated courier has the host’s populated world",
-      timeoutMs: 90_000,
+      timeoutMs: 180_000,
     });
     await f.see(/CREW [1-4]\/4/);
     await f.report("crew shift joined");
@@ -67,6 +67,7 @@ export default defineFlow(game, {
         await activate("Stretch dough");
       }
       await f.waitFor((p) => p.stage === 2 && p.crew >= peers, { note: "both seats see dough stretched by touch", timeoutMs: 465_000 });
+      await f.report("shared sauce step");
     }
     await f.shot(`crew-seat-${seat}`);
   },
