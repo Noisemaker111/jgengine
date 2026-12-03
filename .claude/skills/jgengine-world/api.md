@@ -3169,6 +3169,14 @@
 - `TrafficTuning` (interface): interface TrafficTuning — Every per-car behaviour number, retunable in play.
 - `createTraffic` (function): function createTraffic(options: TrafficOptions): Traffic — Traffic for an authored lane graph (see {@link createLaneGraph}).
 
+## @jgengine/core/nav/traffic.draw
+
+- `TrafficDraw` (interface): interface TrafficDraw extends EngineDraw — An entity-free traffic layer to mount through the game's world draw.
+- `TrafficDrawCounts` (interface): interface TrafficDrawCounts — Outcome of the most recent draw update, separate from simulation and vehicle ownership.
+- `TrafficDrawOptions` (interface): interface TrafficDrawOptions — Stable model palette and game-owned presentation policies for {@link createTrafficDraw}.
+- `TrafficDrawStatus` (type): type TrafficDrawStatus = | { readonly state: "unmounted" | "loading" } | { readonly state: "ready"; readonly capacity: number } | { readonly state: "failed"; readonly error: unknown } — Readiness of one selected model's shared batch. Failed models need a game-owned fallback.
+- `createTrafficDraw` (function): function createTrafficDraw(options: TrafficDrawOptions): TrafficDraw — Renders a Traffic fleet through the shared rigid crowd batches without scene entities. Pointer hits carry the simulation car ID; selection, possession, collision and materialization remain game policy. A car handed to an entity should keep the same ID and be excluded via ownsCar.
+
 ## @jgengine/core/orders/orderKinds
 
 - `AttackMoveOrderPayload` (interface): interface AttackMoveOrderPayload — Payload for an attack-move: advance toward `point`, engaging hostiles encountered en route.
@@ -5984,6 +5992,7 @@
 
 - `CullingProvider` (function): function CullingProvider({ config, drawDistance, children }: { config: VisibilityConfig | undefined; drawDistance?: number; children: ReactNode }): ReactNode — Drives automatic frustum + distance culling for every entity and placed object. It reads the live render camera each frame, updates the engine VisibilitySystem, and exposes a predicate the entity/object markers consult to toggle `group.visible` — objects fully outside the view (plus a conservative preload margin) are never submitted to the renderer, without unmounting them or touching gameplay. UI, sky, terrain, and environment live outside this subtree and are unaffected.
 - `CullingProviderDrawProps` (interface): interface CullingProviderDrawProps { config: VisibilityConfig | undefined; drawDistance?: number | undefined } — ⚠ undocumented
+- `useRenderCullingSettings` (function): function useRenderCullingSettings(): MutableRefObject<CullingSettings> — Read the live graphics-tier culling policy for draws without registered scene objects.
 - `useRenderVisibility` (function): function useRenderVisibility(): MutableRefObject<VisiblePredicate> — Read the current render-visibility predicate. Backward compatible: with no CullingProvider mounted (or culling disabled) it returns an always-visible ref, so a marker that consults it behaves exactly as before this feature existed. The ref holds a new predicate only on a frame the visible set changed, so work that depends on nothing but the set can skip while it is the same one.
 
 ## @jgengine/core/visibility/bounds

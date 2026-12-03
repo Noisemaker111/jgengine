@@ -3,7 +3,7 @@ import { createVisibilitySystem, type Renderable } from "@jgengine/core/visibili
 import type { CameraView } from "@jgengine/core/visibility/frustum";
 import type { CameraVisibilityContext } from "@jgengine/core/visibility/camera";
 import type { VisibilityConfig } from "@jgengine/core/visibility/config";
-import { renderBoundsOf, renderBoundsRevision, renderSphere } from "./measuredBounds";
+import { MEASURED_RENDER_SPHERE_MARGIN, renderBoundsOf, renderBoundsRevision, renderSphere } from "./measuredBounds";
 import type { Vec3 } from "@jgengine/core/world/geometry";
 
 type MutableRenderable = { -readonly [Key in keyof Renderable]: Renderable[Key] };
@@ -22,8 +22,6 @@ interface Entry {
 
 /** Until a model is measured: a 2 m sphere over a standing entity, a scale-sized one over a prop. */
 const ENTITY_FALLBACK = { radius: 2, offsetY: 1 };
-/** Measured spheres grow by this share so a model's silhouette edge never clips at the frame edge. */
-const MEASURED_MARGIN = 1.05;
 const EMPTY_CAMERAS: readonly CameraVisibilityContext[] = [];
 
 function scaleSize(scale: number | readonly [number, number, number] | undefined): number | undefined {
@@ -91,7 +89,7 @@ export function buildCullingDriver(ctx: GameContext, config: VisibilityConfig | 
     }
     const measured = renderSphere(box);
     const factor = scale ?? 1;
-    sphere.radius = measured.radius * factor * MEASURED_MARGIN;
+    sphere.radius = measured.radius * factor * MEASURED_RENDER_SPHERE_MARGIN;
     sphere.offsetY = measured.offsetY * factor;
   }
 
