@@ -1,7 +1,7 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { createRoot } from "@jgengine/core/ui/jsx/client.view";
 import { GameHost } from "@jgengine/core/shell/GameHost.draw";
-import { game } from "./game.config";
+import { game } from "./pizza/game.config";
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("missing #root");

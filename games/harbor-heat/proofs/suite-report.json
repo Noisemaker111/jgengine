@@ -2,10 +2,25 @@
   "game": "harbor-heat",
   "proofs": [
     {
-      "file": "proofs/sim/boardwalk-courier.proof.ts",
+      "file": "proofs/sim/delivery-rides.proof.ts",
       "proves": [
-        "save.continue",
-        "open-world.jobs-pay"
+        "open-world.vehicle-enter-drive"
+      ],
+      "ok": true
+    },
+    {
+      "file": "proofs/sim/first-pizza.proof.ts",
+      "proves": [
+        "open-world.jobs-pay",
+        "onboarding.first-goal",
+        "save.continue"
+      ],
+      "ok": true
+    },
+    {
+      "file": "proofs/sim/missed-pie.proof.ts",
+      "proves": [
+        "failure.lose-and-recover"
       ],
       "ok": true
     }
