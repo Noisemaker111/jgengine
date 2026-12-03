@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "@jgengine/core/ui/jsx";
 
 import type { BackendClient } from "./client";
-import type { FunctionArgs, FunctionReference, FunctionReturnType } from "./functions";
+import { getFunctionName, type FunctionArgs, type FunctionReference, type FunctionReturnType } from "./functions";
 import type { PaginationResult } from "./database";
 
 const BackendContext = createContext<BackendClient | null>(null);
@@ -22,19 +22,22 @@ export function useBackend(): BackendClient {
 export function useQuery<R extends FunctionReference<"query">>(reference: R, args: FunctionArgs<R> | "skip"): FunctionReturnType<R> | undefined {
   const client = useBackend();
   const argsKey = args === "skip" ? null : JSON.stringify(args ?? {});
-  const watch = useMemo(() => (argsKey === null ? null : client.watchQuery(reference, JSON.parse(argsKey) as FunctionArgs<R>)), [client, reference, argsKey]);
+  const name = getFunctionName(reference);
+  const watch = useMemo(() => (argsKey === null ? null : client.watchQuery(reference, JSON.parse(argsKey) as FunctionArgs<R>)), [client, name, argsKey]);
   const subscribe = useCallback((onChange: () => void) => (watch ? watch.onUpdate(onChange) : () => {}), [watch]);
   return useSyncExternalStore(subscribe, () => watch?.localQueryResult());
 }
 
 export function useMutation<R extends FunctionReference<"mutation">>(reference: R): (args: FunctionArgs<R>) => Promise<FunctionReturnType<R>> {
   const client = useBackend();
-  return useCallback((args: FunctionArgs<R>) => client.mutation(reference, args), [client, reference]);
+  const name = getFunctionName(reference);
+  return useCallback((args: FunctionArgs<R>) => client.mutation(reference, args), [client, name]);
 }
 
 export function useAction<R extends FunctionReference<"action">>(reference: R): (args: FunctionArgs<R>) => Promise<FunctionReturnType<R>> {
   const client = useBackend();
-  return useCallback((args: FunctionArgs<R>) => client.action(reference, args), [client, reference]);
+  const name = getFunctionName(reference);
+  return useCallback((args: FunctionArgs<R>) => client.action(reference, args), [client, name]);
 }
 
 export type PaginationStatus = "LoadingFirstPage" | "CanLoadMore" | "LoadingMore" | "Exhausted";
