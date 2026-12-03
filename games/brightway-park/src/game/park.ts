@@ -6,7 +6,6 @@ import {
   type WorldFlowDecl,
   type WorldKindDecl,
   type WorldModel,
-  type WorldModelState,
   type WorldTotalDecl,
 } from "@jgengine/core/worldModel/worldModel";
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
@@ -438,7 +437,7 @@ const EMPTY = { list: [] as ParkObject[], byId: new Map<string, ParkObject>() };
 
 /** The read of the world's instances everything else walks, rebuilt only when something is built or removed. */
 function index(ctx: GameContext): { list: ParkObject[]; byId: Map<string, ParkObject> } {
-  const state = park.store.read(ctx) as WorldModelState | undefined;
+  const state = park.store.read(ctx);
   const instances = state?.instances;
   if (instances === undefined) return EMPTY;
   const cached = indexes.get(instances);

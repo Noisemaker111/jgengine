@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { createWorldModel, defineWorldModel, type WorldCause, type WorldModelState } from "./worldModel";
+import { createWorldModel, defineWorldModel, type WorldCause, type WorldModelStoredState } from "./worldModel";
 
 const def = defineWorldModel({ factions: { crew: { facts: { cash: 0, fame: 0, name: "a" } } } });
 
 const worldOf = (onChange?: (key: string, from: number, to: number, cause: WorldCause) => void) => {
-  let stored: WorldModelState | undefined;
+  let stored: WorldModelStoredState | undefined;
   let writes = 0;
   const world = createWorldModel(def, {
     storage: { read: () => stored, write: (next) => { stored = next; writes += 1; } },
@@ -19,11 +19,12 @@ describe("setMany writes several facts as one revision", () => {
     world.setMany({ "crew.cash": 5, "crew.fame": 2, "crew.name": "b" });
     expect(writes()).toBe(1);
     const first = stored();
-    expect(first.facts).toMatchObject({ "crew.cash": 5, "crew.fame": 2, "crew.name": "b" });
+    const read = (state: WorldModelStoredState) => createWorldModel(def, { storage: { read: () => state, write: () => {} } });
+    expect(read(first).snapshot().facts).toMatchObject({ "crew.cash": 5, "crew.fame": 2, "crew.name": "b" });
     world.setMany({ "crew.cash": 5, "crew.fame": 3 });
     expect(writes()).toBe(2);
-    expect(first.facts["crew.fame"]).toBe(2);
-    expect(stored().facts["crew.fame"]).toBe(3);
+    expect(read(first).fact("crew.fame")).toBe(2);
+    expect(read(stored()).fact("crew.fame")).toBe(3);
     world.setMany({ "crew.cash": 5, "crew.name": "b" });
     expect(writes()).toBe(2);
   });
@@ -34,5 +35,31 @@ describe("setMany writes several facts as one revision", () => {
     world.setMany({ "crew.cash": 4, "crew.fame": 1 });
     const cause = { kind: "set", name: null, target: null };
     expect(seen).toEqual([["crew.cash", 0, 4, cause], ["crew.fame", 0, 1, cause]]);
+  });
+
+  test("a rejected storage write cannot mutate the published state or notify watchers", () => {
+    let stored: WorldModelStoredState | undefined;
+    let reject = false;
+    const watched: number[] = [];
+    const world = createWorldModel(def, {
+      storage: {
+        read: () => stored,
+        write: (next) => {
+          if (reject) throw new Error("write rejected");
+          stored = next;
+        },
+      },
+      watch: { facts: ["crew.cash"], onChange: ({ to }) => watched.push(to) },
+    });
+    world.set("crew.cash", 5);
+    const previous = stored;
+    reject = true;
+    expect(() => world.change({ "crew.cash": 1 })).toThrow("write rejected");
+    expect(stored).toBe(previous);
+    expect(world.num("crew.cash")).toBe(5);
+    expect(watched).toEqual([5]);
+    reject = false;
+    world.change({ "crew.cash": 1 });
+    expect(watched).toEqual([5, 6]);
   });
 });
