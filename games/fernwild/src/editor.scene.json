@@ -16031,7 +16031,20 @@
       "label": "Jungle floor: knee-to-waist grass behind the south beach",
       "meta": {
         "species": "rainforest-floor",
-        "seed": "south-jungle-floor"
+        "seed": "south-jungle-floor",
+        "baseColor": "#383f40",
+        "tipColor": "#8ea59c",
+        "variegationColor": "#b17a4b",
+        "mixColor": "#777474",
+        "flowerColor": "#eec375",
+        "flowerColor2": "#91c4b9",
+        "variegation": 0.34,
+        "banding": 0.65,
+        "headShape": 1,
+        "curvature": 0.12,
+        "stiffness": 0.92,
+        "droop": 0.08,
+        "fold": 0.74
       }
     },
     {
@@ -16052,7 +16065,20 @@
       "meta": {
         "species": "elephant-grass",
         "bladeHeight": 1.1,
-        "seed": "grass_south_inland"
+        "seed": "grass_south_inland",
+        "baseColor": "#383f40",
+        "tipColor": "#8ea59c",
+        "variegationColor": "#b17a4b",
+        "mixColor": "#777474",
+        "flowerColor": "#eec375",
+        "flowerColor2": "#91c4b9",
+        "variegation": 0.34,
+        "banding": 0.65,
+        "headShape": 1,
+        "curvature": 0.12,
+        "stiffness": 0.92,
+        "droop": 0.08,
+        "fold": 0.74
       }
     },
     {
@@ -16072,7 +16098,20 @@
       "label": "Bay jungle grass",
       "meta": {
         "species": "bamboo-grass",
-        "seed": "grass_bay_jungle"
+        "seed": "grass_bay_jungle",
+        "baseColor": "#383f40",
+        "tipColor": "#8ea59c",
+        "variegationColor": "#b17a4b",
+        "mixColor": "#777474",
+        "flowerColor": "#eec375",
+        "flowerColor2": "#91c4b9",
+        "variegation": 0.34,
+        "banding": 0.65,
+        "headShape": 1,
+        "curvature": 0.12,
+        "stiffness": 0.92,
+        "droop": 0.08,
+        "fold": 0.74
       }
     },
     {
@@ -16093,7 +16132,20 @@
       "meta": {
         "species": "wood-millet",
         "bladeHeight": 0.8,
-        "seed": "grass_central_jungle"
+        "seed": "grass_central_jungle",
+        "baseColor": "#383f40",
+        "tipColor": "#8ea59c",
+        "variegationColor": "#b17a4b",
+        "mixColor": "#777474",
+        "flowerColor": "#eec375",
+        "flowerColor2": "#91c4b9",
+        "variegation": 0.34,
+        "banding": 0.65,
+        "headShape": 1,
+        "curvature": 0.12,
+        "stiffness": 0.92,
+        "droop": 0.08,
+        "fold": 0.74
       }
     },
     {
@@ -16115,7 +16167,20 @@
         "species": "tallgrass-prairie",
         "bladeHeight": 1.05,
         "season": 0.1,
-        "seed": "grass_driftwire_plains"
+        "seed": "grass_driftwire_plains",
+        "baseColor": "#383f40",
+        "tipColor": "#8ea59c",
+        "variegationColor": "#b17a4b",
+        "mixColor": "#777474",
+        "flowerColor": "#eec375",
+        "flowerColor2": "#91c4b9",
+        "variegation": 0.34,
+        "banding": 0.65,
+        "headShape": 1,
+        "curvature": 0.12,
+        "stiffness": 0.92,
+        "droop": 0.08,
+        "fold": 0.74
       }
     },
     {
@@ -16136,7 +16201,20 @@
       "meta": {
         "species": "hay-meadow",
         "season": 0.05,
-        "seed": "grass_marsh_downs"
+        "seed": "grass_marsh_downs",
+        "baseColor": "#383f40",
+        "tipColor": "#8ea59c",
+        "variegationColor": "#b17a4b",
+        "mixColor": "#777474",
+        "flowerColor": "#eec375",
+        "flowerColor2": "#91c4b9",
+        "variegation": 0.34,
+        "banding": 0.65,
+        "headShape": 1,
+        "curvature": 0.12,
+        "stiffness": 0.92,
+        "droop": 0.08,
+        "fold": 0.74
       }
     },
     {
@@ -16156,7 +16234,20 @@
       "label": "Eastern forest grass",
       "meta": {
         "species": "woodland-sedge",
-        "seed": "grass_eastern_forest"
+        "seed": "grass_eastern_forest",
+        "baseColor": "#383f40",
+        "tipColor": "#8ea59c",
+        "variegationColor": "#b17a4b",
+        "mixColor": "#777474",
+        "flowerColor": "#eec375",
+        "flowerColor2": "#91c4b9",
+        "variegation": 0.34,
+        "banding": 0.65,
+        "headShape": 1,
+        "curvature": 0.12,
+        "stiffness": 0.92,
+        "droop": 0.08,
+        "fold": 0.74
       }
     },
     {
@@ -16176,7 +16267,20 @@
       "label": "Redwood floor grass",
       "meta": {
         "species": "fern-glade",
-        "seed": "grass_redwood_floor"
+        "seed": "grass_redwood_floor",
+        "baseColor": "#383f40",
+        "tipColor": "#8ea59c",
+        "variegationColor": "#b17a4b",
+        "mixColor": "#777474",
+        "flowerColor": "#eec375",
+        "flowerColor2": "#91c4b9",
+        "variegation": 0.34,
+        "banding": 0.65,
+        "headShape": 1,
+        "curvature": 0.12,
+        "stiffness": 0.92,
+        "droop": 0.08,
+        "fold": 0.74
       }
     },
     {
