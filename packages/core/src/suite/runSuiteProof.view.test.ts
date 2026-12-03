@@ -52,6 +52,54 @@ function fixture(autosaveMs?: number) {
 }
 
 describe("runSuiteProof", () => {
+  test("page saves survive restart, reject nested runs, and restore the caller's storage on success and failure", async () => {
+    const game = defineGame({
+      name: "Page Save Fixture",
+      world: environment({ terrain: terrain() }),
+      loop: {
+        onInit(ctx) {
+          ctx.game.store.set("progress", 0);
+          ctx.game.commands.define("play", { apply: (state) => state.game.store.set("progress", 1) });
+          ctx.game.commands.define("save", { apply: (state) => localStorage.setItem("suite-fixture", String(state.game.store.get("progress"))) });
+          ctx.game.commands.define("continue", { apply: (state) => state.game.store.set("progress", Number(localStorage.getItem("suite-fixture"))) });
+        },
+      },
+      capture: {
+        states: { title: [] },
+        probe: (ctx) => ({ progress: Number(ctx.game.store.get("progress")) }),
+      },
+    });
+    const storageBefore = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    const proof = (target: number) => defineProof(game, {
+      proves: ["save.continue"],
+      async play(p) {
+        await expect(runSuiteProof(proof(1))).rejects.toThrow("headless runs cannot overlap");
+        await p.act("continue");
+        await p.expect((r) => r.progress === 0, "fresh storage contains no save");
+        await p.act("play");
+        await p.act("save");
+        await p.restart("title");
+        await p.expect((r) => r.progress === 0, "the reopened session has no in-memory progress");
+        await p.act("continue");
+        await p.expect((r) => r.progress === target, "Continue restores progress from page storage");
+      },
+    });
+    const ambient = { getItem: () => "7" };
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: ambient });
+    try {
+      const before = await runSuiteProof(proof(1));
+      expect(before.report.ok, before.report.ok ? undefined : before.report.failure.message).toBe(true);
+      expect(Object.getOwnPropertyDescriptor(globalThis, "localStorage")?.value).toBe(ambient);
+      const failed = await runSuiteProof(proof(2));
+      if (failed.report.ok) throw new Error("expected the wrong saved value to fail");
+      expect(failed.report.failure.label).toBe("expect Continue restores progress from page storage");
+      expect(Object.getOwnPropertyDescriptor(globalThis, "localStorage")?.value).toBe(ambient);
+    } finally {
+      if (storageBefore === undefined) Reflect.deleteProperty(globalThis, "localStorage");
+      else Object.defineProperty(globalThis, "localStorage", storageBefore);
+    }
+  });
+
   // In CI a game's wall-clock autosave fired after its proof ended, read the closed setup view and threw
   // an unhandled SetupClosedError into the next test file. The proof now disposes the session's save.
   test("a game's autosave never fires after its proof ends", async () => {
