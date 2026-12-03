@@ -149,6 +149,8 @@ describe("indexes", () => {
     const exact = (await t.query(api.items.page, { cursor: null, numItems: 7 })) as { page: unknown[]; isDone: boolean };
     expect(exact.page).toHaveLength(7);
     expect(exact.isDone).toBe(true);
+    const capped = (await t.query(api.items.page, { cursor: null, numItems: 7, maximumRowsRead: 100 })) as { isDone: boolean };
+    expect(capped.isDone).toBe(true);
     const firstFive = (await t.query(api.items.page, { cursor: null, numItems: 5 })) as { continueCursor: string };
     const pinned = (await t.query(api.items.page, { cursor: null, numItems: 1, endCursor: firstFive.continueCursor })) as { page: { score: number }[]; pageStatus: unknown };
     expect(pinned.page.map((row) => row.score)).toEqual([6, 5, 4, 3, 2]);
