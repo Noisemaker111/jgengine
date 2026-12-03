@@ -15,7 +15,8 @@ open PRs only; old preview deployments are subject to
 
 1. In a dedicated non-production Cloudflare account, create a **Direct Upload** Pages project
    called `jgengine-preview` with `no-production` as its production branch. For example, in a
-   shell authenticated to that account: `bunx wrangler@4.127.1 pages project create jgengine-preview --production-branch no-production`.
+   shell authenticated to that account, use Wrangler already installed by `bun install --frozen-lockfile`:
+   `node apps/web/node_modules/wrangler/bin/wrangler.js pages project create jgengine-preview --production-branch no-production --force`.
    Don't connect Git, attach a custom domain, set runtime secrets or add database/service bindings.
 2. Add the account ID as the repository Actions **variable** `JGENGINE_PREVIEW_CF_ACCOUNT_ID`.
    Add a token scoped to that account with **Account → Cloudflare Pages → Edit** as the repository
