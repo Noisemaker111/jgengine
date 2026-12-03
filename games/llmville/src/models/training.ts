@@ -1,4 +1,4 @@
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import type { Id } from "@llmville/backend/src/dataModel";
 import {
   BASE_MODELS,
   getBaseModelDefinition,

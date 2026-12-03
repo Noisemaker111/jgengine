@@ -7,7 +7,7 @@ import { getQuantizationProfile } from "@llmville/game/models/quantization";
 import { computeBenchmarkDemandMultiplier } from "@llmville/game/models/servingStats";
 import { COMPUTE_PRECISION_VALUES, type ComputePrecision } from "@llmville/game/infrastructure/catalog";
 import { formatTrainingDurationLabel } from "@llmville/game/models/trainingDurationLabel";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import type { Id } from "@llmville/backend/src/dataModel";
 import { formatModelStat } from "../formatModelStat";
 import {
   dataTokenRateToBarValue,

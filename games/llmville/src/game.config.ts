@@ -1,5 +1,5 @@
 import { MOVEMENT_TUNING } from "@jgengine/core/movement/movementModel";
-import { convexPresence } from "@jgengine/core/runtime/adapter";
+import { cloudflarePresence } from "@jgengine/core/runtime/adapter";
 import { defineGame } from "@jgengine/core/shell/defineGame.draw";
 import { DATACENTER_CEILING_HEIGHT } from "@llmville/game/datacenter/layout";
 import { llmvilleContent } from "@llmville/game/game/content";
@@ -27,7 +27,7 @@ export const game = defineGame({
   name: "LLMville",
   assets: worldModelAssetCatalog,
   world: llmvilleWorld,
-  multiplayer: convexPresence(),
+  multiplayer: cloudflarePresence(),
   lifecycle: "always-live",
   content: llmvilleContent,
   input: {

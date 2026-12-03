@@ -1,27 +1,15 @@
 import { afterEach, expect, jest, test } from "bun:test";
-import { convexTest } from "convex-test";
-import { api, internal } from "../convex/_generated/api";
-import type { Id } from "../convex/_generated/dataModel";
-import { adjustCurrencyByDelta, currencyBalanceForOwner } from "../convex/currency";
-import { STOCK_ID, writeStock } from "../convex/inventory";
-import schema from "../convex/schema";
-
-process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
-process.env["SITE_URL"] ??= "http://localhost:3001";
-process.env["BETTER_AUTH_SECRET"] ??= "0".repeat(64);
-
-const modules = Object.fromEntries(
-  [...new Bun.Glob("**/*.{ts,js}").scanSync({ cwd: `${import.meta.dir}/../convex` })]
-    .map(path => path.replaceAll("\\", "/"))
-    .filter(path => !path.endsWith(".test.ts") && !path.endsWith(".d.ts"))
-    .map(path => [`../convex/${path}`, () => import(`../convex/${path}`)]),
-);
+import { createLlmvilleTest } from "./backend";
+import { api, internal } from "../src/api";
+import type { Id } from "../src/dataModel";
+import { adjustCurrencyByDelta, currencyBalanceForOwner } from "../src/currency";
+import { STOCK_ID, writeStock } from "../src/inventory";
 
 afterEach(() => jest.useRealTimers());
 
 test("a lab reserves one GPU and data for each verifier, delivers offline, and keeps the original licensable", async () => {
   jest.useFakeTimers({ now: Date.UTC(2026, 11, 3, 14) });
-  const t = convexTest(schema, modules);
+  const t = createLlmvilleTest();
   const owner = t.withIdentity({ subject: "verifier-trainer" });
   await owner.mutation(api.user.createOrUpdate, { displayName: "Trainer" });
   const { gameId } = await owner.mutation(api.world.bootstrapWorld, { displayName: "Trainer" });

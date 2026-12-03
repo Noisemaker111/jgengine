@@ -1,4 +1,4 @@
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import type { Id } from "@llmville/backend/src/dataModel";
 
 export type ExchangeFailure =
   | { code: "not-owner" | "unavailable" | "own-offer" | "price-changed" | "insufficient-funds" | "no-fit" | "quota-reached" | "conflict" | "connection" }

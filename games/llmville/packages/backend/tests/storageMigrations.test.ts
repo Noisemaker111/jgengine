@@ -1,9 +1,6 @@
 import { expect, test } from "bun:test";
-const previousSiteUrl = process.env.CONVEX_SITE_URL;
-process.env.CONVEX_SITE_URL ??= "http://127.0.0.1:3211";
-const { migrateLegacyReports } = await import("../convex/clientErrors");
-const { migrateLegacyMessages } = await import("../convex/multiplayer/worldChat");
-if (previousSiteUrl === undefined) delete process.env.CONVEX_SITE_URL;
+const { migrateLegacyReports } = await import("../src/clientErrors");
+const { migrateLegacyMessages } = await import("../src/multiplayer/worldChat");
 
 type Row = Record<string, any> & { _id: string };
 function fixture(seed: Record<string, Row[]>) {
@@ -33,7 +30,7 @@ function fixture(seed: Record<string, Row[]>) {
   } };
   return { ctx, rows };
 }
-function handler(fn: unknown) { return (fn as { _handler: (ctx: unknown, args: {}) => Promise<unknown> })._handler; }
+function handler(fn: unknown) { return (fn as { handler: (ctx: unknown, args: {}) => Promise<unknown> }).handler; }
 
 test("legacy error migration is bounded, keeps details and handles missing identities", async () => {
   const source = Array.from({ length: 129 }, (_, i) => ({ _id: `old:${i}`, _creationTime: i, message: `message${i}`, stack: `stack${i}`, createdAt: i, ...(i === 0 ? { userId: "user:known" } : i === 1 ? { userId: "user:gone" } : {}) }));

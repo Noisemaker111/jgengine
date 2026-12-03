@@ -1,6 +1,6 @@
 import { createKeyValueStore, type KeyValueStorage } from "@jgengine/core/game/keyValueStore";
 
-/** Where this device keeps its per-world camera look and open-menu state. The world save itself is on Convex. */
+/** Where this device keeps its per-world camera look and open-menu state. The world save itself is on the backend. */
 export const LOCAL_GAME_STATE_KEY = "llmville:local-game-state";
 
 /** Key prefix of the per-key layout this state used before it moved into one document. */

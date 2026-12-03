@@ -1,27 +1,17 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { convexTest } from "convex-test";
+import { createLlmvilleTest } from "./backend";
 import { SERVER_ONLY_COMMAND_REASON } from "@jgengine/core/commands/commandRunner";
 import { MOVE_RACK_HARDWARE_COMMAND } from "@llmville/game/game/runtime/rackCommands";
 import { getDailyModifier } from "@llmville/game/economy/dailyMarket";
 import { buildModelName, rollTrainedModel } from "@llmville/game/models/trainingTransition";
 import { trainingRngUnits } from "@llmville/game/game/runtime/trainingQueue";
-import { api, internal } from "../convex/_generated/api";
-import type { Id } from "../convex/_generated/dataModel";
-import { patchPlayerState, readPlayerState } from "../convex/playerProfile";
-import schema from "../convex/schema";
-import { readTrainingStateForOwner, writeTrainingStateForOwner } from "../convex/training";
-import { grantUnlock, modelUnlockId } from "../convex/unlocks";
-import { reservedCapacityCash } from "../convex/computeCapacityState";
+import { api, internal } from "../src/api";
+import type { Id } from "../src/dataModel";
+import { patchPlayerState, readPlayerState } from "../src/playerProfile";
+import { readTrainingStateForOwner, writeTrainingStateForOwner } from "../src/training";
+import { grantUnlock, modelUnlockId } from "../src/unlocks";
+import { reservedCapacityCash } from "../src/computeCapacityState";
 
-process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
-process.env["SITE_URL"] ??= "http://localhost:3001";
-process.env["BETTER_AUTH_SECRET"] ??= "0".repeat(64);
-
-const modules = Object.fromEntries(
-  [...new Bun.Glob("**/*.{ts,js}").scanSync({ cwd: `${import.meta.dir}/../convex` })]
-    .filter(path => !path.endsWith(".test.ts") && !path.endsWith(".d.ts"))
-    .map(path => [`../convex/${path}`, () => import(`../convex/${path}`)]),
-);
 const START = Date.UTC(2026, 11, 3, 6);
 const BASE = "llamma_3";
 const PRICE = 12_345;
@@ -31,7 +21,7 @@ afterEach(() => setSystemTime());
 
 function fixture() {
   setSystemTime(START);
-  const t = convexTest(schema, modules);
+  const t = createLlmvilleTest();
   const wallet = (owner: string) => t.run(async ctx => (await readPlayerState(ctx, owner)).economy);
   const setWallet = (owner: string, values: Record<string, number>) =>
     t.run(ctx => patchPlayerState(ctx, owner, state => ({ ...state, economy: { ...state.economy, ...values } })));
@@ -191,7 +181,7 @@ test("two spot bids checkpoint at the slice and firm boundary, then resume the s
   expect(await t.run(ctx => reservedCapacityCash(ctx, h.owner))).toBe(0);
   expect(await t.run(ctx => reservedCapacityCash(ctx, a.owner))).toBe(0);
   expect(await t.run(ctx => ctx.db.query("jgPoses").collect())).toEqual([]);
-  const { trySpawnDailyBills } = await import("../convex/bills");
+  const { trySpawnDailyBills } = await import("../src/bills");
   await t.run(ctx => trySpawnDailyBills(ctx, h.gameId, START + 3_600_001));
   await t.run(ctx => trySpawnDailyBills(ctx, a.gameId, START + 3_600_001));
   const electricity = (gameId: Id<"games">) => t.run(async ctx => (await ctx.db.query("bills")
@@ -568,7 +558,7 @@ test("only earned cash buys spot or firm work; a late completion keeps its booke
   const modelCost = Math.floor(job.duration * 1000 * quote.priceCents / 120_000);
   expect(await t.run(async ctx => (await readPlayerState(ctx, h.owner)).earnedPeerCashCents)).toBe(modelCost);
   const expectedEnergyCents = 0.145 * 500 * job.duration / 3600 * getDailyModifier(new Date(quote.startsAt)).electricityMult * 100;
-  const { computeEnergyAccount } = await import("../convex/computeEnergy");
+  const { computeEnergyAccount } = await import("../src/computeEnergy");
   const energy = async () => (await t.run(ctx => computeEnergyAccount(ctx, h.owner)))!.cents;
   expect(await energy()).toBeCloseTo(expectedEnergyCents, 6);
 
@@ -585,7 +575,7 @@ test("only earned cash buys spot or firm work; a late completion keeps its booke
   expect(await h.as.mutation(api.computeCapacity.withdrawOffer, { offerId })).toEqual(listing);
   expect(await electricity()).toEqual(beforeWithdrawal);
   await setWallet(h.owner, { money: 0 });
-  const { trySpawnDailyBills } = await import("../convex/bills");
+  const { trySpawnDailyBills } = await import("../src/bills");
   await t.run(ctx => trySpawnDailyBills(ctx, h.gameId, Date.now()));
   const billed = Math.floor(expectedEnergyCents);
   expect(await energy()).toBeCloseTo(expectedEnergyCents - billed, 6);

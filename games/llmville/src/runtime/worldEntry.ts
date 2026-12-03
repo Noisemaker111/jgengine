@@ -1,8 +1,8 @@
-import { useMutation } from "convex/react";
+import { useMutation } from "@jgengine/cloudflare/react";
 import { useEffect, useState } from "@jgengine/core/ui/jsx";
 
-import { api } from "@llmville/backend/convex/_generated/api";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import { api } from "@llmville/backend/src/api";
+import type { Id } from "@llmville/backend/src/dataModel";
 import { engineActions, type GameEngine } from "./gameEngine";
 
 /**

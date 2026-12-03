@@ -87,8 +87,6 @@ function workspaceTsconfigs(root = repoRoot): string[] {
     }
   }
   if (existsSync(join(root, "registry", "tsconfig.json"))) out.push("registry/tsconfig.json");
-  const convex = "games/llmville/packages/backend/convex/tsconfig.json";
-  if (existsSync(join(root, convex))) out.push(convex);
   return out.sort();
 }
 

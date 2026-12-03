@@ -4,10 +4,10 @@
  * world state as one memoized object.
  */
 import { useMemo, useState } from "@jgengine/core/ui/jsx";
-import type { FunctionReturnType } from "convex/server";
+import type { FunctionReturnType } from "@jgengine/cloudflare/server";
 
-import { api } from "@llmville/backend/convex/_generated/api";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import { api } from "@llmville/backend/src/api";
+import type { Id } from "@llmville/backend/src/dataModel";
 import {
   buildDraftModelPreview,
   buildLaunchedModels,

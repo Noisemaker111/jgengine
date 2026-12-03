@@ -5,7 +5,7 @@ import { Root } from "@jgengine/core/ui/jsx/reconciler";
 import { RuneViewport } from "@jgengine/core/ui/rune/elements.view";
 import { RuneNode, nativeEnabled, nativeLabel, nativeTreeHost, visibleNativeNodes } from "@jgengine/core/ui/rune/nativeTree";
 import { RuneRoot } from "@jgengine/core/ui/rune/primitives.view";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import type { Id } from "@llmville/backend/src/dataModel";
 import { llmvilleTheme } from "../../ui/theme";
 import { VerifiedTraining } from "./VerifiedTraining";
 

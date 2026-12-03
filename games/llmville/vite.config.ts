@@ -10,15 +10,14 @@ export default defineConfig({
   plugins: [
     viteJgUiWasm(),
   ],
-  // Convex's and better-auth's hooks import `@jgengine/core/ui/jsx`, which resolves to the engine's UI runtime. That
-  // runtime is source and must stay one module instance, so the dependency pre-bundle leaves it out.
+  // The backend hooks import `@jgengine/core/ui/jsx`, the engine's UI runtime, which is source and must stay one module instance, so the dependency pre-bundle leaves it out.
   optimizeDeps: { exclude: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime", "react-dom/client", "react-dom/server"] },
   resolve: {
     dedupe: engine.dedupe,
     alias: [
       ...engine.alias,
       // Resolve the workspace package straight to its source. Bypasses
-      // node_modules linking, which breaks on Windows junctions (convex/esbuild)
+      // node_modules linking, which breaks on Windows junctions
       // and needs this when packages/game has no "exports" field.
       { find: /^@llmville\/game/, replacement: path.resolve(import.meta.dirname, "./packages/game/src") },
     ],
@@ -40,7 +39,7 @@ export default defineConfig({
   },
   server: {
     port: 3001,
-    // Fail fast when another dev server already owns 3001 — auth SITE_URL trusts that port.
+    // Fail fast when another dev server already owns 3001, so proofs and bookmarks keep one address.
     strictPort: true,
   },
 });

@@ -10,21 +10,15 @@
     "start": "vite",
     "check-types": "tsgo --noEmit -p ./tsconfig.json",
     "assets:slice": "bun scripts/slice-sprite-sheet.ts",
-    "test": "bun test --preload ../../scripts/test-globals-preload.ts packages src",
-    "convex:dev": "bun --cwd=packages/backend run dev"
+    "test": "bun test --preload ../../scripts/test-globals-preload.ts packages src"
   },
   "dependencies": {
-    "@convex-dev/better-auth": "catalog:",
     "@llmville/backend": "workspace:*",
     "@llmville/game": "workspace:*",
-    "@t3-oss/env-core": "^0.13.1",
-    "better-auth": "catalog:",
-    "convex": "catalog:",
     "three": "catalog:",
     "three-stdlib": "catalog:",
-    "zod": "catalog:",
     "@jgengine/core": "workspace:*",
-    "@jgengine/convex": "workspace:*"
+    "@jgengine/cloudflare": "workspace:*"
   },
   "exports": {
     ".": "./src/index.tsx",

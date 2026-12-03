@@ -1,22 +1,10 @@
 import { expect, test } from "bun:test";
-import { convexTest } from "convex-test";
+import { createLlmvilleTest } from "./backend";
 
-import { api } from "../convex/_generated/api";
-import schema from "../convex/schema";
-
-process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
-process.env["SITE_URL"] ??= "http://localhost:3001";
-process.env["BETTER_AUTH_SECRET"] ??= "0".repeat(64);
-
-const modules = Object.fromEntries(
-  [...new Bun.Glob("**/*.{ts,js}").scanSync({ cwd: `${import.meta.dir}/../convex` })]
-    .map((path) => path.replaceAll("\\", "/"))
-    .filter((path) => !path.endsWith(".test.ts") && !path.endsWith(".d.ts"))
-    .map((path) => [`../convex/${path}`, () => import(`../convex/${path}`)]),
-);
+import { api } from "../src/api";
 
 test("a player saved with a retired character id still loads and plays", async () => {
-  const t = convexTest(schema, modules);
+  const t = createLlmvilleTest();
   const player = "legacy-avatar-player";
   const now = Date.now();
   await t.run(async (ctx) => {

@@ -1,11 +1,11 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
-import { useQuery } from "convex/react";
+import { useQuery } from "@jgengine/cloudflare/react";
 import { useEffect, useLayoutEffect, useMemo, useState } from "@jgengine/core/ui/jsx";
 
 import type { RemotePlayersProps } from "@jgengine/core/game/playableGame";
 import { cameraYawToAvatarBodyYaw } from "@jgengine/core/movement/movementModel";
 import type { PresencePoseRow } from "@jgengine/core/runtime/transport";
-import { api } from "@llmville/backend/convex/_generated/api";
+import { api } from "@llmville/backend/src/api";
 import { worldChunkKeyAt } from "@llmville/game/datacenter/worldChunks";
 import { InterpolatedWorldAgentAvatar } from "./WorldAgentAvatar";
 import { useGameEngineState, type GameEngine } from "../../runtime/gameEngine";

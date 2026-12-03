@@ -8,11 +8,11 @@
     },
     {
       "provenance": { "kind": "runtime", "providerId": "llmville", "instanceId": "player-placements" },
-      "reason": "Claims, racks and placed build items are player data stored in Convex and streamed by chunk (api.world.worldScene, api.datacenter.listClaims); spawn points come from the cityHash seeds saved worlds were placed with. None of it is authored world content."
+      "reason": "Claims, racks and placed build items are player data stored in the backend and streamed by chunk (api.world.worldScene, api.datacenter.listClaims); spawn points come from the cityHash seeds saved worlds were placed with. None of it is authored world content."
     },
     {
       "provenance": { "kind": "transient", "providerId": "llmville", "instanceId": "world-presences" },
-      "reason": "Other players and bots are live presence rows from Convex multiplayer; they never persist in the scene."
+      "reason": "Other players and bots are live presence rows from backend multiplayer; they never persist in the scene."
     }
   ]
 }

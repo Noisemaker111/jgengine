@@ -1,11 +1,11 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { useState } from "@jgengine/core/ui/jsx";
 import { RuneView } from "@jgengine/core/ui/rune/primitives.view";
-import { useMutation, useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
+import { useMutation, useQuery } from "@jgengine/cloudflare/react";
+import type { FunctionReturnType } from "@jgengine/cloudflare/server";
 
-import { api } from "@llmville/backend/convex/_generated/api";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import { api } from "@llmville/backend/src/api";
+import type { Id } from "@llmville/backend/src/dataModel";
 import { MAX_LATE_FEE_DAYS, GRACE_PERIOD_DAYS } from "@llmville/game/economy/billing";
 import { CELL_RENT_PER_GAME_DAY } from "@llmville/game/datacenter/claims";
 import { COOLANT_RATE_PER_KW, ELECTRICITY_RATE_PER_KW } from "@llmville/game/economy/billingRates";

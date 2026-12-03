@@ -63,10 +63,9 @@ export function showActionError(reason: string | undefined): void {
 }
 
 /**
- * Raise a notice for a thrown mutation error. Convex mutations reject with an
- * Error whose message embeds the ConvexError text (e.g.
- * "Uncaught ConvexError: <reason>"); unwrap what we can and fall back to a
- * generic label instead of dumping stack traces at the player.
+ * Raise a notice for a thrown mutation error. A rule the backend enforces rejects with its reason
+ * as the error's `data`; anything else falls back to a generic label instead of dumping stack
+ * traces at the player.
  */
 export function showActionErrorFromException(error: unknown): void {
   const raw =
@@ -77,7 +76,7 @@ export function showActionErrorFromException(error: unknown): void {
     showActionError(undefined);
     return;
   }
-  const unwrapped = raw.replace(/^.*Uncaught ConvexError:\s*/i, "").replace(/\s*at .*/i, "").trim();
+  const unwrapped = raw.replace(/\s*at .*/i, "").trim();
   if (REASON_LABELS[unwrapped] || REASON_LABELS[raw]) {
     showActionError(REASON_LABELS[unwrapped] ? unwrapped : raw);
     return;

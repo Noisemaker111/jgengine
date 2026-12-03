@@ -31,10 +31,10 @@ import { createPlacementCellPolicy } from "@llmville/game/datacenter/claims";
 import type { CellCoord } from "@llmville/game/datacenter/grid";
 import { STARTER_RACK_CATALOG_ID } from "@llmville/game/infrastructure/catalog";
 import { useWorldDataMutations, useWorldDataQueries } from "../world/worldData";
-import { api } from "@llmville/backend/convex/_generated/api";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import { api } from "@llmville/backend/src/api";
+import type { Id } from "@llmville/backend/src/dataModel";
 import { normalizePlayerProfile } from "../user/user";
-import { useQuery } from "convex/react";
+import { useQuery } from "@jgengine/cloudflare/react";
 import { useCallback, useEffect, useMemo } from "@jgengine/core/ui/jsx";
 
 import { useCalendarClock } from "../engine-local/time/calendarClock.view";

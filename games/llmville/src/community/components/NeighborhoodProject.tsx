@@ -1,7 +1,7 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
-import { useQuery } from "convex/react";
+import { useQuery } from "@jgengine/cloudflare/react";
 import { RuneView } from "@jgengine/core/ui/rune/primitives.view";
-import { api } from "@llmville/backend/convex/_generated/api";
+import { api } from "@llmville/backend/src/api";
 import { communityMilestone } from "@llmville/game/tutorial/communityMilestone";
 
 import { C, FULL, Icon, Muted, Panel, Row, Text } from "../../ui/kit";

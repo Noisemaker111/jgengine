@@ -2,9 +2,12 @@
   "name": "LLMville",
   "id": "llmville",
   "engine": [
-    "convex",
+    "cloudflare",
     "core"
   ],
+  "backend": {
+    "entry": "packages/backend/src/index.ts"
+  },
   "suite": {
     "genres": [
       "tycoon",

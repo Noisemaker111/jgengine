@@ -1,6 +1,6 @@
 import { navigate } from "../screens/screenRouter";
-import { api } from "@llmville/backend/convex/_generated/api";
-import { useMutation } from "convex/react";
+import { api } from "@llmville/backend/src/api";
+import { useMutation } from "@jgengine/cloudflare/react";
 import { useCallback, useEffect, useState } from "@jgengine/core/ui/jsx";
 
 import { useAuth, usePlayerIdentity } from "../auth";
@@ -32,17 +32,16 @@ export interface MainMenuState {
 }
 
 export function useMainMenu(): MainMenuState {
-  // Drive the menu off Convex auth (the optimistic token), not the better-auth
-  // session: a remembered login is "authenticated" on the first render, so the
-  // primary action resolves without waiting on the `/get-session` round-trip.
+  // Drive the menu off backend auth: a remembered session is checked on connect,
+  // so the primary action resolves with no extra sign-in round-trip.
   const { isAuthenticated, playerId } = usePlayerIdentity();
-  const { isConvexAuthLoading: authLoading } = useAuth();
+  const { isBackendAuthLoading: authLoading } = useAuth();
 
   const [confirmDeleteWorld, setConfirmDeleteWorld] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isEnteringGame, setIsEnteringGame] = useState(false);
 
-  // `useUserWorld` only resolves once the Convex identity is ready, so its value
+  // `useUserWorld` only resolves once the backend identity is ready, so its value
   // is honest: `undefined` while loading, `null` only when the signed-in user
   // truly has no world.
   const userWorld = useUserWorld();
