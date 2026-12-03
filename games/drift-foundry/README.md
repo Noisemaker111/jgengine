@@ -1,7 +1,7 @@
 # Drift Foundry
 
 <!-- suite-score: written by `bun run gen` from proofs/suite-report.json -->
-Game suite: **0/17 proven · 17 missing** · `jgengine suite drift-foundry`
+Game suite: **2/17 proven · 15 missing** · `jgengine suite drift-foundry`
 <!-- /suite-score -->
 
 A physics racer down one industrial corridor: a welded buggy, twelve pieces of salvage and a compactor
@@ -108,7 +108,9 @@ Read from `src/game/{run,parts,route,compactor,vehicle}`. Numbers are what the b
 - **Gap to target.** Every track is a single lap: no circuit returns through a different yard.
   Ghosts are local only; there is no shared leaderboard.
 
-Loop proof: to-corridor
+Loop proof: `row-six-escape` (headless) races from a fresh yard, reloads its salvage checkpoint
+through Continue, then clears all eight barricades and banks an escape. The `to-corridor` browser
+flow checks launch and the live HUD separately.
 
 Part stats live in `src/game/parts/catalog.ts`, zone palettes in `src/game/zones/catalog.ts`, and
 the run's scattered prop field and barricade tiling in `src/game/world/setup.ts`. The corridor's
