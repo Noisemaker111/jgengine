@@ -1,0 +1,35 @@
+name: Delete preview Workers
+
+# A closed pull request's backend Workers (jgengine-preview-<game>-pr-<n>) go with it. Runs main's code
+# only: nothing from the pull request is checked out.
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    if: github.repository == 'Noisemaker111/jgengine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: jgengine-preview
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          filter: blob:none
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - name: Delete the pull request's preview Workers
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.JGENGINE_PREVIEW_CF_ACCOUNT_ID }}
+          JGENGINE_PREVIEW_CF_WORKERS_TOKEN: ${{ secrets.JGENGINE_PREVIEW_CF_WORKERS_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [[ -z $JGENGINE_PREVIEW_CF_WORKERS_TOKEN ]]; then exit 0; fi
+          bun scripts/preview-backends.ts cleanup "$PR"

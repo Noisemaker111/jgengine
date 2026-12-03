@@ -19,6 +19,11 @@ open PRs only; old preview deployments are subject to
    `JGENGINE_PREVIEW_CF_API_TOKEN`. The token needs **Account → Cloudflare Pages → Edit** restricted
    to the configured account. That permission is account-wide; prefer a dedicated preview account.
    Do not add the token at repository or organization scope, and do not reuse the production Worker token.
+   For games with a backend, also set **secret** `JGENGINE_PREVIEW_CF_WORKERS_TOKEN` (**Account →
+   Workers Scripts → Edit** on the same account) and **variable** `JGENGINE_PREVIEW_CF_WORKERS_SUBDOMAIN`
+   (the account's workers.dev subdomain). The publisher deploys only scripts named
+   `jgengine-preview-<game>-<branch>` and refuses any other name; see
+   [Cloudflare backend → Previews](cloudflare-backend.md#previews).
 2. Push to main or run **Build playable preview** on main. The first publish creates the separate
    **Direct Upload** Pages project `jgengine-preview` if it doesn't exist, with the reserved production
    branch `no-production` (which is never deployed). It won't edit an existing project's settings.

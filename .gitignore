@@ -12,9 +12,9 @@ shots/
 !apps/dev/public/models/lantern-reach/
 !apps/dev/public/models/kaykit-adventurers/
 **/.jgengine-assets-tmp/
-# jgengine desktop staging (the Tauri project, app, Steam depot and private source maps)
-**/.jgengine/desktop/
-**/.jgengine/desktop.private-maps/
+# jgengine's generated files per game: desktop staging (Tauri project, app, Steam depot, private
+# source maps) and the backend Worker project, local secret and local data.
+**/.jgengine/
 *.tsbuildinfo
 
 # Orphaned per-package API JSON dumped under the web app — build output, not source.

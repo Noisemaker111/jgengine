@@ -75,6 +75,17 @@ export interface ProjectConfig {
    * `games/shared/buildGameAssets.ts`; the runtime switch thresholds live in `visibility.meshLods`.
    */
   assetBuild?: Record<string, unknown>;
+  /**
+   * The game's server on Cloudflare (`@jgengine/cloudflare`): `entry` is the module, relative to the
+   * game root, whose default export is `defineBackend(...)`. `jgengine dev` runs it locally with
+   * Wrangler and `jgengine deploy --preview` deploys it as a preview Worker.
+   */
+  backend?: ProjectBackend;
+}
+
+/** The `backend` field of `jgengine.json`. */
+export interface ProjectBackend {
+  entry: string;
 }
 
 /** Read and validate `<dir>/jgengine.json`; throws with the field at fault. */
@@ -115,6 +126,13 @@ export function readProjectConfig(dir: string): ProjectConfig {
       throw new Error(`${path}: "suite" is { genres: [...], cut?: { "<entry id>": "<reason>" }, notSimulatable?: { "<entry id>": "<file>: <why>" } }`);
     }
   }
+  if (config.backend !== undefined) {
+    const entry = (config.backend as { entry?: unknown } | null)?.entry;
+    if (typeof config.backend !== "object" || config.backend === null || Array.isArray(config.backend) || Object.keys(config.backend).some((key) => key !== "entry") ||
+        typeof entry !== "string" || !/\.(?:[cm]?[jt]s|tsx)$/.test(entry) || entry.startsWith("/") || /^[A-Za-z]:/.test(entry) || entry.split(/[\\/]/).some((part) => part === "..")) {
+      throw new Error(`${path}: "backend" is { "entry": "<module inside the game whose default export is defineBackend(...)>" }, e.g. { "entry": "backend/index.ts" }`);
+    }
+  }
   return config as ProjectConfig;
 }
 
@@ -153,6 +171,7 @@ export function renderProjectConfig(config: ProjectConfig): string {
     ...(config.credits === undefined ? {} : { credits: config.credits }),
     ...(config.suite === undefined ? {} : { suite: config.suite }),
     ...(config.assetBuild === undefined ? {} : { assetBuild: config.assetBuild }),
+    ...(config.backend === undefined ? {} : { backend: config.backend }),
   };
   return `${JSON.stringify(ordered, null, 2)}\n`;
 }

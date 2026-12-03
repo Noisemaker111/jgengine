@@ -1,4 +1,4 @@
-import { rmSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import type { Server } from "node:http";
 import { createRequire } from "node:module";
@@ -7,12 +7,16 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { aborted } from "node:util";
 
+import { localWrangler } from "../backend";
+import { PROJECT_CONFIG_FILE, readProjectConfig, type ProjectConfig } from "../projectConfig";
+import { prepareLocalBackend, startLocalBackend, type LocalBackend } from "./backend";
 import { cloudflaredBinary, startQuickTunnel, waitForPublicHealth } from "./cloudflared";
 import { shareFileGuard, type ShareFileConfig } from "./shareFiles";
 import { openShareProxy, type ShareOrigin } from "./shareProxy";
 
 const USAGE = "usage: jgengine dev [dir] [--port <n>] [--share]";
 const SHARE_MODE = "JGENGINE_DEV_SHARE";
+const BACKEND_URL = "VITE_JG_BACKEND_URL";
 const PRIVATE_FILES = [
   ".env", ".env.*", ".dev.vars", ".dev.vars.*", ".*", "**/.git/**", "**/.wrangler/**",
   "**/.ssh/**", "**/.aws/**", "*.{crt,pem,key,p12,pfx,cer,der}", "**/id_{rsa,ed25519,ecdsa,dsa}*",
@@ -101,7 +105,7 @@ async function share(getOrigin: () => ShareOrigin | undefined, base: string, sig
 
 export async function runDev(argv: string[]): Promise<number> {
   if (argv.some((arg) => arg === "-h" || arg === "--help")) {
-    console.log(`${USAGE}\n  --share  Open a public, temporary Cloudflare Quick Tunnel; no account needed.\n           Only share projects whose client source and GET/HEAD routes are safe to publish.\n           If the tunnel fails, the local Vite server keeps running.\n           On a Vite restart, the public hostname stays the same. If you change the\n           Vite base, update the path in your link. If Vite cannot restart, rerun dev.`);
+    console.log(`${USAGE}\n  --share  Open a public, temporary Cloudflare Quick Tunnel; no account needed.\n           Only share projects whose client source and GET/HEAD routes are safe to publish.\n           If the tunnel fails, the local Vite server keeps running.\n           On a Vite restart, the public hostname stays the same. If you change the\n           Vite base, update the path in your link. If Vite cannot restart, rerun dev.\nA game whose jgengine.json declares a backend also runs it with wrangler dev on a loopback\nport (data in .jgengine/backend/state) and passes its URL to Vite as VITE_JG_BACKEND_URL;\n--share is not available for those games.`);
     return 0;
   }
   let options: DevArgs;
@@ -118,6 +122,17 @@ export async function runDev(argv: string[]): Promise<number> {
     console.error("jgengine dev: project directory not found.");
     return 1;
   }
+  let project: ProjectConfig | undefined;
+  try {
+    if (existsSync(join(root, PROJECT_CONFIG_FILE))) project = readProjectConfig(root);
+  } catch (error) {
+    console.error(`jgengine dev: ${(error as Error).message}`);
+    return 1;
+  }
+  if (project?.backend !== undefined && options.share) {
+    console.error("jgengine dev: --share is not available for games with a backend. The shared page gets no environment and the tunnel forwards only GET/HEAD to Vite, so it could not reach the local Worker. Run without --share, or use jgengine deploy --preview for a public build.");
+    return 1;
+  }
   let vite: Vite;
   try {
     const projectRequire = createRequire(join(root, "package.json"));
@@ -127,6 +142,8 @@ export async function runDev(argv: string[]): Promise<number> {
     return 1;
   }
   const previousShareMode = process.env[SHARE_MODE];
+  const previousBackendUrl = process.env[BACKEND_URL];
+  let backend: LocalBackend | undefined;
   const stop = new AbortController();
   const signals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
   const shutdown = () => stop.abort();
@@ -138,9 +155,19 @@ export async function runDev(argv: string[]): Promise<number> {
   try {
     process.chdir(root);
     if (options.share) process.env[SHARE_MODE] = "1";
+    if (project?.backend !== undefined) {
+      const config = prepareLocalBackend(root, project.id, project.backend);
+      backend = await startLocalBackend(root, config, localWrangler(root), stop.signal);
+      process.env[BACKEND_URL] = backend.url;
+      console.log(`jgengine dev: backend at ${backend.url}`);
+    }
     server = await vite.createServer({
       root,
-      server: { host: "127.0.0.1", ...(options.port === undefined ? {} : { port: options.port, strictPort: true }) },
+      server: {
+        host: "127.0.0.1",
+        ...(options.port === undefined ? {} : { port: options.port, strictPort: true }),
+        ...(backend === undefined ? {} : { watch: { ignored: ["**/.jgengine/**"] } }),
+      },
       plugins: [
         {
           name: "jgengine-dev-lifetime",
@@ -205,12 +232,16 @@ export async function runDev(argv: string[]): Promise<number> {
     return 0;
   } catch (error) {
     if (stop.signal.aborted) return 0;
-    console.error("jgengine dev: local Vite server failed to start.", error);
+    if (backend === undefined && project?.backend !== undefined) console.error(`jgengine dev: the local backend failed to start (${(error as Error).message}).`);
+    else console.error("jgengine dev: local Vite server failed to start.", error);
     return 1;
   } finally {
     try {
       await server?.close();
     } finally {
+      await backend?.stop();
+      if (previousBackendUrl === undefined) delete process.env[BACKEND_URL];
+      else process.env[BACKEND_URL] = previousBackendUrl;
       for (const signal of signals) process.off(signal, shutdown);
       if (previousShareMode === undefined) delete process.env[SHARE_MODE];
       else process.env[SHARE_MODE] = previousShareMode;
