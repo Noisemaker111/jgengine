@@ -12,7 +12,7 @@ export interface RuneRootProps {
   theme: RuneTheme;
   /** Stacking order among the page's Rune surfaces: above 40 draws over a game's UI, below it under. */
   layer?: number;
-  /** Put a nonmodal surface in the browser's Tab order without capturing the page. */
+  /** Opt into browser semantics and put a nonmodal surface in the browser's Tab order. */
   tabNavigation?: boolean;
   context?: GameContext;
   safeArea?: readonly [number, number, number, number];

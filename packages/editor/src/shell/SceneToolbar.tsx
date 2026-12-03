@@ -17,7 +17,7 @@ import {
 } from "../uiStore";
 import { useRuneViewport } from "@jgengine/core/ui/rune/elements.view";
 import { RuneLabel, RuneView } from "@jgengine/core/ui/rune/primitives.view";
-import { EditorRuneButton as ChromeButton } from "./runeChrome";
+import { APP_BAR_HEIGHT, HEADER_HEIGHT, SCENE_BAR_HEIGHT, EditorRuneButton as ChromeButton } from "./runeChrome";
 
 /** Volume placement entries offered by the Add menu. */
 export const ADD_VOLUME_ENTRIES: readonly { label: string; tool: PlacementTool }[] = [
@@ -49,11 +49,11 @@ function Choices<T extends string | number | null>({ entries, active, pick, disa
 function ToolbarMenu({ title, onClose, bodyHeight, children }: { title: string; onClose: () => void; bodyHeight: number; children: ReactNode }) {
   const { width, height } = useRuneViewport();
   const panelWidth = Math.min(336, width - 24);
-  return <RuneView pin={[0, 0, 0, 0]} modal onBack={onClose}>
+  return <RuneView pin={[0, 0, 0, 0]} modal role="dialog" label={title} onBack={onClose}>
     <RuneView pin={[0, 0, 0, 0]} fill="#06080c70" onDrag={({ phase, cancelled }) => {
       if (phase === "up" && !cancelled) onClose();
     }} />
-    <RuneView pin={[(width - panelWidth) / 2, 90, null, null]} width={panelWidth}
+    <RuneView pin={[(width - panelWidth) / 2, HEADER_HEIGHT + 6, null, null]} width={panelWidth}
       fill="#14171d" border={{ width: 1, color: "#343b47" }} radius={9} padding={10} gap={8} drag>
       <RuneView layout="row" items="center" justify="between">
         <RuneLabel value={title} size={14} weight={650} />
@@ -179,7 +179,7 @@ export function SceneToolbar({
   const snapLabel = snapMode === "off" ? "Snap off" : snapMode === "grid" ? `Grid ${gridSize}m` : "Ground";
 
   return <>
-    <RuneView pin={[0, 48, 0, null]} height={36} layout="row" padding={[3, 6, 3, 6]} gap={4} items="center"
+    <RuneView pin={[0, APP_BAR_HEIGHT, 0, null]} height={SCENE_BAR_HEIGHT} layout="row" padding={[3, 6, 3, 6]} gap={4} items="center" role="toolbar" label="Scene tools"
       fill="#0e1014" border={{ width: 1, color: "#242932" }}>
       <Choices entries={[["select", "Select"], ["terrain", "Terrain"]]} active={tool} pick={onSetTool} />
       {compact ? <EditorRuneButton label="Transform" run={() => setMenu("transform")} /> : transform}

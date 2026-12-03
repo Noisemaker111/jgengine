@@ -6,7 +6,7 @@ import { RuneLabel, RuneView } from "@jgengine/core/ui/rune/primitives.view";
 import { classifyEditorPerf } from "../perfPill";
 import type { EditorHostApi, EditorPerfSample } from "../session";
 import type { PerfHistoryStore } from "./perfHistory";
-import { editorRuneTheme } from "./runeChrome";
+import { STATUS_BAR_HEIGHT, editorRuneTheme } from "./runeChrome";
 
 const C = editorRuneTheme.colors;
 
@@ -18,7 +18,8 @@ export function usePerfSample(api: EditorHostApi, history?: PerfHistoryStore): E
   useEffect(() => {
     const timer = setInterval(() => {
       const next = api.getPerf();
-      setSample(next);
+      setSample(previous => previous !== null && !previous.active && previous.drawCalls === 0 &&
+        next !== null && !next.active && next.drawCalls === 0 ? previous : next);
       if (next !== null && history !== undefined) history.push(next);
     }, PERF_POLL_MS);
     return () => clearInterval(timer);
@@ -61,7 +62,7 @@ export function StatusBar({
   const fps = perf === null || tone === "idle" ? "idle" : `${perf.fps.toFixed(0)} fps`;
   const autosaveLabel = autosave ? "on" : "off";
   return (
-    <RuneView pin={[0, null, 0, 0]} variant="strip" height={24} layout="row" items="center" role="status" drag
+    <RuneView pin={[0, null, 0, 0]} variant="strip" height={STATUS_BAR_HEIGHT} layout="row" items="center" role="status" drag
       gap={compact ? 5 : 10} padding={compact ? [0, 4, 0, 4] : [0, 9, 0, 9]} clip
       size={compact ? 9 : 10} color={C.muted}>
       <RuneView layout="row" items="center" gap={4} color={C.subtle} shrink={false}>

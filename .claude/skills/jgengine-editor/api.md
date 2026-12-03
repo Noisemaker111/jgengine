@@ -587,7 +587,7 @@
 
 ## @jgengine/editor/TerrainReadoutHud
 
-- `TerrainReadoutHud` (function): function TerrainReadoutHud({ readout, insets }: { readout: TerrainReadoutStore; insets: ViewportOverlayInsets }): JSX.Element — The measurable terrain-readability legend: cursor elevation and delta from the `y = 0` reference, plus the region's min/max/mean relief and the active contour interval. Reads live measurements from the readout store the {@link TerrainReadout} overlay publishes; renders nothing until shown.
+- `TerrainReadoutHud` (function): function TerrainReadoutHud({ readout, insets }: { readout: TerrainReadoutStore; insets: ViewportOverlayInsets }): JSX.Element | null — The measurable terrain-readability legend: cursor elevation and delta from the `y = 0` reference, plus the region's min/max/mean relief and the active contour interval. Reads live measurements from the readout store the {@link TerrainReadout} overlay publishes; renders nothing until shown.
 
 ## @jgengine/editor/agent/AgentPanel
 
@@ -929,7 +929,7 @@
 
 ## @jgengine/editor/shell/cameraTelemetry
 
-- `CameraTelemetry` (interface): interface CameraTelemetry — Per-frame camera orientation channel between the in-canvas probe and the DOM orientation widget. Deliberately a mutable record, not UI state: the probe writes every frame and the widget reads on its own rAF loop, applying styles directly — zero shell rerenders.
+- `CameraTelemetry` (interface): interface CameraTelemetry — Per-frame camera orientation channel between the in-canvas probe and the orientation widget. Deliberately a mutable record, not UI state: the probe writes every frame and the widget reads on its own rAF loop, applying styles directly — zero shell rerenders.
 - `createCameraTelemetry` (function): function createCameraTelemetry(): CameraTelemetry — Creates a telemetry record seeded at rest (identity basis).
 - `getCameraTelemetry` (function): function getCameraTelemetry(): CameraTelemetry — Shared telemetry — probe and widget may mount in different UI trees.
 
@@ -1017,7 +1017,12 @@
 
 ## @jgengine/editor/shell/runeChrome
 
+- `APP_BAR_HEIGHT` (const): const APP_BAR_HEIGHT: 48 — ⚠ undocumented
 - `EditorRuneButton` (function): function EditorRuneButton({ label, accessibleLabel, tooltip, active, icon, iconSize = 14, size = 12, color, children, ...props }: EditorRuneButtonProps): JSX.Element — ⚠ undocumented
+- `HEADER_HEIGHT` (const): const HEADER_HEIGHT: number — ⚠ undocumented
+- `SCENE_BAR_HEIGHT` (const): const SCENE_BAR_HEIGHT: 36 — ⚠ undocumented
+- `STATUS_BAR_HEIGHT` (const): const STATUS_BAR_HEIGHT: 24 — ⚠ undocumented
+- `WORKSPACE_RAIL_WIDTH` (const): const WORKSPACE_RAIL_WIDTH: 48 — ⚠ undocumented
 - `editorRuneTheme` (const): const editorRuneTheme: { colors: { bar: string; strip: string; line: string; ink: string; subtle: string; muted: string; cyan: string; green: string; amber: string; rose: string; }; text: { body: { size: number; color: string; }; }; variants: { appBar: { height: number; fill: string; border: { width… — ⚠ undocumented
 
 ## @jgengine/editor/shell/theme

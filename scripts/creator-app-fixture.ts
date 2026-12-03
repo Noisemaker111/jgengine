@@ -15,6 +15,7 @@ const editorRoot = resolve(repoRoot, "packages/editor");
 
 export async function runeClick(page: Page, label: string): Promise<void> {
   const point = await (await page.waitForFunction((name) => window.__jg?.nativeUi?.point(name), label)).jsonValue();
+  if (point == null) throw new Error(`Rune control did not lay out: ${label}`);
   await page.mouse.click(point.x, point.y);
 }
 

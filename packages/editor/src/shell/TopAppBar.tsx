@@ -183,11 +183,11 @@ export function TopAppBar({
         </RuneView>
       </RuneView>
       {menuOpen ? (
-        <RuneView pin={[0, 0, 0, 0]} modal onBack={closeMenu}>
+        <RuneView pin={[0, 0, 0, 0]} modal role="dialog" label="Editor menu" onBack={closeMenu}>
           <RuneView pin={[0, 0, 0, 0]} onDrag={({ phase, cancelled }) => {
             if (phase === "up" && !cancelled) closeMenu();
           }} />
-          <RuneView pin={[null, 43, compact ? 30 : 47, null]} role="dialog" label="Editor menu" drag
+          <RuneView pin={[null, 43, compact ? 30 : 47, null]} drag
             width={224} gap={2} padding={6} radius={8} fill="#14171d"
             border={{ width: 1, color: C.line }} shadow={{ y: 8, blur: 18, color: "#00000099" }}>
             {menuItems.map(({ label, icon, run }, index) => (

@@ -5,6 +5,12 @@ import { RuneAction, RuneGlyph, RuneLabel, type RuneActionProps } from "@jgengin
 
 import { Icon, type IconName } from "./icons";
 
+export const APP_BAR_HEIGHT = 48;
+export const SCENE_BAR_HEIGHT = 36;
+export const HEADER_HEIGHT = APP_BAR_HEIGHT + SCENE_BAR_HEIGHT;
+export const WORKSPACE_RAIL_WIDTH = 48;
+export const STATUS_BAR_HEIGHT = 24;
+
 export const editorRuneTheme = {
   colors: {
     bar: "#111318",
@@ -20,7 +26,7 @@ export const editorRuneTheme = {
   },
   text: { body: { size: 12, color: "#e5e7eb" } },
   variants: {
-    appBar: { height: 48, fill: "#111318", border: { width: 1, color: "#ffffff14" } },
+    appBar: { height: APP_BAR_HEIGHT, fill: "#111318", border: { width: 1, color: "#ffffff14" } },
     strip: { fill: "#0e1014", border: { width: 1, color: "#ffffff14" } },
     button: { fill: "#191d24", border: { width: 1, color: "#ffffff14" }, hover: "#252c36" },
     ghost: { hover: "#ffffff12" },
@@ -48,13 +54,14 @@ export function EditorRuneButton({
     artworkByIcon.set(icon, artwork);
   }
   const ink = color ?? (active ? editorRuneTheme.colors.cyan : editorRuneTheme.colors.ink);
-  const actionLabel = accessibleLabel ?? tooltip ?? label;
+  const actionLabel = accessibleLabel ?? label ?? tooltip;
   return (
     <RuneAction
       variant="ghost" layout="row" items="center" justify="center" shrink={false}
       height={32} minWidth={28} radius={6} gap={5}
       {...(active ? { fill: "#164453", hover: "#205769" } : {})}
       {...props}
+      {...(active === undefined ? {} : { pressed: active })}
       {...(actionLabel === undefined ? {} : { label: actionLabel })}
       {...(tooltip === undefined ? {} : { tooltip })}
       color={ink}

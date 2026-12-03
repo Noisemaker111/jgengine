@@ -3,7 +3,7 @@ import { RuneView } from "@jgengine/core/ui/rune/primitives.view";
 
 import type { IconName } from "./icons";
 import type { EditorWorkspace } from "./layoutStore";
-import { EditorRuneButton, editorRuneTheme } from "./runeChrome";
+import { HEADER_HEIGHT, STATUS_BAR_HEIGHT, WORKSPACE_RAIL_WIDTH, EditorRuneButton, editorRuneTheme } from "./runeChrome";
 
 const C = editorRuneTheme.colors;
 
@@ -42,7 +42,7 @@ export function WorkspaceRail({
   onSelect: (workspace: EditorWorkspace) => void;
 }) {
   return (
-    <RuneView pin={[0, 84, null, 24]} variant="strip" width={48} scroll gap={2}
+    <RuneView pin={[0, HEADER_HEIGHT, null, STATUS_BAR_HEIGHT]} variant="strip" width={WORKSPACE_RAIL_WIDTH} scroll gap={2}
       padding={[5, 2, 5, 2]} label="Workspaces" role="navigation">
       {WORKSPACES.map((entry) => {
         const selected = entry.id === active;

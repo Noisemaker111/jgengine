@@ -2785,7 +2785,7 @@
 - `RuneBoundStyle` (type): type RuneBoundStyle = { [K in keyof RuneStyle]: Live<RuneStyle[K]> } — Props shared by native elements and their optional DOM tooling host.
 - `RuneColor` (type): type RuneColor = string — Rune colours use hex RGB/RGBA values, never a CSS declaration.
 - `RuneElement` (interface): interface RuneElement — Host handle for native focus and scrolling; no DOM element is allocated.
-- `RuneElementProps` (interface): interface RuneElementProps extends RuneBoundStyle, RuneBoundFont { children?: UiNode; layer?: number; tabNavigation?: boolean; ref?: Ref<RuneElement>; id?: string; label?: string; role?: string; disabled?: Live<boolean>; hidden?: Live<boolean>; modal?: boolean; text?: Live<string>; direction?: "row" | "c… — ⚠ undocumented · used by `RuneBox` (@jgengine/core/ui/rune/elements.view): Native Rune column.
+- `RuneElementProps` (interface): interface RuneElementProps extends RuneBoundStyle, RuneBoundFont { children?: UiNode; layer?: number; tabNavigation?: boolean; ref?: Ref<RuneElement>; id?: string; label?: string; role?: string; pressed?: boolean; disabled?: Live<boolean>; hidden?: Live<boolean>; modal?: boolean; text?: Live<string>; dir… — ⚠ undocumented · used by `RuneBox` (@jgengine/core/ui/rune/elements.view): Native Rune column.
 - `RuneFont` (interface): interface RuneFont — Text styling maps to Rune's TextStyle; it never inherits a browser font.
 - `RuneGesture` (interface): interface RuneGesture — Native pointer/touch gesture in element-local layout points.
 - `RuneSize` (type): type RuneSize = number | { fraction: number } — Native layout sizes are points or a fraction of the parent.

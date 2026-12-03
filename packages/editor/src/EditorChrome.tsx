@@ -54,7 +54,7 @@ import { CommandPalette } from "./shell/CommandPalette";
 import { HierarchyPanel } from "./shell/HierarchyPanel";
 import { SceneToolbar } from "./shell/SceneToolbar";
 import { StatusBar } from "./shell/StatusBar";
-import { editorRuneTheme, EditorRuneButton } from "./shell/runeChrome";
+import { HEADER_HEIGHT, STATUS_BAR_HEIGHT, WORKSPACE_RAIL_WIDTH, editorRuneTheme, EditorRuneButton } from "./shell/runeChrome";
 import { TopAppBar } from "./shell/TopAppBar";
 import { OrientationWidget, PerformanceOverlay, ViewportUtilityPanel } from "./shell/ViewportOverlays";
 import { NetworkWorkspacePanel } from "./shell/NetworkWorkspacePanel";
@@ -80,9 +80,6 @@ import type { CreatorPolicy } from "@jgengine/core/editor/creatorStorage";
 let clipboardFragment: EditorDocument | null = null;
 export const DraftRecoveryContext = createContext<{ restore: () => void; discard: () => void } | null>(null);
 
-const CHROME_HEADER_HEIGHT = 84;
-const CHROME_RAIL_WIDTH = 48;
-const CHROME_STATUS_HEIGHT = 24;
 const COLLAPSED_DOCK_HEIGHT = 32;
 const BOTTOM_TOOLS = [
   ["content", "Content Browser", "Content"],
@@ -373,8 +370,23 @@ export function EditorChrome({
     ids: readonly string[];
   } | null>(null);
 
+  const showPalette = useCallback((query: string) => {
+    closeContextMenu();
+    setParentPicker(null);
+    setHelpOpen(false);
+    setPaletteQuery(query);
+  }, [closeContextMenu]);
+
+  const toggleHelp = useCallback(() => {
+    closeContextMenu();
+    setParentPicker(null);
+    setPaletteQuery(null);
+    setHelpOpen(open => !open);
+  }, [closeContextMenu]);
+
   const openBottomTab = useCallback(
     (tab: BottomDockTab) => {
+      setCompactDock(null);
       layout.patch({ bottomOpen: true, bottomTab: tab });
     },
     [layout],
@@ -502,17 +514,23 @@ export function EditorChrome({
     [api, closeContextMenu, copySelection, layout, notify, openBottomTab, session, ui],
   );
 
+  useLayoutEffect(() => {
+    const saveShortcut = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.code !== "KeyS") return;
+      event.preventDefault();
+      docSaveRef.current.doSave();
+    };
+    window.addEventListener("keydown", saveShortcut, true);
+    return () => window.removeEventListener("keydown", saveShortcut, true);
+  }, []);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
-        event.preventDefault();
-        docSaveRef.current.doSave();
-        return;
-      }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setPaletteQuery((value) => (value === null ? "" : null));
+        if (paletteQuery === null) showPalette("");
+        else setPaletteQuery(null);
         return;
       }
       const target = event.target;
@@ -625,7 +643,7 @@ export function EditorChrome({
       }
       if (event.key === "?" || event.key === "F1") {
         event.preventDefault();
-        setHelpOpen((value) => !value);
+        toggleHelp();
         return;
       }
       if (event.key === "f" || event.key === "F") {
@@ -680,7 +698,7 @@ export function EditorChrome({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [session, ui, api, notify, copySelection, openBottomTab, paletteQuery]);
+  }, [session, ui, api, notify, copySelection, openBottomTab, paletteQuery, showPalette, toggleHelp]);
 
   const placeAsset = (entry: EditorAssetEntry) => {
     const focus = api.getFocusTarget();
@@ -839,6 +857,8 @@ export function EditorChrome({
     return objects;
   }, [state.document]);
 
+  const { shell, viewport, bounds } = useChromeBounds();
+  const compact = bounds !== null && bounds.width < 768;
   const paletteCommands = useMemo(
     () =>
       buildPaletteCommands({
@@ -864,9 +884,15 @@ export function EditorChrome({
         setMode: (mode) => api.setMode(mode),
         startPlacement,
         openBottomTab,
-        toggleLeftDock: () => layout.patch({ leftOpen: !layout.getState().leftOpen }),
-        toggleRightDock: () => layout.patch({ rightOpen: !layout.getState().rightOpen }),
-        toggleHelp: () => setHelpOpen((value) => !value),
+        toggleLeftDock: () => {
+          if (compact) setCompactDock(dock => dock === "hierarchy" ? null : "hierarchy");
+          else layout.patch({ leftOpen: !layout.getState().leftOpen });
+        },
+        toggleRightDock: () => {
+          if (compact) setCompactDock(dock => dock === "inspector" ? null : "inspector");
+          else layout.patch({ rightOpen: !layout.getState().rightOpen });
+        },
+        toggleHelp,
         resetLayout: () => layout.reset(),
         objects: paletteObjects,
         gotoObject: (id) => {
@@ -874,7 +900,7 @@ export function EditorChrome({
           api.handle({ method: "camera_goto", id });
         },
       }),
-    [api, layout, openBottomTab, paletteObjects, session, ui],
+    [api, compact, layout, openBottomTab, paletteObjects, session, toggleHelp, ui],
   );
 
   const placement = uiState.placement;
@@ -890,9 +916,7 @@ export function EditorChrome({
   // Only advertise the exit chord when there is a game to return to.
   const shortcuts = onExitEditor !== undefined ? [...SHORTCUTS, { keys: "F2+Q", action: "Exit editor to game" }] : SHORTCUTS;
 
-  const { shell, viewport, bounds } = useChromeBounds();
-  const compact = bounds !== null && bounds.width < 768;
-  const overlayDockStyle = { position: "absolute", top: CHROME_HEADER_HEIGHT, bottom: CHROME_STATUS_HEIGHT, zIndex: 40 } as const;
+  const overlayDockStyle = { position: "absolute", top: HEADER_HEIGHT, bottom: STATUS_BAR_HEIGHT, zIndex: 40 } as const;
   const closeDock = (dock: "hierarchy" | "inspector") => {
     if (compact) setCompactDock(null);
     else layout.patch(dock === "hierarchy" ? { leftOpen: false } : { rightOpen: false });
@@ -903,7 +927,7 @@ export function EditorChrome({
   return (
     <div ref={shell} data-jg-editor-chrome="" className="pointer-events-none absolute inset-0 z-50 flex flex-col text-xs text-neutral-100"
       style={uiState.contextMenu !== null || parentPicker !== null ? { zIndex: 61 } : undefined}>
-      <div className="pointer-events-auto shrink-0" style={{ height: CHROME_HEADER_HEIGHT }} aria-hidden="true" />
+      <div className="pointer-events-auto shrink-0" style={{ height: HEADER_HEIGHT }} aria-hidden="true" />
       <input
         ref={importInputRef}
         type="file"
@@ -917,13 +941,13 @@ export function EditorChrome({
       />
 
       <div className="flex min-h-0 flex-1">
-        <div className="pointer-events-auto shrink-0" style={{ width: CHROME_RAIL_WIDTH }} aria-hidden="true" />
+        <div className="pointer-events-auto shrink-0" style={{ width: WORKSPACE_RAIL_WIDTH }} aria-hidden="true" />
 
         {showLeft ? (
           <>
             <aside
               className={`pointer-events-auto min-h-0 flex-col overflow-hidden border-r ${BORDER} bg-[#111318] ${compact ? "flex" : "hidden sm:flex"}`}
-              style={compact ? { ...overlayDockStyle, left: CHROME_RAIL_WIDTH, right: 0 } : { width: layoutState.leftWidth }}
+              style={compact ? { ...overlayDockStyle, left: WORKSPACE_RAIL_WIDTH, right: 0 } : { width: layoutState.leftWidth }}
               aria-label={
                 layoutState.workspace === "multiplayer"
                   ? "Network workspace dock"
@@ -997,7 +1021,7 @@ export function EditorChrome({
                 <HierarchyPanel
                   session={session}
                   api={api}
-                  onAdd={() => setPaletteQuery("add ")}
+                  onAdd={() => showPalette("add ")}
                   onRowContextMenu={(point, id) => {
                     const current = session.getState().selection;
                     if (!current.includes(id)) session.dispatch({ type: "select", ids: [id] });
@@ -1107,7 +1131,7 @@ export function EditorChrome({
             {compact ? null : <PanelResizer orientation="vertical" label="Resize inspector panel" sign={-1} onResize={(delta) => layout.resize("rightWidth", delta)} />}
             <aside
               className={`pointer-events-auto min-h-0 flex-col overflow-hidden border-l ${BORDER} bg-[#111318] ${compact ? "flex" : "hidden md:flex"}`}
-              style={compact ? { ...overlayDockStyle, left: CHROME_RAIL_WIDTH, right: 0 } : { width: layoutState.rightWidth }}
+              style={compact ? { ...overlayDockStyle, left: WORKSPACE_RAIL_WIDTH, right: 0 } : { width: layoutState.rightWidth }}
               aria-label="Inspector dock"
             >
               <InspectorPanel
@@ -1127,7 +1151,7 @@ export function EditorChrome({
         ) : null}
       </div>
 
-      <div className="pointer-events-auto shrink-0" style={{ height: CHROME_STATUS_HEIGHT }} aria-hidden="true" />
+      <div className="pointer-events-auto shrink-0" style={{ height: STATUS_BAR_HEIGHT }} aria-hidden="true" />
       {bounds !== null ? (
         <RuneViewport width={bounds.width} height={bounds.height}>
           <RuneRoot theme={editorRuneTheme} layer={60} tabNavigation>
@@ -1167,7 +1191,7 @@ export function EditorChrome({
                 </RuneView>
               ) : null}
               {!layoutState.bottomOpen && (!compact || compactDock === null) ? (
-                <RuneView pin={[bounds.view.left, null, bounds.view.right, CHROME_STATUS_HEIGHT]} height={COLLAPSED_DOCK_HEIGHT}
+                <RuneView pin={[bounds.view.left, null, bounds.view.right, STATUS_BAR_HEIGHT]} height={COLLAPSED_DOCK_HEIGHT}
                   layout="row" padding={[3, 5, 3, 5]} gap={3} fill="#0e1014" items="center">
                   {BOTTOM_TOOLS.map(([id, label, short]) => <EditorRuneButton key={id}
                     label={bounds.width < 900 ? short : label} tooltip={label} run={() => openBottomTab(id)} />)}
@@ -1176,7 +1200,7 @@ export function EditorChrome({
               <StatusBar api={api} history={perfHistory} objects={sceneStats.objects} foliage={sceneStats.foliage}
                 selectionCount={state.selection.length} autosave={draftAutosave} />
               {recovery === null ? null : (
-                <RuneView pin={[0, CHROME_HEADER_HEIGHT + 10, 0, null]} items="center">
+                <RuneView pin={[0, HEADER_HEIGHT + 10, 0, null]} items="center">
                   <RuneView width={Math.min(350, bounds.width - 24)} padding={9} gap={6} fill="#402b17f5" radius={8}
                     border={{ width: 1, color: "#a47736" }}>
                     <RuneLabel value="Unsaved edits from a previous session found." color="#fde7ba" />
@@ -1245,13 +1269,13 @@ export function EditorChrome({
                   onImport={() => importInputRef.current?.click()}
                   onExport={exportJson}
                   onCopyJson={copyExportJson}
-                  onOpenPalette={() => setPaletteQuery("")}
-                  onToggleHelp={() => setHelpOpen((value) => !value)}
+                  onOpenPalette={() => showPalette("")}
+                  onToggleHelp={toggleHelp}
                   onResetLayout={() => layout.reset()}
                 />
               {paletteQuery !== null ? <CommandPalette commands={paletteCommands} initialQuery={paletteQuery} onClose={() => setPaletteQuery(null)} /> : null}
               {helpOpen ? (
-                <RuneView pin={[0, 0, 0, 0]} modal onBack={() => setHelpOpen(false)}>
+                <RuneView pin={[0, 0, 0, 0]} modal role="dialog" label="Keyboard shortcuts" onBack={() => setHelpOpen(false)}>
                   <RuneView pin={[0, 0, 0, 0]} fill="#00000080" onDrag={({ phase, cancelled }) => {
                     if (phase === "up" && !cancelled) setHelpOpen(false);
                   }} />

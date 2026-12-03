@@ -1,6 +1,7 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { RuneLabel, RuneView } from "@jgengine/core/ui/rune/primitives.view";
 import type { ViewportOverlayInsets } from "./shell/ViewportOverlays";
+import { useRuneViewport } from "@jgengine/core/ui/rune/elements.view";
 import type { TerrainReadoutStore } from "./terrainReadoutStore";
 import { useStoreSelector } from "./useStoreSelector";
 
@@ -19,6 +20,7 @@ function signed(value: number): string {
  * the readout store the {@link TerrainReadout} overlay publishes; renders nothing until shown.
  */
 export function TerrainReadoutHud({ readout, insets }: { readout: TerrainReadoutStore; insets: ViewportOverlayInsets }) {
+  const { width } = useRuneViewport();
   const cursor = useStoreSelector(readout, (s) => s.cursor);
   const summary = useStoreSelector(readout, (s) => s.summary);
   const interval = useStoreSelector(readout, (s) => s.interval);
@@ -27,11 +29,13 @@ export function TerrainReadoutHud({ readout, insets }: { readout: TerrainReadout
     ["Cursor", cursor === null ? "—" : `${fmt(cursor.height)} (${signed(cursor.delta)})`],
   ];
   if (summary !== null) rows.push(
-      ["Min / max", `${fmt(summary.min)} / ${fmt(summary.max)}`],
-      ["Mean / relief", `${fmt(summary.mean)} / ${fmt(summary.range)}`],
-      ["Contour", interval > 0 ? `${fmt(interval)} m` : "Flat"],
+    ["Min / max", `${fmt(summary.min)} / ${fmt(summary.max)}`],
+    ["Mean / relief", `${fmt(summary.mean)} / ${fmt(summary.range)}`],
+    ["Contour", interval > 0 ? `${fmt(interval)} m` : "Flat"],
   );
-  return <RuneView pin={[(insets.left ?? 0) + 10, null, null, (insets.bottom ?? 0) + 10]} width={193}
+  const available = width - (insets.left ?? 0) - (insets.right ?? 0);
+  if (available < 195) return null;
+  return <RuneView pin={[null, null, (insets.right ?? 0) + 10, (insets.bottom ?? 0) + (width < 768 ? 44 : 10)]} width={Math.min(193, available - 20)}
     padding={8} gap={3} mono size={10} fill="#0d0f13e8" border={{ width: 1, color: "#ffffff14" }} radius={6}>
     <RuneLabel value="Elevation" weight={650} color="#b7c0ce" />
     {rows.map(([label, value]) => <RuneView key={label} layout="row" justify="between" gap={8}>

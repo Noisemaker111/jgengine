@@ -4,4 +4,4 @@
 
 ### Added
 
-- A Rune surface can opt in to browser Tab navigation without blocking keyboard input elsewhere on the page.
+- A Rune surface can opt in to browser Tab navigation and screen-reader controls without blocking keyboard input elsewhere on the page or rendering its interface in the DOM.
