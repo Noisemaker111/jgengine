@@ -23,6 +23,13 @@
         "failure.lose-and-recover"
       ],
       "ok": true
+    },
+    {
+      "file": "proofs/sim/staffed-shift.proof.ts",
+      "proves": [
+        "tycoon.staff-upkeep"
+      ],
+      "ok": true
     }
   ],
   "data": []
