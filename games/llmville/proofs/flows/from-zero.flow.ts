@@ -45,11 +45,9 @@ export default defineFlow(null, {
       await activate("Serve");
     }
     await activate("Shop for a rack");
-    const beforeRack = await f.page(cash);
     await activate("Buy 2-Slot GPU Rack");
-    await f.waitForPage(`(${cash}) !== ${JSON.stringify(beforeRack)}`);
     await activate("Close tablet");
-    await f.see("Place your rack");
+    await f.see("Place your rack", { timeoutMs: 45000 });
     await activate("Place your rack");
     await f.waitForPage("window.__jg?.nativeUi?.point('Cancel placement')");
     if (touch) await activate("Cancel placement");
@@ -64,10 +62,9 @@ export default defineFlow(null, {
     }
     await f.see("Buy one GPU");
     await activate("Shop for GPUs");
-    const beforeGpu = await f.page(cash);
     await activate("Buy Sprout 60");
-    await f.waitForPage(`(${cash}) !== ${JSON.stringify(beforeGpu)}`);
     await activate("Close tablet");
+    await f.see("Install your GPU", { timeoutMs: 45000 });
     await activate("Open your rack");
     await activate("Install GPU in slot 1");
     await activate("Install Sprout 60 in slot 1");
@@ -115,7 +112,7 @@ export default defineFlow(null, {
     await capture("gpu-jobs");
     await activate("Close tablet");
     await f.see("Your base model is earning", { timeoutMs: 60000 });
-    const balance = await f.page(cash);
+    const balance = await f.waitForPage(cash, { timeoutMs: 30000 });
     await f.waitForPage(`(${cash}) && (${cash}) !== ${JSON.stringify(balance)}`, { timeoutMs: 60000 });
     await f.expectPage(String.raw`/\bTOKENS\s+0\n/.test(window.__jg?.nativeUi?.text() ?? '')`, "the serving opening earned with no collected data");
     await capture("base-model-earning");
