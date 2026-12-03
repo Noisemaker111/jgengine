@@ -309,9 +309,11 @@ test("the NPC buys 200 real wallet tokens for 1,600 earned cents and resets its 
   expect((await refused.board())!.npcAvailable).toBe(false);
   expect(await f.wallet(refused.owner)).toEqual({ cash: 0, earned: 0, data: 200 });
   await f.advance(DAY / 2 - 1);
-  expect((await replacement.board())!.npcAvailable).toBe(false);
+  const midnightMinute = Math.floor((START + DAY / 2) / 60_000);
+  const refresh = (refreshMinute: number) => replacement.as.query(market.board, { gameId: replacement.gameId, refreshMinute });
+  expect((await refresh(midnightMinute))!.npcAvailable).toBe(false);
   await f.advance(1);
-  expect((await replacement.board())!.npcAvailable).toBe(true);
+  expect((await refresh(midnightMinute + 1))!.npcAvailable).toBe(true);
   expect(await refused.fulfill("npc-global-cap")).toEqual({ ok: true });
   expect(await f.wallet(replacement.owner)).toEqual({ cash: 1_600, earned: 1_600, data: 200 });
   expect(await f.wallet(refused.owner)).toEqual({ cash: 1_600, earned: 1_600, data: 0 });

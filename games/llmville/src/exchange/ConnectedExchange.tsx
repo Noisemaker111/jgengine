@@ -161,7 +161,7 @@ export function ConnectedExchange({ gameId, onOpenModels, onOpenGpuJobs }: {
   const capacityBoard = capacityResult === undefined && observed?.gameId === gameId && observed.recipeId === recipe.id ? observed.result : capacityResult;
   const equipmentMarket = useQuery(api.equipmentAuctions.market, {});
   const evalBoard = useQuery(api.evalMarket.board, { gameId });
-  const datasetBoard = useQuery(api.datasetMarket.board, { gameId, refreshDay: Math.floor(clockMs / 86_400_000) });
+  const datasetBoard = useQuery(api.datasetMarket.board, { gameId, refreshMinute: Math.floor(clockMs / 60_000) });
 
   const listCheckpoint = useMutation(api.checkpointMarket.listCheckpoint);
   const delistCheckpoint = useMutation(api.checkpointMarket.delistCheckpoint);

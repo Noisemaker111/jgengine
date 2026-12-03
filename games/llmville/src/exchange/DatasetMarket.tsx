@@ -29,7 +29,8 @@ function DatasetActivity({ order, actions }: { order: DatasetOrderView; actions:
   const amount = buying
     ? order.status === "completed" ? "Paid" : order.status === "cancelled" ? "Returned" : "Held"
     : "Earned";
-  return <Card name={`${order.dataTokens} training tokens`} tag={`${statuses[order.status]} · ${buying ? "BUYER" : "SELLER"}${order.npc ? " · NPC" : ""}`}>
+  return <Card id={`data-activity-${order.id}`} name={`${order.dataTokens} training tokens`}
+    tag={`${statuses[order.status]} · ${buying ? "BUYER" : "SELLER"}${order.npc ? " · NPC" : ""}`}>
     <Terms>{`${amount}: ${price(order.priceCents)}`}</Terms>
     {buying && order.status === "open" ? <>
       {order.expiresAt === undefined ? null : <Muted width={FULL}>{`Cash returns if unfilled by ${time.format(order.expiresAt)}.`}</Muted>}

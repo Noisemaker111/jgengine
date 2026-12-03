@@ -29,9 +29,10 @@ export async function sellCollectedData(f: BrowserFlow<ProbeReadings>, expectedO
 }
 
 export async function fulfillHeldRequest(f: BrowserFlow<ProbeReadings>, stock: number, expectedOrder?: string) {
-  const { tap, go } = await marketProofControls(f);
+  const { go } = await marketProofControls(f);
   await f.see("$8.00 payout", { timeoutMs: 540000 });
-  const actualOrder = await f.waitForPage(`(() => {
+  const offerPoint = `(() => {
+    if (window.__jg?.loading) return null;
     const matches = [];
     const flatten = (node) => (node?.text ?? "") + (node?.children ?? []).map(flatten).join(" ");
     const visit = (node) => {
@@ -41,12 +42,26 @@ export async function fulfillHeldRequest(f: BrowserFlow<ProbeReadings>, stock: n
     };
     visit(window.__jg?.nativeUi?.tree());
     const [offer] = matches;
-    return matches.length === 1 && flatten(offer.parent?.parent).includes("$8.00 payout") ? offer.props.id.slice(10) : null;
-  })()`, { note: "one exact $8 request matches the 200-token lot" });
-  if (typeof expectedOrder === "string" && actualOrder !== expectedOrder) throw new Error("The seller did not find the trainer’s held order");
-  await tap("Sell 200 tokens");
+    if (matches.length !== 1 || !flatten(offer.parent?.parent).includes("$8.00 payout")) return null;
+    const orderId = offer.props.id.slice(10);
+    if (${JSON.stringify(expectedOrder ?? null)} !== null && orderId !== ${JSON.stringify(expectedOrder ?? null)}) return null;
+    const point = window.__jg.nativeUi.point("Sell 200 tokens");
+    if (!point) return null;
+    const hit = document.elementFromPoint(point.x, point.y);
+    return hit?.matches("canvas[data-rune-live]") || hit?.nextElementSibling?.matches("canvas[data-rune-live]")
+      ? { orderId, ...point } : null;
+  })()`;
+  await f.waitForPage(offerPoint, { note: "the exact $8 request is visible and ready to fill" });
+  await f.wait(320);
+  const { x, y, orderId } = await f.waitForPage(offerPoint) as { x: number; y: number; orderId: string };
+  await f.touch(x, y);
   await go("My requests", "Your data activity");
-  await f.waitForPage(receipt("FILLED · SELLER", "Earned: $8.00"));
+  await f.waitForPage(`(() => {
+    const find = (node) => node?.props?.id === ${JSON.stringify(`data-activity-${orderId}`)} ? node : node?.children?.map(find).find(Boolean);
+    const card = find(window.__jg?.nativeUi?.tree());
+    const flatten = (node) => (node?.text ?? "") + (node?.children ?? []).map(flatten).join(" ");
+    return flatten(card).includes("FILLED · SELLER 200 training tokens Earned: $8.00");
+  })()`, { note: "the exact held request is now the supplier's $8 receipt" });
   await f.waitForPage(receipt("FILLED · SELLER · NPC", "Earned: $16.00"));
   await f.wait(800);
   await f.shot("llmville-dataset-phone-both-payouts");

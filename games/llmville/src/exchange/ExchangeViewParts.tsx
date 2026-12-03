@@ -39,8 +39,8 @@ export function Section({ title, children }: { title: string; children: ReactNod
   </Stack>;
 }
 
-export function Card({ name, tag, children }: { name: string; tag?: string; children: ReactNode }) {
-  return <Panel shell="inset" width={FULL} padding={12} gap={8}>
+export function Card({ id, name, tag, children }: { id?: string; name: string; tag?: string; children: ReactNode }) {
+  return <Panel {...(id === undefined ? {} : { id })} shell="inset" width={FULL} padding={12} gap={8}>
     {tag === undefined ? null : <Label color={C.teal} width={FULL}>{tag}</Label>}
     <Text size={16} weight={800} width={FULL}>{name}</Text>
     {children}

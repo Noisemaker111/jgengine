@@ -88,7 +88,7 @@ async function npcUsage(ctx: QueryCtx, now: number, owner: string) {
 }
 
 export const board = query({
-  args: { gameId: v.id("games"), refreshDay: v.optional(v.number()) },
+  args: { gameId: v.id("games"), refreshMinute: v.optional(v.number()) },
   handler: async (ctx, { gameId }) => {
     const game = await ownedLab(ctx, gameId);
     if (!game || game.closingAt !== undefined) return null;
