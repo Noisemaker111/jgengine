@@ -1,7 +1,7 @@
 # Harbor Heat
 
 <!-- suite-score: written by `bun run gen` from proofs/suite-report.json -->
-Game suite: **5/23 proven · 18 missing** · `jgengine suite harbor-heat`
+Game suite: **6/23 proven · 17 missing** · `jgengine suite harbor-heat`
 <!-- /suite-score -->
 
 Make and deliver pizza at Vell’s, a boardwalk shop on the Mainsail coast. Build a Margherita, Dock Mushroom or Pepper Wake in order, watch the oven, then run the box to its customer before it goes cold. The receipt shows what the customer paid, the tip and why the rating moved.
@@ -12,7 +12,13 @@ Make and deliver pizza at Vell’s, a boardwalk shop on the Mainsail coast. Buil
 - Go to the rail, prep bench, deck oven, boxing pass and delivery rack in that order. Pull when the needle goes green. If you burn a pie, remake it or let the ticket expire, then check the receipt and take another.
 - Walk, take the shop bicycle for free, or rent the scooter for $2 beside the pass. Park with **F** or Park. A bike or scooter can carry more pies, but stop before handing one over. Check the paper route chart once you have a box.
 
-Street-era saves use a separate storage key and are not erased or imported. [Art provenance](src/art/pizza-provenance.md) names the original art and its sources. [DESIGN.md](DESIGN.md) sets out the later staff, automation and multi-shop phases.
+Street-era saves use a separate storage key and are not erased or imported. [Art provenance](src/art/pizza-provenance.md) names the original art and its sources. [DESIGN.md](DESIGN.md) sets out the automation and multi-shop phases.
+
+## Hire for a busy shift
+
+Open **Staff rota** by the ticket rail after your first paid delivery. After five sales, you can sign a cashier, a cook or a driver and punch in the opening, rush or closing blocks that need help. The card shows the hire fee, per-minute wage and why a worker is waiting. Staff use the real stock, stations and boxes, so you can still step in and work a ticket yourself. Keep enough cash for payroll or the crew will stop taking new work.
+
+In a room, the crew can read the same cards while seat 1 manages hiring and schedules. Workers and their rota stay with the shop when you continue a solo shift or reopen a named room.
 
 ## Open a crew shift
 

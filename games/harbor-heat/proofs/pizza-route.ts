@@ -4,19 +4,23 @@ import type { pizzaProbe } from "../src/pizza/runtime";
 type Reading = ReturnType<typeof pizzaProbe>;
 type Steps = Pick<Flow<Reading>, "heading" | "hold" | "press" | "waitFor" | "expect" | "probe">;
 
-export async function walkToGoal(f: Steps) {
-  const ready = (p: Reading) => p.inReach === 1 && (p.kitchenGoal === 0 || p.x >= p.goalX - 0.15);
+export async function walkToGoal(f: Steps, waypoint?: readonly [number, number, number]) {
+  const ready = (p: Reading) => waypoint === undefined
+    ? p.inReach === 1 && (p.kitchenGoal === 0 || p.x >= p.goalX - 0.15)
+    : Math.hypot(waypoint[0] - p.x, waypoint[2] - p.z) < 2;
   for (let stride = 0; stride < 35; stride += 1) {
     const p = await f.probe();
     if (ready(p)) return;
-    if (p.goalDistance < 0) break;
-    const x = p.goalX + (p.kitchenGoal === 1 ? 1 : 0);
-    const yaw = Math.atan2(x - p.x, p.goalZ - p.z);
+    if (waypoint === undefined && p.goalDistance < 0) break;
+    const kitchen = waypoint === undefined && p.kitchenGoal === 1;
+    const x = waypoint?.[0] ?? p.goalX + (kitchen ? 1 : 0);
+    const z = waypoint?.[2] ?? p.goalZ;
+    const yaw = Math.atan2(x - p.x, z - p.z);
     await f.heading(yaw);
     await f.waitFor((r) => Math.cos(r.heading - yaw) > 0.999, { note: "movement has taken the new camera heading" });
-    const distance = Math.hypot(x - p.x, p.goalZ - p.z);
-    await f.hold(p.kitchenGoal === 0 && distance > 8 ? ["KeyW", "ShiftLeft"] : "KeyW",
-      { until: (r) => ready(r) || Math.hypot(x - r.x, p.goalZ - r.z) <= distance - 1, timeoutMs: 30000 });
+    const distance = Math.hypot(x - p.x, z - p.z);
+    await f.hold(!kitchen && distance > 8 ? ["KeyW", "ShiftLeft"] : "KeyW",
+      { until: (r) => ready(r) || Math.hypot(x - r.x, z - r.z) <= distance - 1, timeoutMs: 30000 });
   }
   await f.expect(ready, "the courier reached the serving side of the marked station");
 }
