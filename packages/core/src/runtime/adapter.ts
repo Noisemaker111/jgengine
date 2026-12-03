@@ -16,6 +16,7 @@ export type MultiplayerAuthority = "server" | "client";
 
 export type MultiplayerAdapterConfig =
   | { kind: "convex"; topology?: MultiplayerTopology | undefined; authority?: MultiplayerAuthority | undefined }
+  | { kind: "cloudflare"; topology?: MultiplayerTopology | undefined; authority?: MultiplayerAuthority | undefined }
   | { kind: "ws"; topology?: MultiplayerTopology | undefined; url?: string | undefined; authority?: MultiplayerAuthority | undefined }
   | { kind: "socketio"; topology?: MultiplayerTopology | undefined; url?: string | undefined; authority?: MultiplayerAuthority | undefined }
   | { kind: "p2p"; topology?: MultiplayerTopology | undefined; room?: string | undefined; authority?: MultiplayerAuthority | undefined }
@@ -34,6 +35,20 @@ export function convex(config?: { topology?: MultiplayerTopology; authority?: Mu
 /** Presence-only Convex transport — each client runs its own `onTick`; only presence/feeds/chat sync. Sugar for `convex({ ...config, authority: "client" })`. */
 export function convexPresence(config?: { topology?: MultiplayerTopology }): MultiplayerAdapterConfig {
   return { kind: "convex", topology: config?.topology ?? "shared", authority: "client" };
+}
+
+/**
+ * Cloudflare backend (`@jgengine/cloudflare`): the game's backend Worker at `VITE_JG_BACKEND_URL`.
+ * Omitting `authority` (or passing `"client"`) is **presence-only** — prefer `cloudflarePresence()` to
+ * name that intent explicitly. Pass `{ authority: "server" }` for a shared, host-authoritative world.
+ */
+export function cloudflare(config?: { topology?: MultiplayerTopology; authority?: MultiplayerAuthority }): MultiplayerAdapterConfig {
+  return { kind: "cloudflare", topology: config?.topology ?? "shared", authority: config?.authority };
+}
+
+/** Presence-only Cloudflare backend — each client runs its own `onTick`; only presence/feeds/chat sync. Sugar for `cloudflare({ ...config, authority: "client" })`. */
+export function cloudflarePresence(config?: { topology?: MultiplayerTopology }): MultiplayerAdapterConfig {
+  return { kind: "cloudflare", topology: config?.topology ?? "shared", authority: "client" };
 }
 
 /**
@@ -125,7 +140,7 @@ export function offline(): MultiplayerAdapterConfig {
   return { kind: "offline" };
 }
 
-const ADAPTER_KINDS = new Set(["convex", "ws", "socketio", "p2p", "lan", "offline"]);
+const ADAPTER_KINDS = new Set(["convex", "cloudflare", "ws", "socketio", "p2p", "lan", "offline"]);
 
 function isAdapterConfig(value: unknown): value is MultiplayerAdapterConfig {
   if (typeof value !== "object" || value === null) return false;

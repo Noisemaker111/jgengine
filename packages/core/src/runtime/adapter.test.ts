@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
+  cloudflare,
+  cloudflarePresence,
   convex,
   servers,
   convexPresence,
@@ -65,6 +67,17 @@ describe("wsPresence / convexPresence", () => {
       topology: "lobbies",
       authority: "client",
     });
+  });
+});
+
+describe("cloudflare / cloudflarePresence", () => {
+  test("mirror convex: unset authority is presence-only, server opts into host authority", () => {
+    expect(cloudflare()).toEqual({ kind: "cloudflare", topology: "shared", authority: undefined });
+    expect(resolveAuthority(cloudflare())).toBe("client");
+    expect(isServerAuthoritative(cloudflare({ authority: "server" }))).toBe(true);
+    expect(cloudflarePresence({ topology: "lobbies" })).toEqual({ kind: "cloudflare", topology: "lobbies", authority: "client" });
+    expect(isPresenceOnly(cloudflarePresence())).toBe(true);
+    expect(isServerAuthoritative({ adapter: cloudflare({ authority: "server" }) })).toBe(true);
   });
 });
 
