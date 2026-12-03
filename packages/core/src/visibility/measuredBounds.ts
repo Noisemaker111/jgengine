@@ -12,6 +12,9 @@ export interface RenderSphere {
   readonly offsetY: number;
 }
 
+/** Keeps the measured sphere's silhouette clear of the frame edge. @internal */
+export const MEASURED_RENDER_SPHERE_MARGIN = 1.05;
+
 type MeasuredBoxes = Record<"entity" | "object", Map<string, RenderBox>> & { revision: number };
 
 const boxesByContext = new WeakMap<object, MeasuredBoxes>();

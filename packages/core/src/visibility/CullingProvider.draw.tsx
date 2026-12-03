@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { useGameContext } from "@jgengine/core/ui/provider.view";
 import type { CameraView } from "@jgengine/core/visibility/frustum";
 import type { VisibilityConfig } from "@jgengine/core/visibility/config";
+import { DEFAULT_CULLING_SETTINGS, type CullingSettings } from "@jgengine/core/visibility/settings";
 import type { GameContext } from "@jgengine/core/runtime/gameContextTypes";
 import type { EngineDraw, EngineFrameState } from "@jgengine/core/frame/engineLoop.draw";
 import { useEngineDraw } from "@jgengine/core/frame/useEngineDraw.draw";
@@ -19,6 +20,13 @@ const ALWAYS_VISIBLE: VisiblePredicate = () => true;
 const alwaysVisibleRef: MutableRefObject<VisiblePredicate> = { current: ALWAYS_VISIBLE };
 
 const CullingContext = createContext<MutableRefObject<VisiblePredicate> | null>(null);
+const defaultCullingRef: MutableRefObject<CullingSettings> = { current: DEFAULT_CULLING_SETTINGS };
+const CullingSettingsContext = createContext(defaultCullingRef);
+
+/** Read the live graphics-tier culling policy for draws without registered scene objects. */
+export function useRenderCullingSettings(): MutableRefObject<CullingSettings> {
+  return useContext(CullingSettingsContext);
+}
 
 /**
  * Read the current render-visibility predicate. Backward compatible: with no CullingProvider
@@ -108,6 +116,15 @@ export interface CullingProviderDrawProps {
   drawDistance?: number | undefined;
 }
 
+function renderCullingSettings({ config, drawDistance }: CullingProviderDrawProps): CullingSettings {
+  return {
+    ...DEFAULT_CULLING_SETTINGS,
+    ...config?.culling,
+    enabled: config?.enabled !== false && config?.culling?.enabled !== false,
+    defaultMaxRenderDistance: config?.culling?.defaultMaxRenderDistance ?? drawDistance ?? DEFAULT_CULLING_SETTINGS.defaultMaxRenderDistance,
+  };
+}
+
 /**
  * The per-frame half of {@link CullingProvider}: reads the live render camera, updates the
  * engine VisibilitySystem and publishes the predicate/changes the contexts expose.
@@ -134,9 +151,7 @@ export function cullingProviderDraw(
     configRaw = props.config;
     drawDistanceFor = props.drawDistance;
     enabled = nextEnabled;
-    const resolved = props.drawDistance === undefined
-      ? props.config
-      : { ...props.config, culling: { ...props.config?.culling, defaultMaxRenderDistance: props.config?.culling?.defaultMaxRenderDistance ?? props.drawDistance } };
+    const resolved = props.drawDistance === undefined ? props.config : { ...props.config, culling: renderCullingSettings(props) };
     driver?.dispose();
     driver = null;
     published.generation = -1;
@@ -195,6 +210,9 @@ export function CullingProvider({ config, drawDistance, children }: { config: Vi
   const changes = useMemo(createVisibilityChanges, []);
   const propsRef = useRef<CullingProviderDrawProps>({ config, drawDistance });
   propsRef.current = { config, drawDistance };
+  const settings = useMemo(() => renderCullingSettings({ config, drawDistance }), [config, drawDistance]);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   if (drawRef.current === null) {
     drawRef.current = cullingProviderDraw(ctx, () => propsRef.current, predicateRef, changes);
   }
@@ -202,7 +220,9 @@ export function CullingProvider({ config, drawDistance, children }: { config: Vi
 
   return (
     <CullingContext.Provider value={predicateRef}>
-      <ChangesContext.Provider value={changes}>{children}</ChangesContext.Provider>
+      <CullingSettingsContext.Provider value={settingsRef}>
+        <ChangesContext.Provider value={changes}>{children}</ChangesContext.Provider>
+      </CullingSettingsContext.Provider>
     </CullingContext.Provider>
   );
 }

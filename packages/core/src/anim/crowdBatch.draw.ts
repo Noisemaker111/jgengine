@@ -14,6 +14,8 @@ export interface CrowdBatchPlacement {
   scale: number;
   /** Translation applied after the member's own pose, so the baked rig stands where its own rig would. */
   offset: THREE.Vector3;
+  /** The offset is already scaled by model placement and needs only the member's yaw. */
+  offsetAlreadyScaled?: boolean;
   /** Radius of the posed geometry around the placement origin, before member scaling. */
   radius?: number;
 }
@@ -42,12 +44,15 @@ export interface CrowdBatchFrame {
   playback: Map<string, CrowdPlayback>;
   /** Ids written into the compacted instance slots, in draw order. */
   ids: string[];
+  /** Conservative radius of a rigid instance around its pose, including placement. */
+  boundsPadding?: number | undefined;
 }
 
 const scratchMatrix = new THREE.Matrix4();
 const scratchOffset = new THREE.Matrix4();
 const scratchQuaternion = new THREE.Quaternion();
 const scratchPosition = new THREE.Vector3();
+const scratchPlacement = new THREE.Vector3();
 const scratchScale = new THREE.Vector3();
 
 const WHITE = new THREE.Color(1, 1, 1);
@@ -105,10 +110,15 @@ export function writeCrowdBatch(frame: CrowdBatchFrame): number {
       play.setXYZ(count, entry.clip, entry.offset, 1);
     }
     scratchQuaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, member.rotationY);
-    const scale = placement.scale * (member.size ?? 1);
+    scratchPosition.set(member.x, member.y, member.z);
+    const size = member.size ?? 1;
+    const scale = placement.scale * size;
     maxScale = Math.max(maxScale, Math.abs(scale));
-    scratchMatrix.compose(scratchPosition.set(member.x, member.y, member.z), scratchQuaternion, scratchScale.setScalar(scale));
-    scratchMatrix.multiply(scratchOffset.makeTranslation(placement.offset.x, placement.offset.y, placement.offset.z));
+    if (placement.offsetAlreadyScaled === true) {
+      scratchPosition.add(scratchPlacement.copy(placement.offset).multiplyScalar(size).applyQuaternion(scratchQuaternion));
+    }
+    scratchMatrix.compose(scratchPosition, scratchQuaternion, scratchScale.setScalar(scale));
+    if (placement.offsetAlreadyScaled !== true) scratchMatrix.multiply(scratchOffset.makeTranslation(placement.offset.x, placement.offset.y, placement.offset.z));
     mesh.setMatrixAt(count, scratchMatrix);
     if (mesh.instanceColor !== null) mesh.setColorAt(count, tintColor(member.tint));
     ids[count] = id;
@@ -129,7 +139,7 @@ export function writeCrowdBatch(frame: CrowdBatchFrame): number {
     // an InstancedMesh per instance.
     const sphere = mesh.boundingSphere ?? (mesh.boundingSphere = new THREE.Sphere());
     sphere.center.set((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
-    const radius = placement.radius === undefined ? placement.scale * 1.2 : placement.radius * maxScale;
+    const radius = frame.boundsPadding ?? (placement.radius === undefined ? placement.scale * 1.2 : placement.radius * maxScale);
     sphere.radius = Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) / 2 + radius;
   }
   return count;
