@@ -6,21 +6,27 @@ import { defineStore } from "@jgengine/core/store/defineStore";
 import { seededRng } from "@jgengine/core/shell/gameKit.draw";
 
 import { STARTING_GOLD, STARTING_LIVES } from "../entities/base/catalog";
-import { campaign, councilAdd, difficultyOf, recordStars, starsFor } from "../campaign";
+import { campaign, councilAdd, difficultyOf, recordOvertime, recordStars, starsFor } from "../campaign";
+import { eraOf } from "./endless";
+import { isOvertime, waveTotal } from "./mode";
+import { keepProfile } from "../thumbs";
 import { keep } from "../keep";
 import { currentWaveNumber } from "../session";
-import { DIRECTOR_SEED, TOTAL_WAVES } from "./manifest";
+import { DIRECTOR_SEED } from "./manifest";
+import { recordDistrict } from "../season";
+import { duesFor, earnDues, unionOpening } from "../union";
+import { activeMap } from "../../maps";
 
 export interface BoonEffect {
-  /** Extra gold in the next defense's opening purse. */
+  /** Extra cash in the next day's opening till. */
   gold?: number;
-  /** Extra lives on the next keep. */
+  /** Extra attention span for the next day. */
   lives?: number;
   /** Added to the kill-pay multiplier for the whole run, as a fraction (0.4 = +40%). */
   bounty?: number;
 }
 
-/** A relic the result card can offer: banked progress the next defense carries in. */
+/** A perk the end-of-day card can offer: banked progress the next day carries in. */
 export interface BoonDef {
   id: string;
   label: string;
@@ -31,11 +37,11 @@ export interface BoonDef {
 }
 
 export const BOONS: readonly BoonDef[] = [
-  { id: "spoils", label: "Spoils of the Keep", detail: "+60 gold in the opening purse", weight: 3, effect: { gold: 60 } },
-  { id: "gate", label: "Reinforced Gate", detail: "+5 lives on the keep", weight: 3, effect: { lives: 5 } },
-  { id: "writ", label: "Bounty Writ", detail: "Kill pay +40% for the whole run", weight: 2, effect: { bounty: 0.4 } },
-  { id: "levy", label: "Warden's Levy", detail: "+35 gold and kill pay +15%", weight: 2, effect: { gold: 35, bounty: 0.15 } },
-  { id: "mason", label: "Stonemason's Gift", detail: "+3 lives and +25 gold", weight: 2, effect: { lives: 3, gold: 25 } },
+  { id: "tipjar", label: "Tip Jar", detail: "+60 cash in the opening till", weight: 3, effect: { gold: 60 } },
+  { id: "watch", label: "Neighborhood Watch", detail: "+5 attention span", weight: 3, effect: { lives: 5 } },
+  { id: "scrapyard", label: "Scrapyard Contract", detail: "Cash per kill +40% for the whole day", weight: 2, effect: { bounty: 0.4 } },
+  { id: "potluck", label: "Church Potluck", detail: "+35 cash and cash per kill +15%", weight: 2, effect: { gold: 35, bounty: 0.15 } },
+  { id: "flipphone", label: "Grandpa's Flip Phone", detail: "+3 attention span and +25 cash", weight: 2, effect: { lives: 3, gold: 25 } },
 ];
 
 /**
@@ -144,8 +150,15 @@ export function finishRun(ctx: GameContext): void {
   const held = world.fact("keep.held") === true;
   const difficulty = campaign.read(ctx).difficulty;
   world.set("keep.stars", recordStars(ctx, starsFor(held, world.num("keep.lives"), world.num("keep.lives_max"), difficulty)));
+  const reached = Math.max(1, Math.min(waveTotal(), currentWaveNumber()));
+  if (isOvertime()) {
+    world.set("keep.board_place", recordOvertime(ctx, { wave: reached, map: activeMap(), era: eraOf(reached).label, manager: keepProfile.commander }));
+  } else {
+    recordDistrict(ctx, activeMap(), world.num("keep.stars"));
+  }
+  earnDues(ctx, duesFor(held, reached, world.num("keep.stars")));
   const loop = relicLoop(ctx);
-  const wave = Math.max(1, Math.min(TOTAL_WAVES, currentWaveNumber()));
+  const wave = reached;
   loop.carry(world.num("keep.gold"));
   const settlement = loop.settle({ share: BANK_RULE.share });
   const previous = legacy.read(ctx);
@@ -207,9 +220,10 @@ export function openingLives(state: LegacyState): number {
 export function openingKeep(ctx: GameContext): { gold: number; lives: number } {
   const banked = legacy.read(ctx);
   const difficulty = difficultyOf(ctx);
+  const union = unionOpening(campaign.read(ctx));
   return {
-    gold: Math.max(0, openingGold(banked) + difficulty.gold + councilAdd(ctx, "opening_gold")),
-    lives: Math.max(1, openingLives(banked) - STARTING_LIVES + difficulty.lives + councilAdd(ctx, "lives")),
+    gold: Math.max(0, openingGold(banked) + difficulty.gold + councilAdd(ctx, "opening_gold") + union.gold),
+    lives: Math.max(1, openingLives(banked) - STARTING_LIVES + difficulty.lives + councilAdd(ctx, "lives") + union.lives),
   };
 }
 

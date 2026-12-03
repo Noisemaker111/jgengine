@@ -9608,6 +9608,16 @@
       "intent": "load a folder of OBJ meshes, PNG textures and a placement file as instanced, culled batches"
     },
     {
+      "id": "scene-set",
+      "packages": [
+        "@jgengine/core"
+      ],
+      "module": "@jgengine/core/editor/sceneSet",
+      "gameFacing": false,
+      "probe": null,
+      "intent": "several authored scene documents per game with a live, switchable active scene"
+    },
+    {
       "id": "scene-swap-card",
       "packages": [
         "@jgengine/core"
