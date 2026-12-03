@@ -44,6 +44,49 @@ export function bootCaptureState(session: PlaySession, capture: GameCaptureConfi
   }
 }
 
+let pageStorageInUse = false;
+
+function freshPageStorage(): () => void {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const items = new Map<string, string>();
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    value: {
+      get length() { return items.size; },
+      key: (index: number) => [...items.keys()][index] ?? null,
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => { items.set(key, String(value)); },
+      removeItem: (key: string) => { items.delete(key); },
+      clear: () => { items.clear(); },
+    },
+  });
+  return () => {
+    if (previous === undefined) Reflect.deleteProperty(globalThis, "localStorage");
+    else Object.defineProperty(globalThis, "localStorage", previous);
+  };
+}
+
+/**
+ * Scope simulated page storage to a headless run. The global only has room for one owner per realm;
+ * overlapping calls fail immediately, and suite workers in separate realms still run in parallel.
+ * @internal shared with the game suite's proof runner
+ */
+export async function withHeadlessPageStorage<T>(run: () => Promise<T>, reuseExisting = false): Promise<T> {
+  if (pageStorageInUse) throw new Error("headless runs cannot overlap in one realm; run them sequentially or in separate workers");
+  pageStorageInUse = true;
+  try {
+    if (reuseExisting && "localStorage" in globalThis) return await run();
+    const restore = freshPageStorage();
+    try {
+      return await run();
+    } finally {
+      restore();
+    }
+  } finally {
+    pageStorageInUse = false;
+  }
+}
+
 /**
  * Play a proof flow headless: the real game through {@link createPlaySession}, keys mapped to the game's own
  * bindings, every wait in game time, so a flow that takes a minute in the browser takes seconds here.
@@ -51,32 +94,8 @@ export function bootCaptureState(session: PlaySession, capture: GameCaptureConfi
  *
  * @capability headless-flow play a game's TypeScript proof flow headless in seconds, with typed keys and probe checks
  */
-/**
- * An empty `localStorage` for a headless run that has none, as a fresh browser profile has: a game that
- * keeps its record in the page's storage boots the way a new player's does. Returns the undo.
- */
-function freshPageStorage(): () => void {
-  if ("localStorage" in globalThis) return () => undefined;
-  const items = new Map<string, string>();
-  const storage = {
-    get length() { return items.size; },
-    key: (index: number) => [...items.keys()][index] ?? null,
-    getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => { items.set(key, String(value)); },
-    removeItem: (key: string) => { items.delete(key); },
-    clear: () => { items.clear(); },
-  };
-  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
-  return () => { Reflect.deleteProperty(globalThis, "localStorage"); };
-}
-
 export async function runFlowHeadless<TProbe extends ProbeReadings>(flow: HeadlessProofFlow<TProbe>, options: HeadlessFlowOptions = {}): Promise<FlowRunReport> {
-  const unstore = freshPageStorage();
-  try {
-    return await playFlowHeadless(flow, options);
-  } finally {
-    unstore();
-  }
+  return withHeadlessPageStorage(() => playFlowHeadless(flow, options), true);
 }
 
 async function playFlowHeadless<TProbe extends ProbeReadings>(flow: HeadlessProofFlow<TProbe>, options: HeadlessFlowOptions): Promise<FlowRunReport> {

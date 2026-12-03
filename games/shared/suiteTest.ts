@@ -64,9 +64,8 @@ async function runSuiteInWorkers(game: string, gameDir: string, content: SuiteCo
 
 /**
  * A game's suite test: runs every proof in `proofs/sim/` and the content check headless, writes
- * `proofs/suite-report.json` (outside CI), and fails when the game's suite declarations are wrong or an
- * entry the committed report had proven is no longer proven. A missing or failing entry that was never
- * proven is the game's honest score, not a test failure.
+ * `proofs/suite-report.json` on a passing run outside CI, and fails on any registered proof failure,
+ * invalid declaration, or lost coverage. Unimplemented catalog entries still count as missing.
  */
 export function suiteTest(gameDir: string, content: SuiteContent | null = null): void {
   test("game suite: proofs and content check", async () => {
@@ -77,15 +76,19 @@ export function suiteTest(gameDir: string, content: SuiteContent | null = null):
     const previous = readSuiteReport(gameDir);
     const score = scoreGameSuite(id, config, report);
     console.log(renderSuiteText(score).filter((line) => !line.startsWith("  proven")).join("\n"));
+    const failed = report.proofs.filter((proof) => !proof.ok);
+    const proofCount = `${id}: ${report.proofs.length - failed.length}/${report.proofs.length} registered proofs passed`;
+    console.log(proofCount);
     const regressed = previous === null ? [] : suiteRegressions(scoreGameSuite(id, config, previous), score);
     const written = `${JSON.stringify(report, null, 2)}\n`;
     // `jgengine suite` scores this run, regressed or not, from the file it names.
     const runOut = process.env[SUITE_RUN_OUT_ENV];
     if (runOut !== undefined && runOut !== "") writeFileSync(runOut, written);
-    // A regressed run keeps the committed report, so the next run still sees what was proven.
-    const writes = process.env["CI"] === undefined;
-    if (writes && regressed.length === 0) writeFileSync(join(gameDir, SUITE_REPORT_FILE), written);
+    if (failed.length > 0) {
+      throw new Error([proofCount, ...failed.map((proof) => `${proof.file}: ${proof.failure ?? "failed"}`)].join("\n"));
+    }
     expect(score.problems).toEqual([]);
     expect(regressed).toEqual([]);
+    if (process.env["CI"] === undefined) writeFileSync(join(gameDir, SUITE_REPORT_FILE), written);
   }, 1_200_000);
 }

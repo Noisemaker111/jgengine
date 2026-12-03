@@ -72,6 +72,10 @@ they require with headless proofs in `proofs/sim/` and a content check in `proof
 `jgengine suite <game>` prints it by area. Flows and screenshots are for
 look and feel; they never count toward it.
 
+Every registered proof file must pass, even if another file proves the same entry. Missing catalog
+entries still reduce the coverage score without failing the runner; a passing suite with no registered
+proof files hasn't simulated any play.
+
 A flow is TypeScript against the game's own probe; it names the capture state it boots, and runs
 headless (game time, no browser) unless it sets `browser: true` or the run passes `--browser`:
 

@@ -44,7 +44,7 @@ function suiteGames(): string[] {
 /**
  * Run a game's suite test and score the run it made, regressed or not: the test keeps the committed
  * report when a proven entry regressed, so that report would still read green. The test's own output is
- * shown only when it fails; `ok` is false then (a regression or a wrong declaration).
+ * shown only when it fails; `ok` is false then. No fresh report means no live score.
  */
 function runSuiteTest(game: string): { ok: boolean; score: GameSuiteScore | null } {
   const dir = join(gamesDir, game);
@@ -65,9 +65,15 @@ function runSuiteTest(game: string): { ok: boolean; score: GameSuiteScore | null
     if (run.exitCode !== 0) {
       process.stdout.write(run.stdout.toString());
       process.stderr.write(run.stderr.toString());
-      console.error(`${game}: the suite test failed (a proven entry regressed, or a declaration is wrong)`);
+      console.error(`${game}: the suite test failed; see the reported errors above`);
     }
-    const score = existsSync(out) ? scoreSuiteReport(dir, parseSuiteReport(JSON.parse(readFileSync(out, "utf8")))) : null;
+    if (!existsSync(out)) {
+      console.error(`${game}: the suite test wrote no live report; use --no-run to view the committed score`);
+      return { ok: false, score: null };
+    }
+    const report = parseSuiteReport(JSON.parse(readFileSync(out, "utf8")));
+    if (run.exitCode === 0) console.log(`${game}: ${report.proofs.filter((proof) => proof.ok).length}/${report.proofs.length} registered proofs passed`);
+    const score = scoreSuiteReport(dir, report);
     return { ok: run.exitCode === 0, score };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
@@ -124,8 +130,11 @@ function main(argv: string[]): number {
     if (flags.has("--no-run")) score = scoreCommittedSuite(dir);
     else {
       const run = runSuiteTest(game);
-      if (!run.ok) ok = false;
-      score = run.score ?? scoreCommittedSuite(dir);
+      if (!run.ok) {
+        ok = false;
+        if (run.score === null) continue;
+      }
+      score = run.score;
     }
     if (score === null) {
       console.error(`${game}: jgengine.json declares no "suite": add { "suite": { "genres": [...] } } and read the required entries`);
