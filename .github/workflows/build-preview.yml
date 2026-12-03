@@ -45,20 +45,34 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pull_request }}
           PR_SHA: ${{ inputs.head_sha }}
-          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SOURCE_SHA: ${{ github.sha }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           if [[ -n $PR ]]; then
             [[ $PR =~ ^[1-9][0-9]*$ && $PR_SHA =~ ^[a-f0-9]{40}$ ]]
-            head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq 'select(.state == "open" and .base.ref == "main") | .head.sha')
-            [[ $head == "$PR_SHA" ]] || { echo 'The PR is closed, targets another branch, or has a newer head.'; exit 1; }
-            SOURCE_SHA=$PR_SHA
+            pull=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR")
+            [[ $(jq -r 'select(.state == "open" and .base.ref == "main") | .head.sha' <<< "$pull") == "$PR_SHA" ]] ||
+              { echo 'The PR is closed, targets another branch, or has a newer head.'; exit 1; }
+            SOURCE_SHA=$(jq -r 'select(.mergeable == true) | .merge_commit_sha // empty' <<< "$pull")
+            EXPECTED_HEAD=$PR_SHA
+            SOURCE_SHA=${SOURCE_SHA:-$PR_SHA}
           fi
           echo "sha=$SOURCE_SHA" >> "$GITHUB_OUTPUT"
+          echo "head=$EXPECTED_HEAD" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           ref: ${{ steps.source.outputs.sha }}
           persist-credentials: false
           filter: blob:none
+      - name: Verify the checked-out preview includes the requested PR head
+        if: steps.source.outputs.head != ''
+        env:
+          EXPECTED_HEAD: ${{ steps.source.outputs.head }}
+        run: |
+          head=$(git rev-parse HEAD)
+          parent=$(git cat-file commit HEAD | sed -n '3s/^parent //p;3q')
+          [[ $head == "$EXPECTED_HEAD" || $parent == "$EXPECTED_HEAD" ]] ||
+            { echo 'GitHub’s test merge no longer matches the requested PR. Dispatch again with the current head.'; exit 1; }
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.2

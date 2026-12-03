@@ -162,7 +162,8 @@ jobs:
           for attempt in {1..12}; do
             if curl --silent --show-error --fail --max-time 10 "$url/__preview.json" |
               jq -e --arg commit "$SHA" --arg branch "$BRANCH" '.commit == $commit and .branch == $branch' > /dev/null; then
-              pages=(/ /previews /games /play/ /llms.txt)
+              pages=(/ /games /play/ /llms.txt)
+              if [[ $BRANCH == main ]]; then pages+=(/previews); fi
               for file in "$RUNNER_TEMP"/preview-assets/games/*.html; do
                 [[ -f $file ]] || break
                 game=${file##*/}
