@@ -1,3 +1,4 @@
+import { escapeHtml } from "./escapeHtml";
 import { cliVersion } from "./pkg";
 import { sharedBuilderFiles } from "./templates/sharedBuilder";
 import {
@@ -70,6 +71,15 @@ export type {
   TemplateVariant,
 } from "./templates/types";
 export { LANDFORM_START_NAMES } from "./templates/types";
+
+const sharingMd = `
+## Share a playtest
+
+- \`npx jgengine dev --share\` shares your running development server for a live, hot-reloading playtest. Leave it running while people play.
+- \`npx jgengine deploy --preview\` builds a static snapshot and prints a Cloudflare Pages preview URL. Set up a dedicated preview account and a \`-preview\` Pages project first; see the [JGengine CLI setup](https://github.com/Noisemaker111/jgengine/tree/main/packages/jgengine#share-a-playtest).
+
+Both links let other people load your game. Don't share private builds or include secrets in the game bundle. The Pages preview discourages indexing; it isn't password-protected by default.
+`;
 
 /** @internal */
 export function gameTemplate(options: TemplateOptions): TemplateFile[] {
@@ -171,5 +181,11 @@ export function gameTemplate(options: TemplateOptions): TemplateFile[] {
     { path: "src/game/ui/theme.ts", contents: runeThemeTs },
     { path: "src/game/ui/GameUI.tsx", contents: board ? runeBoardGameUiTsx(name) : gameUiTsx(name, editor, loop) },
   ];
-  return withJsxSource(options.shape === "shared-world-builder" ? sharedBuilderFiles(files, options) : files);
+  const rendered = builder ? sharedBuilderFiles(files, options) : files;
+  if (variant === "standalone") {
+    const readme = rendered.findIndex(file => file.path === "README.md");
+    if (readme < 0) rendered.push({ path: "README.md", contents: `# ${escapeHtml(name)}\n\n[Build plan](PLAN.md).\n${sharingMd}` });
+    else rendered[readme] = { path: "README.md", contents: `${rendered[readme]!.contents}${sharingMd}` };
+  }
+  return withJsxSource(rendered);
 }

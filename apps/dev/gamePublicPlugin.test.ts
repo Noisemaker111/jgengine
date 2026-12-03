@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { contentKey, imageVariantName } from "../../games/shared/textureVariants";
-import { gamePrefetchList, gamePublicDirs, gamePublicIndexModule, libraryPullGameDir, listPublicFiles, resolvePublicFile, splitGamePublicUrl, writeGamePublics } from "./gamePublicPlugin";
+import { gamePrefetchList, gamePublicDirs, gamePublicIndexModule, libraryPullGameDir, listPublicFiles, resolvePublicFile, sharedPublicFile, splitGamePublicUrl, writeGamePublics } from "./gamePublicPlugin";
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), "game-public-"));
@@ -40,6 +40,21 @@ describe("each game's own files reach the runner", () => {
     expect(readFileSync(join(out, "games", "harbor", "models", "imported", "nature", "Bush.glb"), "utf8")).toBe("harbor");
     expect(readFileSync(join(out, "games", "fernwild", "models", "imported", "nature", "Bush.glb"), "utf8")).toBe("fernwild");
     expect(existsSync(join(out, "games", "notes"))).toBe(false);
+  });
+
+  test.skipIf(process.platform === "win32")("shared games copy approved pack links, not links outside the public roots", () => {
+    const { root, games } = fixture();
+    const publicDir = join(games, "harbor", "public");
+    const store = join(root, "packs");
+    mkdirSync(store);
+    writeFileSync(join(store, "model.glb"), "approved pack");
+    symlinkSync(join(store, "model.glb"), join(publicDir, "pack.glb"));
+    symlinkSync(join(root, "secret.txt"), join(publicDir, "not-public.txt"));
+    const isAllowed = (path: string) => sharedPublicFile(path, [realpathSync(publicDir), realpathSync(store)]);
+    expect(isAllowed(join(publicDir, "not-public.txt"))).toBe(false);
+    writeGamePublics(join(root, "out"), new Map([["harbor", publicDir]]), () => isAllowed);
+    expect(existsSync(join(root, "out", "games", "harbor", "not-public.txt"))).toBe(false);
+    expect(readFileSync(join(root, "out", "games", "harbor", "pack.glb"), "utf8")).toBe("approved pack");
   });
 
   test("the runner module names one lazy list per game", () => {

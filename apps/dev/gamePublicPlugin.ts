@@ -1,6 +1,6 @@
-import { copyFileSync, createReadStream, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { copyFileSync, createReadStream, existsSync, linkSync, mkdirSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { basename, dirname, extname, join, normalize, resolve, sep } from "node:path";
+import { basename, dirname, extname, join, normalize, relative, resolve, sep } from "node:path";
 
 import type { Plugin, ViteDevServer } from "vite";
 
@@ -8,6 +8,7 @@ import { assetStoreRoot } from "../../packages/assets/src/assetStore";
 import { gameAssetText, LIBRARY_PULL_ROUTE, libraryPullMiddleware } from "../../games/shared/provisionAssets";
 import { compressedVariant, textureVariantDir } from "../../games/shared/textureVariants";
 import { prefetchTier, type PrefetchItem } from "../../packages/core/src/boot/prefetchTier";
+import { publicPath } from "../../packages/jgengine/src/dev/shareProxy";
 
 const TYPES: Readonly<Record<string, string>> = {
   ".gltf": "model/gltf+json",
@@ -60,11 +61,12 @@ export function gamePublicDirs(servedGameDir: string | undefined, gamesDir: stri
 }
 
 /** Every file under a game's `public/`, as the root-absolute path the game asks for (`/models/a.glb`), links followed. */
-export function listPublicFiles(dir: string): string[] {
+export function listPublicFiles(dir: string, allow?: (path: string) => boolean): string[] {
   const out: string[] = [];
   const walk = (abs: string, rel: string): void => {
     for (const name of readdirSync(abs).sort()) {
       const path = join(abs, name);
+      if (allow !== undefined && !allow(path)) continue;
       const stat = statSync(path, { throwIfNoEntry: false });
       if (stat === undefined) continue;
       if (stat.isDirectory()) walk(path, `${rel}/${name}`);
@@ -186,22 +188,42 @@ export function splitGamePublicUrl(url: string): { game: string; path: string } 
  * {@link GAME_PUBLIC_MODULE} points the game at. Files are hard-linked where the volume allows (the
  * shared asset store is large), copied otherwise.
  */
-export function writeGamePublics(outDir: string, dirs: ReadonlyMap<string, string>): number {
+function copyPublicFiles(outDir: string, dir: string, allow?: (path: string) => boolean): number {
   let written = 0;
-  for (const [game, dir] of dirs) {
-    for (const path of listPublicFiles(dir)) {
-      const from = join(dir, ...path.split("/"));
-      const to = join(outDir, GAME_PUBLIC_FOLDER, game, ...path.split("/"));
-      mkdirSync(dirname(to), { recursive: true });
-      try {
-        linkSync(from, to);
-      } catch {
-        copyFileSync(from, to);
-      }
-      written += 1;
+  for (const path of listPublicFiles(dir, allow)) {
+    const from = join(dir, ...path.split("/"));
+    const source = allow === undefined ? from : realpathSync(from);
+    if (allow !== undefined && !allow(source)) continue;
+    const to = join(outDir, ...path.split("/"));
+    mkdirSync(dirname(to), { recursive: true });
+    try {
+      linkSync(source, to);
+    } catch {
+      copyFileSync(source, to);
     }
+    written++;
   }
   return written;
+}
+
+export function writeGamePublics(outDir: string, dirs: ReadonlyMap<string, string>, allow?: (dir: string) => (path: string) => boolean): number {
+  let written = 0;
+  for (const [game, dir] of dirs) {
+    written += copyPublicFiles(join(outDir, GAME_PUBLIC_FOLDER, game), dir, allow?.(dir));
+  }
+  return written;
+}
+
+export function sharedPublicFile(file: string, roots: readonly string[]): boolean {
+  try {
+    const actual = realpathSync(file);
+    return roots.some((root) => {
+      if (actual !== root && !actual.startsWith(root + sep)) return false;
+      return publicPath(`/${relative(root, actual).split(sep).join("/")}`) !== null;
+    });
+  } catch {
+    return false;
+  }
 }
 
 /** The runner module that lists each game's own files and what to fetch when it opens, one lazy chunk per game. */
@@ -227,9 +249,17 @@ export function libraryPullGameDir(dirs: ReadonlyMap<string, string>, gamesDir: 
  * and in a production build as files written next to the bundle, and gives the runner each game's
  * file list (`virtual:jgengine-game-public`) so a game's `/models/…` resolves to its own copy.
  */
-export function gamePublicPlugin(servedGameDir: string | undefined, gamesDir: string): Plugin {
+export function gamePublicPlugin(servedGameDir: string | undefined, gamesDir: string, shared = false): Plugin {
   const dirs = gamePublicDirs(servedGameDir, gamesDir);
-  const variantDir = textureVariantDir(assetStoreRoot(dirname(resolve(gamesDir))));
+  const repoRoot = dirname(resolve(gamesDir));
+  const assetStore = assetStoreRoot(repoRoot);
+  const variantDir = textureVariantDir(assetStore);
+  const canonicalStore = shared && existsSync(assetStore) ? realpathSync(assetStore) : assetStore;
+  const canonicalRepo = shared ? realpathSync(repoRoot) : repoRoot;
+  const allow = shared ? (dir: string) => {
+    const root = join(canonicalRepo, relative(repoRoot, dir));
+    return (file: string): boolean => sharedPublicFile(file, [root, canonicalStore]);
+  } : undefined;
   let outDir = "";
   let runnerPublic = "";
   let server: ViteDevServer | undefined;
@@ -248,9 +278,16 @@ export function gamePublicPlugin(servedGameDir: string | undefined, gamesDir: st
       if (id === resolvedIndex) return gamePublicIndexModule([...dirs.keys()]);
       if (!id.startsWith(`${resolvedIndex}/`)) return;
       const dir = dirs.get(id.slice(resolvedIndex.length + 1));
-      const files = dir === undefined ? [] : listPublicFiles(dir);
-      const prefetch = dir === undefined ? [] : gamePrefetchList(gameAssetText(dirname(dir)), files, new Set(listPublicFiles(runnerPublic)), (path) =>
-        resolvePublicFile(path, dir) ?? resolvePublicFile(path, runnerPublic));
+      const allowGame = dir === undefined ? undefined : allow?.(dir);
+      const allowRunner = allow?.(runnerPublic);
+      const files = dir === undefined ? [] : listPublicFiles(dir, allowGame);
+      const runnerFiles = listPublicFiles(runnerPublic, allowRunner);
+      const prefetch = dir === undefined ? [] : gamePrefetchList(gameAssetText(dirname(dir)), files, new Set(runnerFiles), (path) => {
+        const rootFile = resolvePublicFile(path, dir);
+        if (rootFile !== null && (allowGame === undefined || allowGame(rootFile))) return rootFile;
+        const sharedFile = resolvePublicFile(path, runnerPublic);
+        return sharedFile !== null && (allowRunner === undefined || allowRunner(sharedFile)) ? sharedFile : null;
+      });
       return `export const files = ${JSON.stringify(files)};
 export const prefetch = ${JSON.stringify(prefetch)};
 `;
@@ -268,13 +305,17 @@ export const prefetch = ${JSON.stringify(prefetch)};
       };
       devServer.watcher.on("add", refresh);
       devServer.watcher.on("unlink", refresh);
-      devServer.middlewares.use(LIBRARY_PULL_ROUTE, libraryPullMiddleware((game) => libraryPullGameDir(dirs, gamesDir, game)));
+      if (!shared) devServer.middlewares.use(LIBRARY_PULL_ROUTE, libraryPullMiddleware((game) => libraryPullGameDir(dirs, gamesDir, game)));
       devServer.middlewares.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
         if (req.method !== "GET" && req.method !== "HEAD") return next();
         const split = splitGamePublicUrl(req.url ?? "");
         const dir = split === null ? undefined : dirs.get(split.game);
         const file = split === null || dir === undefined ? null : resolvePublicFile(split.path, dir, variantDir);
         if (file === null) return next();
+        if (allow !== undefined && (dir === undefined || !allow(dir)(file))) {
+          res.statusCode = 404;
+          return void res.end();
+        }
         res.statusCode = 200;
         res.setHeader("Content-Type", TYPES[extname(file).toLowerCase()] ?? "application/octet-stream");
         res.setHeader("Content-Length", String(statSync(file).size));
@@ -283,7 +324,8 @@ export const prefetch = ${JSON.stringify(prefetch)};
       });
     },
     writeBundle() {
-      const written = writeGamePublics(outDir, dirs);
+      if (allow !== undefined) copyPublicFiles(outDir, runnerPublic, allow(runnerPublic));
+      const written = writeGamePublics(outDir, dirs, allow);
       this.info(`wrote ${written} game public files under ${GAME_PUBLIC_FOLDER}/`);
     },
   };

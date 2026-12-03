@@ -201,6 +201,9 @@ const gitignore = `node_modules/
 dist/
 shots/
 .jgengine/
+.env
+.env.*
+!.env.example
 *.log
 .DS_Store
 `;

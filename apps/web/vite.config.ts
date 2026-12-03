@@ -13,6 +13,7 @@ import { gamesIndexPlugin, siteAliases } from "./vite.site";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 const devAppRoot = fileURLToPath(new URL("../dev", import.meta.url));
+const shared = process.env["JGENGINE_DEV_SHARE"] === "1";
 const registryScript = fileURLToPath(
   new URL("../../scripts/build-registry.ts", import.meta.url),
 );
@@ -209,8 +210,10 @@ const sitePagesDevPlugin = (): Plugin => ({
   },
 });
 
-export default defineConfig({
-  server: { port: 3000, fs: { allow: [repoRoot] } },
+export default defineConfig(({ command }) => ({
+  server: { port: 3000, fs: { allow: shared
+    ? [fileURLToPath(new URL(".", import.meta.url)), fileURLToPath(new URL("../../node_modules", import.meta.url)), fileURLToPath(new URL("../../packages/core", import.meta.url))]
+    : [repoRoot] } },
   resolve: { alias: siteAliases },
   environments: {
     // The browser entry and the stylesheet; `scripts/prerender.ts` reads the manifest to link each page's files.
@@ -224,17 +227,17 @@ export default defineConfig({
     worker: { build: { outDir: "dist/server" } },
   },
   plugins: [
-    cloudflare({ viteEnvironment: { name: "worker" } }),
+    ...(command === "serve" && shared ? [] : [cloudflare({ viteEnvironment: { name: "worker" } })]),
     checkAssetsBeforeUploadPlugin(),
     tailwindcss(),
     // Dev only: publish this server (so `bun run perf live <game>` finds it) and accept the
     // in-page perf report a game pushes from the /play runner it serves.
     devServerMarkerPlugin({ kind: "website" }),
-    devReportPlugin(),
+    ...(shared ? [] : [devReportPlugin()]),
     sitePagesDevPlugin(),
     registryPlugin(),
     gamesIndexPlugin(),
     gamesPlayerPlugin(),
     gamesPlayerDevPlugin(),
   ],
-});
+}));
