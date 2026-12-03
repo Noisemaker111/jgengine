@@ -193,6 +193,7 @@ export const SHARDS: readonly Shard[] = [
       "packages/ws",
       "packages/assets",
       "packages/sql",
+      "packages/agents",
       "packages/rapier",
       "packages/convex",
       "packages/navbake",

@@ -26,6 +26,8 @@
       "@jgengine/rapier": ["./packages/rapier/src/index.ts"],
       "@jgengine/rapier/*": ["./packages/rapier/src/*"],
       "@jgengine/simulations/*": ["./packages/simulations/src/*"],
+      "@jgengine/agents": ["./packages/agents/src/index.ts"],
+      "@jgengine/agents/*": ["./packages/agents/src/*"],
       "@jgengine/sql": ["./packages/sql/src/index.ts"],
       "@jgengine/sql/*": ["./packages/sql/src/*"],
       "@jgengine/ws": ["./packages/ws/src/index.ts"],

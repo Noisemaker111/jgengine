@@ -17,7 +17,7 @@ export const PACKAGE_LAYERS: { label: string; note: string; packages: string[] }
   {
     label: "Transport & persistence",
     note: "import core and nothing else",
-    packages: ["@jgengine/ws", "@jgengine/sql"],
+    packages: ["@jgengine/ws", "@jgengine/sql", "@jgengine/agents"],
   },
   {
     label: "Foundation",
@@ -31,6 +31,7 @@ export const PACKAGES: { name: string; blurb: string }[] = [
   { name: "@jgengine/ws", blurb: "Browser-safe WebSocket client backend: protocol codec, createWsBackend." },
   { name: "@jgengine/node", blurb: "Standalone authoritative host: tick loop, snapshots, save cadence, WS server." },
   { name: "@jgengine/sql", blurb: "HostPersistence on Postgres through a structural pool interface." },
+  { name: "@jgengine/agents", blurb: "Live coding agents as game entities: one event schema, in-process adapters for Claude Code, Codex, OpenCode and T3 Code, and a Vite dev-server feed." },
   { name: "@jgengine/convex", blurb: "Convex adapters: game transport, presence transport." },
   { name: "@jgengine/assets", blurb: "License-verified index of CC0 3D models — typed index + pull CLI." },
 ];
