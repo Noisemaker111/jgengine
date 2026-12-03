@@ -1,7 +1,7 @@
 # Deepward
 
 <!-- suite-score: written by `bun run gen` from proofs/suite-report.json -->
-Game suite: **0/16 proven · 16 missing** · `jgengine suite deepward`
+Game suite: **2/16 proven · 14 missing** · `jgengine suite deepward`
 <!-- /suite-score -->
 
 A first-person extraction slice built on published JGengine packages. Leave
