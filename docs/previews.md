@@ -13,21 +13,18 @@ open PRs only; old preview deployments are subject to
 
 ## Set up the repository’s preview project
 
-1. In a dedicated non-production Cloudflare account, create a **Direct Upload** Pages project
-   called `jgengine-preview` with `no-production` as its production branch. For example, in a
-   shell authenticated to that account, use Wrangler already installed by `bun install --frozen-lockfile`:
-   `node apps/web/node_modules/wrangler/bin/wrangler.js pages project create jgengine-preview --production-branch no-production --force`.
-   Don't connect Git, attach a custom domain, set runtime secrets or add database/service bindings.
-2. In GitHub **Settings → Environments**, create `jgengine-preview`. Under deployment branches and
+1. In GitHub **Settings → Environments**, create `jgengine-preview`. Under deployment branches and
    tags, choose **Selected branches and tags** and add only the `main` branch (no tag or PR rules).
    In that environment set **variable** `JGENGINE_PREVIEW_CF_ACCOUNT_ID` and **secret**
    `JGENGINE_PREVIEW_CF_API_TOKEN`. The token needs **Account → Cloudflare Pages → Edit** restricted
-   to the preview account. Do not add the token at repository or organization scope, and do not
-   reuse the production Worker token.
-3. Push to main or run **Build playable preview** on main. A successful build stages the site and
-   games even before credentials exist. **Publish playable preview** uploads only after checking the
-   separate project's identity, reserved production branch and domains, then checks the stable
-   URL against the commit it uploaded.
+   to the configured account. That permission is account-wide; prefer a dedicated preview account.
+   Do not add the token at repository or organization scope, and do not reuse the production Worker token.
+2. Push to main or run **Build playable preview** on main. The first publish creates the separate
+   **Direct Upload** Pages project `jgengine-preview` if it doesn't exist, with the reserved production
+   branch `no-production` (which is never deployed). It won't edit an existing project's settings.
+   Don't connect Git, attach a custom domain, set runtime secrets or add database/service bindings.
+   The publisher checks the project's identity, branch and domain, uploads to the preview branch,
+   then checks the stable URL against the commit it uploaded.
 
 To backfill existing PRs (or build a conflicted PR or a fork waiting on Actions approval) from a
 shell authenticated to GitHub:

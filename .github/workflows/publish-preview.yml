@@ -137,10 +137,18 @@ jobs:
           fi
           [[ $CLOUDFLARE_ACCOUNT_ID =~ ^[a-f0-9]{32}$ ]]
           project=jgengine-preview
-          curl --silent --show-error --fail \
-            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$project" |
-            jq -e '.success and .result.subdomain == "jgengine-preview.pages.dev" and .result.production_branch == "no-production" and (.result.domains == ["jgengine-preview.pages.dev"]) and (.result.source == null)' > /dev/null
+          projects="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
+          response="$RUNNER_TEMP/pages-project.json"
+          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          status=$(curl --silent --show-error --max-time 20 --header "$auth" --output "$response" --write-out '%{http_code}' "$projects/$project")
+          if [[ $status == 404 && $BRANCH == main ]] && jq -e 'any(.errors[]?; .code == 8000007)' "$response" >/dev/null; then
+            status=$(curl --silent --show-error --max-time 20 --header "$auth" --header 'Content-Type: application/json' \
+              --output "$response" --write-out '%{http_code}' --data '{"name":"jgengine-preview","production_branch":"no-production"}' "$projects")
+          fi
+          if [[ ! $status =~ ^20[01]$ ]] || ! jq -e '.success and .result.name == "jgengine-preview" and .result.subdomain == "jgengine-preview.pages.dev" and .result.production_branch == "no-production" and (.result.domains == ["jgengine-preview.pages.dev"]) and (.result.source == null)' "$response" >/dev/null; then
+            printf '::error::Cloudflare did not confirm the isolated Pages preview project (HTTP %s).\n' "$status"
+            exit 1
+          fi
           wrangler="$GITHUB_WORKSPACE/apps/web/node_modules/wrangler/bin/wrangler.js"
           mkdir "$RUNNER_TEMP/pages-upload"
           cd "$RUNNER_TEMP/pages-upload"
