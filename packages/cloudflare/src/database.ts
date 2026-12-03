@@ -1,6 +1,6 @@
 import type { GenericDataModel, IndexFields, TableNamesIn } from "./schema";
 import { newDocumentId, tableTag, type DocumentStore, type StoredDocument } from "./store";
-import { compareValues, encodeTuple, encodeValue, prefixEnd, readPath, type Id } from "./values";
+import { compareBytes, compareValues, encodeTuple, encodeValue, prefixEnd, readPath, type Id } from "./values";
 
 type Tail<T extends readonly unknown[]> = T extends readonly [unknown, ...infer R] ? R : [];
 
@@ -56,7 +56,14 @@ export type PaginationOptions = {
   id?: number;
 };
 
-export type PaginationResult<T> = { page: T[]; isDone: boolean; continueCursor: string };
+export type PaginationResult<T> = {
+  page: T[];
+  isDone: boolean;
+  continueCursor: string;
+  /** "SplitRequired" when a pinned page (`endCursor`) hit a read limit before its end; `splitCursor` is where to split it. */
+  pageStatus?: "SplitRequired" | null;
+  splitCursor?: string | null;
+};
 
 export interface Query<D> extends AsyncIterable<D> {
   order(order: "asc" | "desc"): Query<D>;
@@ -261,6 +268,8 @@ class QueryImpl {
   }
 
   async paginate(options: PaginationOptions): Promise<PaginationResult<StoredDocument>> {
+    const end = options.endCursor ? fromHex(options.endCursor) : null;
+    if (end) return this.pinnedPage(options, end);
     const page: StoredDocument[] = [];
     let bytes = 0;
     const maxBytes = options.maximumBytesRead ?? Number.MAX_SAFE_INTEGER;
@@ -275,6 +284,26 @@ class QueryImpl {
       isDone = this.walk(result.lastKey, Number.MAX_SAFE_INTEGER, () => false).exhausted;
     }
     return { page, isDone, continueCursor: result.lastKey ? toHex(result.lastKey) : (options.cursor ?? "") };
+  }
+
+  /** A page pinned to end at `end` (inclusive), as a reactive client re-reads a page it already has; `numItems` does not apply. */
+  private pinnedPage(options: PaginationOptions, end: Uint8Array): PaginationResult<StoredDocument> {
+    const { lower, upper } = this.state.range;
+    const clamped =
+      this.state.order === "asc"
+        ? { lower, upper: upper && compareBytes(upper, prefixEnd(end) ?? upper) < 0 ? upper : prefixEnd(end) }
+        : { lower: lower && compareBytes(lower, end) > 0 ? lower : end, upper };
+    const page: StoredDocument[] = [];
+    let bytes = 0;
+    const maxBytes = options.maximumBytesRead ?? Number.MAX_SAFE_INTEGER;
+    const result = this.with({ range: clamped }).walk(options.cursor ? fromHex(options.cursor) : null, options.maximumRowsRead ?? Number.MAX_SAFE_INTEGER, (document) => {
+      page.push(document);
+      bytes += JSON.stringify(document).length;
+      return bytes < maxBytes;
+    });
+    const endCursor = options.endCursor!;
+    if (result.exhausted) return { page, isDone: false, continueCursor: endCursor, pageStatus: null, splitCursor: null };
+    return { page, isDone: false, continueCursor: endCursor, pageStatus: "SplitRequired", splitCursor: result.lastKey ? toHex(result.lastKey) : null };
   }
 
   async *[Symbol.asyncIterator](): AsyncIterator<StoredDocument> {

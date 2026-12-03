@@ -1,4 +1,6 @@
-/** Frames on `/_jg/sync`, JSON text both ways. */
+import { parseValue } from "./values";
+
+/** Frames on `/_jg/sync`, JSON text both ways (non-finite numbers tagged, see `stringifyValue`). */
 
 export type CallKind = "query" | "mutation" | "action";
 
@@ -25,7 +27,7 @@ export const DEPLOYMENT_PATH = "/_jg/deployment";
 
 export function parseClientFrame(text: string): ClientFrame | null {
   try {
-    const frame = JSON.parse(text) as ClientFrame;
+    const frame = parseValue<ClientFrame>(text);
     if (typeof frame !== "object" || frame === null || typeof frame.t !== "string") return null;
     return frame;
   } catch {

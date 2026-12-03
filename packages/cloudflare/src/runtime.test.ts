@@ -55,8 +55,8 @@ const items = {
     handler: (ctx, args) => ctx.db.patch(args.id, { bid: args.owner === undefined ? undefined : { owner: args.owner, amount: 5 } }),
   }),
   page: query({
-    args: { cursor: v.union(v.string(), v.null()), numItems: v.number() },
-    handler: (ctx, args) => ctx.db.query("items").order("desc").paginate({ cursor: args.cursor, numItems: args.numItems }),
+    args: { cursor: v.union(v.string(), v.null()), numItems: v.number(), endCursor: v.optional(v.string()), maximumRowsRead: v.optional(v.number()) },
+    handler: (ctx, args) => ctx.db.query("items").order("desc").paginate(args),
   }),
   writeLog: internalMutation({ args: { text: v.string() }, handler: (ctx, args) => ctx.db.insert("log", { text: args.text }) }),
   chain: mutation({
@@ -136,10 +136,17 @@ describe("indexes", () => {
     const exact = (await t.query(api.items.page, { cursor: null, numItems: 7 })) as { page: unknown[]; isDone: boolean };
     expect(exact.page).toHaveLength(7);
     expect(exact.isDone).toBe(true);
+    const firstFive = (await t.query(api.items.page, { cursor: null, numItems: 5 })) as { continueCursor: string };
+    const pinned = (await t.query(api.items.page, { cursor: null, numItems: 1, endCursor: firstFive.continueCursor })) as { page: { score: number }[]; pageStatus: unknown };
+    expect(pinned.page.map((row) => row.score)).toEqual([6, 5, 4, 3, 2]);
+    expect(pinned.pageStatus).toBeNull();
+    const split = (await t.query(api.items.page, { cursor: null, numItems: 1, endCursor: firstFive.continueCursor, maximumRowsRead: 3 })) as { page: unknown[]; pageStatus: unknown };
+    expect(split.page).toHaveLength(3);
+    expect(split.pageStatus).toBe("SplitRequired");
   });
 
   test("byte order of encoded values matches compareValues", () => {
-    const values = [undefined, null, -Infinity, -2.5, -0, 0, 1e-9, 3, 1e300, false, true, "", "\u0000", "a", "a\u0000b", "ab", "b", "é", [], [1], [1, 2], [2], {}, { a: 1 }];
+    const values = [undefined, null, -NaN, -Infinity, -2.5, -0, 0, 1e-9, 3, 1e300, Infinity, NaN, false, true, "", "\u0000", "a", "a\u0000b", "ab", "b", "é", [], [1], [1, 2], [2], {}, { a: 1 }];
     for (const a of values) {
       for (const b of values) {
         expect(Math.sign(compareBytes(encodeValue(a), encodeValue(b)))).toBe(Math.sign(compareValues(a, b)));
@@ -155,6 +162,15 @@ describe("transactions", () => {
     expect(await t.query(api.items.untagged, {})).toHaveLength(0);
     await t.finishInProgressScheduledFunctions();
     expect(await t.query(api.items.logs, {})).toEqual([]);
+  });
+
+  test("non-finite numbers survive storage and the socket", async () => {
+    const t = createTestBackend<DM>(backend);
+    for (const score of [Infinity, -Infinity, NaN]) await t.mutation(api.items.add, { owner: "f", score });
+    const scores = ((await t.query(api.items.range, { owner: "f", min: -Infinity - 1, max: NaN })) as { score: number }[]).map((row) => row.score);
+    expect(scores.map(String)).toEqual(["Infinity", "NaN"]);
+    const all = (await t.run(async (ctx) => ctx.db.query("items").collect())).map((row) => String(row.score));
+    expect(all.sort()).toEqual(["-Infinity", "Infinity", "NaN"]);
   });
 
   test("arguments are validated before the handler runs", async () => {

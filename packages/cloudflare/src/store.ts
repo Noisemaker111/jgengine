@@ -1,5 +1,5 @@
 import type { IndexFields } from "./schema";
-import { cloneValue, encodeTuple, readPath } from "./values";
+import { cloneValue, encodeTuple, parseValue, readPath, stringifyValue } from "./values";
 
 /** The one thing the store needs from SQLite: run a statement and get its rows. Durable Object SQLite and bun:sqlite both fit. */
 export type SqlDriver = {
@@ -106,7 +106,7 @@ export class DocumentStore {
   }
 
   private hydrate(row: Record<string, unknown>): StoredDocument {
-    const body = JSON.parse(row["body"] as string) as Record<string, unknown>;
+    const body = parseValue(row["body"] as string) as Record<string, unknown>;
     return { ...body, _id: row["id"] as string, _creationTime: row["ct"] as number };
   }
 
@@ -155,7 +155,7 @@ export class DocumentStore {
       return;
     }
     this.sql.exec("INSERT OR REPLACE INTO _jg_docs (id, tbl, ct, body) VALUES (?, ?, ?, ?)", id, next.table, next.creationTime, next.body);
-    const document = { ...(JSON.parse(next.body) as Record<string, unknown>), _id: id, _creationTime: next.creationTime };
+    const document = { ...(parseValue(next.body) as Record<string, unknown>), _id: id, _creationTime: next.creationTime };
     for (const [name, fields] of Object.entries({ by_creation_time: [] as IndexFields, ...this.indexes[next.table] })) {
       this.sql.exec("INSERT INTO _jg_idx (tbl, idx, key, id) VALUES (?, ?, ?, ?)", next.table, name, this.indexKey(fields, document), id);
     }
@@ -180,21 +180,21 @@ export class DocumentStore {
     const creationTime = options.creationTime ?? this.nextCreationTime(options.now);
     if (options.creationTime !== undefined) this.lastCreationTime = Math.max(this.lastCreationTime, creationTime);
     this.record(id, table);
-    this.writeRow(id, { table, creationTime, body: JSON.stringify(cloneValue(body)) });
+    this.writeRow(id, { table, creationTime, body: stringifyValue(cloneValue(body)) });
     return id;
   }
 
   patch(id: string, fields: Record<string, unknown>): void {
     const current = this.rawRow(id);
     if (!current) throw new Error(`Document ${id} does not exist`);
-    const body = JSON.parse(current.body) as Record<string, unknown>;
+    const body = parseValue(current.body) as Record<string, unknown>;
     for (const [key, value] of Object.entries(fields)) {
       if (key === "_id" || key === "_creationTime") continue;
       if (value === undefined) delete body[key];
       else body[key] = cloneValue(value);
     }
     this.record(id, current.table);
-    this.writeRow(id, { ...current, body: JSON.stringify(body) });
+    this.writeRow(id, { ...current, body: stringifyValue(body) });
   }
 
   replace(id: string, value: Record<string, unknown>): void {
@@ -202,7 +202,7 @@ export class DocumentStore {
     if (!current) throw new Error(`Document ${id} does not exist`);
     const { _id: _ignoredId, _creationTime: _ignoredTime, ...body } = value;
     this.record(id, current.table);
-    this.writeRow(id, { ...current, body: JSON.stringify(cloneValue(body)) });
+    this.writeRow(id, { ...current, body: stringifyValue(cloneValue(body)) });
   }
 
   delete(id: string): void {
