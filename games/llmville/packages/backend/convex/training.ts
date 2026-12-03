@@ -29,18 +29,22 @@ export async function writeTrainingStateForOwner(
 
 export async function trainingJobsForGame(
   ctx: QueryCtx,
-  game: Pick<Doc<"games">, "createdBy">,
+  game: Pick<Doc<"games">, "_id" | "createdBy">,
   nowMs: number,
+  options: { includeLeased?: boolean } = {},
 ): Promise<readonly TrainingJob[]> {
-  return (await readTrainingStateForOwner(ctx, game.createdBy, nowMs)).queue.jobs;
+  return (await readTrainingStateForOwner(ctx, game.createdBy, nowMs)).queue.jobs.filter(
+    (job) => (options.includeLeased || job.spec.leaseOfferId === undefined)
+      && (job.spec.gameId === undefined || job.spec.gameId === game._id),
+  );
 }
 
 export async function activeTrainingSessionsForGame(
   ctx: QueryCtx,
-  game: Pick<Doc<"games">, "createdBy">,
+  game: Pick<Doc<"games">, "_id" | "createdBy">,
   nowMs: number,
 ): Promise<{ endTime: number; baseModelId: string }[]> {
-  return (await trainingJobsForGame(ctx, game, nowMs)).map((job) => ({
+  return (await trainingJobsForGame(ctx, game, nowMs, { includeLeased: true })).map((job) => ({
     endTime: trainingEndTime(job, nowMs),
     baseModelId: job.spec.baseModelId,
   }));

@@ -11,6 +11,8 @@ import { BILL_CATEGORY_VALUES, BILL_TYPE_VALUES } from "@llmville/game/economy/e
 import { TUTORIAL_STAGE_VALUES } from "@llmville/game/tutorial/tutorialStages";
 import { COMPUTE_PRECISION_VALUES, HARDWARE_MODEL_ID_VALUES } from "@llmville/game/infrastructure/catalog";
 import { RACK_COOLING_UNIT_ID_VALUES } from "@llmville/game/infrastructure/catalog";
+import { checkpointMarketTables, checkpointServingWindowValidator, npcMarketUsageTable } from "./checkpointMarketSchema";
+import { gpuLeaseOffers } from "./computeSchema";
 
 
 type LiteralUnionMembers<T extends readonly [string, ...string[]]> = {
@@ -55,6 +57,9 @@ export const buildInventoryValidator = v.object(buildOptionalNumberFields(BUILD_
 export const TUTORIAL_STAGE_VALIDATOR = buildLiteralUnion(TUTORIAL_STAGE_VALUES);
 
 export default defineSchema({
+  ...checkpointMarketTables,
+  gpuLeaseOffers,
+  npcMarketUsage: npcMarketUsageTable,
   users: defineTable({
     externalId: v.string(),
     displayName: v.string(),
@@ -73,6 +78,8 @@ export default defineSchema({
     name: v.string(),
     lastIncomeTickAt: v.number(),
     lastServingTickAt: v.optional(v.number()),
+    checkpointServing: v.optional(checkpointServingWindowValidator),
+    closingAt: v.optional(v.number()),
     lastEventSpawnAt: v.number(),
     gameTimeScale: v.optional(v.number()),
     tutorialStage: v.optional(TUTORIAL_STAGE_VALIDATOR),
@@ -154,6 +161,7 @@ export default defineSchema({
     baseModelId: v.optional(v.string()),
     /** Marks a direct serve of a licensed open-source base (no owned weights). Yields data tokens (leak), minimal money. */
     isLicensedBaseServe: v.optional(v.boolean()),
+    checkpointLicenseId: v.optional(v.id("checkpointLicenses")),
     trainingDataTokens: v.optional(v.number()),
     tflopsUsed: v.optional(v.number()),
     trainingType: v.optional(buildLiteralUnion(TRAINING_TYPE_VALUES)),
@@ -165,6 +173,8 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_game_id", ["gameId"])
+    .index("by_game_and_checkpoint_license", ["gameId", "checkpointLicenseId"])
+    .index("by_game_training_reveal", ["gameId", "trainingType", "isRevealed"])
     .index("by_launch_state", ["launchState"]),
   events: defineTable({
     gameId: v.id("games"),

@@ -1,11 +1,12 @@
 /** Tablet app and store-tab identifiers — no imports to avoid cycles with tablet shell hooks. */
 
-export type TabletAppId = "models" | "inference" | "stats" | "store" | "storage" | "map" | "bills" | "bot" | "settings";
+export type TabletAppId = "models" | "inference" | "exchange" | "stats" | "store" | "storage" | "map" | "bills" | "bot" | "settings";
 export type TabletStoreTabId = "infrastructure" | "decor" | "hardware" | "cooling" | "operator";
 
 export const TABLET_APP_ID = {
   models: "models",
   inference: "inference",
+  exchange: "exchange",
   stats: "stats",
   store: "store",
   storage: "storage",

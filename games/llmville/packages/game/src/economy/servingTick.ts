@@ -5,6 +5,8 @@ import { getHostedVendorModelDefinition } from "@llmville/game/economy/marketpla
 import { BASELINE_SERVING_BONUS, computeModelServingContribution } from "@llmville/game/economy/servingEconomy";
 import {
   computeAssignmentStats,
+  assignmentKey,
+  getRackInstalledHardwareSlots,
   type ComputeAssignmentMap,
   type ComputeAssignmentStats,
 } from "@llmville/game/infrastructure/infrastructure";
@@ -46,6 +48,7 @@ export interface ServingModelSnapshot {
   benchmarkScore?: number | null | undefined;
   trainedAt?: number | undefined;
   baseModelId?: string | undefined;
+  checkpoint?: "verified" | "unverified";
 }
 
 export interface HostedModelSnapshot {
@@ -101,6 +104,7 @@ export interface ServingModelsSummary {
   dataTokensPerSecond: number;
   /** Combined VRAM footprint of every serving model, including ones gated out by their cards' VRAM. */
   totalFootprintGb: number;
+  checkpointGoodputTps: Record<string, number>;
 }
 
 function modelRevenueMult(
@@ -124,12 +128,14 @@ export function summarizeServingModels(
   frontierBenchmark: number,
   modifier: DailyMarketModifier,
   reputationAdjusted: ReturnType<typeof applyReputationToDailyModifier>,
+  checkpointAssignments: ComputeAssignmentStats["servingByModel"] = new Map(),
 ): ServingModelsSummary {
   let summary: ServingModelsSummary = {
     totalEffectiveTps: 0,
     moneyPerSecond: 0,
     dataTokensPerSecond: 0,
     totalFootprintGb: 0,
+    checkpointGoodputTps: {},
   };
   let boundTflopsSum = 0;
 
@@ -138,9 +144,12 @@ export function summarizeServingModels(
     const footprint = effectiveModelServingStats(model, { frontierBenchmark }).footprintGb;
     summary = { ...summary, totalFootprintGb: summary.totalFootprintGb + footprint };
 
-    const bound = assignmentStats.servingByModel.get(model.modelId);
-    if (!bound || bound.tflops <= 0) continue; // no dedicated cards → earns nothing
-    boundTflopsSum += bound.tflops;
+    const assigned = assignmentStats.servingByModel.get(model.modelId);
+    if (!assigned || assigned.tflops <= 0) continue; // no dedicated cards → earns nothing
+    boundTflopsSum += assigned.tflops;
+    if (model.checkpoint === "unverified") continue;
+    const bound = model.checkpoint ? checkpointAssignments.get(model.modelId) : assigned;
+    if (!bound) continue;
 
     // A model can only run on cards whose combined VRAM holds it.
     if (bound.vramGb + 1e-6 < footprint) continue;
@@ -159,6 +168,11 @@ export function summarizeServingModels(
       bound.bandwidthGbps,
       frontierBenchmark,
     );
+    if (model.checkpoint) {
+      summary.checkpointGoodputTps[model.modelId] = contribution.effectiveTps;
+      summary.totalEffectiveTps += contribution.effectiveTps;
+      continue;
+    }
     const revenueMult = modelRevenueMult(model.baseModelId, modifier, reputationAdjusted);
     summary = {
       ...summary,
@@ -228,6 +242,7 @@ export interface ServingSnapshot {
   capacityTps: number;
   effectiveTps: number;
   servingGainPerSecond: number;
+  checkpointGoodputTps: Record<string, number>;
   thermal: ThermalState;
   powerDrawKw: number;
   powerCapacityKw: number;
@@ -245,6 +260,23 @@ export function computeServingSnapshot(inputs: ServingSnapshotInputs): ServingSn
   const reputationAdjusted = applyReputationToDailyModifier(dailyModifier, inputs.reputation);
   const hardwareStats = computeRackHardwareStats(racks);
   const assignmentStats = computeAssignmentStats(rackAssignmentInputs(racks), inputs.computeAssignments);
+  const checkpointPrecisions = new Map(servingModels.flatMap(model => model.checkpoint === "verified"
+    ? [[model.modelId, model.precision ?? "fp16"] as const] : []));
+  let checkpointAssignments: ComputeAssignmentStats["servingByModel"] | undefined;
+  if (checkpointPrecisions.size && inputs.computeAssignments) {
+    const assignments = { ...inputs.computeAssignments };
+    for (const rack of racks) {
+      getRackInstalledHardwareSlots(rack).forEach((hardwareId, slotIndex) => {
+        const key = assignmentKey(rack.rackId, slotIndex);
+        const assignment = assignments[key];
+        const precision = assignment?.targetModelId && checkpointPrecisions.get(assignment.targetModelId);
+        if (precision && hardwareId && !getHardwareDefinition(hardwareId).supportedPrecisions.includes(precision)) {
+          delete assignments[key];
+        }
+      });
+    }
+    checkpointAssignments = computeAssignmentStats(rackAssignmentInputs(racks), assignments).servingByModel;
+  }
   const isComputeActive =
     inputs.hasRunningTrainingJobs || servingModels.length > 0 || hostedModels.length > 0;
   const rackTflops: Record<string, number> = {};
@@ -283,6 +315,7 @@ export function computeServingSnapshot(inputs: ServingSnapshotInputs): ServingSn
     frontierBenchmark,
     dailyModifier,
     reputationAdjusted,
+    checkpointAssignments,
   );
   // Serving mode: batch packs the GPUs (more throughput) but discounts tokens; realtime is the inverse.
   const mode = getServingModeProfile(inputs.servingMode);
@@ -301,6 +334,9 @@ export function computeServingSnapshot(inputs: ServingSnapshotInputs): ServingSn
     inputs.servingStabilityBonus,
   );
   const servingGainPerSecond = Math.max(0, scaledMoneyPerSecond * stabilityFactor);
+  const checkpointGoodputTps = Object.fromEntries(Object.entries(summary.checkpointGoodputTps).map(
+    ([modelId, tps]) => [modelId, tps * mode.throughputMult * BASELINE_SERVING_BONUS],
+  ));
 
   return {
     hardwareStats,
@@ -309,6 +345,7 @@ export function computeServingSnapshot(inputs: ServingSnapshotInputs): ServingSn
     capacityTps,
     effectiveTps,
     servingGainPerSecond,
+    checkpointGoodputTps,
     thermal,
     powerDrawKw: siteThermal.powerDrawKw,
     powerCapacityKw: siteThermal.powerCapacityKw,

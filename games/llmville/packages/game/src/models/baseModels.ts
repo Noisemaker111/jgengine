@@ -44,6 +44,7 @@ export interface BaseModelDefinition {
   /** $ earned per inference token (product-facing “money / token”). */
   moneyPerToken: number;
   licensedServingRevenueShare?: number;
+  allowsCheckpointServing?: boolean;
   /** Throughput per 1 TFLOP allocated (inference tokens / second @ 1 TFLOP). */
   tokensPerSecond: number;
   /** Data tokens gained per inference token served (open path); closed distilling uses this vs distill pool. */
@@ -118,6 +119,7 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
     paramsB: 2,
     moneyPerToken: 0.06,
     licensedServingRevenueShare: 0.45,
+    allowsCheckpointServing: true,
     tokensPerSecond: 6,
     tokensPerToken: 0.012,
   },
@@ -135,6 +137,7 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
     availability: "research_locked",
     family: "Farweld",
     researchUnlockDataTokens: 5000,
+    allowsCheckpointServing: true,
     benchmarkScore: 58,
     paramsB: 13,
     moneyPerToken: 0.06,
@@ -154,6 +157,7 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
     trainingMethod: "fine_tune",
     availability: "available",
     family: "Threadspire",
+    allowsCheckpointServing: true,
     contextK: 128,
     benchmarkScore: 71,
     paramsB: 32,
@@ -174,6 +178,7 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
     trainingMethod: "fine_tune",
     availability: "available",
     family: "Plenum Choir",
+    allowsCheckpointServing: true,
     contextK: 64,
     benchmarkScore: 75,
     paramsB: 141,
@@ -196,6 +201,7 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
     availability: "research_locked",
     researchUnlockDataTokens: 50000,
     family: "Gravencairn",
+    allowsCheckpointServing: true,
     contextK: 128,
     benchmarkScore: 88,
     isReasoning: true,

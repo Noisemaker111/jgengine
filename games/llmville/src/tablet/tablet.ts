@@ -36,6 +36,7 @@ export type PersistedGameMenuState =
 export const TABLET_APPS: readonly TabletAppShortcut[] = [
   { id: TABLET_APP_ID.models, label: "Model library", color: "#4f46e5", icon: "M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" },
   { id: TABLET_APP_ID.inference, label: "GPU jobs", color: "#c026d3", icon: "M4 13h6v7H4v-7zm10-9h6v16h-6V4zM4 4h6v5H4V4zm10 4h6v4h-6V8z" },
+  { id: TABLET_APP_ID.exchange, label: "Exchange", color: "#0f766e", icon: "M3 8h17m-4-4 4 4-4 4M21 16H4m4-4-4 4 4 4" },
   { id: TABLET_APP_ID.stats, label: "Stats", color: "#0891b2", icon: "M3 3v18h18M7 15l4-4 3 3 5-6" },
   { id: TABLET_APP_ID.store, label: "Store", color: "#059669", icon: "M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" },
   { id: TABLET_APP_ID.storage, label: "Storage", color: "#d97706", icon: "M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" },
@@ -57,6 +58,7 @@ export const DEFAULT_TABLET_STORE_TAB: TabletStoreTabId = TABLET_STORE_TAB_ID.in
 export function getTabletActiveAppTitle(activeTab: TabletAppId): string {
   if (activeTab === TABLET_APP_ID.models) return "Model library";
   if (activeTab === TABLET_APP_ID.inference) return "GPU jobs";
+  if (activeTab === TABLET_APP_ID.exchange) return "Exchange";
   if (activeTab === TABLET_APP_ID.stats) return "Stats";
   if (activeTab === TABLET_APP_ID.store) return "Store";
   if (activeTab === TABLET_APP_ID.storage) return "Storage";
