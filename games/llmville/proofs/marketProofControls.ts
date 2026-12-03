@@ -43,7 +43,7 @@ export async function marketProofControls<T extends ProbeReadings>(f: BrowserFlo
   const dollars = async (label: string, value: string) => {
     const draft = "window.__jg?.nativeUi?.tree().focused?.props.value";
     const focused = `window.__jg?.nativeUi?.tree().focused?.props.label === ${JSON.stringify(label)}`;
-    const editingOnPhone = `(${focused}) && document.activeElement?.matches('input, textarea') && document.activeElement.getAttribute('aria-label') === ${JSON.stringify(label)}`;
+    const editingOnPhone = `(${focused}) && document.activeElement?.matches('input, textarea') && document.activeElement.getAttribute('inputmode') === 'text'`;
     if (phone) {
       await downTo(label);
       for (let attempt = 0; attempt < 2; attempt++) {

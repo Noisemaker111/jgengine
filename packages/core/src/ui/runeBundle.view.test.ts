@@ -142,11 +142,15 @@ test("a real touch tap hands a Rune field to the phone keyboard after native act
     await page.goto(new URL("/field", server.url).href);
     const point = await (await page.waitForFunction(() => window.__jg?.nativeUi?.point("Offer price"), null, { timeout: 10000 })).jsonValue();
     if (!point) throw new Error("No touch point for the Rune field");
-    await page.touchscreen.tap(point.x, point.y);
-    await page.waitForFunction(() => document.activeElement?.matches('input[aria-label="Offer price"]'), null, { timeout: 5000 });
+    const input = await page.context().newCDPSession(page);
+    await input.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+    await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await input.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForFunction(() => document.activeElement?.matches('textarea[inputmode="text"]')
+      && window.__jg?.nativeUi?.tree().focused?.props.label === "Offer price", null, { timeout: 5000 });
     await page.keyboard.insertText("12.50");
     await page.waitForFunction(() => window.__jg?.nativeUi?.tree().focused?.props.value === "12.50", null, { timeout: 5000 });
-    expect(await page.locator('input[aria-label="Offer price"]').inputValue()).toBe("12.50");
+    expect(await page.locator("textarea:focus").inputValue()).toBe("12.50");
   } finally {
     await browser.close();
   }
