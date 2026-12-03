@@ -1,9 +1,8 @@
-import { anyApi, defineBackend, defineSchema, defineTable, serverKit, v, BackendError, type DataModelFromSchema } from "../server";
+import { defineBackend, defineSchema, defineTable, serverKit, v, BackendError, type DataModelFromSchema } from "../server";
 
 const schema = defineSchema({ notes: defineTable({ owner: v.string(), text: v.string() }).index("by_owner", ["owner"]) });
 type DM = DataModelFromSchema<typeof schema>;
 const { query, mutation } = serverKit<DM>();
-const api = anyApi;
 /** A small backend for tests and the Workers smoke run: notes owned by the signed-in account. */
 const notes = {
   mine: query({

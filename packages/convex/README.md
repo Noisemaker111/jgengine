@@ -1,5 +1,7 @@
 # @jgengine/convex
 
+> Deprecated. New game backends use `@jgengine/cloudflare` ([docs/cloudflare-backend.md](../../docs/cloudflare-backend.md)). This package keeps working for existing Convex deployments and gets no new features.
+
 Convex adapters for [JGengine](https://github.com/Noisemaker111/jgengine): a client backend + resolver over `@jgengine/core`, plus a `/server` entry point that ships the entire authoritative backend as factories.
 
 ## Client

@@ -5,7 +5,8 @@ author writes tables, queries, mutations, scheduled work and HTTP routes against
 the engine generates the Worker, its Durable Object classes and its Wrangler config. Nobody writes
 Cloudflare code, and nothing is billed outside the Cloudflare account the game deploys to.
 
-This replaces Convex as the engine's managed backend. `@jgengine/convex` is deprecated: it keeps working
+`@jgengine/cloudflare` is private until it is published with a release; games in this repository run its
+source like every other package. This replaces Convex as the engine's managed backend. `@jgengine/convex` is deprecated: it keeps working
 for existing deployments, receives no new features, and has no in-repo game consumer once LLMville moves.
 
 ## What a game writes
