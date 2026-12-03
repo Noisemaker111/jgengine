@@ -246,7 +246,7 @@ class QueryImpl {
   }
 
   /** Index entries in order from `after`, filtered, until `visit` returns false or `maxRows` were read. */
-  private walk(after: Uint8Array | null, maxRows: number, visit: (document: StoredDocument, key: Uint8Array) => boolean): { exhausted: boolean; lastKey: Uint8Array | null } {
+  private walk(after: Uint8Array | null, maxRows: number, visit: (document: StoredDocument, key: Uint8Array) => boolean): { exhausted: boolean; lastKey: Uint8Array | null; read: number } {
     this.onRead(this.state.table);
     let cursor = after;
     let read = 0;
@@ -257,11 +257,11 @@ class QueryImpl {
         read += 1;
         cursor = row.key;
         const document = this.state.view ? this.state.view(row.document) : row.document;
-        if (document && this.state.filters.every((matches) => matches(document)) && !visit(document, row.key)) return { exhausted: false, lastKey: cursor };
+        if (document && this.state.filters.every((matches) => matches(document)) && !visit(document, row.key)) return { exhausted: false, lastKey: cursor, read };
       }
-      if (rows.length < limit) return { exhausted: true, lastKey: cursor };
+      if (rows.length < limit) return { exhausted: true, lastKey: cursor, read };
     }
-    return { exhausted: false, lastKey: cursor };
+    return { exhausted: false, lastKey: cursor, read };
   }
 
   async take(n: number): Promise<StoredDocument[]> {
@@ -301,8 +301,9 @@ class QueryImpl {
       return page.length < options.numItems && bytes < maxBytes;
     });
     let isDone = result.exhausted;
-    if (!isDone && page.length >= options.numItems && bytes < maxBytes && options.maximumRowsRead === undefined) {
-      isDone = this.walk(result.lastKey, Number.MAX_SAFE_INTEGER, () => false).exhausted;
+    const budget = (options.maximumRowsRead ?? Number.MAX_SAFE_INTEGER) - result.read;
+    if (!isDone && page.length >= options.numItems && bytes < maxBytes && budget > 0) {
+      isDone = this.walk(result.lastKey, budget, () => false).exhausted;
     }
     return { page, isDone, continueCursor: result.lastKey ? toHex(result.lastKey) : (options.cursor ?? "") };
   }
