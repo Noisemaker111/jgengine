@@ -5,7 +5,7 @@
 // runs only those.
 //
 //   bun run verify:fast              # the loop while iterating, and what lane:close runs
-//   bun run verify:fast --full       # everything CI runs; reproduce CI failures
+//   bun run verify:fast --full       # all local package/app/tool test shards, not a landing receipt
 //   bun run verify:fast --plan       # the steps and their commands, nothing run
 //   bun run verify:fast --json       # one { ok, ms, checks } document on stdout
 //   bun run verify:fast --cheap      # only the type-checks and gates: what `bun run preflight` runs
@@ -47,7 +47,7 @@ const VERIFY_FAST_USAGE = {
   summary: "run only the tests and static gates this branch's diff reaches, in seconds",
   usage: "bun run verify:fast [--full] [--cheap] [--landing] [--plan] [--json] [--base <ref>] [--jobs <n>] [--skill-api] [--no-cache] [--verbose]",
   flags: [
-    { flag: "--full", detail: "what CI runs; use to reproduce a CI failure" },
+    { flag: "--full", detail: "all local package, app and tooling test shards plus build and checked gates; not a landing receipt" },
     { flag: "--cheap", detail: "only the type-checks and gates, no tests or boots; `bun run preflight` runs this" },
     { flag: "--landing", detail: "also build the site and check its bundle budgets when the change reaches them; `bun run lane:close` runs this, and reuses a passing --landing run of the same tree" },
     { flag: "--plan", detail: "print the steps and their commands, run nothing" },
@@ -1130,6 +1130,7 @@ export function rerunFailing(step: Pick<Step, "name" | "command">, output: strin
 
 function printPlan(plan: Plan, steps: readonly Step[]): void {
   for (const path of plan.changed) console.log(`  changed  ${path}`);
+  for (const path of plan.deleted) console.log(`  deleted  ${path}`);
   for (const step of steps) console.log(`  step     ${step.name}  (${step.command.join(" ")})`);
   if (plan.fallback.length > 0) {
     console.log(`  no test can be attributed to ${plan.fallback.length} changed file(s), so every test file and type-check runs:`);
@@ -1304,7 +1305,7 @@ export async function runVerifyFast(argv: readonly string[], root = fileURLToPat
       return EXIT_VERIFIED;
     }
     if (receipt === null) throw new Error("missing run receipt");
-    receipt.plan(receiptPlan(root, base, argv, changed, steps, [], jobs, started), steps);
+    receipt.plan(receiptPlan(root, base, argv, paths, steps, [], jobs, started), steps);
     if (json) {
       const runs = await withHeavyServer(root, steps, () => execute(steps, false, false));
       for (const result of runs) if (!result.ok && result.output.length > 0) console.error(result.output);
@@ -1324,9 +1325,11 @@ export async function runVerifyFast(argv: readonly string[], root = fileURLToPat
   }
 
   const allWorkspaces = workspaces(root);
-  const tree = repoFiles(root);
+  const missingTargets = new Set(deleted.filter((path) => !existsSync(join(root, path))));
+  const tree = repoFiles(root).filter((path) => !missingTargets.has(path));
   const graph = buildImportGraph(root, tree, {
     packages: allWorkspaces.flatMap((workspace) => (workspace.name === undefined ? [] : [{ name: workspace.name, dir: workspace.dir }])),
+    ...(missingTargets.size > 0 ? { missingTargets } : {}),
   });
   const testFiles = walkTestFiles(root, [...TEST_ROOTS, "games"]);
   // Unstaged and untracked files are hashed; everything else is the index's own blob id.
@@ -1405,7 +1408,7 @@ export async function runVerifyFast(argv: readonly string[], root = fileURLToPat
   }
   mkdirSync(join(root, reportDir), { recursive: true });
   if (receipt === null) throw new Error("missing run receipt");
-  receipt.plan(receiptPlan(root, base, argv, changed, steps, skipped, jobs, started, reportDir), steps);
+  receipt.plan(receiptPlan(root, base, argv, [...changed, ...deleted], steps, skipped, jobs, started, reportDir), steps);
   if (json) {
     const results = await execute(steps, !cheap, false);
     remember(results);
@@ -1442,10 +1445,10 @@ export async function runVerifyFast(argv: readonly string[], root = fileURLToPat
       const named = notRun.slice(0, 4).join(", ");
       console.log(`not run, because the run stops at the first failure: ${named}${notRun.length > 4 ? ` and ${notRun.length - 4} more` : ""}`);
     }
-    console.log(`verify:fast: partial: only what this change reaches (${covered}). \`bun run verify:fast --full\` runs what CI runs.`);
+    console.log(`verify:fast: partial: only what this change reaches (${covered}). \`bun run verify:fast --full\` runs all local package, app and tooling shards.`);
     return EXIT_FAILED;
   }
-  console.log(`verify:fast: ${cheap ? "cheap checks passed" : "verified"} — partial: only what this change reaches (${covered}). \`bun run verify:fast --full\` runs what CI runs.`);
+  console.log(`verify:fast: ${cheap ? "cheap checks passed" : "verified"} — partial: only what this change reaches (${covered}). \`bun run verify:fast --full\` runs all local package, app and tooling shards.`);
   return EXIT_VERIFIED;
   } catch (error) {
     receipt?.abort(error);

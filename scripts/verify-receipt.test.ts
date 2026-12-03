@@ -75,6 +75,9 @@ test("a passing run of the same tree stands for a new run that would prove no mo
     expect(passingReceipt(fixture, key)?.path).toContain("good");
     expect(passingReceipt(fixture, { ...key, scope: "cheap" })?.path).toBeDefined();
     expect(passingReceipt(fixture, { ...key, scope: "full" })).toBeNull();
+    write("full", { ...key, scope: "full", status: "passed" });
+    expect(passingReceipt(fixture, { ...key, scope: "full" })?.path).toContain("full");
+    expect(passingReceipt(fixture, { ...key, scope: "landing" })).toBeNull();
     expect(passingReceipt(fixture, { ...key, skillApi: true })).toBeNull();
     expect(passingReceipt(fixture, { ...key, tree: "t2" })).toBeNull();
   } finally {

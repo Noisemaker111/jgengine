@@ -73,7 +73,7 @@ const emptyGraph = fixtureGraph({});
 const emptyPlan: Plan = { changed: [], deleted: [], typechecks: [], tests: [], gates: [], unattributed: [], fallback: [], suites: [], boots: [], webBuild: false, inputs: {} };
 
 describe("what changed", () => {
-  test("full mode checks a clean checkout and fast mode checks a deletion", async () => {
+  test("full mode plans on a clean checkout and a deletion reaches consumers in fast mode", async () => {
     const dir = mkdtempSync(join(tmpdir(), "verify-fast-clean-"));
     const log = spyOn(console, "log").mockImplementation(() => {});
     const git = (...args: string[]): void => {
@@ -81,18 +81,23 @@ describe("what changed", () => {
       if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
     };
     try {
-      for (const path of [".github/workflows", "packages", "apps/dev", "apps/web", "apps/desktop", "scripts", "games"]) {
+      for (const path of [".github/workflows", "packages/a/src", "packages/b/src", "apps/dev", "apps/web", "apps/desktop", "scripts", "games"]) {
         mkdirSync(join(dir, path), { recursive: true });
       }
       writeFileSync(join(dir, ".github", "workflows", "ci.yml"), "shard: [a]\n");
-      writeFileSync(join(dir, "package.json"), "{}\n");
-      writeFileSync(join(dir, "scripts", "old.ts"), "export const value = 1;\n");
-      writeFileSync(join(dir, "scripts", "old.test.ts"), 'import { value } from "./old";\n');
+      writeFileSync(join(dir, "package.json"), '{"workspaces":["packages/*"]}\n');
+      for (const name of ["a", "b"]) {
+        writeFileSync(join(dir, "packages", name, "package.json"), '{"scripts":{"check-types":"tsgo"}}\n');
+      }
+      writeFileSync(join(dir, "packages", "a", "src", "old.ts"), "export const value = 1;\n");
+      writeFileSync(join(dir, "packages", "b", "src", "consumer.ts"), 'export { value } from "../../a/src/old.js";\n');
+      writeFileSync(join(dir, "packages", "b", "src", "consumer.test.ts"), 'import { value } from "./consumer";\n');
       git("init", "-q");
       git("config", "user.email", "lane@example.test");
       git("config", "user.name", "lane");
       git("add", ".");
       git("commit", "-qm", "base");
+      git("branch", "verify-base");
       expect(changedFiles(dir, "HEAD")).toEqual([]);
 
       expect(await runVerifyFast(["--plan", "--base", "HEAD"], dir)).toBe(0);
@@ -101,10 +106,16 @@ describe("what changed", () => {
       expect(await runVerifyFast(["--full", "--plan", "--base", "HEAD"], dir)).toBe(0);
       expect(log.mock.calls.flat().join("\n")).toContain("step  test shard a");
 
-      log.mockClear();
-      rmSync(join(dir, "scripts", "old.ts"));
-      expect(await runVerifyFast(["--plan", "--base", "HEAD"], dir)).toBe(0);
-      expect(log.mock.calls.flat().join("\n")).toContain("typecheck scripts");
+      rmSync(join(dir, "packages", "a", "src", "old.ts"));
+      for (const stage of [[], ["add", "-u"], ["commit", "-qm", "delete provider"]]) {
+        if (stage.length > 0) git(...stage);
+        log.mockClear();
+        expect(await runVerifyFast(["--plan", "--base", "verify-base"], dir)).toBe(0);
+        const output = log.mock.calls.flat().join("\n");
+        expect(output).toContain("deleted  packages/a/src/old.ts");
+        expect(output).toContain("typecheck packages/b");
+        expect(output).toContain("packages/b/src/consumer.test.ts");
+      }
     } finally {
       log.mockRestore();
       rmSync(dir, { recursive: true, force: true });

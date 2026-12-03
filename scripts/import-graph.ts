@@ -117,9 +117,10 @@ function inRepoBare(specifier: string, packages: readonly WorkspacePackage[], al
 export function buildImportGraph(
   root: string,
   files: readonly string[],
-  options: { readText?: (path: string) => string; packages?: readonly WorkspacePackage[]; tsconfigs?: ReadonlyMap<string, Alias[]> } = {},
+  options: { readText?: (path: string) => string; packages?: readonly WorkspacePackage[]; tsconfigs?: ReadonlyMap<string, Alias[]>; missingTargets?: ReadonlySet<string> } = {},
 ): ImportGraph {
   const all = new Set(files);
+  const namedTargets = options.missingTargets === undefined ? all : new Set([...all, ...options.missingTargets]);
   const readText = options.readText ?? ((path: string): string => readFileSync(join(root, path), "utf8"));
   const packages = [...(options.packages ?? [])].sort((a, b) => b.name.length - a.name.length);
   const aliasCache = new Map<string, Alias[]>(options.tsconfigs ?? []);
@@ -150,10 +151,13 @@ export function buildImportGraph(
 
   const firstFile = (base: string): string | undefined => {
     const clean = base.replace(/\/$/, "");
-    for (const ext of EXTENSIONS) if (all.has(`${clean}${ext}`)) return `${clean}${ext}`;
     // ESM-style `./x.js` names the emitted file; the source beside it is `x.ts` or `x.d.ts`.
     const stem = clean.replace(/\.[cm]?jsx?$/, "");
-    if (stem !== clean) for (const ext of [".ts", ".tsx", ".mts", ".cts", ".d.ts"]) if (all.has(`${stem}${ext}`)) return `${stem}${ext}`;
+    for (const candidates of [all, options.missingTargets]) {
+      if (candidates === undefined) continue;
+      for (const ext of EXTENSIONS) if (candidates.has(`${clean}${ext}`)) return `${clean}${ext}`;
+      if (stem !== clean) for (const ext of [".ts", ".tsx", ".mts", ".cts", ".d.ts"]) if (candidates.has(`${stem}${ext}`)) return `${stem}${ext}`;
+    }
     return undefined;
   };
 
@@ -213,7 +217,7 @@ export function buildImportGraph(
   const byDir = (): ReadonlyMap<string, readonly string[]> => {
     if (filesByDir !== undefined) return filesByDir;
     filesByDir = new Map();
-    for (const file of all) {
+    for (const file of namedTargets) {
       const dir = file.slice(0, file.lastIndexOf("/") + 1);
       const into = filesByDir.get(dir);
       if (into === undefined) filesByDir.set(dir, [file]);
@@ -245,7 +249,7 @@ export function buildImportGraph(
       }
     }
     const spelled = new Set<string>();
-    for (const name of namedFiles(text)) for (const target of resolveNamed(name, file, all, byDir)) if (target !== file) spelled.add(target);
+    for (const name of namedFiles(text)) for (const target of resolveNamed(name, file, namedTargets, byDir)) if (target !== file) spelled.add(target);
     if (spelled.size > 0) namedBy.set(file, [...spelled].sort());
     for (const target of spelled) targets.add(target);
     if (STARTS_CODE.test(text) || (named.some((specifier) => CHILD_PROCESS.has(specifier)) && CHILD_PROCESS_CALL.test(text))) starters.add(file);
@@ -297,4 +301,3 @@ function relPosix(root: string, path: string): string {
   if (normal === normalRoot) return "";
   return normal.startsWith(`${normalRoot}/`) ? normal.slice(normalRoot.length + 1) : normal;
 }
-
