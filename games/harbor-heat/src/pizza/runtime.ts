@@ -164,12 +164,20 @@ function actionableOrders(ctx: GameContext): readonly PizzaOrder[] {
   return orders.filter((order) => order.stage !== "carried" || order.carrierId === ctx.player.userId);
 }
 
+function focusChoices(ctx: GameContext) {
+  return actionableOrders(ctx).filter((order) => order.stage !== "offered" && order.stage !== "delivered" && order.stage !== "failed");
+}
+
+export function canSwapTicket(ctx: GameContext): boolean {
+  return focusChoices(ctx).length > 1;
+}
+
 export type Goal = {
   id: string;
   at: Point;
   distance: number;
   label: string;
-  action: ShopAction;
+  action: Extract<ShopAction, { orderId: string }>;
   ready: boolean;
 };
 
@@ -216,11 +224,20 @@ export function rideInReach(ctx: GameContext, id: Ride): boolean {
   return body !== null && (local(ctx).mode === "offline" || body.role === "prop") && range(ctx, body.position) <= REACH;
 }
 
-function interact(ctx: GameContext): string | null {
+function ticketId(input: unknown): string | undefined {
+  return input !== null && typeof input === "object" && "orderId" in input && typeof input.orderId === "string" ? input.orderId : undefined;
+}
+
+function interact(ctx: GameContext, input: unknown): string | null {
   const ui = screenStore.read(ctx);
   if (ui.screen !== "play") return null;
-  if (ui.receipt) { updateScreen(ctx, { receipt: false }); return null; }
+  const id = ticketId(input);
+  if (ui.receipt && id === undefined) { updateScreen(ctx, { receipt: false }); return null; }
   const goal = goalFor(ctx);
+  if (id !== undefined && (ui.receipt || goal?.action.orderId !== id ||
+    (typeof input === "object" && input !== null && "step" in input && input.step !== goal.label))) {
+    return "That ticket moved. Check the next station.";
+  }
   if (goal === null || !inReach(goal)) return goal === null ? "Check the ticket rail for an order." : `Go to ${locationName(goal.id)}.`;
   if (!goal.ready) return "Watch the needle. The dough’s still pale.";
   return perform(ctx, goal.action);
@@ -419,11 +436,11 @@ function onInit(ctx: GameContext, mode: LoopMode) {
     };
     ctx.game.registerReplicate?.(module as SnapshotModule);
   }
-  const intent = (name: (typeof PIZZA_ROOM_INTENTS)[number], apply: (c: GameContext) => void) => define(name, {
+  const intent = (name: (typeof PIZZA_ROOM_INTENTS)[number], apply: (c: GameContext, input: unknown) => void) => define(name, {
     validate: (c) => mode === "host" && !session.joined.has(c.player.userId) ? { reason: "join-the-shop-first" } : null,
-    apply: (c) => { if (mode !== "client") apply(c); },
+    apply: (c, input) => { if (mode !== "client") apply(c, input); },
   });
-  intent("pizza.use", (c) => announce(c, interact(c)));
+  intent("pizza.use", (c, input) => announce(c, interact(c, input)));
   intent("pizza.stock", (c) => announce(c, perform(c, { type: "restock" })));
   intent("pizza.bike", (c) => announce(c, switchRide(c, "pizza-bike")));
   intent("pizza.scooter", (c) => announce(c, switchRide(c, "pizza-scooter")));
@@ -448,12 +465,15 @@ function onInit(ctx: GameContext, mode: LoopMode) {
     const selected = offers.findIndex((o) => o.id === screenStore.read(c).selected);
     updateScreen(c, { selected: offers[(Math.max(selected, 0) + 1) % offers.length]!.id });
   });
-  intent("pizza.accept", (c) => {
-    const next = offeredOrder(c);
-    if (next !== undefined) announce(c, perform(c, { type: "accept", orderId: next.id }));
+  intent("pizza.accept", (c, input) => {
+    const id = ticketId(input) ?? offeredOrder(c)?.id;
+    if (id === undefined) return;
+    const next = shopStore.read(c).orders.find((order) => order.id === id);
+    if (next?.stage !== "offered") return announce(c, "That offer was already taken.");
+    announce(c, perform(c, { type: "accept", orderId: id }));
   });
   intent("pizza.focus", (c) => {
-    const active = actionableOrders(c).filter((o) => o.stage !== "offered" && o.stage !== "delivered" && o.stage !== "failed");
+    const active = focusChoices(c);
     if (active.length < 2) return;
     const current = active.findIndex((o) => o.id === selectedOrder(c)?.id);
     updateScreen(c, { focus: active[(current + 1) % active.length]!.id });

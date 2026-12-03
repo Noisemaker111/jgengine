@@ -1,24 +1,31 @@
 import { expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join as joinPath } from "node:path";
 import { contextModels } from "@jgengine/core/model/resolveModel";
 import { createGameContext } from "@jgengine/core/runtime/gameContext";
 import { INPUT_COMMAND } from "@jgengine/core/runtime/hostedGameRunner";
 import type { WorldSyncFrame } from "@jgengine/core/runtime/transport";
 import { createWorldMirror } from "@jgengine/core/runtime/worldMirror";
+import { fileWorldStore } from "@jgengine/node/fileWorldStore";
 import { makePizzaGame } from "../game.config";
 import { location, PIZZA_ROOM_INTENTS, receiptFor, shopStore } from "../runtime";
 import { dialPizzaRoom } from "./dialPizzaRoom";
 import { PIZZA_GAME_ID } from "./room";
-import { startPizzaRoom } from "../../../server/startPizzaRoom";
+import { startPizzaRoom, type PizzaRoomOptions } from "../../../server/startPizzaRoom";
 
-test("a cook and courier on separate sockets cook, pass and deliver one paid pie", async () => {
+test("a dropped courier reclaims a real handoff and one paid pie survives a host restart", async () => {
   const roomId = "vells-boardwalk";
   const hostGame = makePizzaGame("host");
   const clientGame = makePizzaGame("client");
-  const host = await startPizzaRoom({
+  const directory = await mkdtemp(joinPath(tmpdir(), "vells-shift-"));
+  const options: PizzaRoomOptions = {
     roomId, world: { game: hostGame.game, content: hostGame.content, models: contextModels(hostGame) },
-    intentCommands: PIZZA_ROOM_INTENTS, autoTick: false,
+    intentCommands: PIZZA_ROOM_INTENTS, autoTick: false, graceMs: 0,
+    store: fileWorldStore(joinPath(directory, "world.json")),
     authorizeSeat: ({ userId, token }) => token === `fixture-seat-${userId}`,
-  });
+  };
+  let host = await startPizzaRoom(options);
   const connect = (userId: string) => {
     const wire = dialPizzaRoom({ endpoint: host.endpoint, roomId, userId, token: `fixture-seat-${userId}` });
     const ctx = createGameContext({ definition: clientGame.game, content: clientGame.content, player: { userId, isNew: true } });
@@ -28,6 +35,7 @@ test("a cook and courier on separate sockets cook, pass and deliver one paid pie
     const transport = wire.session.backend.transport;
     let stop: (() => void) | undefined;
     let synced = false;
+    let closed = false;
     const run = async (command: string, input: object = {}) => {
       expect(await transport.runCommand({ serverId: roomId, command, input })).toEqual({ ok: true });
     };
@@ -46,14 +54,19 @@ test("a cook and courier on separate sockets cook, pass and deliver one paid pie
         });
         return joined;
       },
-      use: () => run("pizza.use"),
+      use: (input: object = {}) => run("pizza.use", input),
       move: (analog: Record<string, number>) => run(INPUT_COMMAND, { held: Object.keys(analog), pointer: null, analog, seq: ++seq }),
       position: () => synced ? ctx.scene.entity.get(userId)?.position : undefined,
-      close() { stop?.(); wire.close(); clientGame.game.loop.onDispose?.(ctx); },
+      close() {
+        if (closed) return;
+        closed = true;
+        stop?.(); wire.close(); clientGame.game.loop.onDispose?.(ctx);
+      },
     };
   };
   const cook = connect("seat1");
-  const courier = connect("seat2");
+  let courier = connect("seat2");
+  let reopened: ReturnType<typeof connect> | undefined;
   const until = async (condition: () => boolean, note: string) => {
     const end = performance.now() + 2_000;
     while (!condition()) {
@@ -97,7 +110,10 @@ test("a cook and courier on separate sockets cook, pass and deliver one paid pie
     await cook.use();
     await until(() => ticket().stage === "dough", "accepted ticket");
     await walk(cook, "pizza-prep");
-    for (let step = 0; step < 4; step++) await cook.use();
+    for (const step of ["Stretch dough", "Spread sauce", "Add cheese"]) await cook.use({ orderId: ticketId, step });
+    await cook.use({ orderId: ticketId, step: "Add cheese" });
+    expect(ticket().toppings).toEqual(["cheese"]);
+    await cook.use({ orderId: ticketId, step: "Add basil" });
     await walk(cook, "pizza-oven");
     await cook.use();
     await until(() => ticket().stage === "oven", "loaded oven");
@@ -110,6 +126,14 @@ test("a cook and courier on separate sockets cook, pass and deliver one paid pie
     await walk(courier, "pizza-rack", 1.25);
     await courier.use();
     await until(() => ticket().carrierId === "seat2", "courier claim visible from the cook seat");
+    courier.close();
+    await until(() => ticket().stage === "boxed" && ticket().carrierId === null, "the dropped courier’s pie returns to the rack");
+    courier = connect("seat2");
+    expect(await courier.join()).toMatchObject({ ok: true, isNew: false });
+    await until(() => courier.position() !== undefined, "rejoining courier has a fresh authoritative pose");
+    await walk(courier, "pizza-rack", 1.25);
+    await courier.use();
+    await until(() => ticket().carrierId === "seat2", "the same courier can claim the box again");
     await walk(courier, "pizza-drop-boardwalk");
     await courier.use();
     await until(() => shared().delivered === 1 && receiptFor(courier.ctx) !== null, "paid sale on both seats");
@@ -122,9 +146,23 @@ test("a cook and courier on separate sockets cook, pass and deliver one paid pie
     await courier.use();
     await courier.use();
     expect(shared().cash).toBe(3000 + payment.total);
-  } finally {
     cook.close();
     courier.close();
     await host.close();
+    host = await startPizzaRoom(options);
+    host.tick(12);
+    reopened = connect("seat2");
+    expect(await reopened.join()).toMatchObject({ ok: true, isNew: false });
+    await until(() => reopened?.position() !== undefined, "the room reopens from its named file");
+    const restored = shopStore.read(reopened.ctx);
+    expect(restored).toMatchObject({ cash: 3000 + payment.total, delivered: 1 });
+    expect(restored.orders.find((order) => order.id === ticketId)?.stage).toBe("delivered");
+    expect(restored.receipt).toMatchObject({ orderId: ticketId, total: payment.total });
+  } finally {
+    cook.close();
+    courier.close();
+    reopened?.close();
+    try { await host.close(); }
+    finally { await rm(directory, { recursive: true, force: true }); }
   }
 }, 25_000);

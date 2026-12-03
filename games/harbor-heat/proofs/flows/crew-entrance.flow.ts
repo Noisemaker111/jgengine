@@ -40,6 +40,33 @@ export default defineFlow(game, {
       console.error("Crew scene cover:", await f.page("({ boot: document.documentElement.dataset.jgBoot, covers: window.__jg?.loading?.covers() })"));
       throw error;
     }
+    if (peers === 2) {
+      if (coarse) {
+        const height = await f.page("innerHeight");
+        if (typeof height !== "number") throw new Error("No touch viewport");
+        const walk = async (station: string) => {
+          for (let stroke = 0; stroke < 56; stroke++) {
+            const p = await f.probe();
+            if (p.inReach === 1) break;
+            const dx = p.x - p.goalX;
+            const dy = p.z - p.goalZ;
+            const d = Math.hypot(dx, dy);
+            await f.drag({ x: 77, y: height - 80 }, { x: 77 + dx * 56 / d, y: height - 80 + dy * 56 / d }, { pointer: "touch" });
+          }
+          await f.expect((p) => p.inReach === 1, `the touch courier reaches the room’s ${station}`);
+        };
+        await walk("rail");
+        await activate("Take order");
+        await f.waitFor((p) => p.stage === 1 && p.crew >= peers, { note: "the host accepts the touch courier’s ticket", timeoutMs: 90_000 });
+        await activate("Pause");
+        await f.waitFor((p) => p.playing === 0 && p.stage === 1, { note: "host confirms this courier’s pause only" });
+        await activate("Back to the shift");
+        await f.waitFor((p) => p.playing === 1, { note: "the room returns this courier to the shift" });
+        await walk("prep bench");
+        await activate("Stretch dough");
+      }
+      await f.waitFor((p) => p.stage === 2 && p.crew >= peers, { note: "both seats see dough stretched by touch", timeoutMs: 160_000 });
+    }
     await f.shot(`crew-seat-${seat}`);
   },
 });

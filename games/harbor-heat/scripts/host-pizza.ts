@@ -47,15 +47,7 @@ const launched = await startPizzaRoom({
   graceMs: 0,
   world: { game: playable.game, content: playable.content ?? {}, models: contextModels(playable) },
   intentCommands: PIZZA_ROOM_INTENTS,
-  store: {
-    async load() {
-      const record = await disk.load();
-      if (record === null) return null;
-      const { hostInput: _heldBeforeShutdown, ...snapshot } = record.snapshot;
-      return { ...record, snapshot };
-    },
-    save: (record) => disk.save(record),
-  },
+  store: disk,
   authorizeSeat({ userId, token }) {
     const expected = seats.get(userId);
     if (expected === undefined || token.length !== 32) return false;

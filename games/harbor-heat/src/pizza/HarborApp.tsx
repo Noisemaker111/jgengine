@@ -2,13 +2,14 @@
 import { useEffect, useMemo, useRef, useState } from "@jgengine/core/ui/jsx";
 import { GameHost } from "@jgengine/core/shell/GameHost.draw";
 import { GamePlayerShell } from "@jgengine/core/shell/GamePlayerShell.draw";
+import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import type { MultiplayerSession } from "@jgengine/core/runtime/transport";
 import { CrewDoor, CrewDoorContext, type CrewConnection } from "./CrewDoor";
 import { game, makePizzaGame } from "./game.config";
 import { dialPizzaRoom } from "./network/dialPizzaRoom";
+import { goalFor, offeredOrder, screenStore } from "./runtime";
 
 const editor = () => import("@jgengine/editor");
-const online = makePizzaGame("client");
 
 type PlayerProps = Pick<Parameters<typeof GamePlayerShell>[0], "playable" | "onContextReady">;
 
@@ -22,6 +23,14 @@ export function HarborApp({ playable = game, onContextReady, embedded = false }:
   const [session, setSession] = useState<MultiplayerSession | null>(null);
   const close = useRef<(() => void) | null>(null);
   const current = useRef(0);
+  const replica = useRef<GameContext | null>(null);
+  const online = useMemo(() => {
+    const playable = makePizzaGame("client");
+    return { ...playable, loop: { ...playable.loop,
+      onInit(ctx: GameContext) { playable.loop.onInit(ctx); replica.current = ctx; },
+      onDispose(ctx: GameContext) { if (replica.current === ctx) replica.current = null; playable.loop.onDispose(ctx); },
+    } };
+  }, []);
 
   useEffect(() => () => close.current?.(), []);
 
@@ -44,12 +53,36 @@ export function HarborApp({ playable = game, onContextReady, embedded = false }:
     close.current = null;
     try {
       if (location.protocol === "https:" && !input.endpoint.startsWith("wss:")) throw new Error("This page needs a secure wss:// room address.");
-      const dial = dialPizzaRoom(input);
+      const dial = dialPizzaRoom({
+        ...input,
+        onRoomLost() {
+          if (current.current !== attempt) return;
+          current.current += 1;
+          close.current = null;
+          setSession(null);
+          setStatus("The host closed or this seat moved. Use your pass to rejoin.");
+          setDoorOpen(true);
+        },
+      });
       close.current = dial.close;
       setStatus("Waiting for the host…");
       const { backend } = dial.session;
       setSession({ ...dial.session, backend: { ...backend, transport: {
         ...backend.transport,
+        runCommand(args) {
+          const ctx = replica.current;
+          const given = args.input !== null && typeof args.input === "object" ? args.input : {};
+          if (ctx === null || "orderId" in given) return backend.transport.runCommand(args);
+          if (args.command === "pizza.use" && !screenStore.read(ctx).receipt) {
+            const goal = goalFor(ctx);
+            if (goal !== null) return backend.transport.runCommand({ ...args, input: { ...given, orderId: goal.action.orderId, step: goal.label } });
+          }
+          if (args.command === "pizza.accept") {
+            const offer = offeredOrder(ctx);
+            if (offer !== undefined) return backend.transport.runCommand({ ...args, input: { ...given, orderId: offer.id } });
+          }
+          return backend.transport.runCommand(args);
+        },
         async joinServer(args) {
           try {
             const outcome = await backend.transport.joinServer(args);

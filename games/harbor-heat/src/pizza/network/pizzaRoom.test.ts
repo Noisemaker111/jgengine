@@ -52,6 +52,13 @@ const world: PizzaRoomOptions["world"] = {
       },
       onTick(ctx) {
         ctx.game.store.set("ticks", (Number(ctx.game.store.get("ticks")) || 0) + 1);
+        const input = ctx.game.players?.input("alice");
+        if (input !== undefined && input !== null) {
+          ctx.game.store.set("held", input.held);
+          for (const press of input.presses ?? []) {
+            ctx.game.store.set("presses", [...(ctx.game.store.get("presses") as string[] | undefined ?? []), press.action]);
+          }
+        }
       },
     },
   }),
@@ -240,7 +247,7 @@ test("the default running host advances a joined world over real time", async ()
   }
 });
 
-test("a failed admission write cannot add a fifth actor when storage recovers", async () => {
+test("failed admission frees its seat and cannot advance an unoccupied room", async () => {
   let firstWrite = true;
   const host = await startPizzaRoom({
     roomId: ROOM, world, intentCommands: [], autoTick: false, authorizeSeat: () => true,
@@ -257,16 +264,79 @@ test("a failed admission write cannot add a fifth actor when storage recovers", 
   const [alice, beth, cam, dev, fifth] = clients as [Client, Client, Client, Client, Client];
   try {
     await expect(join(alice)).rejects.toThrow("fixture store write failed");
+    host.tick(1);
     const successful = await Promise.all([beth, cam, dev].map(join));
     expect(successful.every(result => result.ok)).toBe(true);
-    expect(await join(fifth)).toEqual({ ok: false, reason: "full" });
-    expect(await join(alice)).toMatchObject({ ok: true, serverId: ROOM });
-    const result = observe(alice);
+    expect(await join(fifth)).toMatchObject({ ok: true, serverId: ROOM });
+    expect(await join(alice)).toEqual({ ok: false, reason: "full" });
+    const result = observe(fifth);
     await until(() => result.state().baselines === 1);
-    expect(result.state().members.toSorted()).toEqual(["alice", "beth", "cam", "dev"]);
+    expect(result.state().members.toSorted()).toEqual(["beth", "cam", "dev", "fifth"]);
+    expect(valueAt(result.state().snapshot, "ticks")).toBeUndefined();
     result.stop();
   } finally {
     for (const client of clients) client.close();
+    await host.close();
+  }
+});
+
+test("a replaced room tab returns to its entrance and stops ticking the room before the replacement joins", async () => {
+  const host = await startPizzaRoom({
+    roomId: ROOM, world, intentCommands: [], autoTick: false, authorizeSeat: () => true,
+  });
+  let lost = 0;
+  const first = connect(host, "alice", { onRoomLost: () => { lost += 1; } });
+  const replacement = connect(host, "alice");
+  const input = (client: Client, seq: number, held: string[], action: string) =>
+    client.session.backend.transport.runCommand({ serverId: ROOM, command: INPUT_COMMAND,
+      input: { seq, held, pointer: null, presses: [{ action, seq }] } });
+  try {
+    expect(await join(first)).toMatchObject({ ok: true, isNew: true });
+    expect(await input(first, 9_000, ["moveForward"], "first-edge")).toEqual({ ok: true });
+    host.tick(0.05);
+    await replacement.session.backend.browse({ gameId: PIZZA_GAME_ID });
+    await until(() => lost === 1);
+    host.tick(2);
+    expect(await join(replacement)).toMatchObject({ ok: true, isNew: false });
+    const view = observe(replacement);
+    await until(() => view.state().baselines === 1);
+    expect(valueAt(view.state().snapshot, "ticks")).toBe(1);
+    expect(view.state().members).toEqual(["alice"]);
+    expect(valueAt(view.state().snapshot, "presses")).toEqual(["first-edge"]);
+    expect(await input(replacement, 1, ["moveBack"], "replacement-edge")).toEqual({ ok: true });
+    expect(await input(replacement, 1, ["moveForward"], "duplicate-edge")).toEqual({ ok: true });
+    host.tick(0.05);
+    await until(() => valueAt(view.state().snapshot, "ticks") === 2);
+    expect(valueAt(view.state().snapshot, "held")).toEqual(["moveBack"]);
+    expect(valueAt(view.state().snapshot, "presses")).toEqual(["first-edge", "replacement-edge"]);
+    view.stop();
+  } finally {
+    first.close();
+    replacement.close();
+    await host.close();
+  }
+});
+
+test("a live tab with an expired resume ticket returns to its entrance after a cold restart", async () => {
+  const options: PizzaRoomOptions = {
+    roomId: ROOM, world, intentCommands: [], autoTick: false,
+    authorizeSeat: ({ userId, token }) => token === `fixture-seat-${userId}`,
+  };
+  let host = await startPizzaRoom(options);
+  const port = Number(new URL(host.endpoint).port);
+  let lost = 0;
+  const first = connect(host, "alice", { reconnectDelayMs: 30, onRoomLost: () => { lost += 1; } });
+  let replacement: Client | undefined;
+  try {
+    expect(await join(first)).toMatchObject({ ok: true });
+    await host.close();
+    host = await startPizzaRoom({ ...options, port });
+    await until(() => lost === 1);
+    replacement = connect(host, "alice");
+    expect(await join(replacement)).toMatchObject({ ok: true });
+  } finally {
+    first.close();
+    replacement?.close();
     await host.close();
   }
 });

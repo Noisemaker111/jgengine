@@ -3,8 +3,8 @@ import { isIP } from "node:net";
 
 import type { GameDefinition } from "@jgengine/core/game/defineGame";
 import type { GameContextContent, GameContextModels } from "@jgengine/core/runtime/gameContext";
-import { INPUT_COMMAND } from "@jgengine/core/runtime/hostedGameRunner";
-import { createHostedWorldSessionAsync, memoryWorldStore, type HostedWorldSession, type HostedWorldStore, type SyncHostedWorldStore } from "@jgengine/core/runtime/hostedWorldSession";
+import { INPUT_COMMAND, type InputFrame } from "@jgengine/core/runtime/hostedGameRunner";
+import { createHostedWorldSessionAsync, memoryWorldStore, type HostedWorldStore, type SyncHostedWorldStore } from "@jgengine/core/runtime/hostedWorldSession";
 import { DEFAULT_HOST_SAVE_INTERVAL_MS, resolveHostTickMs } from "@jgengine/core/runtime/hostPolicy";
 import { createGameWsServer } from "@jgengine/node/wsServer";
 import { DEFAULT_COMMAND_LIMITS } from "@jgengine/ws/commandMiddleware";
@@ -31,7 +31,7 @@ const isAction = (value: unknown): boolean => typeof value === "string" && value
 const inRange = (value: unknown, min: number, max: number): boolean =>
   typeof value === "number" && value >= min && value <= max;
 
-function isLiveInput(input: unknown): boolean {
+function isLiveInput(input: unknown): input is InputFrame & { seq?: number } {
   if (!isRecord(input) || input["tick"] !== undefined) return false;
   const { held, pointer, presses, analog, seq } = input;
   return Array.isArray(held) && held.length <= 32 && held.every(isAction)
@@ -53,8 +53,9 @@ export async function startPizzaRoom({
     throw new Error("Bind to one explicit loopback or LAN address");
   }
   const allowedIntents = new Set(intentCommands);
+  const seats = new Map<string, { frameSeq?: number; pressSeq: number }>();
+  let inputSerial = 0;
   const cadence = resolveHostTickMs(tickMs);
-  let session: HostedWorldSession | undefined;
   const host = createWorldGameHost({
     slotsPerServer: PIZZA_ROOM_SEATS,
     async session() {
@@ -62,10 +63,17 @@ export async function startPizzaRoom({
         definition: world.game,
         content: world.content,
         ...(world.models === undefined ? {} : { models: world.models }),
-        store: { load: async () => store.load(), save: async (record) => store.save(record) },
+        store: {
+          async load() {
+            const record = await store.load();
+            if (record === null) return null;
+            const { hostInput: _heldBeforeShutdown, ...snapshot } = record.snapshot;
+            return { ...record, snapshot };
+          },
+          save: async (record) => store.save(record),
+        },
         saveIntervalMs: DEFAULT_HOST_SAVE_INTERVAL_MS,
       });
-      session = live;
       return {
         ...live,
         join(userId, isNew) {
@@ -80,16 +88,42 @@ export async function startPizzaRoom({
   const ws = createGameWsServer({
     host: {
       ...host,
-      joinServer(args) {
+      async joinServer(args) {
         if (args.gameId !== PIZZA_GAME_ID || (args.serverId !== undefined && args.serverId !== roomId)) {
           throw new Error("Pizza room not found");
         }
         if (args.role === "spectator") throw new Error("Spectators are forbidden in this room");
-        return host.joinServer({ ...args, serverId: roomId });
+        try {
+          const result = await host.joinServer({ ...args, serverId: roomId });
+          if (!seats.has(args.userId)) seats.set(args.userId, { pressSeq: -1 });
+          return result;
+        } catch (error) {
+          if (!seats.has(args.userId)) await host.leaveServer({ userId: args.userId, serverId: roomId }).catch(() => undefined);
+          throw error;
+        }
+      },
+      leaveServer(args) {
+        seats.delete(args.userId);
+        return host.leaveServer(args);
       },
       runCommand(args) {
         if (args.command === INPUT_COMMAND) {
           if (!isLiveInput(args.input)) return Promise.resolve({ ok: false, reason: "invalid-live-input" });
+          const seat = seats.get(args.userId);
+          if (seat === undefined) return Promise.resolve({ ok: false, reason: "not-a-player" });
+          const { seq, presses, ...input } = args.input;
+          if (seq !== undefined) {
+            if (seat.frameSeq !== undefined && seq <= seat.frameSeq) return Promise.resolve({ ok: true });
+            seat.frameSeq = seq;
+          }
+          const edges = presses === undefined ? {} : {
+            presses: [...presses].sort((a, b) => a.seq - b.seq).flatMap((press) => {
+              if (press.seq <= seat.pressSeq) return [];
+              seat.pressSeq = press.seq;
+              return [{ action: press.action, seq: ++inputSerial }];
+            }),
+          };
+          return host.runCommand({ ...args, input: { ...input, ...edges, seq: ++inputSerial } });
         } else if (!allowedIntents.has(args.command)) {
           return Promise.resolve({ ok: false, reason: "remote-intent-forbidden" });
         }
@@ -105,7 +139,9 @@ export async function startPizzaRoom({
     async authenticate({ userId, token }) {
       if (!isPizzaRoomId(userId) || !token) return null;
       try {
-        return await authorizeSeat({ userId, token }) ? userId : null;
+        if (!(await authorizeSeat({ userId, token }))) return null;
+        if (seats.delete(userId)) await host.leaveServer({ userId, serverId: roomId }).catch(() => undefined);
+        return userId;
       } catch {
         return null;
       }
@@ -129,7 +165,7 @@ export async function startPizzaRoom({
   let closing: Promise<void> | undefined;
   function tick(dtSeconds: number): void {
     if (!Number.isFinite(dtSeconds) || dtSeconds < 0) throw new Error("Room ticks require finite, nonnegative seconds");
-    if (closing === undefined && session !== undefined && session.members().length > 0) host.tick(dtSeconds);
+    if (closing === undefined && seats.size > 0) host.tick(dtSeconds);
   }
   let last = performance.now();
   const timer = autoTick ? setInterval(() => {
