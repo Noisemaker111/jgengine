@@ -90,12 +90,12 @@ export async function marketProofControls<T extends ProbeReadings>(f: BrowserFlo
     await f.see("Place your rack");
     await tap("Place your rack");
     await f.waitForPage("window.__jg?.nativeUi?.point('Cancel placement')");
-    if (phone) await tap("Place");
+    if (phone) await go("Place", "Buy one GPU");
     else {
       await f.waitForPage("window.__jg?.nativeUi?.point('Place (E or click)')");
       await f.press("KeyE");
+      await f.see("Buy one GPU");
     }
-    await f.see("Buy one GPU");
     await tap("Shop for GPUs");
     await tap("Buy Sprout 60");
     await close();

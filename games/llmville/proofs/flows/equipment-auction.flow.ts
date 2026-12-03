@@ -45,7 +45,7 @@ export default defineFlow(null, {
     }
     await dollars("Equipment bid in dollars", amount);
     await downTo("Place equipment bid");
-    await tap("Place equipment bid");
+    await go("Place equipment bid", "You already have the leading bid.");
     await go("Activity", "Your equipment activity");
     await f.see(`Held: $${amount}.00`);
     await f.wait(1000);
