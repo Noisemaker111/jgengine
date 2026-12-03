@@ -1,7 +1,7 @@
 # Harbor Heat
 
 <!-- suite-score: written by `bun run gen` from proofs/suite-report.json -->
-Game suite: **0/20 proven · 20 missing** · `jgengine suite harbor-heat`
+Game suite: **2/20 proven · 18 missing** · `jgengine suite harbor-heat`
 <!-- /suite-score -->
 
 A coastal city adventure in Mainsail: courier parcels, street crews, four race circuits, ground vehicles and aircraft. It consumes published `@jgengine/*` packages.

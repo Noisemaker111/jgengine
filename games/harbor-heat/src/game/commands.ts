@@ -7,6 +7,7 @@ import { GARAGE_POS } from "./world/districts";
 import { sessionStore, startedThisBoot, syncSession } from "./session";
 import { registerCourier } from "./jobs/courier";
 import { registerGigs } from "./jobs/gigs";
+import { saveHarborState } from "./save";
 import { buyNightMarket } from "./items/nightMarket";
 import { buyFromShop, earn, spend } from "./cash";
 import { stealCar } from "./city/garage";
@@ -75,7 +76,7 @@ export function registerCommands(ctx: GameContext): void {
     sessionStore.write(state, { ...sessionStore.read(state), notice: "" });
     syncSession(state, startedStore.read(state) === true);
   } });
-  ctx.game.commands.define("session.save", { apply(state) { void state.game.save?.checkpoint(); } });
+  ctx.game.commands.define("session.save", { apply(state) { void saveHarborState(state); } });
   // A result screen's "Title": back to the dispatch board over the paused coast; Continue picks the run up.
   ctx.game.commands.define("session.title", { apply(state) {
     sessionStore.write(state, { ...sessionStore.read(state), paused: false, notice: "" });
