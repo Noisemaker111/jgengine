@@ -35,6 +35,7 @@ const solids: Readonly<Record<string, readonly [number, number, number]>> = {
 export const game = defineGame({
   name: "Harbor Heat",
   assets,
+  persist: false,
   world,
   physics,
   content: {

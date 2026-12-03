@@ -38,6 +38,8 @@ export const HARBOR_SAVE_VERSION = 2;
 export type SystemPolicy = "document" | "world-snapshot" | "transient";
 
 export const STORE_POLICY: Readonly<Record<string, { kind: SystemPolicy; reason: string }>> = {
+  "harbor.pizza.shop": { kind: "document", reason: "The independent pizza shop checkpoint stores cash, stock, orders and their clock." },
+  "harbor.pizza.screen": { kind: "transient", reason: "Title, focus and receipt presentation reset on a fresh boot." },
   "harbor.wanted": {
     kind: "document",
     reason: "HUD mirror of the pursuit primitive; the wanted section is the authority and republishes it.",
@@ -311,4 +313,3 @@ export function harborSaveDigest(ctx: GameContext, backend?: SaveBackend): strin
 export const RUN_SECTION_REASON: Record<string, CashReason | string> = {
   wanted: "engine #2243 tracks the general gap: a mounted primitive's state had no saved section",
 };
-
