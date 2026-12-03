@@ -50,6 +50,8 @@ import { loadAfterAssets } from "./loadAfterAssets";
 import { useEditorSummon, useRuntimeError } from "./hooks";
 import {
   discoverGameTunables,
+  type GameEntry,
+  gameEntryRegistry,
   gameRegistry,
   loadGameStyle,
   loadLookMarkers,
@@ -59,6 +61,7 @@ import {
 
 export function DevApp({ gameId }: { gameId: string }) {
   const [playable, setPlayable] = useState<PlayableGame | null>(null);
+  const [GameEntry, setGameEntry] = useState<GameEntry | undefined>(undefined);
   const [multiplayer, setMultiplayer] = useState<ShellMultiplayer | null>(null);
   const [scenario, setScenario] = useState<UiPreviewScenario | undefined>(undefined);
   const [scenarioPending, setScenarioPending] = useState(STAGE && MODE !== "ui" && MODE !== "editor");
@@ -95,6 +98,8 @@ export function DevApp({ gameId }: { gameId: string }) {
     }
     void loadAfterAssets(() => installGameAssets(gameId), load)
       .then(async (loaded) => {
+        const entry = await gameEntryRegistry[gameId]?.();
+        setGameEntry(() => entry);
         await loadGameStyle(gameId);
         await discoverGameTunables(gameId, loaded.game.name);
         if (MODE === "poster" || MODE === "editor") {
@@ -207,5 +212,6 @@ export function DevApp({ gameId }: { gameId: string }) {
     gameId,
     strict: captureRunSource === "state" || captureRunSource === "run",
   });
+  if (GameEntry !== undefined && multiplayer === null) return <GameEntry playable={playable} onContextReady={onContextReady} />;
   return <GamePlayerShell playable={playable} multiplayer={multiplayer} onContextReady={onContextReady} />;
 }

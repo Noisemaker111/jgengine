@@ -5079,6 +5079,46 @@
       },
       "rotationY": -0.75,
       "label": "Vell’s opening position"
+    },
+    {
+      "id": "pizza-crew-seat1",
+      "kind": "poi",
+      "position": {
+        "x": -196.5,
+        "y": 0,
+        "z": 35.5
+      },
+      "label": "Crew • seat 1"
+    },
+    {
+      "id": "pizza-crew-seat2",
+      "kind": "poi",
+      "position": {
+        "x": -197.05,
+        "y": 0,
+        "z": 37.85
+      },
+      "label": "Crew • seat 2"
+    },
+    {
+      "id": "pizza-crew-seat3",
+      "kind": "poi",
+      "position": {
+        "x": -196.6,
+        "y": 0,
+        "z": 32.6
+      },
+      "label": "Crew • seat 3"
+    },
+    {
+      "id": "pizza-crew-seat4",
+      "kind": "poi",
+      "position": {
+        "x": -194.2,
+        "y": 0,
+        "z": 34.5
+      },
+      "label": "Crew • seat 4"
     }
   ],
   "volumes": [

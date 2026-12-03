@@ -2,6 +2,7 @@ import { hdriEnvironment } from "@jgengine/assets/catalogs/hdriLibrary";
 import { DEFAULT_WALK_CODES } from "@jgengine/core/input/actionBindings";
 import type { ModelConfig } from "@jgengine/core/game/playableGame";
 import type { GameContextObjectEntry } from "@jgengine/core/runtime/gameContext";
+import { ws } from "@jgengine/core/runtime/adapter";
 import { defineGame } from "@jgengine/core/shell/defineGame.draw";
 import { editorLayers } from "../editorLayers";
 import { assets } from "../game/assets";
@@ -10,7 +11,7 @@ import { objectById } from "../game/objects/catalog";
 import { entityModels, flockModels, objectModels } from "../game/world/models";
 import { physics, world } from "../world";
 import { PizzaOverlay, PizzaUI } from "./PizzaUI";
-import { pizzaLoop, pizzaProbe } from "./runtime";
+import { createPizzaLoop, pizzaLoop, pizzaProbe } from "./runtime";
 
 const fixtures: Record<string, ModelConfig> = {
   obj_pizza_counter: { url: new URL("../art/pizza-counter.glb", import.meta.url).href, anchor: "origin" },
@@ -32,7 +33,7 @@ const solids: Readonly<Record<string, readonly [number, number, number]>> = {
   obj_pizza_rack: [1.87, 1.72, 0.99],
 };
 
-export const game = defineGame({
+const pizzaGame = {
   name: "Harbor Heat",
   assets,
   persist: false,
@@ -76,21 +77,18 @@ export const game = defineGame({
   sceneFlockModels: flockModels,
   scenePathKinds: [],
   controls: {
-    touch: { look: true, buttons: [{ action: "sprint", label: "Sprint" }] },
+    touch: { buttons: [{ action: "sprint", label: "Sprint" }] },
     movement: { collideObjects: true, turnSpeed: 9 },
   },
   input: {
     ...DEFAULT_WALK_CODES,
     sprint: ["ShiftLeft"],
-    turnLeft: ["ArrowLeft"],
-    turnRight: ["ArrowRight"],
     "pizza.use": ["KeyE"],
     "pizza.pause": ["KeyP"],
     "pizza.dismount": ["KeyF"],
   },
   hudTheme: false,
   GameUI: PizzaUI,
-  loop: pizzaLoop,
   capture: {
     play: ["game.start"],
     states: { title: [] },
@@ -102,10 +100,33 @@ export const game = defineGame({
     environmentSource: hdriEnvironment("harbour-sunset", { intensity: 0.8 }),
     postProcessing: { toneMapping: "aces", exposure: 0.95 },
   },
-  camera: {
-    rig: "chase",
-    rigs: { chase: { headingSource: "input", distance: 5.7, height: 2.7, lookHeight: 1.25, springDamping: 8, fov: { base: 64, speedForMax: 0 } } },
-    lens: { frustum: { far: 750 } },
-  },
-  time: { dayLength: 720, start: 460 },
-});
+} satisfies Parameters<typeof defineGame>[0];
+
+const lens = { frustum: { far: 750 } };
+
+export function makePizzaGame(mode: "offline" | "host" | "client" = "offline") {
+  return mode === "offline" ? defineGame({
+    ...pizzaGame,
+    input: { ...pizzaGame.input, turnLeft: ["ArrowLeft"], turnRight: ["ArrowRight"] },
+    controls: { ...pizzaGame.controls, touch: { ...pizzaGame.controls.touch, look: true } },
+    loop: pizzaLoop,
+    camera: {
+      rig: "chase", lens,
+      rigs: { chase: { headingSource: "input", distance: 5.7, height: 2.7, lookHeight: 1.25, springDamping: 8, fov: { base: 64, speedForMax: 0 } } },
+    },
+    time: { dayLength: 720, start: 460 },
+  }) : defineGame({
+    ...pizzaGame,
+    multiplayer: ws({ authority: "server" }),
+    features: { players: true },
+    replication: { privatePerUser: true },
+    loop: createPizzaLoop({ hosted: mode === "host" ? true : "client" }),
+    camera: {
+      rig: "topDown", lens,
+      rigs: { topDown: { yaw: 0, pitch: 1.0, height: 10.8, targetOffset: { z: 0.85 }, zoom: { min: 1, max: 1.35 } } },
+    },
+    time: { dayLength: 7200, start: 3600 },
+  });
+}
+
+export const game = makePizzaGame();
