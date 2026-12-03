@@ -55,6 +55,8 @@ export interface TrainingJobSpec {
   reservedDataTokens: number;
   durationMultiplier?: number;
   startedAt: number;
+  gameId?: string;
+  leaseOfferId?: string;
 }
 
 const seededFloat = (seed: string, salt: string) => (hashString(`${seed}:${salt}`) % 10000) / 10000;
@@ -211,6 +213,7 @@ export interface TrainingStartInputs {
   powerCapacityKw: number;
   startedBy: string;
   now: number;
+  leasedCompute?: { ratedTflops: number; vramGb: number; includedDataTokens: number };
 }
 
 export type TrainingStartDecision =
@@ -241,10 +244,18 @@ export function decideTrainingStart(inputs: TrainingStartInputs): TrainingStartD
   const bracket = clampOvertrainBracket(inputs.overtrainBracket);
   const isDistill = baseModel.trainingMethod === "distill";
   const isOpenFineTune = baseModel.sourceType === "open_source" && baseModel.trainingMethod === "fine_tune";
+  const lease = inputs.leasedCompute;
+  if (lease && (!isOpenFineTune || baseModel.requiredDataTokens <= 0)) {
+    return { started: false, reason: "lease_requires_fine_tune" };
+  }
+  if (lease && lease.vramGb < computeModelVramFootprintGb(baseModel.paramsB, "fp16")) {
+    return { started: false, reason: "model_does_not_fit" };
+  }
 
   if (isOpenFineTune) {
     const committed = Math.round(baseModel.requiredDataTokens * bracket);
-    if (inputs.gameDataTokens < committed) {
+    if (inputs.gameDataTokens + (lease?.includedDataTokens ?? 0) < committed) {
+      if (lease) return { started: false, reason: "insufficient_data" };
       return {
         started: false,
         reason: `Need ${committed} data tokens for this run (${bracket}× base), have ${inputs.gameDataTokens}`,
@@ -256,42 +267,17 @@ export function decideTrainingStart(inputs: TrainingStartInputs): TrainingStartD
 
   if (inputs.hasActiveTraining) return { started: false, reason: "Already training" };
 
-  const rackStats = computeRackHardwareStats(inputs.racks);
-  if (rackStats.totalInstalledGpus < 1 || rackStats.totalTrainingPowerFp16 < 1) {
-    return { started: false, reason: "Need GPUs installed in racks to train" };
-  }
-
-  // Training runs only on cards dedicated to the Training lane (drag GPUs onto the model in the Inference app).
-  const assignmentStats = computeAssignmentStats(
-    rackAssignmentInputs(inputs.racks),
-    inputs.computeAssignments,
-  );
-  const trainingLaneFp16 = assignmentStats.training.tflops;
-  if (trainingLaneFp16 < 1) {
-    return {
-      started: false,
-      reason: "Assign a GPU to Training in GPU jobs first",
-    };
-  }
-  // Under-cooled or power-starved sites train slower too — the same throttle that caps serving caps training.
-  const siteThermal = summarizeRackSiteThermal(
-    rackThermalInputs(inputs.racks),
-    { isComputeActive: true, powerCapacityKw: inputs.powerCapacityKw },
-  );
-  const energyThrottle = siteThermal.effectiveThermalThrottle * siteThermal.powerThrottle;
-  const availableTrainingPower = Math.max(
-    1,
-    Math.floor(trainingLaneFp16 * energyThrottle),
-  );
-  /** Effective drain rate = (TPS per 1 TFLOP) × (allocated FP16 TFLOPs). */
+  const availableTrainingPower = lease?.ratedTflops ?? localTrainingPower(inputs);
+  if (typeof availableTrainingPower === "string") return { started: false, reason: availableTrainingPower };
   const drainTokensPerSecond = baseModel.tokensPerSecond * availableTrainingPower;
   const { now } = inputs;
 
   if (isOpenFineTune) {
     const committed = Math.round(baseModel.requiredDataTokens * bracket);
+    const reserveDataTokens = Math.max(0, committed - (lease?.includedDataTokens ?? 0));
     return {
       started: true,
-      reserveDataTokens: committed,
+      reserveDataTokens,
       spec: {
         startedBy: inputs.startedBy,
         baseModelId: baseModel.id,
@@ -302,7 +288,7 @@ export function decideTrainingStart(inputs: TrainingStartInputs): TrainingStartD
         drainTokensPerSecond,
         tflopsUsed: availableTrainingPower,
         vendorHourlyUsd: 0,
-        reservedDataTokens: committed,
+        reservedDataTokens: reserveDataTokens,
         durationMultiplier: inputs.trainingDurationMultiplier,
         startedAt: now,
       },
@@ -331,6 +317,33 @@ export function decideTrainingStart(inputs: TrainingStartInputs): TrainingStartD
   }
 
   return { started: false, reason: "This base model is not configured for training yet" };
+}
+
+function localTrainingPower(inputs: TrainingStartInputs): number | string {
+  const rackStats = computeRackHardwareStats(inputs.racks);
+  if (rackStats.totalInstalledGpus < 1 || rackStats.totalTrainingPowerFp16 < 1) {
+    return "Need GPUs installed in racks to train";
+  }
+
+  // Training runs only on cards dedicated to the Training lane (drag GPUs onto the model in the Inference app).
+  const assignmentStats = computeAssignmentStats(
+    rackAssignmentInputs(inputs.racks),
+    inputs.computeAssignments,
+  );
+  const trainingLaneFp16 = assignmentStats.training.tflops;
+  if (trainingLaneFp16 < 1) {
+    return "Assign a GPU to Training in GPU jobs first";
+  }
+  // Under-cooled or power-starved sites train slower too — the same throttle that caps serving caps training.
+  const siteThermal = summarizeRackSiteThermal(
+    rackThermalInputs(inputs.racks),
+    { isComputeActive: true, powerCapacityKw: inputs.powerCapacityKw },
+  );
+  const energyThrottle = siteThermal.effectiveThermalThrottle * siteThermal.powerThrottle;
+  return Math.max(
+    1,
+    Math.floor(trainingLaneFp16 * energyThrottle),
+  );
 }
 
 export interface PostTrainingDurationEstimateInput {

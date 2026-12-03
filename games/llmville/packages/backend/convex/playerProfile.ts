@@ -7,6 +7,7 @@ export type PlayerState = {
   inventories: Record<string, { item: string; count: number; slot?: number }[]>;
   economy: Record<string, number>;
   unlocks: string[];
+  starterWalletInitialized?: boolean;
 };
 
 export async function playerProfileRow(ctx: QueryCtx, ownerExternalId: string): Promise<Doc<"jgPlayerProfiles"> | null> {

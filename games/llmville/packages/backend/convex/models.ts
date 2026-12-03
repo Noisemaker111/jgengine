@@ -40,6 +40,7 @@ import { grantUnlock, modelUnlockId, readModelCatalog } from "./unlocks";
 import { gameModelIds, gameRacks, rackSnapshots } from "./worldObjects";
 import { computeRackHardwareStats, installedSupportsPrecision } from "@llmville/game/infrastructure/infrastructure";
 import { computeUpgradeEffects } from "@llmville/game/user/personalUpgrades";
+import { checkpointForSource, clearCheckpointServingWindow } from "./checkpointMarket";
 
 const ERRORS = {
   unauthorized: "Unauthorized",
@@ -51,7 +52,7 @@ const ERRORS = {
  * The queue lives in the runtime snapshot but a trained model is a `models` row, so the roll is
  * written here — in the same Convex transaction that persists the job leaving the queue.
  */
-async function writeTrainedModel(ctx: MutationCtx, game: Doc<"games">, job: TrainingJob, now: number) {
+export async function writeTrainedModel(ctx: MutationCtx, game: Doc<"games">, job: TrainingJob, now: number) {
   const [unresolvedEvents, user] = await Promise.all([
     ctx.db.query("events").withIndex("by_game_id", (queryBuilder) => queryBuilder.eq("gameId", game._id)).collect(),
     ctx.db.query("users").withIndex("by_external_id", (queryBuilder) => queryBuilder.eq("externalId", job.spec.startedBy)).unique(),
@@ -82,7 +83,7 @@ async function writeTrainedModel(ctx: MutationCtx, game: Doc<"games">, job: Trai
     now,
   });
 
-  await ctx.db.insert("models", { gameId: game._id, ...roll.model });
+  const modelId = await ctx.db.insert("models", { gameId: game._id, ...roll.model });
 
   if (roll.reputationGain > 0) {
     await ctx.db.patch(game._id, {
@@ -90,11 +91,14 @@ async function writeTrainedModel(ctx: MutationCtx, game: Doc<"games">, job: Trai
       updatedAt: now,
     });
   }
+  return modelId;
 }
 
 async function advanceTrainingQueue(ctx: MutationCtx, game: Doc<"games">, now: number) {
   const state = await readTrainingStateForOwner(ctx, game.createdBy, now);
-  if (state.queue.jobs.length === 0 || now <= state.lastTickAtMs) return;
+  if (game.closingAt !== undefined || state.queue.jobs.length === 0 || now <= state.lastTickAtMs
+    || state.queue.jobs.some((job) => job.spec.leaseOfferId !== undefined
+      || (job.spec.gameId !== undefined && job.spec.gameId !== game._id))) return;
 
   const result = tickTraining({
     state: state.queue,
@@ -165,21 +169,19 @@ export const tickTrainingQueuesBatch = internalMutation({
   },
 });
 
-export const train = mutation({
-  args: {
-    gameId: v.id("games"),
-    baseModelId: v.string(),
-    overtrainBracket: v.optional(v.number()),
-  },
-  handler: async (ctx, args) => {
-    const { game } = await getEditorAccess(ctx, args.gameId, undefined);
-
+export async function startTrainingForGame(
+  ctx: MutationCtx,
+  game: Doc<"games">,
+  args: { baseModelId: string; overtrainBracket?: number },
+  lease?: StartTrainingCommandInput["lease"],
+): Promise<{ started: true } | { started: false; reason: string }> {
+    if (game.closingAt !== undefined) return { started: false, reason: "lab_closing" };
     const baseModel = getBaseModelDefinition(args.baseModelId);
     if (baseModel === undefined) return { started: false, reason: "Unknown base model" };
     const [liveModelIds, modelCatalog, chunkKeys, ownerUser] = await Promise.all([
-      gameModelIds(ctx, args.gameId),
+      lease ? [] : gameModelIds(ctx, game._id),
       readModelCatalog(ctx, game),
-      ownedClaimChunkKeys(ctx, game._id),
+      lease ? [] : ownedClaimChunkKeys(ctx, game._id),
       ctx.db
         .query("users")
         .withIndex("by_external_id", (q) => q.eq("externalId", game.createdBy))
@@ -192,6 +194,7 @@ export const train = mutation({
       game.createdBy,
       START_TRAINING_COMMAND,
       {
+        gameId: game._id,
         baseModelId: args.baseModelId,
         overtrainBracket: args.overtrainBracket ?? null,
         isUnlocked: isBaseModelUnlockedForGame(modelCatalog, baseModel),
@@ -199,12 +202,24 @@ export const train = mutation({
         powerCapacityKw: upgradeEffects.powerCapacityKw,
         liveModelIds: [...liveModelIds],
         chunkKeys,
+        ...(lease ? { lease } : {}),
       } satisfies StartTrainingCommandInput,
     );
     if (!outcome.ok) return { started: false, reason: outcome.reason };
 
-    await ctx.db.patch(args.gameId, { updatedAt: Date.now() });
+    await ctx.db.patch(game._id, { updatedAt: Date.now() });
     return { started: true };
+}
+
+export const train = mutation({
+  args: {
+    gameId: v.id("games"),
+    baseModelId: v.string(),
+    overtrainBracket: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const { game } = await getEditorAccess(ctx, args.gameId, undefined);
+    return startTrainingForGame(ctx, game, args);
   },
 });
 
@@ -218,13 +233,17 @@ export async function sellModelInternal(
     const game = await ctx.db.get(requireGameId(model.gameId));
     const actor = await resolveActor(ctx, args.externalId);
     if (!game || !actor || !(await canEdit(ctx, game, actor))) return { sold: false, reason: !game ? ERRORS.gameNotFound : ERRORS.unauthorized };
+    if (game.closingAt !== undefined) return { sold: false, reason: "Lab is closing" };
     if (model.isLicensedBaseServe === true) return { sold: false, reason: "Licensed base deployments cannot be sold" };
+    if (model.checkpointLicenseId) return { sold: false, reason: "Licensed checkpoints cannot be sold" };
+    if (await checkpointForSource(ctx, model._id)) return { sold: false, reason: "This checkpoint is pinned to the Exchange" };
 
     const salePrice = computeModelSalePrice(model);
     const payment = await adjustCurrencyByDelta(ctx, game._id, "money", salePrice);
     if (!payment.success) return { sold: false, reason: payment.reason };
 
     await ctx.db.delete(args.modelId);
+    if (game.checkpointServing && model.launchState === "serving") await clearCheckpointServingWindow(ctx, game._id);
     return { sold: true, salePrice, newBalance: payment.newBalance };
 }
 
@@ -237,6 +256,7 @@ export const rename = mutation({
     const game = await ctx.db.get(requireGameId(model.gameId));
     const actor = await resolveActor(ctx, args.externalId);
     if (!game || !actor || !(await canEdit(ctx, game, actor))) return { renamed: false, reason: ERRORS.unauthorized };
+    if (model.checkpointLicenseId) return { renamed: false, reason: "Licensed checkpoints keep their published name" };
 
     const decision = decideRenameModel(args.newName);
     if (!decision.renamed) return decision;
@@ -259,6 +279,7 @@ export const quantize = mutation({
     const game = await ctx.db.get(requireGameId(model.gameId));
     const actor = await resolveActor(ctx, args.externalId);
     if (!game || !actor || !(await canEdit(ctx, game, actor))) return { quantized: false, reason: ERRORS.unauthorized };
+    if (model.checkpointLicenseId) return { quantized: false, reason: "Licensed checkpoints keep their published precision" };
 
     // Low-precision formats only run on capable silicon (e.g. FP4 needs Cairn C-series/Ember E350-class parts).
     if (args.precision !== "fp16") {
@@ -269,6 +290,9 @@ export const quantize = mutation({
     }
 
     await ctx.db.patch(model._id, { precision: args.precision, updatedAt: Date.now() });
+    if (game.checkpointServing && model.launchState === "serving" && model.precision !== args.precision) {
+      await clearCheckpointServingWindow(ctx, game._id);
+    }
     return {
       quantized: true,
       precision: args.precision,

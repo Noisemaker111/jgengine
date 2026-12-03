@@ -6,9 +6,9 @@
  */
 import { writeFile } from "node:fs/promises";
 import type { ReactNode } from "@jgengine/core/ui/jsx";
-import { Root } from "@jgengine/core/ui/jsx/reconciler";
+import { flushSync, Root } from "@jgengine/core/ui/jsx/reconciler";
 import { RuneViewport } from "@jgengine/core/ui/rune/elements.view";
-import { RuneNode, nativeSpec, nativeTreeHost, type RuneTreeSink } from "@jgengine/core/ui/rune/nativeTree";
+import { RuneNode, nativeLabel, nativeSpec, nativeTreeHost, visibleNativeNodes, type RuneTreeSink } from "@jgengine/core/ui/rune/nativeTree";
 import { createNotificationCenter } from "@jgengine/core/notifications/notificationCenter";
 
 import { MAIN_MENU_ACCOUNT_CHIP_KIND, type MainMenuAccountChipVm } from "../src/auth";
@@ -23,6 +23,7 @@ import { GameCreateView } from "../src/screens/gameCreateScreen";
 import { GameHud } from "../src/runtime/components/GameOverlay";
 import { WorldChatView } from "../src/chat/components/WorldChat";
 import { BankruptScreen } from "../src/economy/components/BankruptScreen";
+import { ExchangeTabletFixture } from "../src/exchange/exchangeFixture";
 import { WORLD_CHAT_PREVIEW_MESSAGES } from "../src/chat/worldChatPreviewFixtures";
 import type { MainMenuState } from "../src/runtime/mainMenu";
 import { MAIN_MENU_KIND, type MainMenuPhase } from "../src/runtime/mainMenuPhase";
@@ -35,6 +36,7 @@ import { STARTER_RACK_CATALOG_ID } from "@llmville/game/infrastructure/catalog";
 export const STATES = [
   "landing", "landing-continue", "landing-delete", "settings", "settings-keybinds", "about", "login", "signup",
   "loading", "error", "dashboard", "profile", "profile-edit", "create-error", "hud", "hud-chat", "hud-placing", "bankrupt",
+  "exchange-checkpoints", "exchange-compute",
 ] as const;
 export type NativeFixture = (typeof STATES)[number];
 
@@ -100,6 +102,7 @@ function screen(state: NativeFixture): ReactNode {
     case "hud-chat": return <Hud chatOpen placing={false} />;
     case "hud-placing": return <Hud chatOpen={false} placing />;
     case "bankrupt": return <BankruptScreen isDismissing={false} onDismiss={noop} />;
+    case "exchange-checkpoints": case "exchange-compute": return <ExchangeTabletFixture />;
   }
 }
 
@@ -120,6 +123,11 @@ export async function runeUiFixture(state: NativeFixture, width = 1280, height =
     tree.render(<RuneViewport width={width} height={height}><LlmRoot project={project}>{screen(state)}</LlmRoot></RuneViewport>);
     const surface = container.children[0];
     if (surface?.tag !== "rune-surface") throw new Error("LLMville did not mount a native surface");
+    if (state === "exchange-compute") {
+      const tab = visibleNativeNodes(surface).find((node) => node.props.onPress !== undefined && nativeLabel(node) === "Compute");
+      if (tab === undefined) throw new Error("Exchange Compute tab did not mount");
+      flushSync(() => tab.props.onPress?.());
+    }
     const unused = () => { throw new Error("headless sampling must not bind slots"); };
     const sink: RuneTreeSink = { setSpec: unused, bindNumber: unused, writeNumber: unused, bindText: unused };
     const spec = nativeSpec(surface, sink, true);

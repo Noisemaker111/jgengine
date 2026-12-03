@@ -2,7 +2,7 @@ import { preparePlacementTerritory } from "./datacenter";
 import { getPlacementBounds } from "@llmville/game/build/build";
 import { cellsForBounds } from "@llmville/game/datacenter/grid";
 import { v } from "convex/values";
-import { isBuildItemId } from "@llmville/game/build/catalog";
+import { isBuildItemId, isInfrastructureBuildItem } from "@llmville/game/build/catalog";
 import { BUILD_ERRORS } from "@llmville/game/build/buildTransition";
 import {
   PICKUP_BUILD_ITEM_COMMAND,
@@ -11,6 +11,8 @@ import {
 import { mutation } from "./_generated/server";
 import { getEditorAccess, ownerExternalIdForActor } from "./permissions";
 import { runWorldCommand } from "./runtime";
+import { hostLeases, SLOT_LEASED, withdrawOpenGpuOffers } from "./computeLeaseState";
+import { clearCheckpointServingWindow } from "./checkpointMarket";
 
 export const place = mutation({
   args: {
@@ -41,6 +43,7 @@ export const place = mutation({
     if (!outcome.ok) {
       return { placed: false, reason: outcome.reason } as const;
     }
+    if (owned.game.checkpointServing && isInfrastructureBuildItem(args.itemId)) await clearCheckpointServingWindow(ctx, args.gameId);
     await ctx.db.patch(owned.game._id, { updatedAt: Date.now() });
     return { placed: true } as const;
   },
@@ -56,6 +59,10 @@ export const pickup = mutation({
   },
   handler: async (ctx, args) => {
     const owned = await getEditorAccess(ctx, args.gameId, args.externalId);
+    const picksUpRack = isBuildItemId(args.itemId) && isInfrastructureBuildItem(args.itemId);
+    if (picksUpRack && (await hostLeases(ctx, owned.game.createdBy, "active")).length) {
+      return { pickedUp: false, reason: SLOT_LEASED } as const;
+    }
     const outcome = await runWorldCommand(
       ctx,
       ownerExternalIdForActor(owned.actorExternalId),
@@ -63,6 +70,8 @@ export const pickup = mutation({
       { itemId: args.itemId, player: { x: args.playerX, z: args.playerZ } },
     );
     if (!outcome.ok) return { pickedUp: false, reason: outcome.reason } as const;
+    if (picksUpRack) await withdrawOpenGpuOffers(ctx, owned.game.createdBy);
+    if (picksUpRack && owned.game.checkpointServing) await clearCheckpointServingWindow(ctx, args.gameId);
     await ctx.db.patch(owned.game._id, { updatedAt: Date.now() });
     return { pickedUp: true } as const;
   },

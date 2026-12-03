@@ -63,6 +63,18 @@ test("both model card types render bounded throughput and data yield", async () 
   });
 });
 
+test("deployed checkpoints show serve-only terms instead of legacy income, data or edits", async () => {
+  const licensed = { ...model, launchState: "serving", isCheckpointDeployment: true } as const;
+  await withModelUi(<RevealedModelCard model={licensed} onServe={noop} />, (nodes) => {
+    expect(text(nodes())).toContain("SERVE-ONLY LICENSE");
+    expect(text(nodes()).some(value => value.includes("data/token"))).toBe(false);
+  });
+  await withModelUi(<ModelDetailView initialMode="user" userModel={licensed} onClose={noop} onQuantizeModel={noop} />, (nodes) => {
+    expect(text(nodes()).some(value => value.includes("pays per accepted output token"))).toBe(true);
+    expect(nodes().some(node => nativeLabel(node).includes("Quantize to"))).toBe(false);
+  });
+});
+
 test("trained model details keep a tiny nonzero yield and round receipt compute", async () => {
   await withModelUi(<ModelDetailView userModel={{ ...model, tokensPerToken: 0.000012671708605361636 }} initialMode="user" onClose={noop} />, (nodes) => {
     const labels = text(nodes());

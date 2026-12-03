@@ -190,6 +190,11 @@ mock.module("convex/react", () => ({
   useConvex: () => labClient,
   useConvexAuth: () => { useLabVersion(); return { isAuthenticated: lab.session !== null, isLoading: false }; },
   useQuery: (reference: unknown, args: unknown) => { useLabVersion(); return lab.query(nameOf(reference), args); },
+  usePaginatedQuery: (reference: unknown, args: Record<string, unknown>, { initialNumItems }: { initialNumItems: number }) => {
+    useLabVersion();
+    const result = lab.query(nameOf(reference), { ...args, paginationOpts: { cursor: null, numItems: initialNumItems } }) as { page: unknown[] } | undefined;
+    return { results: result?.page ?? [], status: result ? "Exhausted" : "LoadingFirstPage" };
+  },
   useMutation: (reference: unknown) => async (args: Record<string, unknown> = {}) => lab.mutate(nameOf(reference), args),
   useAction: (reference: unknown) => async (args: Record<string, unknown> = {}) => lab.mutate(nameOf(reference), args),
 }));

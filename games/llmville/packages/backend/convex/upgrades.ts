@@ -8,6 +8,7 @@ import { mutation, query } from "./_generated/server";
 import { buildLiteralUnion } from "./schema";
 import { getEditorAccess } from "./permissions";
 import { deductCurrency } from "./currency";
+import { clearCheckpointServingWindow } from "./checkpointMarket";
 
 const PERSONAL_UPGRADE_ID_VALIDATOR = buildLiteralUnion(PERSONAL_UPGRADE_ID_VALUES);
 
@@ -40,6 +41,9 @@ export const buyPersonalUpgrade = mutation({
       ownedUpgrades: { ...(u.ownedUpgrades ?? {}), [args.upgradeId]: decision.nextLevel },
       updatedAt: Date.now(),
     });
+    if (owned.game.checkpointServing && (args.upgradeId === "grid_hookup" || args.upgradeId === "second_monitor")) {
+      await clearCheckpointServingWindow(ctx, args.gameId);
+    }
     return { purchased: true };
   },
 });

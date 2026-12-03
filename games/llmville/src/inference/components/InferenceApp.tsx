@@ -240,7 +240,8 @@ export function InferenceApp({
               <Row gap={6}><Token text={`${Math.round(tflops)} TFLOPS`} color={C.teal} /><Token text={`${formatModelStat(vram)}/${formatModelStat(model.footprintGb)} GB`} color={fits ? C.creamDim : C.coral} /></Row>
             </Row>
             <DropLane target={`serving:${model.id}`} cards={servingCardsByModel.get(model.id) ?? []} emptyLabel="Drag a GPU here to serve this model." onDrop={drop} />
-            {fits ? null : <Text size={12} color={C.coral} role="status">{`Needs ${formatModelStat(model.footprintGb - vram)} GB more GPU memory to earn income. Assign another GPU or choose a supported lower precision.`}</Text>}
+            {fits ? null : <Text size={12} color={C.coral} role="status">{`Needs ${formatModelStat(model.footprintGb - vram)} GB more GPU memory to earn income. ${model.isCheckpointDeployment
+              ? `Assign another GPU that supports ${model.precision.toUpperCase()}.` : "Assign another GPU or choose a supported lower precision."}`}</Text>}
           </Stack>;
         })}
     </Section>

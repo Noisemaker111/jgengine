@@ -1,4 +1,5 @@
 import { forEachOnlinePlayer } from "@jgengine/convex/server";
+import { botActorExternalId } from "./botActor";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -12,6 +13,7 @@ import {
 } from "./permissions";
 import { requireGameId } from "./world";
 import { addCurrency } from "./currency";
+import { checkpointServingEpoch, clearCheckpointServingWindow, licensedCheckpointManifest, settleCheckpointServing } from "./checkpointMarket";
 import { getEffectiveFrontierForGame } from "./dailyMarket";
 import { loadActiveHostedModels } from "./market";
 import { trainingJobsForGame } from "./training";
@@ -29,6 +31,7 @@ import {
   decideServingIncomeTick,
   hasServingActivity,
   installedGpuCount,
+  observeCheckpointGoodput,
   servingTickTimingFromGame,
   shapeServingStats,
 } from "@llmville/game/economy/servingAdapter";
@@ -68,17 +71,28 @@ type LoadedServingData = {
   frontierBenchmark: number;
 };
 
-function modelSnapshots(models: Doc<"models">[]): ServingModelSnapshot[] {
-  return models.map((model) => ({
-    modelId: model._id as string,
-    tokensPerSecond: model.tokensPerSecond,
-    moneyPerToken: modelMoneyPerToken(model),
-    tokensPerToken: model.tokensPerToken,
-    paramsB: model.paramsB,
-    precision: model.precision,
-    benchmarkScore: model.benchmarkScore,
-    trainedAt: model.createdAt,
-    baseModelId: model.baseModelId,
+async function modelSnapshots(
+  ctx: ServingDataCtx,
+  game: Doc<"games">,
+  models: Doc<"models">[],
+  assignedModelIds: ReadonlySet<string>,
+): Promise<ServingModelSnapshot[]> {
+  return Promise.all(models.map(async (model) => {
+    const manifest = model.checkpointLicenseId && assignedModelIds.has(model._id)
+      ? await licensedCheckpointManifest(ctx, game, model) : null;
+    const stats = manifest ?? model;
+    return {
+      modelId: model._id,
+      tokensPerSecond: stats.tokensPerSecond,
+      moneyPerToken: modelMoneyPerToken(stats),
+      tokensPerToken: stats.tokensPerToken,
+      paramsB: stats.paramsB,
+      precision: stats.precision,
+      benchmarkScore: stats.benchmarkScore,
+      trainedAt: manifest?.trainedAt ?? model.createdAt,
+      baseModelId: stats.baseModelId,
+      ...(model.checkpointLicenseId ? { checkpoint: manifest ? "verified" as const : "unverified" as const } : {}),
+    };
   }));
 }
 
@@ -97,7 +111,8 @@ function getServingTickTiming(game: Doc<"games">, now = Date.now()): ServingTick
   return servingTickTimingFromGame(game, now);
 }
 
-function buildServingSnapshot(
+async function buildServingSnapshot(
+  ctx: ServingDataCtx,
   game: Doc<"games">,
   racks: PlacedRackObject[],
   liveModelIds: ReadonlySet<string>,
@@ -106,13 +121,21 @@ function buildServingSnapshot(
   hasRunningTrainingJobs: boolean,
   ownerUser: Doc<"users"> | null,
   frontierBenchmark: number,
-): ServingSnapshot {
+): Promise<ServingSnapshot> {
   const upgradeEffects = computeUpgradeEffects(ownerUser);
+  const assignedModelIds = new Set<string>();
+  for (const rack of racks) {
+    rack.assignments.forEach((assignment, slot) => {
+      if (assignment?.lane === "serving" && assignment.targetModelId && rack.installedHardwareModuleIds[slot]) {
+        assignedModelIds.add(assignment.targetModelId);
+      }
+    });
+  }
   return buildServingSnapshotFromRows({
     game,
     racks: rackSnapshots(racks),
     computeAssignments: assignmentsOf(racks, liveModelIds),
-    servingModels: modelSnapshots(servingModels),
+    servingModels: await modelSnapshots(ctx, game, servingModels, assignedModelIds),
     hostedModels: hostedModelSnapshots(hostedModels),
     hasRunningTrainingJobs,
     servingStabilityBonus: upgradeEffects.servingStabilityBonus,
@@ -178,7 +201,7 @@ async function persistServingIncomeTick(
   const decision = decideServingIncomeTick({ timing, servingSnapshot });
 
   if (decision.gain > 0) {
-    await addCurrency(ctx, game._id, "money", decision.gain);
+    if (!(await addCurrency(ctx, game._id, "money", decision.gain)).success) return NOT_APPLIED_TICK_RESULT;
     await ctx.db.patch(game._id, {
       lastServingTickAt: decision.lastServingTickAt,
       updatedAt: Date.now(),
@@ -194,34 +217,77 @@ async function persistServingIncomeTick(
   };
 }
 
-async function applyServingIncomeTick(ctx: MutationCtx, gameId: Id<"games">, now = Date.now()) {
-  const servingData = await loadServingData(ctx, gameId);
+async function applyCheckpointServingTick(
+  ctx: MutationCtx,
+  game: Doc<"games">,
+  racks: PlacedRackObject[],
+  models: Doc<"models">[],
+  goodputTps: Readonly<Record<string, number>>,
+  serverId: string,
+  now: number,
+) {
+  const actorPresence = async (subject: string) => {
+    const pose = await ctx.db.query("jgPoses")
+      .withIndex("by_server_user_revoked_updated", q =>
+        q.eq("serverId", serverId).eq("userId", subject).eq("revokedAt", undefined).gte("updatedAt", now - 60_000))
+      .order("desc").first();
+    return pose?.homeGameId === game._id ? pose : null;
+  };
+  let presence = await actorPresence(game.createdBy);
+  if (!presence) {
+    const bot = await ctx.db.query("bots").withIndex("by_owner_external_id", q => q.eq("ownerExternalId", game.createdBy)).unique();
+    if (bot?.gameId === game._id) presence = await actorPresence(botActorExternalId(game.createdBy));
+  }
+  const activeGoodput = presence ? goodputTps : {};
+  const hardware = racks.map(rack => [
+    rack.instanceId, rack.placedAt, rack.rackType, rack.installedCoolerId, rack.installedHardwareModuleIds, rack.assignments,
+  ]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+  const fingerprint = JSON.stringify([checkpointServingEpoch(now), presence?._id ?? null, hardware, Object.entries(activeGoodput).sort()]);
+  const interval = observeCheckpointGoodput(game.checkpointServing, fingerprint, now, activeGoodput);
+  if (!interval) return 0;
+  const delivered = new Map<Id<"checkpointLicenses">, number>();
+  for (const model of models) {
+    const units = interval.delivered.get(model._id);
+    if (model.checkpointLicenseId && units) delivered.set(model.checkpointLicenseId, units);
+  }
+  const gain = await settleCheckpointServing(ctx, game, now, delivered);
+  await ctx.db.patch(game._id, { checkpointServing: interval.window });
+  return gain;
+}
 
-  if (!servingData.game) {
+async function applyServingIncomeTick(ctx: MutationCtx, gameId: Id<"games">, serverId: string, now: number) {
+  const servingData = await loadServingData(ctx, gameId);
+  const { game } = servingData;
+
+  if (!game || game.closingAt !== undefined) {
     return NOT_APPLIED_TICK_RESULT;
   }
 
-  if (now <= (servingData.game.lastServingTickAt ?? servingData.game.lastIncomeTickAt)) return NOT_APPLIED_TICK_RESULT;
-  const timing = getServingTickTiming(servingData.game, now);
+  const legacyCanRun = now > (game.lastServingTickAt ?? game.lastIncomeTickAt);
+  const timing = getServingTickTiming(game, now);
   const servingModels = getServingModels(servingData.models);
+  const hasCheckpoint = servingModels.some(model => model.checkpointLicenseId);
+  if (!legacyCanRun && !hasCheckpoint) return NOT_APPLIED_TICK_RESULT;
   const servingActive = hasServingActivity(
     servingModels.length,
     servingData.hostedModels.length,
     installedGpuCount(rackSnapshots(servingData.racks)),
   );
 
-  if (!servingActive || timing.elapsedSeconds <= 0) {
-    return persistZeroGainServingTick(
+  if (!servingActive || (!hasCheckpoint && timing.elapsedSeconds <= 0)) {
+    if (hasCheckpoint) await applyCheckpointServingTick(ctx, game, servingData.racks, servingModels, {}, serverId, now);
+    return legacyCanRun ? persistZeroGainServingTick(
       ctx,
-      servingData.game,
+      game,
       timing,
       servingModels.length > 0 || servingData.hostedModels.length > 0,
-    );
+    ) : NOT_APPLIED_TICK_RESULT;
   }
 
-  const ownerUser = await loadGameOwnerUser(ctx, servingData.game.createdBy);
-  const servingSnapshot = buildServingSnapshot(
-    servingData.game,
+  const ownerUser = await loadGameOwnerUser(ctx, game.createdBy);
+  const servingSnapshot = await buildServingSnapshot(
+    ctx,
+    game,
     servingData.racks,
     modelIdSet(servingData.models),
     servingModels,
@@ -231,12 +297,16 @@ async function applyServingIncomeTick(ctx: MutationCtx, gameId: Id<"games">, now
     servingData.frontierBenchmark,
   );
 
-  return persistServingIncomeTick(
+  const checkpointGain = hasCheckpoint
+    ? await applyCheckpointServingTick(ctx, game, servingData.racks, servingModels, servingSnapshot.checkpointGoodputTps, serverId, now)
+    : 0;
+  const legacy = legacyCanRun ? await persistServingIncomeTick(
     ctx,
-    servingData.game,
+    game,
     timing,
     servingSnapshot,
-  );
+  ) : NOT_APPLIED_TICK_RESULT;
+  return checkpointGain > 0 ? { ...legacy, applied: true, gain: legacy.gain + checkpointGain } : legacy;
 }
 
 async function applyScrapingTick(
@@ -244,7 +314,7 @@ async function applyScrapingTick(
   game: Doc<"games">,
   now = Date.now(),
 ): Promise<{ applied: boolean; tokens: number }> {
-  if (scrapingTickCanBeSkipped({ lastScrapingTickAt: game.lastScrapingTickAt, now })) {
+  if (game.closingAt !== undefined || scrapingTickCanBeSkipped({ lastScrapingTickAt: game.lastScrapingTickAt, now })) {
     return { applied: false, tokens: 0 };
   }
   const racks = await gameRacks(ctx, game);
@@ -321,10 +391,10 @@ export const tickServingIncomeBatch = internalMutation({
     let gamesProcessed = 0;
     let totalGain = 0;
 
-    for (const homeGameId of new Set(args.players.map(player => player.homeGameId))) {
+    for (const [homeGameId, serverId] of new Map(args.players.map(player => [player.homeGameId, player.serverId]))) {
       const gameId = homeGameId ? ctx.db.normalizeId("games", homeGameId) : null;
       if (!gameId) continue;
-      const tickResult = await applyServingIncomeTick(ctx, gameId, args.nowMs);
+      const tickResult = await applyServingIncomeTick(ctx, gameId, serverId, args.nowMs);
       if (!tickResult.applied) {
         continue;
       }
@@ -358,7 +428,8 @@ export async function servingIncomePerHourForGame(
   if (servingModels.length === 0 && servingData.hostedModels.length === 0) return 0;
 
   const ownerUser = await loadGameOwnerUser(ctx, servingData.game.createdBy);
-  const snapshot = buildServingSnapshot(
+  const snapshot = await buildServingSnapshot(
+    ctx,
     servingData.game,
     servingData.racks,
     modelIdSet(servingData.models),
@@ -391,7 +462,8 @@ export const stats = query({
     const ownerUser = await loadGameOwnerUser(ctx, servingData.game.createdBy);
 
     if (!servingModels.length && !hasHostedModels) {
-      const idleSnapshot = buildServingSnapshot(
+      const idleSnapshot = await buildServingSnapshot(
+        ctx,
         servingData.game,
         servingData.racks,
         modelIdSet(servingData.models),
@@ -404,7 +476,8 @@ export const stats = query({
       return shapeServingStats(idleSnapshot);
     }
 
-    const servingSnapshot = buildServingSnapshot(
+    const servingSnapshot = await buildServingSnapshot(
+      ctx,
       servingData.game,
       servingData.racks,
       modelIdSet(servingData.models),
@@ -421,8 +494,10 @@ export const stats = query({
 export const mode = mutation({
   args: { gameId: v.id("games"), mode: servingModeValidator, externalId: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    await getEditorAccess(ctx, args.gameId, args.externalId);
-    await ctx.db.patch(args.gameId, { servingMode: args.mode, updatedAt: Date.now() });
+    const { game } = await getEditorAccess(ctx, args.gameId, args.externalId);
+    const now = Date.now();
+    await ctx.db.patch(args.gameId, { servingMode: args.mode, updatedAt: now });
+    if (game.checkpointServing && game.servingMode !== args.mode) await clearCheckpointServingWindow(ctx, game._id, now);
     return { updated: true };
   },
 });
@@ -436,10 +511,6 @@ export const serve = mutation({
       return { served: false };
     }
 
-    if (model.launchState === "serving") {
-      return { served: true };
-    }
-
     const gameId = requireGameId(model.gameId);
     const game = await ctx.db.get(gameId);
     const actor = await resolveActor(ctx, args.externalId);
@@ -447,6 +518,8 @@ export const serve = mutation({
     if (!game || !actor || !(await canEdit(ctx, game, actor))) {
       return { served: false };
     }
+    if (model.checkpointLicenseId && !(await licensedCheckpointManifest(ctx, game, model))) return { served: false };
+    if (model.launchState === "serving") return { served: true };
 
     const racks = await gameRacks(ctx, game);
     const decision = decideServeModel({
@@ -458,10 +531,12 @@ export const serve = mutation({
       return decision;
     }
 
+    const now = Date.now();
     await ctx.db.patch(model._id, {
       launchState: "serving",
-      updatedAt: Date.now(),
+      updatedAt: now,
     });
+    if (game.checkpointServing) await clearCheckpointServingWindow(ctx, game._id, now);
 
     return { served: true };
   },

@@ -9,6 +9,8 @@ import { getEditorAccess, ownerExternalIdForActor } from "./permissions";
 import { runWorldCommand } from "./runtime";
 import { canonicalHardwareId } from "@llmville/game/infrastructure/catalog";
 import { coolingUnitIdValidator } from "./schema";
+import { hostLeases, SLOT_LEASED, withdrawOpenGpuOffers } from "./computeLeaseState";
+import { clearCheckpointServingWindow } from "./checkpointMarket";
 
 const COMMAND_REASONS: Record<string, string> = {
   unknown_hardware: "Unknown hardware",
@@ -47,6 +49,7 @@ export const moveHardware = mutation({
   },
   handler: async (ctx, args) => {
     const owned = await getEditorAccess(ctx, args.gameId, args.externalId);
+    if ((await hostLeases(ctx, owned.game.createdBy, "active")).length) return { moved: false, reason: SLOT_LEASED };
     const outcome = await runWorldCommand(
       ctx,
       ownerExternalIdForActor(owned.actorExternalId),
@@ -58,6 +61,8 @@ export const moveHardware = mutation({
       },
     );
     if (!outcome.ok) return { moved: false, reason: readableReason(outcome.reason, COMMAND_REASONS) };
+    await withdrawOpenGpuOffers(ctx, owned.game.createdBy, { rackId: args.rackId });
+    if (owned.game.checkpointServing) await clearCheckpointServingWindow(ctx, args.gameId);
     await ctx.db.patch(owned.game._id, { updatedAt: Date.now() });
     return { moved: true };
   },
@@ -72,6 +77,7 @@ export const cool = mutation({
   },
   handler: async (ctx, args) => {
     const owned = await getEditorAccess(ctx, args.gameId, args.externalId);
+    if ((await hostLeases(ctx, owned.game.createdBy, "active")).length) return { installed: false, reason: SLOT_LEASED };
     const outcome = await runWorldCommand(
       ctx,
       ownerExternalIdForActor(owned.actorExternalId),
@@ -81,6 +87,7 @@ export const cool = mutation({
     if (!outcome.ok) {
       return { installed: false, reason: readableReason(outcome.reason, COOLER_REASONS) };
     }
+    if (owned.game.checkpointServing) await clearCheckpointServingWindow(ctx, args.gameId);
     await ctx.db.patch(owned.game._id, { updatedAt: Date.now() });
     return { installed: true };
   },
@@ -94,6 +101,7 @@ export const uncool = mutation({
   },
   handler: async (ctx, args) => {
     const owned = await getEditorAccess(ctx, args.gameId, args.externalId);
+    if ((await hostLeases(ctx, owned.game.createdBy, "active")).length) return { uninstalled: false, reason: SLOT_LEASED };
     const outcome = await runWorldCommand(
       ctx,
       ownerExternalIdForActor(owned.actorExternalId),
@@ -103,6 +111,7 @@ export const uncool = mutation({
     if (!outcome.ok) {
       return { uninstalled: false, reason: readableReason(outcome.reason, COOLER_REASONS) };
     }
+    if (owned.game.checkpointServing) await clearCheckpointServingWindow(ctx, args.gameId);
     await ctx.db.patch(owned.game._id, { updatedAt: Date.now() });
     return { uninstalled: true };
   },

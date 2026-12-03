@@ -20,6 +20,9 @@ import { AllModelsApp } from "../../models/components/AllModelsApp";
 import { TrainDataCommitmentModal } from "../../models/components/TrainDataCommitmentModal";
 import type { BaseModelLibraryEntry } from "../../models/training";
 import { InferenceApp } from "../../inference/components/InferenceApp";
+import { ConnectedExchange } from "../../exchange/ConnectedExchange";
+import { ExchangeApp } from "../../exchange/ExchangeApp";
+import type { ExchangeAdapter } from "../../exchange/exchange";
 import { StatsApp } from "../../stats/components/StatsApp";
 import { MapApp } from "../../world/components/MapApp";
 import { BotApp } from "./BotApp";
@@ -41,6 +44,7 @@ interface GameTabletProps {
   /** When true, the tablet is scoped to a dev preview frame instead of the screen. */
   embedded?: boolean;
   goalSelection?: LabGoalSelection;
+  exchange?: ExchangeAdapter | undefined;
 }
 
 /** Each app tile's colour, in the order of `TABLET_APPS`. */
@@ -76,7 +80,7 @@ function StatusBar({ world, onClose }: { world: ReadyWorldViewModel; onClose: ()
   </Row>;
 }
 
-export function GameTablet({ world, build, tutorial, isTouch, embedded = false, goalSelection }: GameTabletProps) {
+export function GameTablet({ world, build, tutorial, isTouch, embedded = false, goalSelection, exchange }: GameTabletProps) {
   const nav = useTabletNavContext();
   const { width, height } = useRuneViewport();
   const { activeTab, activeStoreTab, collapsed, openTab, openStoreTab, isModelsTheme, headerTitle, openTabletHome, toggleTablet } =
@@ -129,6 +133,12 @@ export function GameTablet({ world, build, tutorial, isTouch, embedded = false, 
     servingMode={world.servingMode} onSetServingMode={world.onSetServingMode} userModels={world.userModels} onServeModel={world.onServeModel}
     onQuantizeModel={world.onQuantizeModel} onQueueModelReveal={setRevealingModel}
     tutorialStarted={tutorial.tutorialStarted} tutorialCompleted={tutorial.tutorialCompleted} tutorialStage={tutorial.tutorialStage} />;
+  else if (activeTab === TABLET_APP_ID.exchange) {
+    const links = { onOpenModels: () => openTab(TABLET_APP_ID.models), onOpenGpuJobs: () => openTab(TABLET_APP_ID.inference) };
+    app = exchange || embedded || !world.canEditGame
+      ? <ExchangeApp key={world.routeGameId} adapter={exchange} {...links} />
+      : <ConnectedExchange key={world.routeGameId} gameId={world.routeGameId} {...links} />;
+  }
   else if (activeTab === TABLET_APP_ID.stats) app = <StatsApp
     servingIncomeRate={world.servingIncomeRate} servingThroughputTps={world.servingThroughputTps} siteHealth={world.siteHealth}
     totalGpus={world.totalGpus} trainingGpus={world.trainingGpus} scrapingGpus={world.scrapingGpus} servingGpus={world.servingGpus}
@@ -174,7 +184,7 @@ export function GameTablet({ world, build, tutorial, isTouch, embedded = false, 
         {world.spendPulse != null && world.spendPulse.amount > 0 ? <Text key={world.spendPulse.token} size={13} weight={800} color={C.coral}>{`-$${world.spendPulse.amount.toLocaleString()}`}</Text> : null}
       </Row>
       {activeTab === TABLET_APP_ID.store ? <TabletStoreTabs activeStoreTab={activeStoreTab} onOpenStoreTab={openStoreTab} /> : null}
-      <RuneView scroll grow={1} width={FULL} padding={[12, 16, 24, 16]} gap={12}>{app}</RuneView>
+      {activeTab === TABLET_APP_ID.exchange ? app : <RuneView scroll grow={1} width={FULL} padding={[12, 16, 24, 16]} gap={12}>{app}</RuneView>}
     </RuneView>;
 
   return <>
