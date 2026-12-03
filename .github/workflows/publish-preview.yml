@@ -101,6 +101,16 @@ jobs:
           assets="$RUNNER_TEMP/preview-assets"
           bun scripts/repo-preview.ts "$assets" "$BRANCH" "$SHA"
           bun build apps/web/src/previewWorker.ts --target=browser --outfile "$assets/_worker.js"
+          node --input-type=module - "$assets/_worker.js" <<'JS'
+          import { pathToFileURL } from "node:url";
+          const entry = pathToFileURL(process.argv[2]);
+          globalThis.process = undefined;
+          const { default: worker } = await import(entry);
+          const response = await worker.fetch(new Request("https://preview.invalid/llms.txt"), {});
+          if (!response.ok || !response.headers.get("X-Robots-Tag")?.includes("noindex")) {
+            throw new Error("Preview Worker is not serving its public routes without Node compatibility");
+          }
+          JS
       - name: Ignore builds superseded while waiting to publish
         id: current
         env:

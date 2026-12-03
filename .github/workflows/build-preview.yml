@@ -25,7 +25,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: preview-build-${{ github.event.pull_request.number || inputs.pull_request || 'main' }}
+  group: preview-build-${{ github.event.action == 'edited' && !github.event.changes.base && github.run_id || github.event.pull_request.number || inputs.pull_request || 'main' }}
   cancel-in-progress: true
 
 jobs:
