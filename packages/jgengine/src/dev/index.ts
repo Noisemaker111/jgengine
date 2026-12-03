@@ -71,15 +71,23 @@ async function share(getOrigin: () => ShareOrigin | undefined, base: string, sig
     tunnel = await startQuickTunnel(binary, scratch, proxy.url);
     const disconnected = new AbortController();
     void tunnel.closed.then(() => disconnected.abort());
-    const ready = AbortSignal.any([signal, disconnected.signal, AbortSignal.timeout(45_000)]);
-    const hostname = await Promise.race([tunnel.hostname, aborted(ready, tunnel).then(() => undefined)]);
+    const assigned = AbortSignal.any([signal, disconnected.signal, AbortSignal.timeout(45_000)]);
+    const hostname = await Promise.race([tunnel.hostname, aborted(assigned, tunnel).then(() => undefined)]);
     if (hostname === undefined) {
-      throw new Error(ready.reason?.name === "TimeoutError"
+      throw new Error(assigned.reason?.name === "TimeoutError"
         ? "cloudflared timed out before a Quick Tunnel was assigned"
         : "cloudflared stopped before a Quick Tunnel was assigned");
     }
     proxy.setHostname(hostname);
-    await waitForPublicHealth(hostname, proxy.healthPath, ready);
+    console.log("jgengine dev: Quick Tunnel assigned; waiting for public DNS and HTTPS…");
+    const timeout = AbortSignal.timeout(120_000);
+    try {
+      await waitForPublicHealth(hostname, proxy.healthPath, AbortSignal.any([signal, disconnected.signal, timeout]));
+    } catch (error) {
+      if (timeout.aborted) throw new Error("Quick Tunnel did not become reachable over public HTTPS within two minutes");
+      if (disconnected.signal.aborted) throw new Error("cloudflared stopped before the public URL was reachable");
+      throw error;
+    }
     console.log(`jgengine dev: shared at https://${hostname}${getOrigin()?.base ?? base}`);
     console.error("Public link: anyone with the URL can view the dev page and its client source. Stop this command to close it.");
     await Promise.race([tunnel.closed, aborted(signal, tunnel)]);
