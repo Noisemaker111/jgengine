@@ -195,6 +195,7 @@ export const SHARDS: readonly Shard[] = [
       "packages/sql",
       "packages/rapier",
       "packages/convex",
+      "packages/cloudflare",
       "packages/navbake",
       "packages/editor/src/CreatorApp.test.ts",
     ],

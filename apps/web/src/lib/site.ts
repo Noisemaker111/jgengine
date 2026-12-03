@@ -11,8 +11,8 @@ export const ENTRY_PROMPT = "Make a game that ... with jgengine";
 export const PACKAGE_LAYERS: { label: string; note: string; packages: string[] }[] = [
   {
     label: "Bindings & hosts",
-    note: "Convex adapters · Node host",
-    packages: ["@jgengine/convex", "@jgengine/node"],
+    note: "Cloudflare backend · Node host · Convex (deprecated)",
+    packages: ["@jgengine/cloudflare", "@jgengine/node", "@jgengine/convex"],
   },
   {
     label: "Transport & persistence",
@@ -31,6 +31,7 @@ export const PACKAGES: { name: string; blurb: string }[] = [
   { name: "@jgengine/ws", blurb: "Browser-safe WebSocket client backend: protocol codec, createWsBackend." },
   { name: "@jgengine/node", blurb: "Standalone authoritative host: tick loop, snapshots, save cadence, WS server." },
   { name: "@jgengine/sql", blurb: "HostPersistence on Postgres through a structural pool interface." },
-  { name: "@jgengine/convex", blurb: "Convex adapters: game transport, presence transport." },
+  { name: "@jgengine/cloudflare", blurb: "Game backend on a Cloudflare Worker and Durable Objects: tables, queries, mutations, jobs, accounts, realtime." },
+  { name: "@jgengine/convex", blurb: "Deprecated Convex adapters; new backends use @jgengine/cloudflare." },
   { name: "@jgengine/assets", blurb: "License-verified index of CC0 3D models — typed index + pull CLI." },
 ];

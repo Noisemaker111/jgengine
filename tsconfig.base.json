@@ -14,6 +14,8 @@
       "@jgengine/assets": ["./packages/assets/src/index.ts"],
       "@jgengine/assets/*": ["./packages/assets/src/*"],
       "@jgengine/convex": ["./packages/convex/src/index.ts"],
+      "@jgengine/cloudflare": ["./packages/cloudflare/src/index.ts"],
+      "@jgengine/cloudflare/*": ["./packages/cloudflare/src/*"],
       "@jgengine/convex/*": ["./packages/convex/src/*"],
       "@jgengine/core": ["./packages/core/src/index.ts"],
       "@jgengine/core/*": ["./packages/core/src/*"],
