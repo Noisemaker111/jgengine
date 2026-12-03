@@ -14,7 +14,7 @@ defaults:
 
 jobs:
   identify:
-    if: github.repository == 'Noisemaker111/jgengine' && github.event.workflow_run.path == '.github/workflows/build-preview.yml' && github.event.workflow_run.conclusion != 'cancelled'
+    if: github.repository == 'Noisemaker111/jgengine' && github.event.workflow_run.path == '.github/workflows/build-preview.yml' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.conclusion != 'skipped'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -159,20 +159,28 @@ jobs:
         if: steps.upload.outputs.state == 'published'
         run: |
           url="https://$BRANCH.jgengine-preview.pages.dev"
-          for attempt in {1..12}; do
+          pages=(/ /games /play/ /llms.txt)
+          if [[ $BRANCH == main ]]; then pages+=(/previews); fi
+          for file in "$RUNNER_TEMP"/preview-assets/games/*.html; do
+            [[ -f $file ]] || break
+            game=${file##*/}
+            pages+=("/games/${game%.html}")
+          done
+          for attempt in {1..36}; do
             if curl --silent --show-error --fail --max-time 10 "$url/__preview.json" |
               jq -e --arg commit "$SHA" --arg branch "$BRANCH" '.commit == $commit and .branch == $branch' > /dev/null; then
-              pages=(/ /previews /games /play/ /llms.txt)
-              for file in "$RUNNER_TEMP"/preview-assets/games/*.html; do
-                [[ -f $file ]] || break
-                game=${file##*/}
-                pages+=("/games/${game%.html}")
-              done
+              ready=true
               for path in "${pages[@]}"; do
-                curl --silent --show-error --fail --head --max-time 10 "$url$path" | grep -i '^x-robots-tag:.*noindex' > /dev/null
+                if ! curl --silent --show-error --fail --head --max-time 10 "$url$path" | grep -i '^x-robots-tag:.*noindex' > /dev/null; then
+                  echo "Preview route not ready: $path"
+                  ready=false
+                  break
+                fi
               done
-              printf 'Preview for `%s`: [Site](%s) · [Games](%s/games) · [All previews](%s/previews)\n' "$SHA" "$url" "$url" "$url" >> "$GITHUB_STEP_SUMMARY"
-              exit 0
+              if [[ $ready == true ]]; then
+                printf 'Preview for `%s`: [Site](%s) · [Games](%s/games) · [All previews](https://main.jgengine-preview.pages.dev/previews)\n' "$SHA" "$url" "$url" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
             fi
             sleep 5
           done

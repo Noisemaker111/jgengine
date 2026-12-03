@@ -40,6 +40,14 @@ test("will not prepare arbitrary branches or use worker/control files from the b
   });
 });
 
+test("main needs the index; an older conflicted PR can publish without it", () => {
+  withPreview((dir) => {
+    rmSync(join(dir, "previews.html"));
+    expect(() => preparePreview(dir, "main", commit)).toThrow("previews.html");
+    expect(() => preparePreview(dir, "pr-21", commit)).not.toThrow();
+  });
+});
+
 test.skipIf(process.platform === "win32")("refuses symlinks before overwriting any generated metadata", () => {
   withPreview((dir) => {
     symlinkSync(join(dir, "index.html"), join(dir, "__preview.json"));

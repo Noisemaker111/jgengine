@@ -33,7 +33,9 @@ export function preparePreview(directory: string, branch: string, commit: string
   }
   visit(directory);
   if (count + 4 > 20_000) throw new Error("Exceeds the Pages 20,000 asset limit");
-  for (const name of ["index.html", "previews.html", "games.html", "play/index.html"]) {
+  const expected = ["index.html", "games.html", "play/index.html"];
+  if (branch === "main") expected.push("previews.html");
+  for (const name of expected) {
     if (!lstatSync(join(directory, name)).isFile()) throw new Error(`Missing preview entry: ${name}`);
   }
   writeFileSync(join(directory, "__preview.json"), JSON.stringify({ branch, commit }));
