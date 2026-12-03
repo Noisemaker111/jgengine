@@ -13,4 +13,17 @@ describe("runner environment outside a browser", () => {
     expect(env.MODE).toBe("play");
     expect(env.resolvedRun()).toEqual([]);
   });
+
+  test.each([
+    { preview: "", host: " " },
+    { preview: "1", host: "https://backend.example" },
+  ])("doesn't force multiplayer for blank URLs or repository previews: $preview $host", ({ preview, host }) => {
+    const result = Bun.spawnSync({
+      cmd: [process.execPath, "-e", `import { CONVEX_URL, WS_URL } from "./appEnv.ts";
+        if (CONVEX_URL !== undefined || WS_URL !== undefined) throw new Error("Unexpected multiplayer backend");`],
+      cwd: import.meta.dir,
+      env: { ...process.env, VITE_JG_REPO_PREVIEW: preview, VITE_CONVEX_URL: host, VITE_JG_WS_URL: host },
+    });
+    expect({ code: result.exitCode, stderr: result.stderr.toString() }).toEqual({ code: 0, stderr: "" });
+  });
 });

@@ -189,8 +189,16 @@ jobs:
       # A few at a time on the runner's cores: one after another took 52 s for three games.
       - name: type-check the reached games
         run: bun scripts/check-types-all.ts $(for game in $GAMES; do printf 'games/%s ' "$game"; done)
-      - name: test the games' scripts and the reached games
-        run: bun test games/scripts games/shared $(for game in $GAMES; do printf 'games/%s ' "$game"; done)
+      - name: test shared game tooling
+        run: bun test games/scripts games/shared
+      - name: test each reached game in its own process
+        run: |
+          failed=0
+          for game in $GAMES; do
+            printf '\n--- games/%s ---\n' "$game"
+            bun test "games/$game" || failed=1
+          done
+          exit "$failed"
 
   # Package tests that fail on Windows only (#2119: symlink cases, and `Bun.build` returning
   # `EINVAL: failed to open root directory: /C:/...`). The Ubuntu jobs cannot see them, so main
