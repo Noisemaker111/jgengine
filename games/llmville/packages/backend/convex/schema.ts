@@ -14,6 +14,8 @@ import { RACK_COOLING_UNIT_ID_VALUES } from "@llmville/game/infrastructure/catal
 import { checkpointMarketTables, checkpointServingWindowValidator, npcMarketUsageTable } from "./checkpointMarketSchema";
 import { gpuCapacityBookings, gpuCapacityOffers, gpuComputeEnergy, gpuLeaseOffers } from "./computeSchema";
 import { equipmentAuctionTables } from "./equipmentAuctionSchema";
+import { evalMarketTables, routingPolicyValidator } from "./evalMarketSchema";
+import { verifiedTrainingRuns } from "./verifiedTrainingSchema";
 
 
 type LiteralUnionMembers<T extends readonly [string, ...string[]]> = {
@@ -60,6 +62,8 @@ export const TUTORIAL_STAGE_VALIDATOR = buildLiteralUnion(TUTORIAL_STAGE_VALUES)
 export default defineSchema({
   ...checkpointMarketTables,
   ...equipmentAuctionTables,
+  ...evalMarketTables,
+  verifiedTrainingRuns,
   gpuLeaseOffers,
   gpuCapacityOffers,
   gpuCapacityBookings,
@@ -169,6 +173,10 @@ export default defineSchema({
     checkpointLicenseId: v.optional(v.id("checkpointLicenses")),
     trainingDataTokens: v.optional(v.number()),
     trainedWithLabData: v.optional(v.literal(true)),
+    routingPolicy: v.optional(routingPolicyValidator),
+    verificationParentId: v.optional(v.id("models")),
+    verificationFamilyId: v.optional(v.id("models")),
+    verificationBenchmarkAnchor: v.optional(v.number()),
     tflopsUsed: v.optional(v.number()),
     trainingType: v.optional(buildLiteralUnion(TRAINING_TYPE_VALUES)),
     isRevealed: v.optional(v.boolean()),

@@ -92,7 +92,9 @@ export async function marketProofControls<T extends ProbeReadings>(f: BrowserFlo
     await f.waitForPage("window.__jg?.nativeUi?.point('Cancel placement')");
     if (phone) await go("Place", "Buy one GPU");
     else {
-      await f.waitForPage("window.__jg?.nativeUi?.point('Place (E or click)')");
+      const place = "window.__jg?.nativeUi?.point('Place (E or click)')";
+      for (let step = 0; step < 6 && !(await f.page(place)); step++) await f.hold("KeyD", { ms: 750 });
+      await f.waitForPage(place, { note: "the rack has a clear, affordable footprint" });
       await f.press("KeyE");
       await f.see("Buy one GPU");
     }

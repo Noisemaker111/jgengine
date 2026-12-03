@@ -22,6 +22,7 @@ import {
 export type { TrainingJobSpec };
 
 export const TRAINING_CONCURRENCY = 1;
+export const VERIFIED_TRAINING_BUSY = "GPU reserved for a verifier run";
 
 /** Longest stretch of wall-clock a single advance may bill and drain, in seconds. */
 export const TRAINING_TICK_MAX_SECONDS = 30;
@@ -34,7 +35,7 @@ export type TrainingJob = Job<TrainingJobSpec, TrainingReservation>;
 export type TrainingQueueState = WorkQueueState<TrainingJobSpec, TrainingReservation>;
 
 export const trainingQueueConfig: WorkQueueConfig<TrainingJobSpec, TrainingReservation, TrainingJobSpec> = {
-  duration: (spec) => computeTrainingDurationMs(spec.workTokens, spec.drainTokensPerSecond, spec.durationMultiplier) / 1000,
+  duration: (spec) => (spec.verification?.durationMs ?? computeTrainingDurationMs(spec.workTokens, spec.drainTokensPerSecond, spec.durationMultiplier)) / 1000,
   concurrency: TRAINING_CONCURRENCY,
   reserve: (spec) => ({ dataTokens: spec.reservedDataTokens }),
   output: (job) => job.spec,
@@ -61,6 +62,7 @@ export function trainingTokensRemaining(job: TrainingJob): number {
 }
 
 export function trainingEndTime(job: TrainingJob, now: number): number {
+  if (job.spec.verification !== undefined) return job.spec.startedAt + job.spec.verification.durationMs;
   if (job.spec.leaseOfferId !== undefined) return job.spec.startedAt + job.duration * 1000;
   return now + Math.max(0, job.duration - job.elapsed) * 1000;
 }

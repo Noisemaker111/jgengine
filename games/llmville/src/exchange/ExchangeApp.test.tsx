@@ -5,7 +5,7 @@ import { Root } from "@jgengine/core/ui/jsx/reconciler";
 import { RuneViewport } from "@jgengine/core/ui/rune/elements.view";
 import { RuneNode, nativeEnabled, nativeLabel, nativeTreeHost, visibleNativeNodes } from "@jgengine/core/ui/rune/nativeTree";
 import { LlmRoot } from "../ui/kit";
-import { parseExchangePrice, type ExchangeAdapter, type ExchangeIntent, type ExchangeResult } from "./exchange";
+import { parseExchangePrice, type EvalBoardView, type EvalOrderView, type ExchangeAdapter, type ExchangeIntent, type ExchangeResult } from "./exchange";
 import { ExchangeTabletFixture, exchangeFixtureView, phase3ExchangeFixtureView } from "./exchangeFixture";
 import { exactTime } from "./ExchangeViewParts";
 
@@ -69,6 +69,68 @@ test.each([377, 1280])("opens Exchange from the tablet and forwards quoted Check
     ]);
     await ui.press("Open Model library");
     expect(ui.sees("BASE MODELS")).toBe(true);
+  } finally {
+    await ui.unmount();
+  }
+});
+
+test.each([377, 1280])("finds paid eval work and buys and manages blind evals at %i px", async (width) => {
+  const modelId = "trained-model" as EvalBoardView["models"][number]["id"];
+  const peerId = "peer-order" as EvalOrderView["id"];
+  const mineId = "own-order" as EvalOrderView["id"];
+  const completedId = "completed-order" as EvalOrderView["id"];
+  const runningId = "running-order" as EvalOrderView["id"];
+  const report = { accuracyPct: 75, correct: 12, total: 16 };
+  const peer = { id: peerId, modelName: "Peer Fine-tune", priceCents: 850, status: "open", side: "market", npc: false, report } as const;
+  const mine = { id: mineId, modelName: "My Fine-tune", priceCents: 1200, status: "open", side: "buyer", npc: false,
+    expiresAt: 1_870_000_000_000 } as const;
+  const view: ExchangeAdapter["view"] = {
+    ...phase3ExchangeFixtureView,
+    evals: { kind: "ready", data: {
+      earnedCashCents: 2050, npcAvailable: true, npcPriceCents: 400, models: [{ id: modelId, name: "My Fine-tune" }],
+      offers: [peer, mine],
+      activity: [
+        mine,
+        { ...mine, id: completedId, modelName: "My RL Child", status: "completed", report },
+        { ...peer, id: runningId, modelName: "NPC Reference", npc: true, status: "running", side: "evaluator", report: undefined, dueAt: 1_870_000_000_000 },
+      ],
+    } },
+  };
+  const intents: ExchangeIntent[] = [];
+  const ui = mount(width, { view, onIntent: async (intent) => { intents.push(intent); return { ok: true }; } });
+  await ui.start();
+  try {
+    await ui.press("Evals");
+    expect(ui.sees("Public eval board")).toBe(true);
+    expect(ui.sees("Peer Fine-tune")).toBe(true);
+    expect(ui.sees("My Fine-tune")).toBe(false);
+    expect(ui.sees("75%")).toBe(false);
+    await ui.press("Take NPC eval");
+    await ui.press("Take eval for Peer Fine-tune");
+    await ui.press("Buy an eval");
+    expect(ui.sees("Earned cash: $20.50")).toBe(true);
+    await ui.press("My Fine-tune");
+    await ui.typePrice("20.51", "Eval price in dollars");
+    expect(ui.enabled("Post eval order")).toBe(false);
+    await ui.typePrice("7.45", "Eval price in dollars");
+    await ui.press("Post eval order");
+    expect(ui.enabled("Post eval order")).toBe(false);
+    await ui.press("My orders");
+    expect(ui.sees("Returns if unclaimed by")).toBe(true);
+    expect(ui.sees("RUNNING · EVALUATOR · NPC")).toBe(true);
+    expect(ui.sees("Due ")).toBe(true);
+    expect(ui.sees("Blind routing accuracy: 75%")).toBe(true);
+    expect(ui.sees("12 of 16 unseen routes correct.")).toBe(true);
+    expect(ui.sees("Cancel eval for My RL Child")).toBe(false);
+    await ui.press("Cancel eval for My Fine-tune");
+    expect(intents).toEqual([
+      { kind: "take-eval" },
+      { kind: "take-eval", orderId: peerId },
+      { kind: "post-eval", modelId, priceCents: 745 },
+      { kind: "cancel-eval", orderId: mineId },
+    ]);
+    await ui.press("Checkpoints");
+    expect(ui.sees("NPC CHECKPOINT")).toBe(true);
   } finally {
     await ui.unmount();
   }

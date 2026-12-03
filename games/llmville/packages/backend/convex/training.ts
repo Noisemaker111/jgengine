@@ -10,6 +10,8 @@ import { patchPlayerState, readPlayerState, type PlayerState } from "./playerPro
 
 type TrainingPlayerState = PlayerState & { training?: TrainingState };
 
+export { VERIFIED_TRAINING_BUSY } from "@llmville/game/game/runtime/trainingQueue";
+
 export async function readTrainingStateForOwner(
   ctx: QueryCtx,
   ownerExternalId: string,
@@ -25,6 +27,11 @@ export async function writeTrainingStateForOwner(
   training: TrainingState,
 ): Promise<void> {
   await patchPlayerState(ctx, ownerExternalId, (state): TrainingPlayerState => ({ ...state, training }));
+}
+
+export async function verifiedTrainingSlot(ctx: QueryCtx, owner: string) {
+  const training = await readTrainingStateForOwner(ctx, owner, Date.now());
+  return training.queue.jobs.find(job => job.spec.verification)?.spec.verification;
 }
 
 export async function trainingJobsForGame(

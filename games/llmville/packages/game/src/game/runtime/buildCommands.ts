@@ -34,6 +34,7 @@ import {
 } from "@llmville/game/game/runtime/commandInput";
 import { readSnapshotStock, writeSnapshotStock, STOCK_ID } from "@llmville/game/inventory/stock";
 import type { CardinalDirection } from "@llmville/game/world/cardinal";
+import { readTrainingState, VERIFIED_TRAINING_BUSY } from "@llmville/game/game/runtime/trainingQueue";
 
 export const PLACE_BUILD_ITEM_COMMAND = "placeBuildItem";
 export const PICKUP_BUILD_ITEM_COMMAND = "pickupBuildItem";
@@ -199,12 +200,14 @@ export const placeBuildItemCommand: CommandDef = {
 export const pickupBuildItemCommand: CommandDef = {
   access: "server",
   scope: () => ({ players: "actor" }),
-  validate(snapshot, input, actorUserId) {
+  validate(snapshot, input, actorUserId, nowMs) {
     if (snapshot.players[actorUserId] === undefined) return { reason: UNKNOWN_PLAYER };
     const parsed = parsePickupInput(input);
     if (parsed === null) return { reason: MALFORMED_INPUT };
     const decision = decidePickup(snapshot, parsed, actorUserId);
-    return decision.pickedUp ? null : { reason: decision.reason };
+    if (!decision.pickedUp) return { reason: decision.reason };
+    return readTrainingState(snapshot, actorUserId, nowMs).queue.jobs.some(job => job.spec.verification?.rackId === decision.target.id)
+      ? { reason: VERIFIED_TRAINING_BUSY } : null;
   },
   apply(snapshot, input, actorUserId) {
     const parsed = parsePickupInput(input);

@@ -4,6 +4,7 @@ import { formatModelStat } from "../models/formatModelStat";
 import { Button, FULL, Muted, Stack, Text } from "../ui/kit";
 import { CapacityHost, FirmMarket, SpotMarket, WorkloadChoice } from "./CapacityMarket";
 import { EquipmentMarket } from "./EquipmentMarket";
+import { EvalMarket } from "./EvalMarket";
 import { Action, Availability, Card, Choices, PriceForm, Screen, ScrollPage, Section, Terms, duration, exchangeFirmQuoteKey, price, time, type Actions, type Activity } from "./ExchangeViewParts";
 import {
   type CheckpointManifestView,
@@ -15,7 +16,7 @@ import {
   type ExchangeScreen,
 } from "./exchange";
 
-const tabs = [{ id: "checkpoints", label: "Checkpoints" }, { id: "compute", label: "Compute" }, { id: "equipment", label: "Equipment" }] as const;
+const tabs = [{ id: "checkpoints", label: "Checkpoints" }, { id: "compute", label: "Compute" }, { id: "equipment", label: "Equipment" }, { id: "evals", label: "Evals" }] as const;
 const computeModes = [{ id: "firm", label: "Firm" }, { id: "spot", label: "Interruptible" }, { id: "instant", label: "Instant" }, { id: "host", label: "Host" }] as const;
 type Tab = (typeof tabs)[number]["id"];
 function Manifest({ model }: { model: CheckpointManifestView }) {
@@ -240,12 +241,17 @@ export function ExchangeApp({ adapter, onOpenModels, onOpenGpuJobs }: {
     })();
   } };
   const equipment = adapter?.view.equipment;
-  const selectedTab = tab === "equipment" && equipment === undefined ? "checkpoints" : tab;
+  const evals = adapter?.view.evals;
+  const visibleTabs = tabs.filter(({ id }) => (id !== "equipment" || equipment !== undefined) && (id !== "evals" || evals !== undefined));
+  const selectedTab = visibleTabs.some(({ id }) => id === tab) ? tab : "checkpoints";
   return <Stack width={FULL} grow={1} gap={0}>
     <Stack width={FULL} padding={[10, 16, 8, 16]}>
-      <Choices options={equipment === undefined ? tabs.filter(({ id }) => id !== "equipment") : tabs} value={selectedTab} select={setTab} />
+      <Choices options={visibleTabs} value={selectedTab} select={setTab} idPrefix="exchange-tab-" />
     </Stack>
     {adapter === undefined ? <ScrollPage><Muted width={FULL}>Exchange data isn’t connected in this view.</Muted></ScrollPage>
+      : selectedTab === "evals" && evals !== undefined ? (evals.kind === "ready"
+        ? <EvalMarket board={evals.data} actions={actions} />
+        : <ScrollPage><Screen screen={evals}>{() => null}</Screen></ScrollPage>)
       : selectedTab === "equipment" && equipment !== undefined ? <Screen screen={equipment}>{(data) =>
         <EquipmentMarket data={data} actions={actions} />
       }</Screen>

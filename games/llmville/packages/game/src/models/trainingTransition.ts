@@ -58,6 +58,7 @@ export interface TrainingJobSpec {
   gameId?: string;
   leaseOfferId?: string;
   capacityBookingId?: string;
+  verification?: { runId: string; rackId: string; slotIndex: number; durationMs: number };
   committedQuality?: {
     unresolvedEventCount: number;
     trainingEfficiencyBoost: number;

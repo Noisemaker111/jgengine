@@ -38,6 +38,7 @@ import { formatModelStat } from "../../models/formatModelStat";
 import { userModelTrainingVolumeLabel, type GameUserModel } from "../../models/models";
 
 interface InferenceAppProps {
+  verifiedTrainingGameId?: Id<"games"> | undefined;
   racks: readonly PlacedRack[];
   computeAssignments: ComputeAssignmentMap;
   onAssignCard: (rackId: string, slotIndex: number, lane: ComputeLane, targetModelId?: Id<"models">) => void;
@@ -112,6 +113,7 @@ function Segments<T extends string>({ items, active, label, detail, runnable = (
 }
 
 export function InferenceApp({
+  verifiedTrainingGameId,
   racks,
   computeAssignments,
   onAssignCard,
@@ -129,7 +131,8 @@ export function InferenceApp({
   tutorialCompleted,
   tutorialStage,
 }: InferenceAppProps) {
-  const [detailModel, setDetailModel] = useState<GameUserModel | null>(null);
+  const [detailModelId, setDetailModelId] = useState<Id<"models"> | null>(null);
+  const detailModel = userModels.find(({ id }) => id === detailModelId);
   const [detailBaseModelId, setDetailBaseModelId] = useState<string | null>(null);
 
   const installedCards = useMemo<InstalledCard[]>(() => {
@@ -261,12 +264,15 @@ export function InferenceApp({
             modelId: model.id, name: model.name, qualityTier: model.qualityTier, trainingVolumeLabel: userModelTrainingVolumeLabel(model), baseModelId: model.baseModelId,
             moneyPerToken: model.moneyPerToken, tokensPerSecond: model.tokensPerSecond, tokensPerToken: model.tokensPerToken, tflopsUsed: model.tflopsUsed,
             estimatedIncomePerSecond: model.estimatedIncomePerSecond, trainingDataTokens: model.trainingDataTokens,
-          })} /> : <RevealedModelCard model={model} onServe={() => void onServeModel(model.id)} onViewBaseModel={setDetailBaseModelId} onViewUserModel={() => setDetailModel(model)} />}
+          })} /> : <RevealedModelCard model={model} onServe={() => void onServeModel(model.id)} onViewBaseModel={setDetailBaseModelId} onViewUserModel={() => setDetailModelId(model.id)} />}
         </RuneView>;
       })}
 
     {detailBaseModelId === null ? null : <ModelDetailView baseModelId={detailBaseModelId} initialMode="base" onClose={() => setDetailBaseModelId(null)} />}
-    {detailModel === null ? null : <ModelDetailView userModel={detailModel} baseModelId={detailModel.baseModelId} initialMode="user" onQuantizeModel={onQuantizeModel}
-      onClose={() => setDetailModel(null)} onViewBaseModel={(id) => { setDetailModel(null); setDetailBaseModelId(id); }} />}
+    {detailModel === undefined ? null : <ModelDetailView key={detailModel.id} userModel={detailModel} baseModelId={detailModel.baseModelId} initialMode="user" onQuantizeModel={onQuantizeModel}
+      verifiedTraining={verifiedTrainingGameId === undefined ? undefined : {
+        gameId: verifiedTrainingGameId, modelNameFor: (id) => userModels.find((model) => model.id === id)?.name, onOpenChild: setDetailModelId,
+      }}
+      onClose={() => setDetailModelId(null)} onViewBaseModel={(id) => { setDetailModelId(null); setDetailBaseModelId(id); }} />}
   </Stack>;
 }

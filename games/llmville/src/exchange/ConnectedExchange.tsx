@@ -58,6 +58,11 @@ function exchangeFailure(reason: string): ExchangeFailure {
     case "base_model_locked": return { code: "denied", message: "Unlock the base model before renting compute for it." };
     case "wallet_limit": return { code: "denied", message: "The wallet cannot record this amount." };
     case "offer_limit": case "host_capacity_exhausted": return { code: "denied", message: "This lab has reached its active offer or lease limit." };
+    case "too_many_open_orders": return { code: "denied", message: "Finish or cancel an existing eval order before posting another." };
+    case "too_many_active_evals": return { code: "denied", message: "Finish some running eval work before taking another order." };
+    case "market_full": return { code: "denied", message: "The public eval board is full. Try again when a current order is taken or expires." };
+    case "order_unavailable": return { code: "denied", message: "This eval order is no longer open." };
+    case "invalid_request_id": return { code: "denied", message: "The request could not be identified. Reopen Exchange and try again." };
     default: return { code: "unavailable" };
   }
 }
@@ -153,6 +158,7 @@ export function ConnectedExchange({ gameId, onOpenModels, onOpenGpuJobs }: {
   const observed = lastCapacity.current;
   const capacityBoard = capacityResult === undefined && observed?.gameId === gameId && observed.recipeId === recipe.id ? observed.result : capacityResult;
   const equipmentMarket = useQuery(api.equipmentAuctions.market, {});
+  const evalBoard = useQuery(api.evalMarket.board, { gameId });
 
   const listCheckpoint = useMutation(api.checkpointMarket.listCheckpoint);
   const delistCheckpoint = useMutation(api.checkpointMarket.delistCheckpoint);
@@ -174,6 +180,9 @@ export function ConnectedExchange({ gameId, onOpenModels, onOpenGpuJobs }: {
   const rebidSpot = useMutation(api.computeCapacity.rebidSpot);
   const reattachSpot = useMutation(api.computeCapacity.reattachSpot);
   const cancelSpot = useMutation(api.computeCapacity.cancelSpot);
+  const postEval = useMutation(api.evalMarket.post);
+  const takeEval = useMutation(api.evalMarket.take);
+  const cancelEval = useMutation(api.evalMarket.cancel);
   async function onIntent(intent: ExchangeIntent): Promise<ExchangeResult> {
     const request = exchangeRequest(gameId, intent);
     const requestId = request.id;
@@ -228,6 +237,9 @@ export function ConnectedExchange({ gameId, onOpenModels, onOpenGpuJobs }: {
           bookingId: intent.bookingId as Id<"gpuCapacityBookings">, offerId: intent.offerId as Id<"gpuCapacityOffers">, bidCents: intent.bidCents, requestId,
         });
         case "cancel-spot": return cancelSpot({ bookingId: intent.bookingId as Id<"gpuCapacityBookings"> });
+        case "post-eval": return postEval({ gameId, modelId: intent.modelId, priceCents: intent.priceCents, requestId });
+        case "take-eval": return takeEval({ gameId, ...(intent.orderId === undefined ? {} : { orderId: intent.orderId }), requestId });
+        case "cancel-eval": return cancelEval({ gameId, orderId: intent.orderId });
       }
     }
     try {
@@ -360,5 +372,8 @@ export function ConnectedExchange({ gameId, onOpenModels, onOpenGpuJobs }: {
   const equipment = equipmentMarket === undefined ? LOADING : equipmentMarket === null
     ? { kind: "error" as const, reason: exchangeFailure("unauthorized") }
     : { kind: "ready" as const, data: equipmentMarketView(equipmentMarket) };
-  return <ExchangeApp adapter={{ view: { checkpoints, compute, equipment }, onIntent }} onOpenModels={onOpenModels} onOpenGpuJobs={onOpenGpuJobs} />;
+  const evals = evalBoard === undefined ? LOADING : evalBoard === null
+    ? { kind: "error" as const, reason: exchangeFailure("unauthorized") }
+    : { kind: "ready" as const, data: evalBoard };
+  return <ExchangeApp adapter={{ view: { checkpoints, compute, equipment, evals }, onIntent }} onOpenModels={onOpenModels} onOpenGpuJobs={onOpenGpuJobs} />;
 }
