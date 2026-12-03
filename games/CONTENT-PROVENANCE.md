@@ -26,6 +26,7 @@ Harbor Heat and Scrap Signal retain historical save namespaces and identifiers o
 A borrowed asset's source, author, license and page are recorded once, on its metadata: the catalog source for a pack or scan, the `MODEL_LIBRARY` entry for a library model. Each game's Credits screen is built from that metadata (`creditsForSourceIds`, `creditsForAssetIds` and `libraryModelCredits` in `@jgengine/assets`), so this file does not list assets one by one and cannot drift from what ships. Harbor Heat's street furniture, building faces, people, animals and cars all credit this way (`src/game/credits.ts`, `src/game/world/props.ts`); `bun run games:provision <game>` downloads each file from its publisher.
 
 Harbor Heat's building block, Islander bus and cruiser light bar are original geometry from `harbor-heat/scripts/author-harbor.mjs`.
+Vell’s shop, signs, bicycle and scooter are original Harbor Heat geometry; see the [pizza art provenance](harbor-heat/src/art/pizza-provenance.md) for source and regeneration.
 
 ## Games first generated from ideas
 

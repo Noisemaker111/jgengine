@@ -492,16 +492,7 @@ export function disposeWorld(ctx: GameContext): void {
   relay.listeners.clear();
 }
 
-export function setupWorld(ctx: GameContext): readonly BuildingFootprintXZ[] {
-  const rng = seededRng("harbor-heat-setup");
-
-  const buildings = setupCity(ctx);
-
-  // Authored city parks, the container yard and boardwalk seating: `prop` markers in the scene
-  // document, placed through the shared authored-objects primitive so moving or adding one is an
-  // editor edit rather than a coordinate in this file.
-  placeAuthoredObjectsFromDocument(ctx.scene.object, editorLayers, (x, z) => ctx.world.groundHeightAt(x, z));
-
+function setupStreetCast(ctx: GameContext, rng: () => number): void {
   for (const spawn of AUTHORED_VEHICLE_SPAWNS) {
     const def = vehicleById(spawn.catalogId);
     const isAircraft = def?.dynamics.type === "aircraft";
@@ -567,6 +558,20 @@ export function setupWorld(ctx: GameContext): readonly BuildingFootprintXZ[] {
     ctx.scene.object.place("obj_crate_dock", Math.round(x), Math.round(ctx.world.groundHeightAt(x, z)), Math.round(z));
   }
 
+  ctx.scene.worldItem.spawn({
+    itemId: "briefcase_carmine",
+    position: [BRIEFCASE_POS[0], ctx.world.groundHeightAt(BRIEFCASE_POS[0], BRIEFCASE_POS[2]) + 0.4, BRIEFCASE_POS[2]],
+    rarity: "legendary",
+  });
+}
+
+export function setupWorld(ctx: GameContext, streetCast = true): readonly BuildingFootprintXZ[] {
+  const rng = seededRng("harbor-heat-setup");
+  const buildings = setupCity(ctx);
+  const document = streetCast ? { markers: editorLayers.markers.filter((marker) => !marker.id.startsWith("pizza-")) } : editorLayers;
+  placeAuthoredObjectsFromDocument(ctx.scene.object, document, (x, z) => ctx.world.groundHeightAt(x, z));
+  if (streetCast) setupStreetCast(ctx, rng);
+
   dressPromenades(ctx, rng);
 
   // Port Carmine reads as a working waterfront: stacked cargo around the dock beyond the loose crates.
@@ -582,12 +587,6 @@ export function setupWorld(ctx: GameContext): readonly BuildingFootprintXZ[] {
     ctx.scene.object.place(cargoKinds[i % cargoKinds.length] ?? "obj_cargo", Math.round(x), ctx.world.groundHeightAt(x, z), Math.round(z), {
       rotation: i % 2 === 0 ? 0 : Math.PI / 2,
     });
-  });
-
-  ctx.scene.worldItem.spawn({
-    itemId: "briefcase_carmine",
-    position: [BRIEFCASE_POS[0], ctx.world.groundHeightAt(BRIEFCASE_POS[0], BRIEFCASE_POS[2]) + 0.4, BRIEFCASE_POS[2]],
-    rarity: "legendary",
   });
 
   return buildings;
