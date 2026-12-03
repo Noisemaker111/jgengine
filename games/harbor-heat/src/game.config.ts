@@ -1,5 +1,6 @@
 import { hdriEnvironment } from "@jgengine/assets/catalogs/hdriLibrary";
 import { lutGrade } from "@jgengine/assets/catalogs/lutGrades";
+import { gamePhase } from "@jgengine/core/game/gamePhase";
 import { defineGame } from "@jgengine/core/shell/defineGame.draw";
 import { editorLayers } from "./editorLayers";
 import { assets } from "./game/assets";
@@ -24,6 +25,7 @@ import { vehicleById } from "./game/entities/vehicles/catalog";
 import { sessionStore } from "./game/session";
 import { HARBOR_DECALS } from "./game/combat/impactLook";
 import { courierPrompts, courierStore, THIEF } from "./game/jobs/courier";
+import { continueStore } from "./game/commands";
 
 /** The HUD's wanted mirror, read without creating the pursuit slice. */
 function wantedSnapshotOf(ctx: GameContext): { heat: number; stars: number } | null {
@@ -208,6 +210,7 @@ export const game = defineGame({
       const nearest = residentBoardStore.read(ctx)[0];
       const wanted = wantedSnapshotOf(ctx);
       const race = raceStore.read(ctx);
+      const courier = courierStore.read(ctx);
       // The nearest parked car (police cruisers excluded), so a flow can walk up to one and press E.
       let car: { x: number; z: number; distance: number } | null = null;
       if (vehicleId == null && entity !== null) {
@@ -245,7 +248,15 @@ export const game = defineGame({
           const prompt = courierPrompts(ctx)[0];
           return prompt === undefined || entity === null ? -1 : Math.hypot(prompt.position.x - entity.position[0], prompt.position.z - entity.position[2]);
         })(),
-        delivered: courierStore.read(ctx).delivered,
+        delivered: courier.delivered,
+        atTitle: gamePhase(ctx) === "menu" ? 1 : 0,
+        canContinue: continueStore.read(ctx) === true ? 1 : 0,
+        courierRunning: courier.phase === "running" ? 1 : 0,
+        courierWon: courier.phase === "won" ? 1 : 0,
+        courierRoute: courier.route,
+        courierRemaining: courier.remaining,
+        courierReward: courier.receipt?.reward ?? 0,
+        cash: ctx.game.economy.balance(ctx.player.userId, "cash"),
         // The runner who grabs the parcel at the drop, while the chase is on (-1 with none).
         runnerX: ctx.scene.entity.get(THIEF)?.position[0] ?? 0,
         runnerZ: ctx.scene.entity.get(THIEF)?.position[2] ?? 0,
@@ -292,7 +303,6 @@ export const game = defineGame({
   // and round through a bright noon (the `noon` capture state jumps there).
   time: { dayLength: 720, start: 500 },
 });
-
 
 
 

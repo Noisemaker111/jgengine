@@ -1,5 +1,14 @@
 {
   "game": "harbor-heat",
-  "proofs": [],
+  "proofs": [
+    {
+      "file": "proofs/sim/boardwalk-courier.proof.ts",
+      "proves": [
+        "save.continue",
+        "open-world.jobs-pay"
+      ],
+      "ok": true
+    }
+  ],
   "data": []
 }
