@@ -40,16 +40,14 @@ export const game = defineGame({
   physics,
   content: {
     objectById(id): GameContextObjectEntry | null {
-      const size = solids[id];
-      if (size !== undefined) {
-        const [w, h, d] = size;
-        return { scenery: true, colliders: { body: {
-          name: "body", purpose: "physical", blocks: true, damageEligible: false,
-          shape: { kind: "aabb", halfExtents: [w / 2, h / 2, d / 2], offset: [0, h / 2, 0] },
-        } } };
-      }
-      if (fixtures[id] !== undefined) return { scenery: true, colliders: {} };
-      return objectById(id) !== undefined ? { scenery: true } : null;
+      const object = objectById(id);
+      const size = solids[id] ?? (object?.solid ? [object.footprint.w, object.footprint.h, object.footprint.d] as const : undefined);
+      if (size === undefined) return object === undefined && fixtures[id] === undefined ? null : { scenery: true, colliders: {} };
+      const [w, h, d] = size;
+      return { scenery: true, colliders: { body: {
+        name: "body", purpose: "physical", blocks: true, damageEligible: false,
+        shape: { kind: "aabb", halfExtents: [w / 2, h / 2, d / 2], offset: [0, h / 2, 0] },
+      } } };
     },
   },
   audio: {

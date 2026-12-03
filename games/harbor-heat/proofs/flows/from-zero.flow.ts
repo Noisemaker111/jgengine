@@ -13,11 +13,14 @@ export default defineFlow(game, {
         typeof viewport.x === "number" && typeof viewport.y === "number") await f.clickAt(viewport.x, viewport.y);
     }
     await makeFirstPie(f);
+    if ("see" in f && typeof f.see === "function") await f.see("DECK OVEN  /  01");
     await f.shot("deck-oven");
     await boxAndCarry(f);
+    if ("see" in f && typeof f.see === "function") await f.see(/^N ↑$/m);
     await f.shot("ready-to-deliver");
     await makeDelivery(f);
     await f.report("paid pizza");
+    if ("see" in f && typeof f.see === "function") await f.see("Fold receipt");
     await f.shot("paid-receipt");
   },
 });

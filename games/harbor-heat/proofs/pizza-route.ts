@@ -11,7 +11,9 @@ export async function walkToGoal(f: Steps) {
     if (ready(p)) return;
     if (p.goalDistance < 0) break;
     const x = p.goalX + (p.kitchenGoal === 1 ? 1 : 0);
-    await f.heading(Math.atan2(x - p.x, p.goalZ - p.z));
+    const yaw = Math.atan2(x - p.x, p.goalZ - p.z);
+    await f.heading(yaw);
+    await f.waitFor((r) => Math.cos(r.heading - yaw) > 0.999, { note: "movement has taken the new camera heading" });
     const distance = Math.hypot(x - p.x, p.goalZ - p.z);
     await f.hold(p.kitchenGoal === 0 && distance > 8 ? ["KeyW", "ShiftLeft"] : "KeyW",
       { until: (r) => ready(r) || Math.hypot(x - r.x, p.goalZ - r.z) <= distance - 1, timeoutMs: 30000 });

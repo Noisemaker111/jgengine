@@ -1,6 +1,7 @@
 import { editorMarkerPosition, findEditorMarker } from "@jgengine/core/editor/index";
 import { setGamePhase } from "@jgengine/core/game/gamePhase";
 import type { GameLoop, LoopPlayer } from "@jgengine/core/game/defineGame";
+import { playerMovementHeading } from "@jgengine/core/movement/playerMovement";
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import { perContext } from "@jgengine/core/runtime/perContext";
 import { createSaveStore, localSaveBackend } from "@jgengine/core/save/saveStore";
@@ -407,6 +408,7 @@ export function pizzaProbe(ctx: GameContext) {
     canContinue: screenStore.read(ctx).canContinue ? 1 : 0,
     x: body?.position[0] ?? 0,
     z: body?.position[2] ?? 0,
+    heading: playerMovementHeading(ctx, ctx.player.userId),
     goalX: goal?.at[0] ?? 0,
     goalZ: goal?.at[2] ?? 0,
     goalDistance: goal?.distance ?? -1,
