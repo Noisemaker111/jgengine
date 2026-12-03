@@ -49,6 +49,7 @@ import { placedObjectsNear } from "./worldObjects";
 import { activeTrainingSessionsForGame, readTrainingStateForOwner, writeTrainingStateForOwner } from "./training";
 import { cancelVerifiedTrainingForLab } from "./verifiedTraining";
 import { cancelOpenEvalOrdersForLab } from "./evalMarket";
+import { cancelOpenDatasetOrdersForLab } from "./datasetMarket";
 import { currentLab, labsByLastUse, leasesBlockingClose, withdrawOpenGpuOffers } from "./computeLeaseState";
 import { releaseCapacityForLab } from "./computeCapacity";
 import { carryUnpaidComputeEnergy } from "./computeEnergy";
@@ -152,6 +153,7 @@ export async function closeLabForReset(ctx: MutationCtx, game: Doc<"games">) {
     await carryUnpaidComputeEnergy(ctx, game._id, game.createdBy);
     await cancelVerifiedTrainingForLab(ctx, game);
     await cancelOpenEvalOrdersForLab(ctx, game._id);
+    await cancelOpenDatasetOrdersForLab(ctx, game._id);
     await ctx.db.patch(game._id, { closingAt: Date.now() });
     await withdrawOpenGpuOffers(ctx, game.createdBy, { gameId: game._id });
   }

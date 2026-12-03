@@ -1,8 +1,9 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { useRef, useState, type ReactNode } from "@jgengine/core/ui/jsx";
 import { formatModelStat } from "../models/formatModelStat";
-import { Button, FULL, Muted, Stack, Text } from "../ui/kit";
+import { Button, FULL, Muted, Stack, Text, useCompact } from "../ui/kit";
 import { CapacityHost, FirmMarket, SpotMarket, WorkloadChoice } from "./CapacityMarket";
+import { DatasetMarket } from "./DatasetMarket";
 import { EquipmentMarket } from "./EquipmentMarket";
 import { EvalMarket } from "./EvalMarket";
 import { Action, Availability, Card, Choices, PriceForm, Screen, ScrollPage, Section, Terms, duration, exchangeFirmQuoteKey, price, time, type Actions, type Activity } from "./ExchangeViewParts";
@@ -16,7 +17,7 @@ import {
   type ExchangeScreen,
 } from "./exchange";
 
-const tabs = [{ id: "checkpoints", label: "Checkpoints" }, { id: "compute", label: "Compute" }, { id: "equipment", label: "Equipment" }, { id: "evals", label: "Evals" }] as const;
+const tabs = [{ id: "checkpoints", label: "Checkpoints" }, { id: "compute", label: "Compute" }, { id: "equipment", label: "Equipment" }, { id: "evals", label: "Evals" }, { id: "data", label: "Data" }] as const;
 const computeModes = [{ id: "firm", label: "Firm" }, { id: "spot", label: "Interruptible" }, { id: "instant", label: "Instant" }, { id: "host", label: "Host" }] as const;
 type Tab = (typeof tabs)[number]["id"];
 function Manifest({ model }: { model: CheckpointManifestView }) {
@@ -221,6 +222,7 @@ export function ExchangeApp({ adapter, onOpenModels, onOpenGpuJobs }: {
   adapter?: ExchangeAdapter | undefined; onOpenModels: () => void; onOpenGpuJobs: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("checkpoints");
+  const compact = useCompact();
   const [activity, setActivity] = useState<Activity>({ kind: "idle" });
   const inFlight = useRef(false);
   const actions: Actions = { activity, run: (intent) => {
@@ -242,13 +244,20 @@ export function ExchangeApp({ adapter, onOpenModels, onOpenGpuJobs }: {
   } };
   const equipment = adapter?.view.equipment;
   const evals = adapter?.view.evals;
-  const visibleTabs = tabs.filter(({ id }) => (id !== "equipment" || equipment !== undefined) && (id !== "evals" || evals !== undefined));
+  const data = adapter?.view.data;
+  const visibleTabs = tabs.filter(({ id }) => (id !== "equipment" || equipment !== undefined)
+    && (id !== "evals" || evals !== undefined) && (id !== "data" || data !== undefined));
+  const splitTabs = compact && visibleTabs.length > 4;
   const selectedTab = visibleTabs.some(({ id }) => id === tab) ? tab : "checkpoints";
   return <Stack width={FULL} grow={1} gap={0}>
-    <Stack width={FULL} padding={[10, 16, 8, 16]}>
-      <Choices options={visibleTabs} value={selectedTab} select={setTab} idPrefix="exchange-tab-" />
+    <Stack width={FULL} gap={6} padding={[10, 16, 8, 16]}>
+      <Choices options={splitTabs ? visibleTabs.slice(0, 3) : visibleTabs} value={selectedTab} select={setTab} idPrefix="exchange-tab-" />
+      {splitTabs ? <Choices options={visibleTabs.slice(3)} value={selectedTab} select={setTab} idPrefix="exchange-tab-" /> : null}
     </Stack>
     {adapter === undefined ? <ScrollPage><Muted width={FULL}>Exchange data isn’t connected in this view.</Muted></ScrollPage>
+      : selectedTab === "data" && data !== undefined ? (data.kind === "ready"
+        ? <DatasetMarket board={data.data} actions={actions} onOpenGpuJobs={onOpenGpuJobs} />
+        : <ScrollPage><Screen screen={data}>{() => null}</Screen></ScrollPage>)
       : selectedTab === "evals" && evals !== undefined ? (evals.kind === "ready"
         ? <EvalMarket board={evals.data} actions={actions} />
         : <ScrollPage><Screen screen={evals}>{() => null}</Screen></ScrollPage>)

@@ -39,8 +39,8 @@ export function Section({ title, children }: { title: string; children: ReactNod
   </Stack>;
 }
 
-export function Card({ name, tag, children }: { name: string; tag?: string; children: ReactNode }) {
-  return <Panel shell="inset" width={FULL} padding={12} gap={8}>
+export function Card({ id, name, tag, children }: { id?: string; name: string; tag?: string; children: ReactNode }) {
+  return <Panel {...(id === undefined ? {} : { id })} shell="inset" width={FULL} padding={12} gap={8}>
     {tag === undefined ? null : <Label color={C.teal} width={FULL}>{tag}</Label>}
     <Text size={16} weight={800} width={FULL}>{name}</Text>
     {children}
@@ -77,24 +77,29 @@ export function PriceForm({ actions, label, createIntent, id, fieldId, field = "
   field?: string; minimumCents?: number | undefined; maximumCents?: number | undefined; available?: ExchangeAvailability; primary?: boolean; clearOnAccepted?: boolean;
 }) {
   const [draft, setDraft] = useState("");
-  const lastCleared = useRef(actions.activity);
+  const submission = useRef<{ key: string; before: Activity } | null>(null);
+  const { activity } = actions;
   const cents = parseExchangePrice(draft);
   const intent = createIntent(cents ?? 0);
-  const submitted = clearOnAccepted === true && cents !== null && actions.activity.kind === "accepted"
-    && actions.activity !== lastCleared.current && actions.activity.key === JSON.stringify(intent);
+  const confirmed = activity.kind === "accepted" && activity !== submission.current?.before && activity.key === submission.current?.key;
+  const submitted = confirmed && cents !== null && activity.key === JSON.stringify(intent);
   useEffect(() => {
-    if (!submitted) return;
-    lastCleared.current = actions.activity;
-    setDraft("");
-  }, [actions.activity, submitted]);
+    if (!confirmed) return;
+    submission.current = null;
+    if (submitted) setDraft("");
+  }, [confirmed, submitted]);
   const reason: ExchangeFailure | undefined = available.kind === "blocked" ? available.reason
     : draft !== "" && cents === null ? { code: "denied", message: "Enter a positive price with up to two decimal places." }
     : cents !== null && minimumCents !== undefined && cents < minimumCents ? { code: "denied", message: `Enter at least ${price(minimumCents)}.` }
     : cents !== null && maximumCents !== undefined && cents > maximumCents ? { code: "insufficient-funds" }
     : undefined;
   return <Stack width={FULL} gap={6}>
-    {available.kind === "blocked" ? null : <Field {...(fieldId === undefined ? {} : { id: fieldId })} label={field} value={draft} placeholder="12.50" maxLength={20} onChange={setDraft} />}
-    <Action actions={actions} intent={intent} label={label} id={id} disabled={cents === null || submitted} primary={primary === true}
+    {available.kind === "blocked" ? null : <Field {...(fieldId === undefined ? {} : { id: fieldId })} label={field} value={draft} placeholder="12.50" maxLength={20}
+      onChange={(value) => { submission.current = null; setDraft(value); }} />}
+    <Action actions={{ activity, run: (request) => {
+      if (clearOnAccepted === true) submission.current = { key: JSON.stringify(request), before: activity };
+      actions.run(request);
+    } }} intent={intent} label={label} id={id} disabled={cents === null || submitted} primary={primary === true}
       available={reason === undefined ? ready : { kind: "blocked", reason }} />
   </Stack>;
 }
