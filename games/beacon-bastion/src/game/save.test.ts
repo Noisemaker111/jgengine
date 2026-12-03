@@ -5,7 +5,7 @@ import type { HeadlessRunner } from "@jgengine/core/runtime/headlessRunner";
 import { createPhaseClock } from "@jgengine/core/ai/phaseLadder";
 
 import { STARTING_LIVES } from "./entities/base/catalog";
-import { keep, towerLevel } from "./keep";
+import { keep, keepBooks, towerLevel } from "./keep";
 import { resetSession, session } from "./session";
 import { advanceKeep, beaconRunner } from "./testing";
 import { beaconSave, beaconSlots, captureDefense, checkpointKeep, defenseSystem, keepCanCheckpoint, keepForNewRun, keepIsUnsaved, keepOpens, legacySystem, loadSlot, newestKeep, prepareKeep, refreshBeaconSlots, saveToSlot, validDefenseSave, worldSystem } from "./save";
@@ -50,7 +50,7 @@ function playedIntoWave(): void {
 }
 
 describe("the keep's save document", () => {
-  test("a new defense starts and its playing heartbeat writes its progress", async () => {
+  test("a playing heartbeat saves the standing tower and purse journal for a reopened defense", async () => {
     const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
     const data = new Map<string, string>();
     Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
@@ -70,11 +70,14 @@ describe("the keep's save document", () => {
       worldHeartbeat.update?.(runner.ctx, 1);
       await checkpointKeep(runner.ctx, 0);
       expect(data.has("game-save:beacon-bastion:keep")).toBe(true);
+      const journal = keepBooks(runner.ctx).snapshot();
+      expect(keepBooks(runner.ctx).entries().map((entry) => entry.reason)).toContain("tower-build");
       const reopened = beaconRunner("reopened");
       await loadSlot(reopened.ctx, "keep");
       expect(keep.of(reopened.ctx).instances()).toHaveLength(1);
       // the standing tower is back in the scene, not only in the keep's books
       expect(reopened.ctx.scene.entity.get(tower!.id)).not.toBeNull();
+      expect(keepBooks(reopened.ctx).snapshot()).toEqual(journal);
     } finally {
       if (original) Object.defineProperty(globalThis, "localStorage", original);
       else Reflect.deleteProperty(globalThis, "localStorage");
