@@ -43,7 +43,9 @@ export function makeFunctionReference<Kind extends FunctionKind, Args = any, Ret
   return { [FUNCTION_NAME]: name } as FunctionReference<Kind, "public", Args, Returns>;
 }
 
+/** One proxy per path, so `api.a.b` is the same object on every read and hooks can key on it. */
 function referenceProxy(path: string[]): unknown {
+  const children = new Map<string, unknown>();
   return new Proxy(
     {},
     {
@@ -53,7 +55,9 @@ function referenceProxy(path: string[]): unknown {
           return `${path.slice(0, -1).join("/")}:${path[path.length - 1]}`;
         }
         if (typeof key === "symbol") return undefined;
-        return referenceProxy([...path, key]);
+        let child = children.get(key);
+        if (child === undefined) children.set(key, (child = referenceProxy([...path, key])));
+        return child;
       },
     },
   );
