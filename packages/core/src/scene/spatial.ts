@@ -276,35 +276,32 @@ export function createSpatialApi(options: SpatialApiOptions): SpatialApi {
     centerZ: number,
     radius: number,
     out: string[],
-  ): void {
+  ): string[] {
     const size = cellSize!;
     const cxMin = cellCoord(centerX - radius, size);
     const cxMax = cellCoord(centerX + radius, size);
     const czMin = cellCoord(centerZ - radius, size);
     const czMax = cellCoord(centerZ + radius, size);
-    out.length = 0;
+    let written = 0;
     for (let cz = czMin; cz <= czMax; cz += 1) {
       for (let cx = cxMin; cx <= cxMax; cx += 1) {
         const bucket = index.cells.get(packCell(cx, cz));
         if (bucket === undefined) continue;
-        for (const id of bucket) out.push(id);
+        for (let i = 0; i < bucket.length; i += 1) out[written++] = bucket[i]!;
       }
     }
-  }
-
-  const nearScratch: string[] = [];
-  const resultScratch: string[] = [];
-
-  function appendUnindexed(index: GridIndex, out: string[]): void {
     if (options.incremental === true) {
-      for (const instanceId of index.unresolved) out.push(instanceId);
-      return;
+      for (const instanceId of index.unresolved) out[written++] = instanceId;
+    } else {
+      for (const instanceId of candidates()) {
+        if (!index.indexed.has(instanceId)) out[written++] = instanceId;
+      }
     }
-    for (const instanceId of candidates()) {
-      if (index.indexed.has(instanceId)) continue;
-      out.push(instanceId);
-    }
+    if (written < out.length) out.length = written;
+    return out;
   }
+
+  const nearPool: string[][] = [];
 
   function filterInRadius(
     ids: readonly string[],
@@ -313,16 +310,16 @@ export function createSpatialApi(options: SpatialApiOptions): SpatialApi {
     radius: number,
     filter: ((instanceId: string) => boolean) | undefined,
   ): string[] {
-    resultScratch.length = 0;
+    const results: string[] = [];
     for (const instanceId of ids) {
       if (instanceId === centerId) continue;
       if (filter !== undefined && !filter(instanceId)) continue;
       const position = resolvePosition(instanceId);
       if (position !== undefined && distanceBetween(centerPosition, position) <= radius) {
-        resultScratch.push(instanceId);
+        results.push(instanceId);
       }
     }
-    return resultScratch.slice();
+    return results;
   }
 
   return {
@@ -341,9 +338,18 @@ export function createSpatialApi(options: SpatialApiOptions): SpatialApi {
       if (index === null) {
         return filterInRadius(candidates(), centerId, centerPosition, radius, filter);
       }
-      collectNear(index, centerPosition[0], centerPosition[2], radius, nearScratch);
-      appendUnindexed(index, nearScratch);
-      return filterInRadius(nearScratch, centerId, centerPosition, radius, filter);
+      const near = nearPool.pop() ?? [];
+      try {
+        return filterInRadius(
+          collectNear(index, centerPosition[0], centerPosition[2], radius, near),
+          centerId,
+          centerPosition,
+          radius,
+          filter,
+        );
+      } finally {
+        nearPool.push(near);
+      }
     },
     hasLineOfSight(fromInstanceId, toInstanceId) {
       const from = resolvePosition(fromInstanceId);
@@ -359,29 +365,26 @@ export function createSpatialApi(options: SpatialApiOptions): SpatialApi {
       if (forward === null) return [];
       const minDot = Math.cos((halfAngleDeg * Math.PI) / 180);
       const index = ensureGrid();
-      const ids: readonly string[] =
-        index === null
-          ? candidates()
-          : (collectNear(index, origin[0], origin[2], radius, nearScratch),
-            appendUnindexed(index, nearScratch),
-            nearScratch);
-      resultScratch.length = 0;
-      for (const instanceId of ids) {
-        if (instanceId === from) continue;
-        const position = resolvePosition(instanceId);
-        if (position === undefined) continue;
-        const dx = position[0] - origin[0];
-        const dz = position[2] - origin[2];
-        const planarDistance = Math.sqrt(dx * dx + dz * dz);
-        if (planarDistance > radius) continue;
-        if (planarDistance === 0) {
-          resultScratch.push(instanceId);
-          continue;
+      const near = nearPool.pop() ?? [];
+      try {
+        const ids = index === null ? candidates() : collectNear(index, origin[0], origin[2], radius, near);
+        const results: string[] = [];
+        for (const instanceId of ids) {
+          if (instanceId === from) continue;
+          const position = resolvePosition(instanceId);
+          if (position === undefined) continue;
+          const dx = position[0] - origin[0];
+          const dz = position[2] - origin[2];
+          const planarDistance = Math.sqrt(dx * dx + dz * dz);
+          if (planarDistance > radius) continue;
+          if (planarDistance === 0 || (forward[0] * dx + forward[1] * dz) / planarDistance >= minDot) {
+            results.push(instanceId);
+          }
         }
-        const dot = (forward[0] * dx + forward[1] * dz) / planarDistance;
-        if (dot >= minDot) resultScratch.push(instanceId);
+        return results;
+      } finally {
+        nearPool.push(near);
       }
-      return resultScratch.slice();
     },
     invalidate() {
       gridDirty = true;
