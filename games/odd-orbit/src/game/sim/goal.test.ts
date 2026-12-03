@@ -24,12 +24,14 @@ describe("dayGoal", () => {
 
   test("points to the pantry when rations run low and credits cover the bill", () => {
     const objects = [station("work_console")];
-    expect(dayGoal(household({ pantry: 2 }), objects)).toContain("Pantry & bills");
+    for (const pantry of [2, 3]) expect(dayGoal(household({ pantry }), objects)).toContain("Pantry & bills");
   });
 
-  test("otherwise states the bill to cover", () => {
+  test("states the bill instead of restocking when at least four rations remain", () => {
     const objects = [station("work_console")];
-    expect(dayGoal(household(), objects)).toContain("midnight bill");
+    for (const pantry of [4, 12]) {
+      expect(dayGoal(household({ pantry }), objects)).toStartWith("Next: keep everyone fed and cover");
+    }
   });
 });
 

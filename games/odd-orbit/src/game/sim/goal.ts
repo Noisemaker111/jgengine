@@ -3,7 +3,6 @@ import { FURNITURE, FURNITURE_BY_ID, type FurnitureRole } from "../objects/catal
 import type { HouseholdState } from "../session/types";
 import { nextBill, RATION_BUNDLE } from "./economy";
 
-/** Rations at or below this count make the pantry the household's most urgent need. */
 const LOW_RATIONS = 4;
 
 /**
