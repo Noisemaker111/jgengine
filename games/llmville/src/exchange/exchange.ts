@@ -31,7 +31,10 @@ export type ExchangeIntent =
   | { kind: "cancel-spot"; bookingId: string }
   | { kind: "post-eval"; modelId: Id<"models">; priceCents: number }
   | { kind: "take-eval"; orderId?: Id<"evalOrders"> }
-  | { kind: "cancel-eval"; orderId: Id<"evalOrders"> };
+  | { kind: "cancel-eval"; orderId: Id<"evalOrders"> }
+  | { kind: "post-data"; dataTokens: DatasetOrderView["dataTokens"]; priceCents: number }
+  | { kind: "fulfill-data"; orderId?: DatasetOrderView["id"] }
+  | { kind: "cancel-data"; orderId: DatasetOrderView["id"] };
 
 export type ExchangeScreen<T> =
   | { kind: "loading" }
@@ -303,11 +306,33 @@ export interface EvalBoardView {
   activity: readonly EvalOrderView[];
 }
 
+export interface DatasetOrderView {
+  id: Id<"datasetOrders">;
+  dataTokens: 200 | 500;
+  priceCents: number;
+  status: "open" | "completed" | "cancelled";
+  side: "buyer" | "seller" | "market";
+  npc: boolean;
+  expiresAt?: number | undefined;
+  canCancel?: true;
+}
+
+export interface DatasetBoardView {
+  earnedCashCents: number;
+  dataTokens: number;
+  npcAvailable: boolean;
+  npcPriceCents: number;
+  npcDataTokens: number;
+  offers: readonly DatasetOrderView[];
+  activity: readonly DatasetOrderView[];
+}
+
 export interface ExchangeViewModel {
   checkpoints: ExchangeScreen<CheckpointsView>;
   compute: ExchangeScreen<ComputeView>;
   equipment?: ExchangeScreen<EquipmentView>;
   evals?: ExchangeScreen<EvalBoardView>;
+  data?: ExchangeScreen<DatasetBoardView>;
 }
 
 export interface ExchangeAdapter {

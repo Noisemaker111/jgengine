@@ -31,6 +31,8 @@ import type * as crons from "../crons.js";
 import type * as currency from "../currency.js";
 import type * as dailyMarket from "../dailyMarket.js";
 import type * as datacenter from "../datacenter.js";
+import type * as datasetMarket from "../datasetMarket.js";
+import type * as datasetMarketSchema from "../datasetMarketSchema.js";
 import type * as equipmentAuctionLots from "../equipmentAuctionLots.js";
 import type * as equipmentAuctionSchema from "../equipmentAuctionSchema.js";
 import type * as equipmentAuctionState from "../equipmentAuctionState.js";
@@ -95,6 +97,8 @@ declare const fullApi: ApiFromModules<{
   currency: typeof currency;
   dailyMarket: typeof dailyMarket;
   datacenter: typeof datacenter;
+  datasetMarket: typeof datasetMarket;
+  datasetMarketSchema: typeof datasetMarketSchema;
   equipmentAuctionLots: typeof equipmentAuctionLots;
   equipmentAuctionSchema: typeof equipmentAuctionSchema;
   equipmentAuctionState: typeof equipmentAuctionState;

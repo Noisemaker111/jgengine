@@ -16,6 +16,7 @@ import { hostLeases, MAX_ACTIVE_HOST_LEASES, renterLease } from "./computeLeaseS
 import { MAX_RESERVED_CAPACITY_CENTS, reservedCapacityCash } from "./computeCapacityState";
 import { MAX_RESERVED_EQUIPMENT_CENTS, reservedEquipmentCash } from "./equipmentAuctionState";
 import { MAX_RESERVED_EVAL_CENTS, reservedEvalCash } from "./evalMarketSchema";
+import { MAX_RESERVED_DATASET_CENTS, reservedDatasetCash } from "./datasetMarketSchema";
 import { earnedPeerCashCents, moneyCents, patchPlayerState, readPlayerState } from "./playerProfile";
 
 export type { CurrencyId } from "@llmville/game/economy/currency";
@@ -28,17 +29,18 @@ const ERRORS = {
 export const MAX_LEASE_PRICE_CENTS = 100_000_000;
 export const LEASE_WALLET_CEILING_CENTS = 2 ** 51;
 const MAX_MARKET_RESERVE_CENTS = (MAX_ACTIVE_HOST_LEASES + 1) * MAX_LEASE_PRICE_CENTS
-  + MAX_RESERVED_CAPACITY_CENTS + MAX_RESERVED_EQUIPMENT_CENTS + MAX_RESERVED_EVAL_CENTS;
+  + MAX_RESERVED_CAPACITY_CENTS + MAX_RESERVED_EQUIPMENT_CENTS + MAX_RESERVED_EVAL_CENTS + MAX_RESERVED_DATASET_CENTS;
 
 export function isExactCashBalance(cents: number) {
   return Number.isSafeInteger(cents) && moneyCents(fromMinorUnits(CURRENCIES.money, cents)) === cents;
 }
 
 async function reservedMarketCash(ctx: QueryCtx, owner: string) {
-  const [hosts, renter, capacity, equipment, evalCash] = await Promise.all([
-    hostLeases(ctx, owner, "active"), renterLease(ctx, owner), reservedCapacityCash(ctx, owner), reservedEquipmentCash(ctx, owner), reservedEvalCash(ctx, owner),
+  const [hosts, renter, capacity, equipment, evalCash, datasetCash] = await Promise.all([
+    hostLeases(ctx, owner, "active"), renterLease(ctx, owner), reservedCapacityCash(ctx, owner), reservedEquipmentCash(ctx, owner),
+    reservedEvalCash(ctx, owner), reservedDatasetCash(ctx, owner),
   ]);
-  return hosts.reduce((total, lease) => total + lease.priceCents, (renter?.heldCents ?? 0) + capacity + equipment + evalCash);
+  return hosts.reduce((total, lease) => total + lease.priceCents, (renter?.heldCents ?? 0) + capacity + equipment + evalCash + datasetCash);
 }
 
 export async function canReserveLeaseCash(ctx: QueryCtx, owner: string, balanceAfterCents: number, newReserveCents: number, replacedReserveCents = 0) {

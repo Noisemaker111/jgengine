@@ -34,14 +34,16 @@ function exchangeFailure(reason: string): ExchangeFailure {
     case "quote_refreshing": return { code: "denied", message: "This window closed for booking. The next quote is loading." };
     case "stale_revision": case "bid_too_low": return { code: "price-changed" };
     case "insufficient_funds": return { code: "insufficient-funds" };
-    case "insufficient_earned_cash": return { code: "denied", message: "Player trades use earned cash. Serve a model, complete NPC GPU work, or sell a fine-tune trained on your lab’s data." };
+    case "insufficient_earned_cash": return { code: "denied", message: "Player trades use earned cash. Earn it by selling work or serving a model." };
     case "invalid_price": return { code: "denied", message: "Enter a price within the Exchange limit." };
     case "ineligible_model": return { code: "denied", message: "This checkpoint doesn't meet the terms for this trade." };
     case "already_licensed": return { code: "denied", message: "You already have this serve-only license." };
     case "npc_sold_out": case "npc_order_filled": case "npc_capacity_exhausted": return { code: "quota-reached" };
     case "lease_too_short": case "gpu_unpowered": case "lease_requires_fine_tune": case "model_does_not_fit": case "incompatible_capacity": return { code: "no-fit" };
     case "checkpoint_unavailable": return { code: "denied", message: "This checkpoint has already moved or been discarded." };
-    case "insufficient_data": return { code: "denied", message: "You need more data tokens for this run." };
+    case "insufficient_data": return { code: "denied", message: "Your lab needs more data tokens." };
+    case "invalid_data_balance": return { code: "denied", message: "Your lab's data balance could not be verified." };
+    case "buyer_data_limit": return { code: "denied", message: "The buyer’s lab cannot receive more data tokens right now." };
     case "already_training": case "host_training": case "gpu_leased": case "gpu_not_spare": case "slot_already_offered":
     case "request_conflict": case "already_listed": case "already_sold_to_npc": return { code: "conflict" };
     case "firm_committed": return { code: "denied", message: "That firm window has already been reserved." };
@@ -58,10 +60,10 @@ function exchangeFailure(reason: string): ExchangeFailure {
     case "base_model_locked": return { code: "denied", message: "Unlock the base model before renting compute for it." };
     case "wallet_limit": return { code: "denied", message: "The wallet cannot record this amount." };
     case "offer_limit": case "host_capacity_exhausted": return { code: "denied", message: "This lab has reached its active offer or lease limit." };
-    case "too_many_open_orders": return { code: "denied", message: "Finish or cancel an existing eval order before posting another." };
+    case "too_many_open_orders": return { code: "denied", message: "Finish or cancel an existing order before posting another." };
     case "too_many_active_evals": return { code: "denied", message: "Finish some running eval work before taking another order." };
-    case "market_full": return { code: "denied", message: "The public eval board is full. Try again when a current order is taken or expires." };
-    case "order_unavailable": return { code: "denied", message: "This eval order is no longer open." };
+    case "market_full": return { code: "denied", message: "The public board is full. Try again when an order is filled or expires." };
+    case "order_unavailable": return { code: "denied", message: "This order is no longer open." };
     case "invalid_request_id": return { code: "denied", message: "The request could not be identified. Reopen Exchange and try again." };
     default: return { code: "unavailable" };
   }
@@ -159,6 +161,7 @@ export function ConnectedExchange({ gameId, onOpenModels, onOpenGpuJobs }: {
   const capacityBoard = capacityResult === undefined && observed?.gameId === gameId && observed.recipeId === recipe.id ? observed.result : capacityResult;
   const equipmentMarket = useQuery(api.equipmentAuctions.market, {});
   const evalBoard = useQuery(api.evalMarket.board, { gameId });
+  const datasetBoard = useQuery(api.datasetMarket.board, { gameId, refreshMinute: Math.floor(clockMs / 60_000) });
 
   const listCheckpoint = useMutation(api.checkpointMarket.listCheckpoint);
   const delistCheckpoint = useMutation(api.checkpointMarket.delistCheckpoint);
@@ -183,6 +186,9 @@ export function ConnectedExchange({ gameId, onOpenModels, onOpenGpuJobs }: {
   const postEval = useMutation(api.evalMarket.post);
   const takeEval = useMutation(api.evalMarket.take);
   const cancelEval = useMutation(api.evalMarket.cancel);
+  const postData = useMutation(api.datasetMarket.post);
+  const fulfillData = useMutation(api.datasetMarket.fulfill);
+  const cancelData = useMutation(api.datasetMarket.cancel);
   async function onIntent(intent: ExchangeIntent): Promise<ExchangeResult> {
     const request = exchangeRequest(gameId, intent);
     const requestId = request.id;
@@ -240,6 +246,9 @@ export function ConnectedExchange({ gameId, onOpenModels, onOpenGpuJobs }: {
         case "post-eval": return postEval({ gameId, modelId: intent.modelId, priceCents: intent.priceCents, requestId });
         case "take-eval": return takeEval({ gameId, ...(intent.orderId === undefined ? {} : { orderId: intent.orderId }), requestId });
         case "cancel-eval": return cancelEval({ gameId, orderId: intent.orderId });
+        case "post-data": return postData({ gameId, dataTokens: intent.dataTokens, priceCents: intent.priceCents, requestId });
+        case "fulfill-data": return fulfillData({ gameId, ...(intent.orderId === undefined ? {} : { orderId: intent.orderId }), requestId });
+        case "cancel-data": return cancelData({ gameId, orderId: intent.orderId });
       }
     }
     try {
@@ -375,5 +384,8 @@ export function ConnectedExchange({ gameId, onOpenModels, onOpenGpuJobs }: {
   const evals = evalBoard === undefined ? LOADING : evalBoard === null
     ? { kind: "error" as const, reason: exchangeFailure("unauthorized") }
     : { kind: "ready" as const, data: evalBoard };
-  return <ExchangeApp adapter={{ view: { checkpoints, compute, equipment, evals }, onIntent }} onOpenModels={onOpenModels} onOpenGpuJobs={onOpenGpuJobs} />;
+  const data = datasetBoard === undefined ? LOADING : datasetBoard === null
+    ? { kind: "error" as const, reason: exchangeFailure("unauthorized") }
+    : { kind: "ready" as const, data: datasetBoard };
+  return <ExchangeApp adapter={{ view: { checkpoints, compute, equipment, evals, data }, onIntent }} onOpenModels={onOpenModels} onOpenGpuJobs={onOpenGpuJobs} />;
 }
