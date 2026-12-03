@@ -25,7 +25,9 @@ const MUTED = "#9ca9b9";
 const TEXT = "#d4dce7";
 
 /** Top-left readout of the in-canvas performance probe, with no rows until it reports. */
-export const PerformanceOverlay = memo(function PerformanceOverlay({ api, insets }: { api: EditorHostApi; insets?: ViewportOverlayInsets }) {
+export const PerformanceOverlay = memo(function PerformanceOverlay({ api, insets, availableWidth = Infinity }: {
+  api: EditorHostApi; insets?: ViewportOverlayInsets; availableWidth?: number;
+}) {
   const perf = usePerfSample(api);
   if (perf === null) return null;
   const tone = classifyEditorPerf(perf);
@@ -39,6 +41,7 @@ export const PerformanceOverlay = memo(function PerformanceOverlay({ api, insets
   if (perf.authoringMs !== undefined && perf.authoringMs > 0) {
     rows.push(["Authoring", `${perf.authoringMs.toFixed(1)} ms`]);
   }
+  if (availableWidth < MARGIN + PERF_WIDTH) return null;
   return (
     <RuneView pin={[(insets?.left ?? 0) + MARGIN, (insets?.top ?? 0) + MARGIN, null, null]}
       width={PERF_WIDTH} padding={8} gap={2} {...CARD} label="Viewport performance">
@@ -64,9 +67,12 @@ const CENTER = WIDGET_SIZE / 2;
 const RADIUS = 30;
 
 /** Bottom-left camera basis; slot bindings keep updates off the editor's render path. */
-export const OrientationWidget = memo(function OrientationWidget({ insets }: { insets?: ViewportOverlayInsets }) {
+export const OrientationWidget = memo(function OrientationWidget({ insets, availableWidth = Infinity }: {
+  insets?: ViewportOverlayInsets; availableWidth?: number;
+}) {
   const telemetry = getCameraTelemetry();
   const { width } = useRuneViewport();
+  if (availableWidth < MARGIN + WIDGET_SIZE + 12) return null;
   return (
     <RuneView pin={[(insets?.left ?? 0) + MARGIN, null, null, (insets?.bottom ?? 0) + (width < 768 ? 44 : MARGIN)]}
       width={WIDGET_SIZE + 12} items="center" padding={6} {...CARD} label="Camera orientation axes">

@@ -915,8 +915,8 @@
 
 ## @jgengine/editor/shell/ViewportOverlays
 
-- `OrientationWidget` (const): const OrientationWidget: FunctionComponent<{ insets?: ViewportOverlayInsets | undefined; }> — Bottom-left camera basis; slot bindings keep updates off the editor's render path.
-- `PerformanceOverlay` (const): const PerformanceOverlay: FunctionComponent<{ api: EditorHostApi; insets?: ViewportOverlayInsets | undefined; }> — Top-left readout of the in-canvas performance probe, with no rows until it reports.
+- `OrientationWidget` (const): const OrientationWidget: FunctionComponent<{ insets?: ViewportOverlayInsets | undefined; availableWidth?: number | undefined; }> — Bottom-left camera basis; slot bindings keep updates off the editor's render path.
+- `PerformanceOverlay` (const): const PerformanceOverlay: FunctionComponent<{ api: EditorHostApi; insets?: ViewportOverlayInsets | undefined; availableWidth?: number | undefined; }> — Top-left readout of the in-canvas performance probe, with no rows until it reports.
 - `ViewportOverlayInsets` (type): type ViewportOverlayInsets = { left?: number; top?: number; right?: number; bottom?: number } — ⚠ undocumented · used by `OrientationWidget`: Bottom-left camera basis; slot bindings keep updates off the editor's render path.
 - `ViewportUtilityPanel` (function): function ViewportUtilityPanel({ document, api, selectionCount, insets }: { document: EditorDocument; api: EditorHostApi; selectionCount: number; insets?: ViewportOverlayInsets; }): JSX.Element — Top-right scene overview with authored counts, minimap bake, and camera actions.
 

@@ -947,6 +947,7 @@ export function EditorChrome({
   const worldWidth = bounds === null ? 0 : bounds.width - bounds.view.left - bounds.view.right;
   const worldToolWidth = Math.min(282, Math.max(160, Math.floor(worldWidth * 0.58)));
   const worldToolHeight = bounds === null ? 0 : Math.max(0, bounds.height - bounds.view.top - bounds.view.bottom - (compact ? 54 : 16));
+  const leftOverlayWidth = showWorldTool && worldToolHeight >= 40 ? worldWidth - worldToolWidth - 8 : Infinity;
 
   return (
     <div ref={shell} data-jg-editor-chrome="" className="pointer-events-none absolute inset-0 z-50 flex flex-col text-xs text-neutral-100">
@@ -1120,7 +1121,7 @@ export function EditorChrome({
                 top={HEADER_HEIGHT} height={dockHeight} sign={1} onResize={delta => layout.resize("leftWidth", delta)} /> : null}
               {!compact && showRight ? <RuneDockResizer label="Resize inspector panel" left={bounds.width - rightWidth - DOCK_RESIZER_WIDTH}
                 top={HEADER_HEIGHT} height={dockHeight} sign={-1} onResize={delta => layout.resize("rightWidth", delta)} /> : null}
-              {compact && (compactDock !== null || showWorldTool) ? null : <PerformanceOverlay api={api} insets={bounds.view} />}
+              {compact && compactDock !== null ? null : <PerformanceOverlay api={api} insets={bounds.view} availableWidth={leftOverlayWidth} />}
               {showWorldTool && worldToolHeight >= 40 ? (
                 <RuneView pin={[null, bounds.view.top + 8, bounds.view.right + 8, null]} width={worldToolWidth} height={worldToolHeight}>
                   {worldTool === "terrain"
@@ -1131,7 +1132,7 @@ export function EditorChrome({
               {uiState.tool !== "terrain" && layoutState.workspace !== "lighting" && (!compact || compactDock === null) ? (
                 <ViewportUtilityPanel document={state.document} api={api} selectionCount={state.selection.length} insets={bounds.view} />
               ) : null}
-              {compact && compactDock !== null ? null : <OrientationWidget insets={bounds.view} />}
+              {compact && compactDock !== null ? null : <OrientationWidget insets={bounds.view} availableWidth={leftOverlayWidth} />}
               {uiState.showElevation && terrainReadout !== undefined && (!compact || compactDock === null) ? <TerrainReadoutHud readout={terrainReadout} insets={bounds.view} /> : null}
               {compact ? compactDock === null ? (
                 <RuneView pin={[bounds.view.left + 6, null, bounds.view.right + 6, bounds.view.bottom + 6]} layout="row" gap={4} justify="between">
