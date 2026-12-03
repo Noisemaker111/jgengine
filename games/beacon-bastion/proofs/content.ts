@@ -5,7 +5,7 @@ import { campaign, freshCampaign } from "../src/game/campaign";
 import { TOWER_IDS } from "../src/game/entities/towers/catalog";
 import { keep } from "../src/game/keep";
 import { gameClockMs } from "../src/game/session";
-import { GEAR, gearBoost } from "../src/game/sinks";
+import { gearBoost } from "../src/game/sinks";
 import { beaconRunner, advanceKeep } from "../src/game/testing";
 import { buyUnion, isHired, unlockAllTrades } from "../src/game/union";
 import { finishRun } from "../src/game/waves/legacy";
@@ -102,9 +102,8 @@ export function contentSheet(facts: ContentFacts): SuiteContent {
   ];
   return {
     items: [
-      // A worker throws, sprays or hushes with what their trade carries: no attack spends a stock to buy.
-      ...TOWER_IDS.map((kind) => ({ id: kind, placeable: true, ammo: "none" as const })),
-      ...Object.keys(GEAR).map((kind) => ({ id: gearId(kind) })),
+      ...TOWER_IDS.map((kind) => ({ id: kind, placeable: true })),
+      ...TOWER_IDS.map((kind) => ({ id: gearId(kind) })),
     ],
     start: facts.starters,
     sources,
@@ -113,5 +112,3 @@ export function contentSheet(facts: ContentFacts): SuiteContent {
     runway: { axis: "career day", ...facts.runway },
   };
 }
-
-export const content: SuiteContent = contentSheet(readContentFacts());

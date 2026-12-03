@@ -1,7 +1,7 @@
 # Do Not Disturb
 
 <!-- suite-score: written by `bun run gen` from proofs/suite-report.json -->
-Game suite: **17/17 proven** · `jgengine suite beacon-bastion`
+Game suite: **16/16 proven · 1 cut** · `jgengine suite beacon-bastion`
 <!-- /suite-score -->
 
 Humans-vs-technology tower defense. Ordinary working people defend the last analog town against
