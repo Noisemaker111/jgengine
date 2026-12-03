@@ -14,12 +14,13 @@ import type { EditorUiPanelLayout } from "@jgengine/core/hud/hudDocument";
 import { listActiveHudLayouts, subscribeActiveHudLayouts } from "@jgengine/core/hud/hudLayout";
 import { HudLayoutPersistProvider } from "@jgengine/core/hud/hudLayoutPersist.view";
 import { useGameContext } from "@jgengine/core/ui/provider.view";
+import { RuneRoot, RuneView } from "@jgengine/core/ui/rune/primitives.view";
 import { GamePlayerShell } from "@jgengine/core/shell/GamePlayerShell.draw";
 import type { PlayableGame } from "@jgengine/core/shell/registry.draw";
 
 import { assetsFromCatalog, type EditorAssetEntry } from "./AssetBrowser";
 import { EditorCameraDriver } from "./EditorCameraDriver";
-import { EditorChrome } from "./EditorChrome";
+import { DraftRecoveryContext, EditorChrome } from "./EditorChrome";
 import { EditorLayerOverlays, PathDraftPreview } from "./DebugDraw";
 import { AssetDropZone } from "./AssetDropZone";
 import { createLibraryDropTarget, type LibraryDropTarget } from "./libraryDrag";
@@ -30,7 +31,6 @@ import { CityPreview } from "./CityPreview";
 import { ClipPreviewLayer } from "./ClipPreviewLayer";
 import { SelectionGizmo, ViewportSelect } from "./SelectionGizmo";
 import { TerrainReadout } from "./TerrainReadout";
-import { TerrainReadoutHud } from "./TerrainReadoutHud";
 import { TerrainSculpt } from "./TerrainSculpt";
 import { createTerrainReadoutStore, type TerrainReadoutStore } from "./terrainReadoutStore";
 import { RuntimePlayInspectorChrome, RuntimePlayPublisher } from "./RuntimePlayBridge";
@@ -50,7 +50,8 @@ import {
 import { useF2Chord } from "./useF2Chord";
 import { shallowArrayEqual, useStoreSelector } from "./useStoreSelector";
 import { EditorDocumentSaveContext, useDocumentSave } from "./useDocumentSave";
-import { PlayModeBar } from "./shell/PlayModeBar";
+import { PlayModeChrome } from "./shell/PlayModeBar";
+import { editorRuneTheme, EditorRuneButton } from "./shell/runeChrome";
 import type { CreatorPolicy } from "@jgengine/core/editor/creatorStorage";
 
 /** Props for mounting the scene editor over a playable game. */
@@ -302,15 +303,12 @@ function EditorWorldOverlay({
 /** Default skin for the play/walk escape chip; swap via `EditorAppProps.modeChip`, or pass `null` to hide it (F2+E still exits). */
 function EditorModeChip({ mode, onExit }: { mode: EditorRunMode; onExit: () => void }) {
   return (
-    <div data-jg-editor-chrome="" className="pointer-events-none absolute inset-x-0 top-2 z-50 flex justify-center">
-      <button
-        type="button"
-        className="pointer-events-auto rounded-full border border-white/10 bg-black/70 px-4 py-1.5 text-[11px] text-neutral-100 shadow-lg shadow-black/40 backdrop-blur-md transition-colors hover:bg-black/90"
-        onClick={onExit}
-      >
-        {mode === "play" ? "▶ Playing" : "🚶 Walking"} — back to editor (F2+E)
-      </button>
-    </div>
+    <RuneRoot theme={editorRuneTheme} layer={60} tabNavigation>
+      <RuneView anchor="top" inset={8}>
+        <EditorRuneButton variant="button" label={`${mode === "play" ? "Playing" : "Walking"} · Back to editor (F2+E)`}
+          padding={[0, 14, 0, 14]} run={onExit} />
+      </RuneView>
+    </RuneRoot>
   );
 }
 
@@ -687,7 +685,7 @@ export function EditorApp({ gameId, playable, layers, catalogs, save, modeChip, 
             <>
               {BaseUI !== undefined ? <BaseUI /> : null}
               {playerCreator ? (
-                <PlayModeBar gameId={gameId} api={host.api} onExit={onExit} exitLabel="Return to editor" />
+                <PlayModeChrome gameId={gameId} api={host.api} onExit={onExit} exitLabel="Return to editor" />
               ) : useBuiltinPlayChrome ? (
                 <RuntimePlayInspectorChrome gameId={gameId} api={host.api} onExit={onExit} />
               ) : (
@@ -771,6 +769,7 @@ export function EditorApp({ gameId, playable, layers, catalogs, save, modeChip, 
           maxImportBytes={maxImportBytes}
           draftAutosave={playerCreator !== true}
           creatorPolicy={creatorPolicy}
+          terrainReadout={readout}
           {...(playerCreator ? { importAsset: async () => { throw new Error("Choose an asset from the approved catalog"); } } : {})}
         />
       );
@@ -787,8 +786,6 @@ export function EditorApp({ gameId, playable, layers, catalogs, save, modeChip, 
     };
   }, [playable, host, gameId, initialCamera, cameraProjection, catalogAssets, ui, readout, mode, saveFn, resolvedModeChip, networkSnapshot, onExitEditor, playtestPlayable, allowedKinds, playerCreator, maxImportBytes, creatorPolicy, libraryDrop]);
 
-  const showElevation = useStoreSelector(ui, (s) => s.showElevation);
-
   const onPanelCommit = useCallback(
     (id: string, panel: EditorUiPanelLayout) => {
       host.session.dispatch({ type: "setUiPanel", id, patch: panel });
@@ -800,17 +797,11 @@ export function EditorApp({ gameId, playable, layers, catalogs, save, modeChip, 
     <div className="relative h-full w-full bg-neutral-950" data-jg-editor-surface="embedded" data-jg-editor="1" data-jg-editor-game={gameId}>
       <HudLayoutPersistProvider onPanelCommit={onPanelCommit}>
         <EditorDocumentSaveContext.Provider value={documentSave}>
-          <GamePlayerShell key={mode} playable={editorPlayable} />
+          <DraftRecoveryContext.Provider value={pendingDraft === null ? null : { restore: restoreDraft, discard: discardDraft }}>
+            <GamePlayerShell key={mode} playable={editorPlayable} />
+          </DraftRecoveryContext.Provider>
         </EditorDocumentSaveContext.Provider>
       </HudLayoutPersistProvider>
-      {mode === "edit" && showElevation ? <TerrainReadoutHud readout={readout} /> : null}
-      {pendingDraft !== null && mode === "edit" ? (
-        <div data-jg-editor-chrome="" className="absolute left-1/2 top-14 z-[60] flex -translate-x-1/2 items-center gap-3 rounded-xl border border-amber-400/30 bg-amber-950/90 px-4 py-2 text-xs text-amber-100 shadow-2xl shadow-black/50 backdrop-blur-md">
-          <span>Unsaved edits from a previous session found.</span>
-          <button type="button" className="rounded-md bg-gradient-to-b from-amber-500 to-amber-600 px-2.5 py-1 font-semibold text-white shadow-md shadow-amber-950/50 transition-colors hover:from-amber-400 hover:to-amber-500" onClick={restoreDraft}>Restore</button>
-          <button type="button" className="rounded-md bg-white/[0.07] px-2.5 py-1 ring-1 ring-inset ring-white/[0.06] transition-colors hover:bg-white/15" onClick={discardDraft}>Discard</button>
-        </div>
-      ) : null}
     </div>
   );
 }

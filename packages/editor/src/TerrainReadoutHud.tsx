@@ -1,4 +1,7 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
+import { RuneLabel, RuneView } from "@jgengine/core/ui/rune/primitives.view";
+import type { ViewportOverlayInsets } from "./shell/ViewportOverlays";
+import { useRuneViewport } from "@jgengine/core/ui/rune/elements.view";
 import type { TerrainReadoutStore } from "./terrainReadoutStore";
 import { useStoreSelector } from "./useStoreSelector";
 
@@ -16,40 +19,28 @@ function signed(value: number): string {
  * plus the region's min/max/mean relief and the active contour interval. Reads live measurements from
  * the readout store the {@link TerrainReadout} overlay publishes; renders nothing until shown.
  */
-export function TerrainReadoutHud({ readout }: { readout: TerrainReadoutStore }) {
+export function TerrainReadoutHud({ readout, insets }: { readout: TerrainReadoutStore; insets: ViewportOverlayInsets }) {
+  const { width } = useRuneViewport();
   const cursor = useStoreSelector(readout, (s) => s.cursor);
   const summary = useStoreSelector(readout, (s) => s.summary);
   const interval = useStoreSelector(readout, (s) => s.interval);
 
-  return (
-    <div className="pointer-events-none absolute bottom-3 left-3 z-40 min-w-[180px] rounded-lg border border-white/[0.08] bg-black/70 px-3 py-2 font-mono text-[11px] leading-relaxed text-neutral-200 shadow-lg shadow-black/40 backdrop-blur-md">
-      <div className="mb-1 text-[10px] font-semibold uppercase tracking-widest text-neutral-500">Elevation</div>
-      <div className="flex justify-between gap-4">
-        <span className="text-neutral-400">cursor</span>
-        <span>{cursor === null ? "—" : `${fmt(cursor.height)} (${signed(cursor.delta)})`}</span>
-      </div>
-      {summary !== null ? (
-        <>
-          <div className="flex justify-between gap-4">
-            <span className="text-neutral-400">min / max</span>
-            <span>
-              {fmt(summary.min)} / {fmt(summary.max)}
-            </span>
-          </div>
-          <div className="flex justify-between gap-4">
-            <span className="text-neutral-400">mean / relief</span>
-            <span>
-              {fmt(summary.mean)} / {fmt(summary.range)}
-            </span>
-          </div>
-          <div className="flex justify-between gap-4">
-            <span className="text-neutral-400">contour</span>
-            <span>{interval > 0 ? `${fmt(interval)} m` : "flat"}</span>
-          </div>
-        </>
-      ) : (
-        <div className="text-neutral-500">no terrain sampled</div>
-      )}
-    </div>
+  const rows: [string, string][] = [
+    ["Cursor", cursor === null ? "—" : `${fmt(cursor.height)} (${signed(cursor.delta)})`],
+  ];
+  if (summary !== null) rows.push(
+    ["Min / max", `${fmt(summary.min)} / ${fmt(summary.max)}`],
+    ["Mean / relief", `${fmt(summary.mean)} / ${fmt(summary.range)}`],
+    ["Contour", interval > 0 ? `${fmt(interval)} m` : "Flat"],
   );
+  const available = width - (insets.left ?? 0) - (insets.right ?? 0);
+  if (available < 195) return null;
+  return <RuneView pin={[null, null, (insets.right ?? 0) + 10, (insets.bottom ?? 0) + (width < 768 ? 44 : 10)]} width={Math.min(193, available - 20)}
+    padding={8} gap={3} mono size={10} fill="#0d0f13e8" border={{ width: 1, color: "#ffffff14" }} radius={6}>
+    <RuneLabel value="Elevation" weight={650} color="#b7c0ce" />
+    {rows.map(([label, value]) => <RuneView key={label} layout="row" justify="between" gap={8}>
+      <RuneLabel value={label} color="#b7c0ce" /><RuneLabel value={value} />
+    </RuneView>)}
+    {summary === null ? <RuneLabel value="No terrain sampled" color="#b7c0ce" /> : null}
+  </RuneView>;
 }

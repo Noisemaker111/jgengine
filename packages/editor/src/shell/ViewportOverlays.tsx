@@ -1,29 +1,34 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
-import { memo, useEffect, useMemo, useRef, useState } from "@jgengine/core/ui/jsx";
+import { memo, useMemo, useState } from "@jgengine/core/ui/jsx";
+import { useRuneViewport } from "@jgengine/core/ui/rune/elements.view";
+import { bind } from "@jgengine/core/ui/rune/primitives";
+import { RuneAction, RuneLabel, RuneView, type RuneActionProps } from "@jgengine/core/ui/rune/primitives.view";
 
 import type { EditorDocument } from "@jgengine/core/editor/index";
 
 import { classifyEditorPerf } from "../perfPill";
 import type { EditorHostApi } from "../session";
 import { getCameraTelemetry } from "./cameraTelemetry";
-import { Icon } from "./icons";
 import { formatTriangles, usePerfSample } from "./StatusBar";
-import { FOCUS_RING, NUMERIC } from "./theme";
-import { IconButton } from "./ui";
 
-const OVERLAY_CARD =
-  "rounded-[7px] border border-white/[0.08] bg-[#0e1014]/85 shadow-lg shadow-black/40 backdrop-blur-md";
+export type ViewportOverlayInsets = { left?: number; top?: number; right?: number; bottom?: number };
 
-/**
- * Top-left viewport performance readout backed by the real in-canvas {@link PerfProbe} samples.
- * Rows without data (no sample yet) simply don't render — nothing is fabricated.
- */
-export const PerformanceOverlay = memo(function PerformanceOverlay({ api }: { api: EditorHostApi }) {
+const MARGIN = 10;
+const PERF_WIDTH = 144;
+const CARD = {
+  radius: 7,
+  border: { width: 1, color: "#ffffff19" },
+  fill: "#0e1014e0",
+  shadow: { y: 4, blur: 12, color: "#00000066" },
+};
+const MUTED = "#9ca9b9";
+const TEXT = "#d4dce7";
+
+/** Top-left readout of the in-canvas performance probe, with no rows until it reports. */
+export const PerformanceOverlay = memo(function PerformanceOverlay({ api, insets }: { api: EditorHostApi; insets?: ViewportOverlayInsets }) {
   const perf = usePerfSample(api);
   if (perf === null) return null;
   const tone = classifyEditorPerf(perf);
-  // A throttled render-on-demand window reports huge frame gaps and a reset draw counter;
-  // show placeholders instead of implying a 2,000ms frame.
   const stale = tone === "idle" && perf.drawCalls === 0;
   const rows: [string, string][] = [
     ["FPS", tone === "idle" ? "idle" : perf.fps.toFixed(0)],
@@ -35,122 +40,80 @@ export const PerformanceOverlay = memo(function PerformanceOverlay({ api }: { ap
     rows.push(["Authoring", `${perf.authoringMs.toFixed(1)} ms`]);
   }
   return (
-    <div className={`pointer-events-auto absolute left-2.5 top-2.5 z-30 w-36 p-2 ${OVERLAY_CARD}`}>
-      <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-        {rows.map(([label, value]) => (
-          <div key={label} className="contents">
-            <span className="text-[10px] text-neutral-500">{label}</span>
-            <span
-              className={`text-right text-[10px] ${NUMERIC} ${
-                label === "FPS" ? (tone === "busy" ? "text-rose-300" : tone === "healthy" ? "text-emerald-300" : "text-neutral-400") : "text-neutral-300"
-              }`}
-            >
-              {value}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
+    <RuneView pin={[(insets?.left ?? 0) + MARGIN, (insets?.top ?? 0) + MARGIN, null, null]}
+      width={PERF_WIDTH} padding={8} gap={2} {...CARD} label="Viewport performance">
+      {rows.map(([label, value]) => (
+        <RuneView key={label} layout="row" justify="between" gap={4}>
+          <RuneLabel value={label} size={10} color={MUTED} />
+          <RuneLabel value={value} size={10} mono color={label === "FPS"
+            ? tone === "busy" ? "#fda4af" : tone === "healthy" ? "#6ee7b7" : MUTED
+            : TEXT} />
+        </RuneView>
+      ))}
+    </RuneView>
   );
 });
 
-const AXES: { axis: "x" | "y" | "z"; color: string }[] = [
-  { axis: "x", color: "#f87171" },
-  { axis: "y", color: "#4ade80" },
-  { axis: "z", color: "#60a5fa" },
-];
-
+const AXES = [
+  ["X", "#f87171", "rightX", "upX", "forwardX"],
+  ["Y", "#4ade80", "rightY", "upY", "forwardY"],
+  ["Z", "#60a5fa", "rightZ", "upZ", "forwardZ"],
+] as const;
 const WIDGET_SIZE = 84;
-const WIDGET_RADIUS = 30;
+const CENTER = WIDGET_SIZE / 2;
+const RADIUS = 30;
 
-/**
- * Bottom-left orientation axis widget. Reads the camera basis published by the in-canvas probe on
- * its own rAF loop and mutates SVG attributes directly, so orbiting never rerenders the UI.
- */
-export const OrientationWidget = memo(function OrientationWidget() {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const readoutRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const telemetry = getCameraTelemetry();
-    let lastVersion = -1;
-    let frame = 0;
-    const center = WIDGET_SIZE / 2;
-    const tick = () => {
-      frame = requestAnimationFrame(tick);
-      if (telemetry.version === lastVersion) return;
-      lastVersion = telemetry.version;
-      const svg = svgRef.current;
-      if (svg === null) return;
-      const basis: Record<"x" | "y" | "z", { sx: number; sy: number; depth: number }> = {
-        x: { sx: telemetry.rightX, sy: telemetry.upX, depth: telemetry.forwardX },
-        y: { sx: telemetry.rightY, sy: telemetry.upY, depth: telemetry.forwardY },
-        z: { sx: telemetry.rightZ, sy: telemetry.upZ, depth: telemetry.forwardZ },
-      };
-      for (const { axis } of AXES) {
-        const line = svg.querySelector<SVGLineElement>(`[data-axis-line="${axis}"]`);
-        const dot = svg.querySelector<SVGCircleElement>(`[data-axis-dot="${axis}"]`);
-        const text = svg.querySelector<SVGTextElement>(`[data-axis-label="${axis}"]`);
-        if (line === null || dot === null || text === null) continue;
-        const { sx, sy, depth } = basis[axis];
-        const endX = center + sx * WIDGET_RADIUS;
-        const endY = center - sy * WIDGET_RADIUS;
-        line.setAttribute("x2", endX.toFixed(1));
-        line.setAttribute("y2", endY.toFixed(1));
-        dot.setAttribute("cx", endX.toFixed(1));
-        dot.setAttribute("cy", endY.toFixed(1));
-        text.setAttribute("x", (center + sx * (WIDGET_RADIUS + 8)).toFixed(1));
-        text.setAttribute("y", (center - sy * (WIDGET_RADIUS + 8) + 3).toFixed(1));
-        const toward = depth < 0;
-        const opacity = toward ? "1" : "0.45";
-        line.setAttribute("opacity", opacity);
-        dot.setAttribute("opacity", opacity);
-        text.setAttribute("opacity", opacity);
-      }
-      const readout = readoutRef.current;
-      if (readout !== null) {
+/** Bottom-left camera basis; slot bindings keep updates off the editor's render path. */
+export const OrientationWidget = memo(function OrientationWidget({ insets }: { insets?: ViewportOverlayInsets }) {
+  const telemetry = getCameraTelemetry();
+  const { width } = useRuneViewport();
+  return (
+    <RuneView pin={[(insets?.left ?? 0) + MARGIN, null, null, (insets?.bottom ?? 0) + (width < 768 ? 44 : MARGIN)]}
+      width={WIDGET_SIZE + 12} items="center" padding={6} {...CARD} label="Camera orientation axes">
+      <RuneView width={WIDGET_SIZE} height={WIDGET_SIZE}>
+        <RuneView pin={[9, 9, null, null]} width={66} height={66} radius={33} fill="#ffffff05"
+          border={{ width: 1, color: "#ffffff12" }} />
+        {AXES.map(([axis, color, right, up, depth]) => (
+          <RuneView key={axis} pin={[0, 0, 0, 0]} opacity={bind(() => telemetry[depth] < 0 ? 1 : 0.45)}>
+            <RuneView pin={[0, 0, 0, 0]} fill={color} shape={bind(() => {
+              const sx = telemetry[right], sy = -telemetry[up];
+              const x = CENTER + sx * RADIUS, y = CENTER + sy * RADIUS;
+              const length = Math.hypot(sx, sy) || 1;
+              const nx = -sy * 0.75 / length, ny = sx * 0.75 / length;
+              return { viewBox: [WIDGET_SIZE, WIDGET_SIZE], points: [
+                [CENTER + nx, CENTER + ny], [x + nx, y + ny], [x - nx, y - ny], [CENTER - nx, CENTER - ny],
+              ] };
+            })} />
+            <RuneView pin={[CENTER - 2.5, CENTER - 2.5, null, null]} width={5} height={5} radius={2.5} fill={color}
+              x={bind(() => telemetry[right] * RADIUS)} y={bind(() => -telemetry[up] * RADIUS)} />
+            <RuneLabel pin={[CENTER - 5, CENTER - 5, null, null]} width={10} height={10} align="center" size={8} color={color}
+              x={bind(() => telemetry[right] * (RADIUS + 8))} y={bind(() => -telemetry[up] * (RADIUS + 8))}>{axis}</RuneLabel>
+          </RuneView>
+        ))}
+      </RuneView>
+      <RuneLabel value={bind(() => {
         const az = ((telemetry.azimuth * 180) / Math.PI + 360) % 360;
         const el = (telemetry.elevation * 180) / Math.PI;
-        readout.textContent = `${az.toFixed(0)}° az · ${el.toFixed(0)}° el`;
-      }
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, []);
-
-  return (
-    <div className={`pointer-events-auto absolute bottom-2.5 left-2.5 z-30 flex flex-col items-center p-1.5 ${OVERLAY_CARD}`}>
-      <svg ref={svgRef} width={WIDGET_SIZE} height={WIDGET_SIZE} viewBox={`0 0 ${WIDGET_SIZE} ${WIDGET_SIZE}`} aria-label="Camera orientation axes" role="img">
-        <circle cx={WIDGET_SIZE / 2} cy={WIDGET_SIZE / 2} r={WIDGET_RADIUS + 3} fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.06)" />
-        {AXES.map(({ axis, color }) => (
-          <g key={axis}>
-            <line data-axis-line={axis} x1={WIDGET_SIZE / 2} y1={WIDGET_SIZE / 2} x2={WIDGET_SIZE / 2} y2={WIDGET_SIZE / 2} stroke={color} strokeWidth={1.5} />
-            <circle data-axis-dot={axis} cx={WIDGET_SIZE / 2} cy={WIDGET_SIZE / 2} r={2.5} fill={color} />
-            <text data-axis-label={axis} x={WIDGET_SIZE / 2} y={WIDGET_SIZE / 2} textAnchor="middle" fontSize={8} fill={color} className="uppercase">
-              {axis}
-            </text>
-          </g>
-        ))}
-      </svg>
-      <div ref={readoutRef} className={`text-[9px] text-neutral-500 ${NUMERIC}`} />
-    </div>
+        return `${az.toFixed(0)}° / ${el.toFixed(0)}°`;
+      })} width={WIDGET_SIZE} height={12} align="center" size={9} mono color={MUTED} />
+    </RuneView>
   );
 });
 
-/**
- * Top-right collapsible viewport utility panel: real minimap from `document.minimap` when baked
- * (via `bake_minimap` RPC — never a fake image), plus per-kind object counts and framing actions.
- */
-export function ViewportUtilityPanel({
-  document,
-  api,
-  selectionCount,
-}: {
+function OverviewAction(props: RuneActionProps) {
+  return <RuneAction height={24} items="center" justify="center" radius={4} fill="#191d24" hover="#282e39"
+    border={{ width: 1, color: "#ffffff18" }} color={TEXT} size={10} {...props} />;
+}
+
+/** Top-right scene overview with authored counts, minimap bake, and camera actions. */
+export function ViewportUtilityPanel({ document, api, selectionCount, insets }: {
   document: EditorDocument;
   api: EditorHostApi;
   selectionCount: number;
+  insets?: ViewportOverlayInsets;
 }) {
-  const [open, setOpen] = useState(true);
+  const { width, height } = useRuneViewport();
+  const [open, setOpen] = useState(() => width >= 600);
   const [bakeBusy, setBakeBusy] = useState(false);
   const [bakeError, setBakeError] = useState<string | null>(null);
   const counts = useMemo(() => {
@@ -167,87 +130,56 @@ export function ViewportUtilityPanel({
   const bake = () => {
     setBakeBusy(true);
     setBakeError(null);
-    // bake_minimap is synchronous; yield so the button can show a busy state for one frame.
     requestAnimationFrame(() => {
       const result = api.handle({ method: "bake_minimap", resolution: 128 });
       setBakeBusy(false);
       if (!result.ok) setBakeError(result.error ?? "bake failed");
     });
   };
+  const innerWidth = width - (insets?.left ?? 0) - (insets?.right ?? 0);
+  const stacked = innerWidth < PERF_WIDTH + 148 + 3 * MARGIN;
+  const top = (insets?.top ?? 0) + MARGIN + (stacked ? 94 : 0);
+  const panelWidth = Math.max(0, Math.min(192, innerWidth - (stacked ? 2 * MARGIN : PERF_WIDTH + 3 * MARGIN)));
+  const bodyHeight = Math.max(0, Math.min(282, height - top - (insets?.bottom ?? 0) - MARGIN - 28));
+  const contentHeight = 194 + Math.max(1, counts.length) * 14 + (bakeError === null ? 0 : 24);
 
   return (
-    <div className={`pointer-events-auto absolute right-2.5 top-2.5 z-30 w-48 ${OVERLAY_CARD}`}>
-      <div className="flex h-7 items-center gap-1.5 px-2">
-        <Icon name="layers" size={12} className="text-neutral-500" />
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Scene overview</span>
-        <button
-          type="button"
-          aria-label={open ? "Collapse scene overview" : "Expand scene overview"}
-          aria-expanded={open}
-          onClick={() => setOpen((value) => !value)}
-          className={`ml-auto flex h-5 w-5 items-center justify-center rounded-[4px] text-neutral-500 transition-colors hover:bg-white/[0.07] hover:text-neutral-200 ${FOCUS_RING}`}
-        >
-          <Icon name={open ? "chevronDown" : "chevronRight"} size={10} />
-        </button>
-      </div>
-      {open ? (
-        <div className="border-t border-white/[0.06] p-2">
-          <div className="mb-2 overflow-hidden rounded-[5px] border border-white/[0.07] bg-black/40">
-            {minimap !== undefined ? (
-              <img
-                src={minimap.background}
-                alt="Baked scene minimap"
-                className="block h-28 w-full object-cover"
-                draggable={false}
-              />
-            ) : (
-              <div className="flex h-28 flex-col items-center justify-center gap-1 px-2 text-center">
-                <span className="text-[10px] text-neutral-500">No minimap baked yet</span>
-                <span className="text-[9px] text-neutral-600">Uses live terrain — not a placeholder image</span>
-              </div>
-            )}
-          </div>
-          <button
-            type="button"
-            disabled={bakeBusy}
-            onClick={bake}
-            className={`mb-2 w-full rounded-[5px] border border-white/[0.07] bg-[#191d24] px-2 py-1 text-[10px] text-neutral-300 transition-colors hover:bg-[#1f242d] disabled:opacity-50 ${FOCUS_RING}`}
-          >
-            {bakeBusy ? "Baking…" : minimap !== undefined ? "Rebake minimap" : "Bake minimap"}
-          </button>
-          {bakeError !== null ? <div className="mb-2 text-[9px] text-rose-300">{bakeError}</div> : null}
-          {counts.length === 0 ? (
-            <div className="py-1 text-[10px] text-neutral-600">No authored objects yet.</div>
-          ) : (
-            <div className="space-y-0.5">
-              {counts.map(([kind, count]) => (
-                <div key={kind} className="flex items-center justify-between text-[10px]">
-                  <span className="truncate text-neutral-400">{kind}</span>
-                  <span className={`text-neutral-300 ${NUMERIC}`}>{count}</span>
-                </div>
+    <RuneView pin={[null, top, (insets?.right ?? 0) + MARGIN, null]} width={panelWidth} {...CARD} clip>
+      <RuneAction run={() => setOpen((value) => !value)} label={open ? "Collapse scene overview" : "Expand scene overview"}
+        layout="row" height={28} padding={[0, 8, 0, 8]} width={{ fraction: 1 }} items="center" justify="between"
+        hover="#ffffff12" color={MUTED}>
+        <RuneLabel size={10} weight={700}>SCENE OVERVIEW</RuneLabel>
+        <RuneLabel value={open ? "−" : "+"} size={12} />
+      </RuneAction>
+      {open && bodyHeight > 0 ? (
+        <RuneView scroll height={Math.min(bodyHeight, contentHeight)} width={{ fraction: 1 }} padding={8} gap={6}>
+          <RuneView height={112} width={{ fraction: 1 }} radius={5} clip border={CARD.border} fill="#0a0c10"
+            items="center" justify="center"
+            {...(minimap === undefined ? {} : { image: minimap.background, fit: "cover", label: "Baked scene minimap" })}>
+            {minimap === undefined ? <RuneLabel size={10} color={MUTED} align="center">No minimap baked yet</RuneLabel> : null}
+          </RuneView>
+          <OverviewAction run={bake} disabled={bakeBusy} width={{ fraction: 1 }}>
+            {bakeBusy ? "Baking…" : minimap === undefined ? "Bake minimap" : "Rebake minimap"}
+          </OverviewAction>
+          {bakeError === null ? null : <RuneLabel value={bakeError} width={{ fraction: 1 }} size={10} color="#fda4af" />}
+          <RuneView gap={1}>
+            {counts.length === 0 ? <RuneLabel size={10} color={MUTED}>No authored objects yet.</RuneLabel> :
+              counts.map(([kind, count]) => (
+                <RuneView key={kind} layout="row" justify="between" gap={5}>
+                  <RuneLabel value={kind} grow={1} shrink minWidth={0} size={10} color={MUTED} clip />
+                  <RuneLabel value={String(count)} size={10} mono color={TEXT} />
+                </RuneView>
               ))}
-            </div>
-          )}
-          <div className="mt-2 flex gap-1">
-            <button
-              type="button"
-              onClick={() => api.handle({ method: "camera_frame" })}
-              className={`flex-1 rounded-[5px] border border-white/[0.07] bg-[#191d24] px-2 py-1 text-[10px] text-neutral-300 transition-colors hover:bg-[#1f242d] ${FOCUS_RING}`}
-            >
-              Frame all
-            </button>
-            <IconButton
-              icon="target"
-              label="Frame selection"
-              disabled={selectionCount === 0}
-              onClick={() => {
-                const id = api.getSession().getState().selection[0];
-                if (id !== undefined) api.handle({ method: "camera_goto", id });
-              }}
-            />
-          </div>
-        </div>
+          </RuneView>
+          <RuneView layout="row" gap={4} width={{ fraction: 1 }}>
+            <OverviewAction grow={1} run={() => api.handle({ method: "camera_frame" })}>Frame all</OverviewAction>
+            <OverviewAction grow={1} disabled={selectionCount === 0} run={() => {
+              const id = api.getSession().getState().selection[0];
+              if (id !== undefined) api.handle({ method: "camera_goto", id });
+            }}>Frame selection</OverviewAction>
+          </RuneView>
+        </RuneView>
       ) : null}
-    </div>
+    </RuneView>
   );
 }

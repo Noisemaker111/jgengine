@@ -33,6 +33,7 @@ import { renderSphere, type RenderSphere } from "@jgengine/core/visibility/measu
 import { useOptionalGameContext } from "@jgengine/core/ui/provider.view";
 import { POINTER_ENTITY_INSTANCES_KEY } from "@jgengine/core/input/pointerService.draw";
 import { writeCrowdBatch, type CrowdBatchPlacement, type CrowdPlayback } from "./crowdBatch.draw";
+import { crowdRaycast } from "./crowdRaycast.draw";
 import { loadModelMaterialTextures, preloadSceneModel } from "@jgengine/core/model/entityModelDraw.draw";
 import { applyMaterialAssignments } from "@jgengine/core/material/materialAsset.draw";
 import { modelPlacementTransform } from "@jgengine/core/model/modelRender.draw";
@@ -250,13 +251,24 @@ export function crowdBatchDraw(kind: string, model: ModelConfig, getEnv: () => C
           return { main, mirrors: [rest] };
         })();
     meshes = made;
+    const poseBounds = uniforms === null
+      ? rig.geometry.boundingBox!
+      : crowdRaycast(made.main, materials.length === 1 ? materials[0]! : materials, rig, uniforms);
+    if (uniforms !== null) for (const mirror of made.mirrors) mirror.raycast = () => {};
     /** The height and centering the full entity path gives this model, so a crowd copy stands in the same place. */
     const next = modelPlacementTransform(new THREE.Group(), model, {
       min: rig.bounds.min.toArray() as [number, number, number],
       max: rig.bounds.max.toArray() as [number, number, number],
       meshCount: 1,
     });
-    placement = { scale: next.scale, offset: new THREE.Vector3(...next.position), offsetAlreadyScaled: direct !== undefined };
+    const offset = new THREE.Vector3(...next.position);
+    placement = { scale: next.scale, offset };
+    if (direct === undefined) {
+      const sphere = poseBounds.getBoundingSphere(new THREE.Sphere());
+      placement.radius = sphere.center.add(offset).length() + sphere.radius;
+    } else {
+      placement.offsetAlreadyScaled = true;
+    }
     if (env !== null) {
       setCrowdKindReady(kind, true);
       env.registry.setCapacity(kind, capacity);
