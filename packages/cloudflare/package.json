@@ -1,5 +1,6 @@
 {
   "name": "@jgengine/cloudflare",
+  "private": true,
   "version": "0.60.0",
   "description": "Cloudflare backend for JGengine games: tables, queries, mutations, scheduled jobs, accounts and realtime subscriptions on a Worker and Durable Objects.",
   "license": "Apache-2.0",
@@ -30,8 +31,5 @@
   },
   "dependencies": {
     "@jgengine/core": "^0.60.0"
-  },
-  "publishConfig": {
-    "access": "public"
   }
 }

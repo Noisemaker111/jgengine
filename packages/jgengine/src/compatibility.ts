@@ -6,7 +6,7 @@ import { findWorkspaceRoot, readPackageJson, resolveDependencyRange } from "./pk
 /** @internal */
 export const LOCKSTEP_SDK_PACKAGES: readonly string[] = [
   "@jgengine/core", "@jgengine/rapier", "@jgengine/ui", "@jgengine/ws", "@jgengine/node",
-  "@jgengine/sql", "@jgengine/convex", "@jgengine/cloudflare", "@jgengine/shell", "@jgengine/editor", "@jgengine/assets", "@jgengine/navbake",
+  "@jgengine/sql", "@jgengine/convex", "@jgengine/shell", "@jgengine/editor", "@jgengine/assets", "@jgengine/navbake",
 ];
 
 /** @internal */
