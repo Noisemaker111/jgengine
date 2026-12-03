@@ -18,13 +18,13 @@ What players must be able to do, proven by headless simulation in `bun test` (`j
 | settings | 1/1 | 0 | 0 | 0 | 0 |
 | menu | 1/1 | 0 | 0 | 0 | 0 |
 | progression | 1/1 | 0 | 0 | 0 | 0 |
-| content | 5/5 | 0 | 0 | 0 | 0 |
+| content | 4/4 | 0 | 0 | 0 | 1 |
 | td | 5/5 | 0 | 0 | 0 | 0 |
-| **total** | **17/17** | 0 | 0 | 0 | 0 |
+| **total** | **16/16** | 0 | 0 | 0 | 1 |
 
 <details><summary>Every required entry</summary>
 
-Genres: tower-defense. 17/17 proven.
+Genres: tower-defense. 16/16 proven · 1 cut.
 
 | Entry | Status | What the player does | Detail |
 | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ Genres: tower-defense. 17/17 proven.
 | `content.item-use` | proven | Every item does something: crafts, equips, eats, places, feeds, sells or summons. | content check |
 | `content.recipes-reachable` | proven | Every recipe and source can actually be used: its inputs, station and unlock are all obtainable. | content check |
 | `content.placeables-place` | proven | Every item that says it can be placed can be placed. | content check |
-| `content.weapons-have-ammo` | proven | Every weapon that fires has obtainable ammo, or needs none. | content check |
+| `content.weapons-have-ammo` | cut | Every weapon that fires has obtainable ammo, or needs none. | Worker attacks do not consume ammunition. The attack itself is exercised by td.place-tower. |
 | `td.place-tower` | proven | Place a defense and it attacks enemies in range. | proofs/sim/place-tower.proof.ts |
 | `td.waves-escalate` | proven | Waves grow harder as the game goes on. | proofs/sim/waves-escalate.proof.ts |
 | `td.upgrade-tower` | proven | Upgrade a placed defense. | proofs/sim/upgrade-tower.proof.ts |

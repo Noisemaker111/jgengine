@@ -102,9 +102,8 @@ export function contentSheet(facts: ContentFacts): SuiteContent {
   ];
   return {
     items: [
-      // A worker throws, sprays or hushes with what their trade carries: no attack spends a stock to buy.
-      ...TOWER_IDS.map((kind) => ({ id: kind, placeable: true, ammo: "none" as const })),
-      ...Object.keys(GEAR).map((kind) => ({ id: gearId(kind) })),
+      ...TOWER_IDS.map((kind) => ({ id: kind, placeable: true })),
+      ...[...new Set([...TOWER_IDS, ...Object.keys(GEAR)])].map((kind) => ({ id: gearId(kind) })),
     ],
     start: facts.starters,
     sources,
@@ -113,5 +112,3 @@ export function contentSheet(facts: ContentFacts): SuiteContent {
     runway: { axis: "career day", ...facts.runway },
   };
 }
-
-export const content: SuiteContent = contentSheet(readContentFacts());

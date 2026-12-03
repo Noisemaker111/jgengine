@@ -23,6 +23,9 @@
   "suite": {
     "genres": [
       "tower-defense"
-    ]
+    ],
+    "cut": {
+      "content.weapons-have-ammo": "Worker attacks do not consume ammunition. The attack itself is exercised by td.place-tower."
+    }
   }
 }
