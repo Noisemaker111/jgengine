@@ -1,6 +1,5 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { useEffect, useMemo } from "@jgengine/core/ui/jsx";
-import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import { perContext } from "@jgengine/core/runtime/perContext";
 import { SceneCaptureBinding } from "@jgengine/core/scene/sceneCapture.draw";
 import { useSettings } from "@jgengine/core/settings/settings.view";

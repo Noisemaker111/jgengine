@@ -48,7 +48,8 @@ export const game = defineGame({
           shape: { kind: "aabb", halfExtents: [w / 2, h / 2, d / 2], offset: [0, h / 2, 0] },
         } } };
       }
-      return fixtures[id] !== undefined || objectById(id) !== undefined ? { scenery: true } : null;
+      if (fixtures[id] !== undefined) return { scenery: true, colliders: {} };
+      return objectById(id) !== undefined ? { scenery: true } : null;
     },
   },
   audio: {

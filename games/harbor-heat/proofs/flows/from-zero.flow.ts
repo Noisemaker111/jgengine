@@ -4,6 +4,11 @@ import { boxAndCarry, makeDelivery, makeFirstPie } from "../pizza-route";
 
 export default defineFlow(game, {
   async run(f) {
+    if ("clickAt" in f && typeof f.clickAt === "function" && "page" in f && typeof f.page === "function") {
+      const viewport: unknown = await f.page("({ x: innerWidth * 0.5, y: innerHeight * 0.68 })");
+      if (viewport !== null && typeof viewport === "object" && "x" in viewport && "y" in viewport &&
+        typeof viewport.x === "number" && typeof viewport.y === "number") await f.clickAt(viewport.x, viewport.y);
+    }
     await makeFirstPie(f);
     await f.shot("deck-oven");
     await boxAndCarry(f);

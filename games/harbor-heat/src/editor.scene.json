@@ -4863,7 +4863,7 @@
       "id": "pizza-counter",
       "kind": "poi",
       "position": {
-        "x": -199.65,
+        "x": -198.75,
         "y": 0,
         "z": 36.5
       },
@@ -4885,7 +4885,7 @@
       "id": "pizza-prep",
       "kind": "poi",
       "position": {
-        "x": -199.65,
+        "x": -198.75,
         "y": 0,
         "z": 39.1
       },
@@ -4907,7 +4907,7 @@
       "id": "pizza-oven",
       "kind": "poi",
       "position": {
-        "x": -199.65,
+        "x": -198.75,
         "y": 0,
         "z": 41.7
       },
@@ -4929,7 +4929,7 @@
       "id": "pizza-pass",
       "kind": "poi",
       "position": {
-        "x": -199.65,
+        "x": -198.75,
         "y": 0,
         "z": 44.3
       },
@@ -4951,7 +4951,7 @@
       "id": "pizza-rack",
       "kind": "poi",
       "position": {
-        "x": -199.65,
+        "x": -198.75,
         "y": 0,
         "z": 46.9
       },
@@ -5077,7 +5077,7 @@
         "y": 0,
         "z": 32.5
       },
-      "rotationY": -1,
+      "rotationY": -0.75,
       "label": "Vell’s opening position"
     }
   ],

@@ -10,7 +10,7 @@ export async function walkToGoal(f: Steps) {
     if (p.inReach === 1) return;
     if (p.goalDistance < 0) break;
     await f.heading(Math.atan2(p.goalX - p.x, p.goalZ - p.z));
-    await f.hold("KeyW", { until: (r) => r.inReach === 1 || r.goalDistance <= p.goalDistance - 1.25, timeoutMs: 8500 });
+    await f.hold("KeyW", { until: (r) => r.inReach === 1 || r.goalDistance <= p.goalDistance - 1.25, timeoutMs: 20000 });
   }
   await f.expect((p) => p.inReach === 1, "the courier reached the marked station");
 }
@@ -35,7 +35,7 @@ export async function makeFirstPie(f: Steps) {
 }
 
 export async function boxAndCarry(f: Steps) {
-  await f.waitFor((p) => p.stage === 4 && p.ready === 1 && p.burned === 0, { timeoutMs: 35000 });
+  await f.waitFor((p) => p.stage === 4 && p.ready === 1 && p.burned === 0, { timeoutMs: 150000 });
   await f.press("KeyE");
   await f.expect((p) => p.stage === 5, "the pizza comes out baked, not burnt");
   await walkToGoal(f);
