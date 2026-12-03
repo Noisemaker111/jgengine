@@ -40,6 +40,7 @@
     "./anim/characterMotion",
     "./anim/characterMotion.view",
     "./anim/crowdBatch.draw",
+    "./anim/crowdRaycast.draw",
     "./anim/crowdRegistry.draw",
     "./anim/easing",
     "./anim/entityMuzzle.draw",

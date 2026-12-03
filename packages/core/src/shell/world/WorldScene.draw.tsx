@@ -123,6 +123,7 @@ function entityMarkerDraw(options: {
   const { entityId, measureKey, ctx, visible, latest, crowd, markerRoot, contentGroup } = options;
   markerRoot.userData[POINTER_ENTITY_KEY] = entityId;
   markerRoot.matrixAutoUpdate = false;
+  markerRoot.raycast = () => markerRoot.visible && contentGroup.visible ? undefined : false;
   markerRoot.add(contentGroup);
 
   const selectedRing = new THREE.Mesh(
@@ -132,6 +133,9 @@ function entityMarkerDraw(options: {
   selectedRing.rotation.x = -Math.PI / 2;
   selectedRing.position.y = 0.02;
   selectedRing.visible = false;
+  selectedRing.raycast = function (raycaster, hits) {
+    if (this.visible) THREE.Mesh.prototype.raycast.call(this, raycaster, hits);
+  };
   const targetRing = new THREE.Mesh(
     new THREE.RingGeometry(0.6, 0.75, 28),
     new THREE.MeshBasicMaterial({ color: "#f87171" }),
@@ -139,6 +143,7 @@ function entityMarkerDraw(options: {
   targetRing.rotation.x = -Math.PI / 2;
   targetRing.position.y = 0.03;
   targetRing.visible = false;
+  targetRing.raycast = selectedRing.raycast;
   markerRoot.add(selectedRing, targetRing);
 
   const scratch: RenderPose = [0, 0, 0, 0];
@@ -280,8 +285,7 @@ function entityMarkerDraw(options: {
       setCharacterLodTier(entityId, tier);
       if (!batched) crowd?.delete(entityId);
       tierRef = tier;
-      // The marker itself stays mounted and visible while a batch draws the character: its status
-      // rings and the hit test on its rig have to behave as they do when it draws itself.
+      // Keep the rig mounted for focus and capacity fallback while the batch draws and picks it.
       contentGroup.visible = !batched;
       // A per-instance size (a baby growing up) scales the model about its feet.
       contentGroup.scale.setScalar(live.size ?? 1);
@@ -764,16 +768,7 @@ function WorldEntities({
   return (
     <>
       {markers}
-      {crowdModels.size > 0 ? (
-        <CharacterCrowd
-          models={[...crowdModels.values()]}
-          registry={crowdRegistry}
-          onPick={(entityId) => {
-            const live = ctx.scene.entity.get(entityId);
-            if (live !== null) handleSelect(live);
-          }}
-        />
-      ) : null}
+      {crowdModels.size > 0 ? <CharacterCrowd models={[...crowdModels.values()]} registry={crowdRegistry} /> : null}
     </>
   );
 }

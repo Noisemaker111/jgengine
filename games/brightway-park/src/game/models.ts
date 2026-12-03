@@ -41,6 +41,7 @@ function person(model: string, height: number, paint: Readonly<Record<string, st
     url: ref.url,
     scale: height / CHARACTER_HEIGHT,
     anchor: "origin",
+    lod: { crowdDistance: 0 },
     materialAssets: slots.map(([slot, color]) => ({ schemaVersion: 1, id: `${model}.${slot}`, name: slot, family: "standard", capabilities: ["pbr"], surface: { color, roughness: 0.85, metalness: 0 } })),
     materialAssignments: slots.map(([slot]) => ({ materialId: `${model}.${slot}`, selector: { slot } })),
   };

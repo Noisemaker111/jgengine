@@ -14,6 +14,8 @@ export interface CrowdBatchPlacement {
   scale: number;
   /** Translation applied after the member's own pose, so the baked rig stands where its own rig would. */
   offset: THREE.Vector3;
+  /** Radius of the posed geometry around the placement origin, before member scaling. */
+  radius?: number;
 }
 
 /** The clip and time offset a batch is playing for one member. @internal */
@@ -85,6 +87,7 @@ function sendDrawn(attribute: THREE.BufferAttribute, count: number): void {
 export function writeCrowdBatch(frame: CrowdBatchFrame): number {
   const { mesh, play, members, placement, clips, bands, clipIndex, time, playback, ids } = frame;
   let count = 0;
+  let maxScale = 0;
   let minX = Infinity, minY = Infinity, minZ = Infinity, maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
   for (const { id, member } of members) {
     if (count >= mesh.instanceMatrix.count) break;
@@ -102,7 +105,9 @@ export function writeCrowdBatch(frame: CrowdBatchFrame): number {
       play.setXYZ(count, entry.clip, entry.offset, 1);
     }
     scratchQuaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, member.rotationY);
-    scratchMatrix.compose(scratchPosition.set(member.x, member.y, member.z), scratchQuaternion, scratchScale.setScalar(placement.scale * (member.size ?? 1)));
+    const scale = placement.scale * (member.size ?? 1);
+    maxScale = Math.max(maxScale, Math.abs(scale));
+    scratchMatrix.compose(scratchPosition.set(member.x, member.y, member.z), scratchQuaternion, scratchScale.setScalar(scale));
     scratchMatrix.multiply(scratchOffset.makeTranslation(placement.offset.x, placement.offset.y, placement.offset.z));
     mesh.setMatrixAt(count, scratchMatrix);
     if (mesh.instanceColor !== null) mesh.setColorAt(count, tintColor(member.tint));
@@ -124,7 +129,8 @@ export function writeCrowdBatch(frame: CrowdBatchFrame): number {
     // an InstancedMesh per instance.
     const sphere = mesh.boundingSphere ?? (mesh.boundingSphere = new THREE.Sphere());
     sphere.center.set((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2);
-    sphere.radius = Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) / 2 + placement.scale * 1.2;
+    const radius = placement.radius === undefined ? placement.scale * 1.2 : placement.radius * maxScale;
+    sphere.radius = Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) / 2 + radius;
   }
   return count;
 }
