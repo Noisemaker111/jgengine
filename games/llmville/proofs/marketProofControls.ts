@@ -82,29 +82,23 @@ export async function marketProofControls<T extends ProbeReadings>(f: BrowserFlo
     }
     await go("Exchange", "Checkpoint licenses");
   };
-  const installCard = async (guide: "Train" | "Serve", resumeAt?: "Give your GPU a home" | "Place your rack" | "Buy one GPU" | "Install your GPU") => {
-    if (resumeAt === undefined) await go(guide, "Give your GPU a home");
-    if (resumeAt === undefined || resumeAt === "Give your GPU a home") {
-      await tap("Shop for a rack");
-      await tap("Buy 2-Slot GPU Rack");
-      await close();
+  const installCard = async (guide: "Train" | "Serve") => {
+    await go(guide, "Give your GPU a home");
+    await tap("Shop for a rack");
+    await tap("Buy 2-Slot GPU Rack");
+    await close();
+    await f.see("Place your rack");
+    await tap("Place your rack");
+    await f.waitForPage("window.__jg?.nativeUi?.point('Cancel placement')");
+    if (phone) await go("Place", "Buy one GPU");
+    else {
+      await f.waitForPage("window.__jg?.nativeUi?.point('Place (E or click)')");
+      await f.press("KeyE");
+      await f.see("Buy one GPU");
     }
-    if (resumeAt !== "Buy one GPU" && resumeAt !== "Install your GPU") {
-      await f.see("Place your rack");
-      await tap("Place your rack");
-      await f.waitForPage("window.__jg?.nativeUi?.point('Cancel placement')");
-      if (phone) await go("Place", "Buy one GPU");
-      else {
-        await f.waitForPage("window.__jg?.nativeUi?.point('Place (E or click)')");
-        await f.press("KeyE");
-        await f.see("Buy one GPU");
-      }
-    }
-    if (resumeAt !== "Install your GPU") {
-      await tap("Shop for GPUs");
-      await tap("Buy Sprout 60");
-      await close();
-    }
+    await tap("Shop for GPUs");
+    await tap("Buy Sprout 60");
+    await close();
     await f.see("Install your GPU");
     await tap("Open your rack");
     await tap("Install GPU in slot 1");

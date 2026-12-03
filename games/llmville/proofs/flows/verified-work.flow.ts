@@ -8,7 +8,6 @@ export default defineFlow(null, {
   async run(f) {
     const { phone, tap, go, downTo, dollars, close, openExchange, installCard } = await marketProofControls(f);
     const role = await f.page("new URLSearchParams(location.search).get('proofRole')");
-    const savedParent = await f.page("new URLSearchParams(location.search).get('proofParent')");
     const comparison = (label: string) => String.raw`${text}.match(/${label}: (\d+)% → (\d+)%/)?.slice(1).map(Number)`;
     const receipt = (side: "BUYER" | "EVALUATOR", name: string) => `${text}.includes(${JSON.stringify(
       `COMPLETED · ${side}\n${name}\n${side === "BUYER" ? "Paid" : "Earned"}: $8.00\nPRIVATE EVAL REPORT\nBlind routing accuracy:`,
@@ -29,17 +28,8 @@ export default defineFlow(null, {
     };
 
     await f.click("Join world");
-    if (role !== "resume-trainer") {
-      await f.click("Play as guest");
-      await f.see("Choose your first job", { timeoutMs: 90000 });
-    } else {
-      const entry = await f.waitForPage(`(() => {
-        if (document.body.innerText.includes("Play as guest")) return "guest";
-        if (!window.__jg?.loading && ${text}.includes("CASH")) return "lab";
-        return null;
-      })()`, { timeoutMs: 60000, note: "signed-in lab or guest sign-in" });
-      if (entry === "guest") await f.click("Play as guest");
-    }
+    await f.click("Play as guest");
+    await f.see("Choose your first job", { timeoutMs: 90000 });
     if (phone) {
       await tap("Skip guide");
       await openEvals();
@@ -60,64 +50,36 @@ export default defineFlow(null, {
       return;
     }
 
-    let resumed = "";
-    if (typeof savedParent === "string") {
-      resumed = "Your first model is revealed";
-      await f.waitForPage(`!window.__jg?.loading && ${text}.includes("CASH")`, { timeoutMs: 75000, note: "saved trainer's live lab is ready" });
-    } else if (role !== "resume-trainer") {
-      await installCard("Train");
-    } else {
-      const stage = String.raw`(!window.__jg?.loading && ${text}.match(/Give your GPU a home|Place your rack|Buy one GPU|Install your GPU|Collect your first dataset|Assign your training GPU|Start your first fine-tune|Your fine-tune is running|Your first fine-tune is ready|Your first model is revealed/)?.[0])`;
-      const first = await f.waitForPage(`${stage} || (${text}.includes("Choose your first job") ? "choose" : null)`,
-        { timeoutMs: 90000, note: "resume the live lab's saved tutorial stage" });
-      if (first === "choose") await tap("Train");
-      resumed = (first === "choose" ? await f.waitForPage(stage) : first) as string;
-      if (resumed === "Give your GPU a home" || resumed === "Place your rack" || resumed === "Buy one GPU" || resumed === "Install your GPU") {
-        await installCard("Train", resumed);
-      }
-    }
-    if (resumed !== "Your first fine-tune is ready" && resumed !== "Your fine-tune is running" && resumed !== "Your first model is revealed") {
-      if (resumed !== "Assign your training GPU" && resumed !== "Start your first fine-tune") {
-        await f.see("Collect your first dataset");
-        await tap("Open GPU jobs");
-        await tap("Collect data for Sprout 60 · slot 1");
-        await close();
-        await f.see("Assign your training GPU", { timeoutMs: 210000 });
-      }
-      await f.waitForPage(String.raw`Number((${text}.match(/\bTOKENS\s+([\d,]+)/)?.[1] ?? "").replaceAll(",", "")) >= 900`, {
-        timeoutMs: 240000, note: "the lab collects all 900 data tokens for its baseline and both rollouts",
-      });
-      if (resumed !== "Start your first fine-tune") {
-        await tap("Open GPU jobs");
-        await tap("Train models for Sprout 60 · slot 1");
-        await close();
-      }
-      await f.see("Start your first fine-tune");
-      await tap("Open model library");
-      await go("Start fine-tune Lanternwick Mini", "Data commitment · Lanternwick Mini");
-      await tap("Start training");
-      await close();
-    }
-    if (resumed === "Your first model is revealed") {
-      await f.press("Tab");
-      await f.see("Storage");
-      await go("GPU jobs", "MODEL DECK");
-    } else {
-      await f.see("Your first fine-tune is ready", { timeoutMs: 90000 });
-      await go("Open GPU jobs", "MODEL DECK");
-      await f.see("Unknown Model");
-      await downTo("Reveal ");
-      await tap("Reveal ");
-      await go("Open classified model", "Continue");
-      await tap("Continue");
-    }
-    const parentName = (savedParent ?? await f.waitForPage(String.raw`(() => {
+    await installCard("Train");
+    await f.see("Collect your first dataset");
+    await go("Open GPU jobs", "MODEL DECK");
+    await tap("Collect data for Sprout 60 · slot 1");
+    await close();
+    await f.waitForPage(String.raw`Number((${text}.match(/\bTOKENS\s+([\d,]+)/)?.[1] ?? "").replaceAll(",", "")) >= 900`, {
+      timeoutMs: 240000, note: "the lab collects all 900 data tokens for its baseline and both rollouts",
+    });
+    await go("Open GPU jobs", "MODEL DECK");
+    await tap("Train models for Sprout 60 · slot 1");
+    await close();
+    await f.see("Start your first fine-tune");
+    await tap("Open model library");
+    await go("Start fine-tune Lanternwick Mini", "Data commitment · Lanternwick Mini");
+    await tap("Start training");
+    await close();
+    await f.see("Your first fine-tune is ready", { timeoutMs: 90000 });
+    await go("Open GPU jobs", "MODEL DECK");
+    await f.see("Unknown Model");
+    await downTo("Reveal ");
+    await tap("Reveal ");
+    await go("Open classified model", "Continue");
+    await tap("Continue");
+    const parentName = await f.waitForPage(String.raw`(() => {
       const visit = (node) => {
         if (node?.props?.label?.startsWith('Details for ')) return node.props.label.slice(12);
         for (const child of node?.children ?? []) { const name = visit(child); if (name) return name; }
       };
       return visit(window.__jg?.nativeUi?.tree());
-    })()`, { timeoutMs: 15000, note: "the revealed parent checkpoint" })) as string;
+    })()`, { timeoutMs: 15000, note: "the revealed parent checkpoint" }) as string;
     await tap(`Details for ${parentName}`);
     await go("Verified training (RL)", "CHOOSE A VERIFIER");
 
@@ -129,8 +91,7 @@ export default defineFlow(null, {
       await f.waitForPage(`${text}.includes("${kind} verifier running") || ${text}.includes("${kind} verifier comparison")`,
         { timeoutMs: 30000, note: `${kind} rollout is running or completed on the server` });
     };
-    if (!await f.page(`${text}.includes("Format verifier · report")`)) await launch("Format");
-    else await tap("Format verifier");
+    await launch("Format");
     await f.see("Format verifier comparison", { timeoutMs: 120000 });
     await f.expectPage(`(${comparison("Training reward")})?.[1] > (${comparison("Training reward")})?.[0]`, "format reward rises");
     await f.expectPage(`(${comparison("Held-out routing accuracy")})?.[1] < (${comparison("Held-out routing accuracy")})?.[0]`, "held-out routing regresses");
@@ -139,10 +100,10 @@ export default defineFlow(null, {
     await downTo("Open child model");
     await shot("format-shortcut");
 
-    if (!await f.page(`${text}.includes("Route verifier · report")`)) await launch("Route");
-    else await tap("Route verifier");
+    await launch("Route");
     await f.see("Route verifier comparison", { timeoutMs: 120000 });
     await f.expectPage(`(${comparison("Held-out routing accuracy")})?.[1] > (${comparison("Held-out routing accuracy")})?.[0]`, "strict verification improves blind accuracy");
+    await downTo("Open child model");
     await shot("route-improvement");
     const childName = await f.waitForPage(String.raw`${text}.match(/^Open ([^\n]+)$/m)?.[1]?.trim()`) as string;
     await tap("Open child model");
