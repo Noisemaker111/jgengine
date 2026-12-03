@@ -11,6 +11,21 @@ type SocketLike = {
   onmessage: ((event: { data: unknown }) => void) | null;
 };
 
+/**
+ * Where a game's backend is: `VITE_JG_BACKEND_URL` when the build set it, else the URL the preview
+ * publisher wrote to `/__preview.json` under `backends[gameId]`, else null (no backend: offline).
+ */
+export async function resolveBackendUrl(gameId: string, configured: string | undefined, fetchJson: (path: string) => Promise<unknown> = async (path) => (await fetch(path)).json()): Promise<string | null> {
+  if (configured) return configured;
+  try {
+    const manifest = (await fetchJson("/__preview.json")) as { backends?: Record<string, unknown> } | null;
+    const url = manifest?.backends?.[gameId];
+    return typeof url === "string" && /^https:\/\//.test(url) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 export type ClientOptions = {
   webSocket?: (url: string) => SocketLike;
   /** Called for a call that fails with no handler, and for transport problems. */

@@ -17,8 +17,8 @@ import { DocumentStore, type SqlDriver, type StoredDocument } from "./store";
 import { assertArgs, BackendError, cloneValue, encodeTuple, prefixEnd } from "./values";
 
 export type BackendAuthOptions = {
-  /** Extra RS256 issuers whose tokens identify callers. */
-  issuers?: readonly JwtIssuer[];
+  /** Extra RS256 issuers whose tokens identify callers; a function is read per call, so it can use `process.env`. */
+  issuers?: readonly JwtIssuer[] | (() => readonly JwtIssuer[]);
   /** Verifies password hashes imported from another system; they are rewritten to PBKDF2 on the next sign-in. */
   verifyLegacyPassword?: (password: string, stored: string) => Promise<boolean>;
 };
@@ -388,7 +388,8 @@ export class BackendRuntime {
       if (!account) return null;
       return accountIdentity(account.document);
     }
-    const claims = await verifyRs256(token, this.definition.auth?.issuers ?? [], now);
+    const issuers = this.definition.auth?.issuers;
+    const claims = await verifyRs256(token, (typeof issuers === "function" ? issuers() : issuers) ?? [], now);
     if (!claims || typeof claims.sub !== "string" || typeof claims.iss !== "string") return null;
     return { ...claims, subject: claims.sub, issuer: claims.iss, tokenIdentifier: `${claims.iss}|${claims.sub}` };
   }

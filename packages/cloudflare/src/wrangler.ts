@@ -25,6 +25,7 @@ export function generateBackendFiles(args: { name: string; entryImport: string; 
     name: args.name,
     main: "worker.ts",
     compatibility_date: COMPATIBILITY_DATE,
+    compatibility_flags: ["nodejs_compat"],
     workers_dev: true,
     durable_objects: { bindings: [{ name: "JG_WORLD", class_name: WORLD_CLASS }] },
     migrations: [{ tag: "v1", new_sqlite_classes: [WORLD_CLASS] }],
