@@ -1,4 +1,5 @@
 import { getFunctionName, type AnyFunctionReference, type FunctionArgs, type FunctionReference, type FunctionReturnType } from "./functions";
+import { parseValue, stringifyValue } from "./values";
 import { SYNC_PATH, type CallKind, type ClientFrame, type ErrorPayload, type ServerFrame } from "./protocol";
 
 type SocketLike = {
@@ -95,7 +96,7 @@ export class BackendClient {
       for (const pending of this.pending.values()) this.write(pending.frame);
     };
     socket.onmessage = (event) => {
-      if (typeof event.data === "string") this.receive(JSON.parse(event.data) as ServerFrame);
+      if (typeof event.data === "string") this.receive(parseValue<ServerFrame>(event.data));
     };
     socket.onclose = () => this.dropped();
     socket.onerror = () => {};
@@ -116,7 +117,7 @@ export class BackendClient {
   }
 
   private write(frame: ClientFrame): void {
-    if (this.open && this.socket) this.socket.send(JSON.stringify(frame));
+    if (this.open && this.socket) this.socket.send(stringifyValue(frame));
   }
 
   private receive(frame: ServerFrame): void {
@@ -184,7 +185,7 @@ export class BackendClient {
 
   watchQuery<R extends FunctionReference<"query">>(reference: R, args: FunctionArgs<R>): Watch<FunctionReturnType<R>> {
     const name = getFunctionName(reference as AnyFunctionReference);
-    const key = `${name}\u0000${JSON.stringify(args ?? {})}`;
+    const key = `${name}\u0000${stringifyValue(args ?? {})}`;
     return {
       onUpdate: (listener) => {
         let id = this.watcherByKey.get(key);

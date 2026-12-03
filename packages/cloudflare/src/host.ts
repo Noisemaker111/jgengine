@@ -2,7 +2,7 @@ import type { UserIdentity } from "./functions";
 import { AUTH_PATH, DEPLOYMENT_PATH, parseClientFrame, type CallKind, type ErrorPayload, type ServerFrame } from "./protocol";
 import { BackendRuntime, FunctionNotFoundError, type AccountSession, type BackendDefinition } from "./runtime";
 import type { SqlDriver } from "./store";
-import { BackendError } from "./values";
+import { BackendError, stringifyValue } from "./values";
 
 export type HostSocket = { send(text: string): void; close(code?: number, reason?: string): void };
 
@@ -117,7 +117,7 @@ export class BackendHost {
 
   private send(connection: Connection, frame: ServerFrame): void {
     try {
-      connection.socket.send(JSON.stringify(frame));
+      connection.socket.send(stringifyValue(frame));
     } catch {
       this.connections.delete(connection);
     }
@@ -132,7 +132,7 @@ export class BackendHost {
     } catch (error) {
       frame = { t: "value", id, error: errorPayload(error) };
     }
-    const text = JSON.stringify(frame);
+    const text = stringifyValue(frame);
     if (text === subscription.last || !connection.subscriptions.has(id)) return;
     subscription.last = text;
     this.send(connection, frame);

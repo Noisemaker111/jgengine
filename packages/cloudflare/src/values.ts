@@ -125,9 +125,29 @@ export class BackendError<T extends Value = Value> extends Error {
   }
 }
 
+const FLOAT_TAG = "$jgFloat";
+
+/**
+ * JSON for document values that keeps what plain JSON loses: `Infinity`, `-Infinity` and `NaN` travel
+ * as `{ "$jgFloat": "Infinity" }`. Storage and the sync socket both use it.
+ */
+export function stringifyValue(value: unknown): string {
+  return JSON.stringify(value, (_key, field: unknown) => (typeof field === "number" && !Number.isFinite(field) ? { [FLOAT_TAG]: String(field) } : field));
+}
+
+export function parseValue<T = unknown>(text: string): T {
+  return JSON.parse(text, (_key, field: unknown) => {
+    if (typeof field === "object" && field !== null && !Array.isArray(field)) {
+      const tag = (field as Record<string, unknown>)[FLOAT_TAG];
+      if (typeof tag === "string" && Object.keys(field).length === 1) return Number(tag);
+    }
+    return field;
+  }) as T;
+}
+
 /** Copies a value through JSON semantics, dropping `undefined` fields, so stored and sent values never alias caller objects. */
 export function cloneValue<T>(value: T): T {
-  return value === undefined ? value : (JSON.parse(JSON.stringify(value)) as T);
+  return value === undefined ? value : parseValue<T>(stringifyValue(value));
 }
 
 const TYPE_ORDER = { missing: 0, null: 1, number: 3, boolean: 4, string: 5, array: 6, object: 7 } as const;
@@ -147,7 +167,10 @@ export function compareValues(a: unknown, b: unknown): number {
   const rankA = typeRank(a);
   const rankB = typeRank(b);
   if (rankA !== rankB) return rankA - rankB;
-  if (typeof a === "number" && typeof b === "number") return a < b ? -1 : a > b ? 1 : 0;
+  if (typeof a === "number" && typeof b === "number") {
+    if (Number.isNaN(a) || Number.isNaN(b)) return compareBytes(encodeValue(a), encodeValue(b));
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
   if (typeof a === "boolean" && typeof b === "boolean") return Number(a) - Number(b);
   if (typeof a === "string" && typeof b === "string") return compareBytes(utf8(a), utf8(b));
   if (Array.isArray(a) && Array.isArray(b)) {
