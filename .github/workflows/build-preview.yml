@@ -104,6 +104,14 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 2
+      - name: Bundle game backends for preview Workers (no credentials here)
+        run: bun scripts/preview-backends.ts bundle "$RUNNER_TEMP/preview-backends"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-backends
+          path: ${{ runner.temp }}/preview-backends
+          if-no-files-found: error
+          retention-days: 2
       - uses: actions/cache/save@v4
         if: github.ref_name == 'main' && steps.source.outputs.head == '' && steps.restore.outputs.cache-hit != 'true'
         with:

@@ -2060,6 +2060,7 @@
   ],
   "jgengine": [
     ".",
+    "./backend",
     "./bunExecutable",
     "./cli/index",
     "./clickInput",
@@ -2070,6 +2071,7 @@
     "./desktopIcons",
     "./desktopMaps",
     "./desktopSteam",
+    "./dev/backend",
     "./dev/cloudflared",
     "./dev/index",
     "./dev/shareFiles",

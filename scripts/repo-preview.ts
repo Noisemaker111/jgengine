@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, writeFileSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const runtimeRoutes = [
@@ -39,6 +39,29 @@ export function preparePreview(directory: string, branch: string, commit: string
     if (!lstatSync(join(directory, name)).isFile()) throw new Error(`Missing preview entry: ${name}`);
   }
   writeFileSync(join(directory, "__preview.json"), JSON.stringify({ branch, commit }));
+  writeHeaders(directory, []);
+  writeFileSync(join(directory, "_routes.json"), JSON.stringify({ version: 1, include: runtimeRoutes, exclude: [] }));
+  writeFileSync(join(directory, "robots.txt"), "User-agent: *\nDisallow: /\n");
+}
+
+/** The only backend origins a preview may name: preview Workers on workers.dev. */
+const previewBackend = /^https:\/\/jgengine-preview-[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$/;
+
+/**
+ * Record the preview Workers in `__preview.json` as `backends: { <gameId>: <url> }` (games resolve their
+ * backend from it at runtime) and let `/play/*` connect to exactly those origins.
+ */
+export function addPreviewBackends(directory: string, backends: Record<string, string>): void {
+  for (const [game, url] of Object.entries(backends)) {
+    if (!/^[a-z][a-z0-9-]*$/.test(game) || !previewBackend.test(url)) throw new Error(`Not a preview backend: ${game} at ${url}`);
+  }
+  const manifest = join(directory, "__preview.json");
+  if (!lstatSync(manifest).isFile()) throw new Error("Expected __preview.json from preparePreview");
+  writeFileSync(manifest, JSON.stringify({ ...(JSON.parse(readFileSync(manifest, "utf8")) as object), backends }));
+  writeHeaders(directory, Object.values(backends).flatMap((url) => [url, url.replace(/^https:/, "wss:")]));
+}
+
+function writeHeaders(directory: string, backendOrigins: string[]): void {
   writeFileSync(join(directory, "_headers"), [
     "/*",
     "  X-Robots-Tag: noindex, nofollow",
@@ -47,14 +70,12 @@ export function preparePreview(directory: string, branch: string, commit: string
     "/play/assets/*",
     "  Cache-Control: public, max-age=31536000, immutable",
     "/play/*",
-    "  Content-Security-Policy: connect-src 'self' blob: http://127.0.0.1:3210 http://127.0.0.1:3211 ws://127.0.0.1:3210 ws://127.0.0.1:4625",
+    `  Content-Security-Policy: connect-src 'self' blob: http://127.0.0.1:3210 http://127.0.0.1:3211 ws://127.0.0.1:3210 ws://127.0.0.1:4625${backendOrigins.map((origin) => ` ${origin}`).join("")}`,
     "/__preview.json",
     "  Cache-Control: no-store",
     "  Access-Control-Allow-Origin: *",
     "",
   ].join("\n"));
-  writeFileSync(join(directory, "_routes.json"), JSON.stringify({ version: 1, include: runtimeRoutes, exclude: [] }));
-  writeFileSync(join(directory, "robots.txt"), "User-agent: *\nDisallow: /\n");
 }
 
 if (import.meta.main) {
