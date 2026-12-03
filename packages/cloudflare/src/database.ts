@@ -75,12 +75,15 @@ export interface Query<D> extends AsyncIterable<D> {
   paginate(options: PaginationOptions): Promise<PaginationResult<D>>;
 }
 
-export interface QueryInitializer<DM extends GenericDataModel, T extends TableNamesIn<DM>> extends Query<DM[T]["document"]> {
-  withIndex<I extends keyof DM[T]["indexes"] & string>(
+/** One table's document and index shapes, so a reader over a wider data model still fits a narrower one. */
+export type TableInfo = GenericDataModel[string];
+
+export interface QueryInitializer<Table extends TableInfo> extends Query<Table["document"]> {
+  withIndex<I extends keyof Table["indexes"] & string>(
     index: I,
-    range?: (q: IndexRangeBuilder<DM[T]["document"], WithCreationTime<DM[T]["indexes"][I]>>) => IndexRange,
-  ): Query<DM[T]["document"]>;
-  fullTableScan(): Query<DM[T]["document"]>;
+    range?: (q: IndexRangeBuilder<Table["document"], WithCreationTime<Table["indexes"][I]>>) => IndexRange,
+  ): Query<Table["document"]>;
+  fullTableScan(): Query<Table["document"]>;
 }
 
 /** A scheduled job as `ctx.db.system` shows it, the shape Convex gives `_scheduled_functions` rows. */
@@ -104,7 +107,7 @@ export interface DatabaseReader<DM extends GenericDataModel> {
   system: SystemReader;
   get<T extends TableNamesIn<DM>>(id: Id<T>): Promise<DM[T]["document"] | null>;
   get<T extends TableNamesIn<DM>>(table: T, id: Id<T>): Promise<DM[T]["document"] | null>;
-  query<T extends TableNamesIn<DM>>(table: T): QueryInitializer<DM, T>;
+  query<T extends TableNamesIn<DM>>(table: T): QueryInitializer<DM[T]>;
   normalizeId<T extends TableNamesIn<DM>>(table: T, id: string): Id<T> | null;
 }
 
