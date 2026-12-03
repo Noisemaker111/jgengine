@@ -1,5 +1,17 @@
 {
   "game": "ember-command",
-  "proofs": [],
+  "proofs": [
+    {
+      "file": "proofs/sim/campaign-opening.proof.ts",
+      "proves": [
+        "onboarding.first-goal",
+        "save.continue",
+        "strategy.gather-economy",
+        "strategy.produce-units",
+        "strategy.win-lose-condition"
+      ],
+      "ok": true
+    }
+  ],
   "data": []
 }
