@@ -1,25 +1,15 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { convexTest } from "convex-test";
-import { api, internal } from "../convex/_generated/api";
-import type { Id } from "../convex/_generated/dataModel";
-import { NPC_CHECKPOINT_ID } from "../convex/checkpointMarketSchema";
-import { addCurrency, adjustCurrencyByDelta, canReserveLeaseCash, currencyBalanceForOwner, earnedPeerCashForOwner, LEASE_WALLET_CEILING_CENTS, settleReservedCash } from "../convex/currency";
-import { readStockForOwner, STOCK_ID, writeStock } from "../convex/inventory";
-import { patchPlayerState } from "../convex/playerProfile";
-import schema from "../convex/schema";
-import { readTrainingStateForOwner, writeTrainingStateForOwner } from "../convex/training";
+import { createLlmvilleTest } from "./backend";
+import { api, internal } from "../src/api";
+import type { Id } from "../src/dataModel";
+import { NPC_CHECKPOINT_ID } from "../src/checkpointMarketSchema";
+import { addCurrency, adjustCurrencyByDelta, canReserveLeaseCash, currencyBalanceForOwner, earnedPeerCashForOwner, LEASE_WALLET_CEILING_CENTS, settleReservedCash } from "../src/currency";
+import { readStockForOwner, STOCK_ID, writeStock } from "../src/inventory";
+import { patchPlayerState } from "../src/playerProfile";
+import { readTrainingStateForOwner, writeTrainingStateForOwner } from "../src/training";
 import { RACK_COOLING_UNIT_ID_VALUES } from "@llmville/game/infrastructure/catalog";
 
-process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
-process.env["SITE_URL"] ??= "http://localhost:3001";
-process.env["BETTER_AUTH_SECRET"] ??= "0".repeat(64);
-
-const { settleCheckpointServing } = await import("../convex/checkpointMarket");
-const modules = Object.fromEntries(
-  [...new Bun.Glob("**/*.{ts,js}").scanSync({ cwd: `${import.meta.dir}/../convex` })]
-    .filter(path => !path.endsWith(".d.ts"))
-    .map(path => [`../convex/${path}`, () => import(`../convex/${path}`)]),
-);
+const { settleCheckpointServing } = await import("../src/checkpointMarket");
 const START = Date.UTC(2026, 11, 3, 6);
 const CEILING = LEASE_WALLET_CEILING_CENTS;
 const PEER_PRICE = 12_345;
@@ -31,7 +21,7 @@ afterEach(() => setSystemTime());
 
 function fixture() {
   setSystemTime(START);
-  const t = convexTest(schema, modules);
+  const t = createLlmvilleTest();
   async function lab(owner: string) {
     const as = t.withIdentity({ subject: owner, name: owner });
     const { gameId } = await as.mutation(api.world.bootstrapWorld, { displayName: owner });

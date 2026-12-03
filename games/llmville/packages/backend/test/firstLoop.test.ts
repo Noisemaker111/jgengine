@@ -1,5 +1,5 @@
 import { afterAll, expect, setSystemTime, spyOn, test } from "bun:test";
-import { convexTest } from "convex-test";
+import { createLlmvilleTest } from "./backend";
 
 import { SERVER_ONLY_COMMAND_REASON } from "@jgengine/core/commands/commandRunner";
 import { createEmptyChunkRow } from "@jgengine/core/runtime/worldChunks";
@@ -8,23 +8,9 @@ import { START_TRAINING_COMMAND, startTrainingCommand } from "@llmville/game/gam
 import { getBaseModelDefinition } from "@llmville/game/models/baseModels";
 import { MIN_SCRAPED_DATA_TOKENS, REQUIRED_TUTORIAL_GPU_COUNT, TUTORIAL_SCRAPE_MODEL_ID, TUTORIAL_TRAIN_BASE_MODEL_ID } from "@llmville/game/tutorial/tutorialProgress";
 
-import { api, internal } from "../convex/_generated/api";
-import { patchPlayerState, playerProfileRow } from "../convex/playerProfile";
-import schema from "../convex/schema";
-import { readTrainingStateForOwner } from "../convex/training";
-
-// The deployment settings a local Convex dev deployment carries (the game README's Develop section).
-process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
-process.env["SITE_URL"] ??= "http://localhost:3001";
-process.env["BETTER_AUTH_SECRET"] ??= "0".repeat(64);
-
-// Every backend module as convex-test loads them: the real functions, on an in-memory database.
-const modules = Object.fromEntries(
-  [...new Bun.Glob("**/*.{ts,js}").scanSync({ cwd: `${import.meta.dir}/../convex` })]
-    .map((path) => path.replaceAll("\\", "/"))
-    .filter((path) => !path.endsWith(".test.ts") && !path.endsWith(".d.ts"))
-    .map((path) => [`../convex/${path}`, () => import(`../convex/${path}`)]),
-);
+import { api, internal } from "../src/api";
+import { patchPlayerState, playerProfileRow } from "../src/playerProfile";
+import { readTrainingStateForOwner } from "../src/training";
 
 afterAll(() => setSystemTime());
 
@@ -36,7 +22,7 @@ afterAll(() => setSystemTime());
 test("a new player plays from zero to a served model that earns", async () => {
   let now = Date.UTC(2026, 10, 19, 12);
   setSystemTime(new Date(now));
-  const t = convexTest(schema, modules);
+  const t = createLlmvilleTest();
   const player = "first-loop-player";
   const as = t.withIdentity({ subject: player, name: "Ada" });
 
@@ -125,7 +111,7 @@ test("a new player plays from zero to a served model that earns", async () => {
 test("one card collects free data, then trains and reveals using only its lab's chunks", async () => {
   const start = Date.UTC(2026, 10, 19, 12);
   setSystemTime(new Date(start));
-  const t = convexTest(schema, modules);
+  const t = createLlmvilleTest();
   const player = "train-only-player";
   const as = t.withIdentity({ subject: player, name: "Ada" });
   await as.mutation(api.user.createOrUpdate, { displayName: "Ada" });
@@ -193,7 +179,7 @@ test("one card collects free data, then trains and reveals using only its lab's 
 test("a saved distill job completes with its original work count and TFLOPs, not the lab balance", async () => {
   const startedAt = Date.UTC(2026, 10, 19, 12);
   setSystemTime(new Date(startedAt));
-  const t = convexTest(schema, modules);
+  const t = createLlmvilleTest();
   const player = "saved-distill-player";
   const as = t.withIdentity({ subject: player, name: "Ada" });
   await as.mutation(api.user.createOrUpdate, { displayName: "Ada" });
@@ -237,7 +223,7 @@ test.each([
 ])("one starter card pays its first bill without a model cash-out: $market", async ({ day, electricity, legacyRate }) => {
   const start = Date.UTC(2026, 10, day, 12);
   setSystemTime(new Date(start));
-  const t = convexTest(schema, modules);
+  const t = createLlmvilleTest();
   const player = "serve-only-player";
   const as = t.withIdentity({ subject: player, name: "Ada" });
   await as.mutation(api.user.createOrUpdate, { displayName: "Ada" });

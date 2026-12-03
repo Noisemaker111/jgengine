@@ -5,6 +5,9 @@
     "convex",
     "core"
   ],
+  "backend": {
+    "entry": "packages/backend/src/index.ts"
+  },
   "suite": {
     "genres": [
       "tycoon",

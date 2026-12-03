@@ -1,33 +1,20 @@
-import { afterEach, expect, setSystemTime, spyOn, test } from "bun:test";
-import { convexTest } from "convex-test";
+import { afterEach, expect, setSystemTime, test } from "bun:test";
+import { createLlmvilleTest } from "./backend";
 import { GRACE_PERIOD_DAYS, MAX_LATE_FEE_DAYS } from "@llmville/game/economy/billing";
 import { getHardwareDefinition } from "@llmville/game/infrastructure/catalog";
 import { hardwareResaleValue } from "@llmville/game/store/resale";
-import { api, internal } from "../convex/_generated/api";
-import type { Id } from "../convex/_generated/dataModel";
-import schema from "../convex/schema";
+import { api, internal } from "../src/api";
+import type { Id } from "../src/dataModel";
 
-process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
-process.env["SITE_URL"] ??= "http://localhost:3001";
-process.env["BETTER_AUTH_SECRET"] ??= "0".repeat(64);
-
-const { seedOwnerEconomy } = await import("../convex/currency");
-const { grantTerritoryCells, ownedClaimCount } = await import("../convex/datacenter");
-const { authComponent } = await import("../convex/auth");
-
-const modules = Object.fromEntries(
-  [...new Bun.Glob("**/*.{ts,js}").scanSync({ cwd: `${import.meta.dir}/../convex` })]
-    .map((path) => path.replaceAll("\\", "/"))
-    .filter((path) => !path.endsWith(".test.ts") && !path.endsWith(".d.ts"))
-    .map((path) => [`../convex/${path}`, () => import(`../convex/${path}`)]),
-);
+const { seedOwnerEconomy } = await import("../src/currency");
+const { grantTerritoryCells, ownedClaimCount } = await import("../src/datacenter");
 
 const createdAt = Date.UTC(2026, 10, 19, 12);
 const gameDayMs = 3_600_000;
 
 function fixture() {
   setSystemTime(new Date(createdAt));
-  const t = convexTest(schema, modules);
+  const t = createLlmvilleTest();
   const batchArgs = (gameId: Id<"games">, nowMs = Date.now()) => ({
     players: [{ serverId: "server", userId: "owner", homeGameId: gameId }],
     nowMs,
@@ -158,13 +145,8 @@ test("arrears preserve the lab and its neighbors; the player can reduce future c
   expect(afterSale.buildInventory["starter_rack"]).toBe(1);
   expect(await player.mutation(api.bills.pay, { gameId, billId: smallBill })).toEqual({ paid: true, newBalance: refund - 4 });
   expect(await owner.bills()).toMatchObject({ overdueCount: 1, recentPayments: [{ _id: smallBill, totalPaid: 4 }] });
-  const visitorAuth = spyOn(authComponent, "safeGetAuthUser").mockResolvedValue(undefined);
-  try {
-    expect(await neighbor.player.query(api.bills.overview, { gameId })).toBeNull();
-    expect(await neighbor.player.query(api.bills.list, { gameId })).toHaveLength(1);
-  } finally {
-    visitorAuth.mockRestore();
-  }
+  expect(await neighbor.player.query(api.bills.overview, { gameId })).toBeNull();
+  expect(await neighbor.player.query(api.bills.list, { gameId })).toHaveLength(1);
   expect(await player.mutation(api.bills.pay, { gameId, billId: neighborBill })).toMatchObject({ paid: false });
 
   expect(await player.mutation(api.inference.assignCard, { gameId, rackId, slotIndex: 0, lane: "serving", targetModelId: modelId })).toEqual({ ok: true });

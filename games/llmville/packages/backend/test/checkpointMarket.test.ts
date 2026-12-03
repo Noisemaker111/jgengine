@@ -1,24 +1,14 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { anyApi, type ApiFromModules } from "convex/server";
-import { convexTest } from "convex-test";
+import { anyApi, type ApiFromModules } from "@jgengine/cloudflare/server";
+import { createLlmvilleTest } from "./backend";
 
-import { api, internal } from "../convex/_generated/api";
-import type { Doc, Id } from "../convex/_generated/dataModel";
-import type * as market from "../convex/checkpointMarket";
-import { currencyBalanceForOwner, earnedPeerCashForOwner } from "../convex/currency";
-import { patchPlayerState } from "../convex/playerProfile";
-import schema from "../convex/schema";
+import { api, internal } from "../src/api";
+import type { Doc, Id } from "../src/dataModel";
+import type * as market from "../src/checkpointMarket";
+import { currencyBalanceForOwner, earnedPeerCashForOwner } from "../src/currency";
+import { patchPlayerState } from "../src/playerProfile";
 
-process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
-process.env["SITE_URL"] ??= "http://localhost:3001";
-process.env["BETTER_AUTH_SECRET"] ??= "0".repeat(64);
-
-const { clearCheckpointServingWindow, checkpointServingEpoch } = await import("../convex/checkpointMarket");
-const modules = Object.fromEntries(
-  [...new Bun.Glob("**/*.{ts,js}").scanSync({ cwd: `${import.meta.dir}/../convex` })]
-    .filter(path => !path.endsWith(".d.ts"))
-    .map(path => [`../convex/${path}`, () => import(`../convex/${path}`)]),
-);
+const { clearCheckpointServingWindow, checkpointServingEpoch } = await import("../src/checkpointMarket");
 const checkout = anyApi.checkpointMarket as ApiFromModules<{ checkpointMarket: typeof market }>["checkpointMarket"];
 const START = Date.UTC(2026, 10, 19, 12);
 const cents = (dollars: number) => Math.round(dollars * 100);
@@ -28,7 +18,7 @@ afterEach(() => setSystemTime());
 function fixture() {
   let now = START;
   setSystemTime(new Date(now));
-  const t = convexTest(schema, modules);
+  const t = createLlmvilleTest();
   const at = (value: number) => {
     now = value;
     setSystemTime(new Date(now));

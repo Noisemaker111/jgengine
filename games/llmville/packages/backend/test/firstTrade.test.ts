@@ -1,28 +1,16 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { convexTest } from "convex-test";
+import { createLlmvilleTest } from "./backend";
 
-import { api, internal } from "../convex/_generated/api";
-import type { Id } from "../convex/_generated/dataModel";
-import { earnedPeerCashForOwner } from "../convex/currency";
-import schema from "../convex/schema";
-
-process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
-process.env["SITE_URL"] ??= "http://localhost:3001";
-process.env["BETTER_AUTH_SECRET"] ??= "0".repeat(64);
-
-const modules = Object.fromEntries(
-  [...new Bun.Glob("**/*.{ts,js}").scanSync({ cwd: `${import.meta.dir}/../convex` })]
-    .map((path) => path.replaceAll("\\", "/"))
-    .filter((path) => !path.endsWith(".test.ts") && !path.endsWith(".d.ts"))
-    .map((path) => [`../convex/${path}`, () => import(`../convex/${path}`)]),
-);
+import { api, internal } from "../src/api";
+import type { Id } from "../src/dataModel";
+import { earnedPeerCashForOwner } from "../src/currency";
 
 afterEach(() => setSystemTime());
 
 test("three labs rent real compute, trade a pinned license, and earn without owning each other's assets", async () => {
   const start = Date.UTC(2026, 10, 19, 12);
   setSystemTime(new Date(start));
-  const t = convexTest(schema, modules);
+  const t = createLlmvilleTest();
 
   async function joinLab(userId: string) {
     const client = t.withIdentity({ subject: userId, name: userId });

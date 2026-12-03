@@ -1,11 +1,7 @@
 import { expect, test } from "bun:test";
 
-import { convexApiCatalog } from "../convex/convexApiCatalog";
-import { buildAgentPlaybook } from "../convex/playbook";
-
-process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
-process.env["SITE_URL"] ??= "http://localhost:3001";
-process.env["BETTER_AUTH_SECRET"] ??= "0".repeat(64);
+import { convexApiCatalog } from "../src/convexApiCatalog";
+import { buildAgentPlaybook } from "../src/playbook";
 
 /** Whether `path` (`module:name`, as a bot posts it to /api/query or /api/mutation) is a public function of that kind. */
 async function exists(path: string, kind: "query" | "mutation"): Promise<string | null> {
@@ -13,11 +9,11 @@ async function exists(path: string, kind: "query" | "mutation"): Promise<string 
   if (module === undefined || name === undefined) return `${path}: not module:name`;
   let exported: unknown;
   try {
-    exported = (await import(`../convex/${module}`))[name];
+    exported = (await import(`../src/${module}`))[name];
   } catch {
-    return `${path}: no module convex/${module}`;
+    return `${path}: no module src/${module}`;
   }
-  if (exported === undefined) return `${path}: convex/${module} exports no ${name}`;
+  if (exported === undefined) return `${path}: src/${module} exports no ${name}`;
   const fn = exported as { isQuery?: boolean; isMutation?: boolean; isPublic?: boolean };
   const isKind = kind === "query" ? fn.isQuery === true : fn.isMutation === true;
   if (!isKind || fn.isPublic !== true) return `${path}: not a public ${kind}`;

@@ -1,9 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
-
-const { canEdit, canRead } = await import("../convex/permissions");
-const { BOT_NONCE_CLAIM, botActorExternalId } = await import("../convex/botActor");
+const { canEdit, canRead } = await import("../src/permissions");
+const { BOT_NONCE_CLAIM, botActorExternalId } = await import("../src/botActor");
 
 type Ctx = Parameters<typeof canRead>[0];
 type Game = Parameters<typeof canRead>[1];
@@ -13,8 +11,7 @@ const game = { _id: "lab1", createdBy: "ann", bannedExternalIds: ["mal"] } as un
 function ctxFor(subject: string, nonce?: string, anonymous = false): Ctx {
   const bot = { _id: "b1", gameId: "lab1", ownerExternalId: "ann", tokenNonce: "n1", lastSeenAt: Date.now() };
   const fake = {
-    auth: { getUserIdentity: async () => ({ subject, [BOT_NONCE_CLAIM]: nonce }) },
-    runQuery: async () => ({ isAnonymous: anonymous }),
+    auth: { getUserIdentity: async () => ({ subject, isAnonymous: anonymous, [BOT_NONCE_CLAIM]: nonce }) },
     db: {
       query: () => ({ withIndex: () => ({ unique: async () => bot }) }),
       insert: async () => "",

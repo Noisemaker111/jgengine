@@ -1,20 +1,10 @@
 import { afterEach, expect, jest, test } from "bun:test";
-import { convexTest } from "convex-test";
-import { api, internal } from "../convex/_generated/api";
-import type { Id } from "../convex/_generated/dataModel";
-import { addEarnedCash, LEASE_WALLET_CEILING_CENTS } from "../convex/currency";
-import { moneyCents, patchPlayerState, readPlayerState } from "../convex/playerProfile";
-import schema from "../convex/schema";
+import { createLlmvilleTest } from "./backend";
+import { api, internal } from "../src/api";
+import type { Id } from "../src/dataModel";
+import { addEarnedCash, LEASE_WALLET_CEILING_CENTS } from "../src/currency";
+import { moneyCents, patchPlayerState, readPlayerState } from "../src/playerProfile";
 
-process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
-process.env["SITE_URL"] ??= "http://localhost:3001";
-process.env["BETTER_AUTH_SECRET"] ??= "0".repeat(64);
-
-const modules = Object.fromEntries(
-  [...new Bun.Glob("**/*.{ts,js}").scanSync({ cwd: `${import.meta.dir}/../convex` })]
-    .filter(path => !path.endsWith(".d.ts"))
-    .map(path => [`../convex/${path}`, () => import(`../convex/${path}`)]),
-);
 const market = api.datasetMarket;
 const START = Date.UTC(2026, 11, 3, 12);
 const DAY = 86_400_000;
@@ -23,7 +13,7 @@ afterEach(() => jest.useRealTimers());
 
 function fixture() {
   jest.useFakeTimers({ now: START });
-  const t = convexTest(schema, modules);
+  const t = createLlmvilleTest();
   const lab = async (owner: string) => {
     const as = t.withIdentity({ subject: owner, name: owner });
     const { gameId } = await as.mutation(api.world.bootstrapWorld, { displayName: owner });

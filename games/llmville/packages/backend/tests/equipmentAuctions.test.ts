@@ -1,23 +1,13 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { convexTest } from "convex-test";
-import { api, internal } from "../convex/_generated/api";
-import type { Id } from "../convex/_generated/dataModel";
-import { addCurrency, earnedPeerCashForOwner, LEASE_WALLET_CEILING_CENTS, moneyCents } from "../convex/currency";
-import type { EquipmentLot } from "../convex/equipmentAuctionLots";
-import { MAX_EQUIPMENT_ASSET_OBLIGATIONS, reservedEquipmentCash } from "../convex/equipmentAuctionState";
-import { readStockForOwner, seedOwnerStock } from "../convex/inventory";
-import { patchPlayerState, playerProfileRow, readPlayerState } from "../convex/playerProfile";
-import schema from "../convex/schema";
+import { createLlmvilleTest } from "../test/backend";
+import { api, internal } from "../src/api";
+import type { Id } from "../src/dataModel";
+import { addCurrency, earnedPeerCashForOwner, LEASE_WALLET_CEILING_CENTS, moneyCents } from "../src/currency";
+import type { EquipmentLot } from "../src/equipmentAuctionLots";
+import { MAX_EQUIPMENT_ASSET_OBLIGATIONS, reservedEquipmentCash } from "../src/equipmentAuctionState";
+import { readStockForOwner, seedOwnerStock } from "../src/inventory";
+import { patchPlayerState, playerProfileRow, readPlayerState } from "../src/playerProfile";
 
-process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
-process.env["SITE_URL"] ??= "http://localhost:3001";
-process.env["BETTER_AUTH_SECRET"] ??= "0".repeat(64);
-
-const modules = Object.fromEntries(
-  [...new Bun.Glob("**/*.{ts,js}").scanSync({ cwd: `${import.meta.dir}/../convex` })]
-    .filter(path => !path.endsWith(".test.ts") && !path.endsWith(".d.ts"))
-    .map(path => [`../convex/${path}`, () => import(`../convex/${path}`)]),
-);
 const START = Date.UTC(2026, 11, 3, 6);
 const QUICK_MS = 480_000;
 const DAY_MS = 86_400_000;
@@ -29,7 +19,7 @@ afterEach(() => setSystemTime());
 
 function fixture() {
   setSystemTime(START);
-  const t = convexTest(schema, modules);
+  const t = createLlmvilleTest();
   async function player(owner: string) {
     const as = t.withIdentity({ subject: owner, name: owner });
     const world = await as.mutation(api.world.bootstrapWorld, { displayName: owner });

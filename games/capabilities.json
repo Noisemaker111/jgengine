@@ -1082,6 +1082,36 @@
       "intent": "shape raw input per axis — deadzone, response curve, keyboard ramp, self-centring, speed-sensitive scaling"
     },
     {
+      "id": "backend-chat",
+      "packages": [
+        "@jgengine/cloudflare"
+      ],
+      "module": "@jgengine/cloudflare/engine/cloudflareChatSync",
+      "gameFacing": false,
+      "probe": null,
+      "intent": "a game's own backend chat functions as a ChatSync with live channel history and send"
+    },
+    {
+      "id": "backend-load-server-snapshot",
+      "packages": [
+        "@jgengine/cloudflare"
+      ],
+      "module": "@jgengine/cloudflare/engine/server",
+      "gameFacing": false,
+      "probe": null,
+      "intent": "read a hosted server's runtime snapshot inside a host-written backend mutation"
+    },
+    {
+      "id": "backend-persist-server-snapshot",
+      "packages": [
+        "@jgengine/cloudflare"
+      ],
+      "module": "@jgengine/cloudflare/engine/server",
+      "gameFacing": false,
+      "probe": null,
+      "intent": "write runtime state and host tables in one backend transaction"
+    },
+    {
       "id": "balance-ibl-lighting",
       "packages": [
         "@jgengine/core"
@@ -1744,6 +1774,7 @@
     {
       "id": "client-error-reporting",
       "packages": [
+        "@jgengine/cloudflare",
         "@jgengine/convex"
       ],
       "module": "@jgengine/convex/server",
@@ -4843,6 +4874,7 @@
     {
       "id": "host-chat-history",
       "packages": [
+        "@jgengine/cloudflare",
         "@jgengine/convex"
       ],
       "module": "@jgengine/convex/server",
@@ -4853,6 +4885,7 @@
     {
       "id": "host-chat-send",
       "packages": [
+        "@jgengine/cloudflare",
         "@jgengine/convex"
       ],
       "module": "@jgengine/convex/server",
@@ -4903,6 +4936,7 @@
     {
       "id": "host-rate-limit",
       "packages": [
+        "@jgengine/cloudflare",
         "@jgengine/convex"
       ],
       "module": "@jgengine/convex/server",
@@ -7816,6 +7850,7 @@
     {
       "id": "online-player-batches",
       "packages": [
+        "@jgengine/cloudflare",
         "@jgengine/convex"
       ],
       "module": "@jgengine/convex/server",
@@ -11023,6 +11058,7 @@
     {
       "id": "territory-host-hydration",
       "packages": [
+        "@jgengine/cloudflare",
         "@jgengine/convex"
       ],
       "module": "@jgengine/convex/territory",
@@ -11033,6 +11069,7 @@
     {
       "id": "territory-host-persistence",
       "packages": [
+        "@jgengine/cloudflare",
         "@jgengine/convex"
       ],
       "module": "@jgengine/convex/territory",
@@ -12537,6 +12574,7 @@
     {
       "id": "world-presence-store",
       "packages": [
+        "@jgengine/cloudflare",
         "@jgengine/convex"
       ],
       "module": "@jgengine/convex/worldPresence",

@@ -1,21 +1,11 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { convexTest } from "convex-test";
-import { api, internal } from "../convex/_generated/api";
-import type { Id } from "../convex/_generated/dataModel";
-import { currencyBalanceForOwner } from "../convex/currency";
-import { patchPlayerState } from "../convex/playerProfile";
-import schema from "../convex/schema";
+import { createLlmvilleTest } from "./backend";
+import { api, internal } from "../src/api";
+import type { Id } from "../src/dataModel";
+import { currencyBalanceForOwner } from "../src/currency";
+import { patchPlayerState } from "../src/playerProfile";
 
-process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
-process.env["SITE_URL"] ??= "http://localhost:3001";
-process.env["BETTER_AUTH_SECRET"] ??= "0".repeat(64);
-
-const { claimChunkKey } = await import("../convex/datacenter");
-const modules = Object.fromEntries(
-  [...new Bun.Glob("**/*.{ts,js}").scanSync({ cwd: `${import.meta.dir}/../convex` })]
-    .filter(path => !path.endsWith(".d.ts"))
-    .map(path => [`../convex/${path}`, () => import(`../convex/${path}`)]),
-);
+const { claimChunkKey } = await import("../src/datacenter");
 const START = Date.UTC(2026, 11, 3, 6);
 const PRICE = 2_500;
 const PAGINATION = { cursor: null, numItems: 1 };
@@ -24,7 +14,7 @@ afterEach(() => setSystemTime());
 
 function fixture() {
   setSystemTime(START);
-  const t = convexTest(schema, modules);
+  const t = createLlmvilleTest();
   const model = async (gameId: Id<"games">) => t.run(ctx => ctx.db.insert("models", {
     gameId, name: "Saved fine-tune", baseModelId: "llamma_3", qualityTier: "uncommon",
     paramsB: 2, precision: "fp16", benchmarkScore: 65,
