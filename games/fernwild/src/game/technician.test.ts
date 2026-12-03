@@ -132,10 +132,10 @@ test("raw biogel goes off in the bag: a unit every 10 minutes turns to soured ge
   const runner = technicianRunner();
   tick(runner, 0.1);
   runner.ctx.player.inventory.put(BAG, "biogel", 2);
-  for (let second = 0; second < 590; second += 1) runner.step(1);
+  runner.fastForward(590, 0.8);
   expect(count(runner, "biogel")).toBe(2);
   expect(count(runner, "soured_gel")).toBe(0);
-  for (let second = 0; second < 20; second += 1) runner.step(1);
+  runner.fastForward(20);
   expect(count(runner, "biogel")).toBe(1);
   expect(count(runner, "soured_gel")).toBe(1);
 });
@@ -144,14 +144,14 @@ test("a save keeps how far the biogel has gone off", () => {
   const before = technicianRunner();
   tick(before, 0.1);
   before.ctx.player.inventory.put(BAG, "biogel", 2);
-  for (let second = 0; second < 590; second += 1) before.step(1);
+  before.fastForward(590, 0.8);
   const saved = technicianSave(before.ctx).snapshot();
 
   const after = technicianRunner();
   tick(after, 0.1);
   after.ctx.player.inventory.put(BAG, "biogel", 2);
   technicianSave(after.ctx).hydrate(saved);
-  for (let second = 0; second < 20; second += 1) after.step(1);
+  after.fastForward(20);
   expect(count(after, "biogel")).toBe(1);
   expect(count(after, "soured_gel")).toBe(1);
 });

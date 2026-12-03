@@ -194,6 +194,22 @@ describe("createHeadlessRunner", () => {
     expect(runner.tick()).toBe(300);
   });
 
+  test("fastForward jumps game time in coarse ticks, then the loop is back on its own rate", () => {
+    const dts: number[] = [];
+    const game = defineGameDefinition({ name: "Fast forward", simulation: { hz: 60 } });
+    const runner = createHeadlessRunner({ definition: game, loop: { onTick(_ctx, dt) { dts.push(dt); } } });
+    expect(runner.fastForward(600)).toBeCloseTo(600, 6);
+    expect(dts).toHaveLength(2400);
+    expect(runner.ctx.time.now()).toBeCloseTo(600, 6);
+    expect(runner.ctx.sim.loop.config().hz).toBe(60);
+    dts.length = 0;
+    runner.step(0.5);
+    expect(dts).toHaveLength(30);
+    expect(runner.fastForward(2.5, 1)).toBeCloseTo(2.5, 9);
+    expect(runner.fastForward(0)).toBe(0);
+    expect(() => runner.fastForward(1, 0)).toThrow(RangeError);
+  });
+
   test("the walk controller runs by default for a game that binds walk keys, and stays off for one that does not", () => {
     const spawn = { onNewPlayer(ctx: GameContext) { ctx.scene.entity.spawn("hero", { id: ctx.player.userId, position: [0, 0, 0] }); } };
     const walking = createHeadlessRunner({ definition: defineGameDefinition({ name: "Walks", input: { moveForward: ["KeyW"] } }), content, loop: spawn });
