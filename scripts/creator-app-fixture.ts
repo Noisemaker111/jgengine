@@ -1,5 +1,5 @@
 // Setup shared by the two creator browser tests in packages/editor. Each test file pays
-// its own copy - packing the packages, compiling the stylesheet, booting Chromium - so a
+// its own copy - packing the packages, bundling the page, booting Chromium - so a
 // file holds one scenario and the two halves of the old single scenario time separately.
 import { mkdir, readdir, symlink } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -84,7 +84,7 @@ export function creatorAppFixture(name: string): CreatorAppFixture {
     createRoot(document.getElementById('root')).render(<Fixture/>);
   `);
     const script = buildBrowserFixture(`${scratch}/fixture.tsx`);
-    const css = await Bun.file(resolve(scratch, "node_modules/@jgengine/editor/dist/editor.css")).text();
+    const css = await Bun.file(resolve(editorRoot, "src/editor.css")).text();
     step("bundling the page and its CSS");
     server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: (request, held) => {
       const path = new URL(request.url).pathname;
