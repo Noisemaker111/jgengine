@@ -91,9 +91,10 @@ export async function findClickPoint(session, text, options = {}) {
   const deadline = (options.now || Date.now)() + (options.timeoutMs || SETTLE_TIMEOUT_MS);
   let last = null;
   let stableRuns = 0;
-  for (let samples = 0; samples < SETTLE_MAX_SAMPLES && (options.now || Date.now)() < deadline; samples += 1) {
+  for (let samples = 0; samples < SETTLE_MAX_SAMPLES && (options.now || Date.now)() < deadline;) {
     const point = (await session.evaluate(driveInputPointExpr(text, options.input), { timeoutMs: Math.max(1, deadline - (options.now || Date.now)()) })) ?? null;
     if ((options.now || Date.now)() >= deadline) break;
+    if (point !== null) samples += 1;
     const moved = point !== null && last !== null &&
       (Math.abs(point.x - last.x) > SETTLE_EPSILON_PX || Math.abs(point.y - last.y) > SETTLE_EPSILON_PX);
     if (point !== null && last !== null && !moved) {

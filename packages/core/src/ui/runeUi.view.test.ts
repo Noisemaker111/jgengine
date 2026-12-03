@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { RuneUi, type JgUiModule } from "./runeUi.view";
+import { arrivalMove, RuneUi, type JgUiModule } from "./runeUi.view";
 
 function mockHost() {
   const calls: string[] = [];
@@ -89,6 +89,33 @@ test("per-layer revisions gate nativeRects updates and shared frame modal state 
   }
 });
 
+test("a frame for an older spec still places the nodes it drew; the current spec's frame replaces the layout", () => {
+  const host = mockHost();
+  const layer = RuneUi.createForTest(host.canvas, host.api, host.memory, 30);
+  const frame = (revision: number, rects: [string, [number, number, number, number]][]) =>
+    layer.onFrame(JSON.stringify({ revisions: [[layer.ui.layerId, revision]], events: [], regions: [], modal: false, nativeRects: rects }));
+  try {
+    layer.ui.setSpec([]);
+    frame(1, [["old", [0, 0, 10, 10]]]);
+    layer.ui.setSpec([]);
+    layer.ui.setSpec([]);
+    frame(2, [["pause", [100, 0, 44, 44]]]);
+    expect(layer.ui.nativeRects.get("pause")).toEqual([100, 0, 44, 44]);
+    expect(layer.ui.nativeRects.get("old")).toEqual([0, 0, 10, 10]);
+    expect(layer.ui.overUi(5, 5)).toBe(false);
+    frame(3, [["pause", [100, 0, 44, 44]]]);
+    expect(layer.ui.nativeRects.has("old")).toBe(false);
+    expect([...layer.ui.nativeRects.keys()]).toEqual(["pause"]);
+    // A late frame for an older spec after the exact one cannot bring a removed control back.
+    frame(2, [["old", [0, 0, 10, 10]]]);
+    expect(layer.ui.nativeRects.has("old")).toBe(true);
+    frame(3, [["pause", [100, 0, 44, 44]]]);
+    expect(layer.ui.nativeRects.has("old")).toBe(false);
+  } finally {
+    layer.ui.destroy();
+  }
+});
+
 test("the Rune bundle loads under the app base, so the site's /play/ runner finds /play/jg-ui", async () => {
   const { runeBundleUrl } = await import("./runeUi.view");
   const { setAssetBase } = await import("../assets/assetBase");
@@ -100,4 +127,15 @@ test("the Rune bundle loads under the app base, so the site's /play/ runner find
   } finally {
     setAssetBase("/");
   }
+});
+
+test("the move that switches the canvas on is copied to the canvas once, without bubbling to the page's listeners", () => {
+  const move = { clientX: 40, clientY: 60, screenX: 40, screenY: 60, pointerId: 1, pointerType: "mouse", isPrimary: true, buttons: 0 };
+  const copy = arrivalMove(move, "none", "auto", false);
+  expect(copy).toMatchObject({ clientX: 40, clientY: 60, bubbles: false, composed: false });
+  // The copy reaches the canvas itself: copying it again would loop and fire twice.
+  expect(arrivalMove(move, "none", "auto", true)).toBeNull();
+  // A canvas already on, or a move that leaves it off, saw the pointer already: nothing to copy.
+  expect(arrivalMove(move, "auto", "auto", false)).toBeNull();
+  expect(arrivalMove(move, "none", "none", false)).toBeNull();
 });

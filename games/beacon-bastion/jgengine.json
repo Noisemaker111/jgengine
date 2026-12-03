@@ -1,5 +1,5 @@
 {
-  "name": "Beacon Bastion",
+  "name": "Do Not Disturb",
   "id": "beacon-bastion",
   "template": "3d",
   "engine": [
@@ -10,7 +10,8 @@
   "owns": [
     "src/index.css",
     "src/index.tsx",
-    "src/main.tsx"
+    "src/main.tsx",
+    "vite.config.ts"
   ],
   "capabilities": {
     "probes": {

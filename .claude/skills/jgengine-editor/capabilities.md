@@ -126,6 +126,10 @@ Reach for these before hand-rolling. Each row is *the thing you need* → *the p
 
 - `CreatorApp` (function) · `import { CreatorApp } from "@jgengine/editor"`
 
+## scene-set — several authored scene documents per game with a live, switchable active scene
+
+- `SceneSetEntry` (interface) · `import { SceneSetEntry } from "@jgengine/core/editor/sceneSet"`
+
 ## simulation-inspector — author weather schedules, effects, fire, wind zones, forces and habitats with validated undoable controls
 
 - `SimulationInspector` (function) · `import { SimulationInspector } from "@jgengine/editor/SimulationInspector"`

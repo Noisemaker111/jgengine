@@ -113,6 +113,20 @@ export interface GameFlowOptions {
 }
 
 /**
+ * `settings.rebind` binds an action to new keys (null restores the game's), as the Controls settings do.
+ * A game with its own title and pause flow defines it alone, so its Controls screen and its proofs run the
+ * same command a {@link createGameFlowSystem} game does.
+ */
+export function defineRebindCommand(ctx: GameContext): void {
+  ctx.game.commands.define<{ action: string; codes: ActionCodes | null }>("settings.rebind", {
+    apply(state, input) {
+      rebindAction(state, input.action, input.codes);
+      return state;
+    },
+  });
+}
+
+/**
  * The commands {@link createGameFlowSystem} defines, one entry each with its own comment. A new
  * game-flow command is a new entry at the end, so two changes that each add one touch no shared line.
  */
@@ -125,14 +139,7 @@ const gameFlowCommands: readonly ((ctx: GameContext) => void)[] = [
         return state;
       },
     }),
-  // `settings.rebind` binds an action to new keys (null restores the game's), as the Controls settings do.
-  (ctx) =>
-    ctx.game.commands.define<{ action: string; codes: ActionCodes | null }>("settings.rebind", {
-      apply(state, input) {
-        rebindAction(state, input.action, input.codes);
-        return state;
-      },
-    }),
+  defineRebindCommand,
   // `save` runs the pause menu's Save.
   (ctx) =>
     ctx.game.commands.define("save", {

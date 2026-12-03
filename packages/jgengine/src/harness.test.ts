@@ -320,8 +320,10 @@ describe("portable click settling on slow rendered pages", () => {
       expect(now).toBeLessThan(4500);
       now = 0;
       let samples = 0;
+      // A control that has not laid out yet is looked for until the deadline, not given up after ten empty looks.
       await expect(lib.findClickPoint({ async evaluate() { samples += 1; return null; } }, "Missing", { now: () => now, sleep: async (ms: number) => { now += ms; } })).rejects.toThrow("no actionable");
-      expect(samples).toBe(10);
+      expect(samples).toBe(45);
+      expect(now).toBe(45000);
       now = 0;
       await expect(lib.findClickPoint({ async evaluate() { now += 16000; return { x: 12, y: 34 }; } }, "Too slow", { now: () => now, sleep: async (ms: number) => { now += ms; } })).rejects.toThrow("did not settle");
     } finally { rmSync(dir, { recursive: true, force: true }); }

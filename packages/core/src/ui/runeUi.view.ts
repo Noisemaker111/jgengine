@@ -44,6 +44,27 @@ export interface RuneUiFrame {
 }
 
 const DEFAULT_BASE = "/jg-ui";
+
+/**
+ * The move to hand Rune's canvas when a pointer move switched it on. That move was delivered to the
+ * world below, so Rune never saw the pointer arrive, and a press right after it would land where Rune
+ * last saw the pointer. The copy goes to the canvas alone: it does not bubble, so the page's own move
+ * listeners see the move once, and a move already aimed at the canvas is never copied again.
+ * @internal
+ */
+export function arrivalMove(
+  event: Pick<PointerEvent, "clientX" | "clientY" | "screenX" | "screenY" | "pointerId" | "pointerType" | "isPrimary" | "buttons">,
+  pointerEventsBefore: string,
+  pointerEventsAfter: string,
+  aimedAtCanvas: boolean,
+): PointerEventInit | null {
+  if (aimedAtCanvas || pointerEventsBefore !== "none" || pointerEventsAfter !== "auto") return null;
+  return {
+    clientX: event.clientX, clientY: event.clientY, screenX: event.screenX, screenY: event.screenY,
+    pointerId: event.pointerId, pointerType: event.pointerType, isPrimary: event.isPrimary,
+    buttons: event.buttons, bubbles: false, cancelable: true, composed: false,
+  };
+}
 const DEFAULT_CANVAS_ID = "jg-ui";
 const DEFAULT_Z_INDEX = 40;
 
@@ -418,7 +439,13 @@ class RuneHost {
   }
 
   private wirePassThrough(): void {
-    const move = (event: PointerEvent) => { this.pointer.move(event.clientX, event.clientY, event.buttons); this.applyPointerEvents(); };
+    const move = (event: PointerEvent) => {
+      const before = this.canvas.style.pointerEvents;
+      this.pointer.move(event.clientX, event.clientY, event.buttons);
+      this.applyPointerEvents();
+      const arrival = arrivalMove(event, before, this.canvas.style.pointerEvents, event.target === this.canvas);
+      if (arrival !== null) this.canvas.dispatchEvent(new PointerEvent("pointermove", arrival));
+    };
     const down = (event: PointerEvent) => { this.pointer.down(event.clientX, event.clientY, event.target === this.canvas); this.applyPointerEvents(); };
     const up = (event: PointerEvent) => { this.pointer.up(event.clientX, event.clientY); this.applyPointerEvents(); };
     window.addEventListener("pointermove", move, { capture: true, passive: true });
@@ -645,8 +672,11 @@ export class RuneUi {
 
   /** @internal */
   applyFrameRects(layerRevision: number, nativeRects: [string, [number, number, number, number]][] | undefined): void {
-    if (this.destroyed || layerRevision !== this.revision || nativeRects === undefined) return;
-    this.nativeRects.clear();
+    if (this.destroyed || layerRevision < 0 || nativeRects === undefined) return;
+    // A frame for the current spec replaces the layout. One for an older spec still places every node it
+    // drew, so merge it: a HUD whose spec changes faster than frames arrive (speech bubbles, notices on a
+    // slow software surface) would otherwise never place a newly mounted control for focus or probes.
+    if (layerRevision === this.revision) this.nativeRects.clear();
     for (const [id, rect] of nativeRects) this.nativeRects.set(id, rect);
   }
 

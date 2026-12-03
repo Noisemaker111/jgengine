@@ -10,7 +10,7 @@ import { stageRun } from "../src/game/capture";
 import { session } from "../src/game/session";
 import { advanceKeep, beaconRunner } from "../src/game/testing";
 import { GameUI } from "../src/game/ui/GameUI";
-import { focusMenu } from "../src/game/ui/menu/BeaconMenu";
+import { focusMenu } from "../src/game/ui/menu/menuFocus";
 
 export const NATIVE_STATES = ["title", "new", "keeps", "settings", "credits", "hud", "midwave", "tower", "breached", "boss", "paused", "result"] as const;
 export type NativeFixture = (typeof NATIVE_STATES)[number];

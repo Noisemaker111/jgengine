@@ -1,6 +1,6 @@
 import { createGameSave, GAME_SAVE_VERSION, type GameSave, type GameSaveSystem } from "@jgengine/core/save/saveDocument";
 import { localSaveBackend } from "@jgengine/core/save/saveStore";
-import { createSaveSlots, type SaveSlots } from "@jgengine/core/save/saveSlots";
+import { createSaveSlots, slotNumber, type SaveSlotMeta, type SaveSlots } from "@jgengine/core/save/saveSlots";
 import { gameSaveSlotSource, refreshSaveSlots, type SaveSlotsRefresh } from "@jgengine/core/save/saveSlotIndex";
 import type { PathFollowState } from "@jgengine/core/nav/pathFollow";
 import { perContext } from "@jgengine/core/runtime/perContext";
@@ -10,24 +10,27 @@ import type { LedgerState } from "@jgengine/core/economy/transactionLedger";
 import type { WorldFactValue, WorldModelState } from "@jgengine/core/worldModel/worldModel";
 
 import { BASE_CATALOG_ID, BASE_ENTITY_ID } from "./entities/base/catalog";
-import { creepDef } from "./entities/enemies/catalog";
+import { CREEP_CATALOG, creepDef } from "./entities/enemies/catalog";
 import { resetProjectiles } from "./combat/pendingProjectiles";
 import { keep, keepBooks, resetKeep, spawnStandingTowers } from "./keep";
 import { newShield, newSpeedStats, resetSession, session, type BossRuntime } from "./session";
 import { freshLegacy, openingKeep, readLegacy, relicLoop, upgradeLegacy, writeLegacy } from "./waves/legacy";
 import { campaign, freshCampaign, readCampaign } from "./campaign";
+import { seasonProgress } from "./season";
+import { bindRunMode } from "./waves/mode";
 import type { AbilityKitState } from "@jgengine/core/combat/abilityKit";
 import type { WaveCountdownState } from "@jgengine/core/waves/waveCountdown";
-import { WARDEN_ID } from "./waves/manifest";
+import { MINIBOSS_ID } from "./waves/manifest";
 import type { EncounterState } from "@jgengine/core/waves/encounter";
 import type { PressurePlan } from "@jgengine/core/waves/pressure";
 import { KEEP_POINT, ROUTES, SPAWN_POINT_KEY } from "./world/path";
 import { captureKeepThumb, keepProfile } from "./thumbs";
 import { defineStore } from "@jgengine/core/store/defineStore";
+import { activeMap, type MapId } from "../maps";
 
-/** The keeps a player can hold. One document per keep, all inside the shared save document. */
+/** The streets a player can keep. One document per street, all inside the shared save document (slot ids keep their first names). */
 export const KEEP_SLOTS = ["keep", "ward", "beacon"] as const;
-export const KEEP_LABEL: Record<string, string> = { keep: "The Keep", ward: "The Ward", beacon: "The Beacon" };
+export const KEEP_LABEL: Record<string, string> = { keep: "Maple Street", ward: "Elm Street", beacon: "Oak Street" };
 
 /** A document written before the keep was a world: its purse, walls and wave flags sat in this section. */
 interface PreWorldFields {
@@ -44,7 +47,7 @@ interface PreWorldFields {
 
 /**
  * The real-time half of a run as the save document stores it: the clock, the wave director, the
- * Warden and every raider mid-route. Gold, lives, plots, towers and builds are the `world` section.
+ * boss and every piece of tech mid-route. Cash, attention, plots, workers and hires are the `world` section.
  */
 export interface DefenseSave extends PreWorldFields {
   clock: ClockSnapshot;
@@ -53,7 +56,26 @@ export interface DefenseSave extends PreWorldFields {
   boss: BossRuntime | null;
   openingComposition: string[];
   creepSeq: number;
-  creeps: { instanceId: string; catalogId: string; path: PathFollowState; route?: string; shield?: number; healIn?: number }[];
+  creeps: {
+    instanceId: string;
+    catalogId: string;
+    path: PathFollowState;
+    route?: string;
+    shield?: number;
+    healIn?: number;
+    notifyIn?: number;
+    alive?: number;
+    dropped?: boolean;
+    installing?: number;
+    updated?: boolean;
+    power?: number | null;
+  }[];
+  /** Plots a drone's parcel is blocking. */
+  parcels?: string[];
+  /** Spare lots the town bought open this day. */
+  spares?: string[];
+  /** The map the day was played on; its plots only fit that map. */
+  map?: MapId;
   /** The clock to the next wave and what an early call would pay. */
   countdown?: WaveCountdownState;
   /** Ability cooldowns. */
@@ -75,8 +97,17 @@ export function captureDefense(ctx: GameContext): DefenseSave {
       route: creep.route,
       shield: creep.shield?.current() ?? 0,
       healIn: creep.healIn,
+      notifyIn: creep.notifyIn,
+      alive: creep.alive,
+      dropped: creep.dropped,
+      installing: creep.installing,
+      updated: creep.updated,
+      power: creep.power,
     })),
     countdown: session.countdown.snapshot(),
+    parcels: [...session.parcels],
+    spares: [...session.sinks.spares],
+    map: activeMap(),
     abilities: session.abilities.state(),
   };
 }
@@ -91,6 +122,8 @@ const worldLoaded = perContext(() => ({ restored: false }));
  */
 export function restoreDefense(ctx: GameContext, save: DefenseSave): void {
   ctx.time.hydrate(save.clock);
+  // The campaign section loads first, so the career's mode says which waves this run was on.
+  bindRunMode(campaign.read(ctx).mode);
   for (const id of [...session.creeps.keys(), BASE_ENTITY_ID]) ctx.scene.entity.despawn(id);
   resetSession();
   resetProjectiles();
@@ -99,7 +132,7 @@ export function restoreDefense(ctx: GameContext, save: DefenseSave): void {
   session.pressure = { ...save.pressure };
   session.boss = save.boss === null ? null : {
     instanceId: save.boss.instanceId,
-    unitId: save.boss.unitId ?? WARDEN_ID,
+    unitId: save.boss.unitId ?? MINIBOSS_ID,
     state: { ...save.boss.state },
     stance: save.boss.stance,
   };
@@ -108,10 +141,14 @@ export function restoreDefense(ctx: GameContext, save: DefenseSave): void {
 
   ctx.scene.entity.spawn(BASE_CATALOG_ID, { id: BASE_ENTITY_ID, position: KEEP_POINT, role: "prop" });
   if (!worldLoaded(ctx).restored) migratePreWorld(ctx, save);
+  session.parcels = new Set((save.parcels ?? []).filter((id) => typeof id === "string"));
+  session.sinks.spares = new Set((save.spares ?? []).filter((id) => typeof id === "string"));
 
   if (save.countdown !== undefined) session.countdown.restore(save.countdown);
   if (save.abilities !== undefined) session.abilities.restore(save.abilities);
   for (const creep of save.creeps) {
+    // Something saved under a name this build no longer fields is left off the street.
+    if (CREEP_CATALOG[creep.catalogId] === undefined) continue;
     const def = creepDef(creep.catalogId);
     ctx.scene.entity.spawn(creep.catalogId, { id: creep.instanceId, position: creep.path.position, role: "npc" });
     ctx.scene.entity.setPose(creep.instanceId, { position: creep.path.position, rotationY: creep.path.heading });
@@ -126,6 +163,12 @@ export function restoreDefense(ctx: GameContext, save: DefenseSave): void {
       speedStats: newSpeedStats(def.speed),
       shield,
       healIn: creep.healIn ?? def.heals?.everySeconds ?? 0,
+      notifyIn: creep.notifyIn ?? def.notify?.everySeconds ?? 0,
+      alive: creep.alive ?? 0,
+      dropped: creep.dropped ?? false,
+      installing: creep.installing ?? 0,
+      updated: creep.updated ?? false,
+      power: def.power === undefined ? null : (typeof creep.power === "number" ? creep.power : def.power.max),
     });
   }
 }
@@ -161,7 +204,7 @@ export function validDefenseSave(value: unknown): value is DefenseSave {
     typeof save.pressure === "object" && save.pressure !== null && Number.isSafeInteger(save.pressure.tier) &&
     Array.isArray(save.openingComposition) && Number.isSafeInteger(save.creepSeq) &&
     Array.isArray(save.creeps) && save.creeps.every((creep) =>
-      typeof creep?.instanceId === "string" && typeof creep.catalogId === "string" &&
+      typeof creep?.instanceId === "string" && typeof creep.catalogId === "string" && CREEP_CATALOG[creep.catalogId] !== undefined &&
       typeof creep.path === "object" && creep.path !== null && waypoint(creep.path.position) && number(creep.path.target) &&
       number(creep.path.heading) && typeof creep.path.done === "boolean" && number(creep.path.distanceTravelled))
   );
@@ -180,6 +223,25 @@ export function validWorldSave(value: unknown): value is WorldModelState {
   return Object.values(state.instances ?? {}).every((tower) =>
     typeof tower === "object" && tower !== null && keep.def.kinds?.[tower.kind] !== undefined &&
     typeof tower.slot === "string" && plots.has(tower.slot) && typeof tower.ready === "boolean");
+}
+
+/**
+ * Whether this build can run a stored keep: every worker in its world a trade this build hires, and every
+ * piece of tech in its day one this build fields. A keep from before the town was Do Not Disturb (towers
+ * `tower_*`, raiders `raider_*`) fails: it is listed as an older build's, never resumed or picked for a new
+ * day while another street is free, and its bytes stay where they are.
+ */
+export function keepThisBuildRuns(systems: Readonly<Record<string, unknown>>): boolean {
+  const career = systems["campaign"];
+  if (typeof career === "object" && career !== null && "difficulty" in career
+    && (career.difficulty === "squire" || career.difficulty === "knight" || career.difficulty === "warlord")) return false;
+  if (systems["world"] !== undefined && !validWorldSave(systems["world"])) return false;
+  return systems["defense"] === undefined || validDefenseSave(systems["defense"]);
+}
+
+/** Whether a listed keep is one this build can open (see {@link keepThisBuildRuns}). */
+export function keepOpens(slot: SaveSlotMeta): boolean {
+  return !slot.empty && slotNumber(slot, "olderBuild") !== 1;
 }
 
 const boundSave = perContext(() => ({ save: null as GameSave | null }));
@@ -243,7 +305,7 @@ export async function withdrawKeep(ctx: GameContext): Promise<void> {
   if (!keepCanCheckpoint(ctx)) return;
   await captureKeepThumb();
   await checkpointKeep(ctx, 1);
-  if (!keepCanCheckpoint(ctx)) throw new Error("The keep changed or could not be saved.");
+  if (!keepCanCheckpoint(ctx)) throw new Error("The street changed or could not be saved.");
   await refreshBeaconSlots(ctx);
 }
 
@@ -390,6 +452,7 @@ export const beaconSlots: SaveSlots = createSaveSlots({
 export function refreshBeaconSlots(ctx: GameContext): Promise<SaveSlotsRefresh> {
   return refreshSaveSlots(gameSaveSlotSource(beaconSave(ctx)), beaconSlots, {
     nameOf: (slot, document) => {
+      if (!keepThisBuildRuns(document.systems)) return `${KEEP_LABEL[slot] ?? slot} · kept by an older build`;
       const commander = profileText(document.systems["profile"], "commander");
       if (commander !== null) return commander;
       const defense = document.systems["defense"];
@@ -397,6 +460,7 @@ export function refreshBeaconSlots(ctx: GameContext): Promise<SaveSlotsRefresh> 
       return `${KEEP_LABEL[slot] ?? slot} · wave ${wave}`;
     },
     metaOf: (_slot, document): Record<string, string | number> => {
+      if (!keepThisBuildRuns(document.systems)) return { olderBuild: 1 };
       const defense = document.systems["defense"];
       if (!validDefenseSave(defense)) return {};
       const profile = document.systems["profile"];
@@ -409,6 +473,9 @@ export function refreshBeaconSlots(ctx: GameContext): Promise<SaveSlotsRefresh> 
         gold: Number(facts["keep.gold"] ?? 0),
         lives: Number(facts["keep.lives"] ?? 0),
         wave: defense.encounter.wave + 1,
+        map: defense.map ?? "main-street",
+        season: seasonProgress(readCampaign(document.systems["campaign"]) ?? freshCampaign()).held,
+        overtime: (readCampaign(document.systems["campaign"]) ?? freshCampaign()).overtime[0]?.wave ?? 0,
         ...(thumbnail === null ? {} : { thumbnail }),
       };
     },
@@ -423,7 +490,7 @@ export async function saveToSlot(ctx: GameContext, slot: string): Promise<void> 
   if (save.slot() !== slot) await save.switchSlot(slot);
   await save.save();
   const state = checkpoints(ctx);
-  if (save.status() === "error") { state.failed = true; unsavedKeep.write(ctx, true); throw new Error("The keep could not be saved."); }
+  if (save.status() === "error") { state.failed = true; unsavedKeep.write(ctx, true); throw new Error("The street could not be saved."); }
   state.slot = slot;
   state.raw = keepBytes(slot);
   state.failed = false;
@@ -453,19 +520,26 @@ export function firstEmptyKeep(): string | null {
   return empty?.id ?? null;
 }
 
-/** Where a new defense goes: an empty keep, or the oldest one when every keep is already held. */
+const byAge = (a: SaveSlotMeta, b: SaveSlotMeta) => (a.savedAt ?? 0) - (b.savedAt ?? 0);
+
+/**
+ * Where a new defense goes: an empty keep, else the oldest one this build opens, and an older build's keep
+ * only when every street holds one.
+ */
 export function keepForNewRun(): string | null {
   const empty = firstEmptyKeep();
   if (empty !== null) return empty;
-  const held = beaconSlots.list()
-    .filter((slot) => !slot.empty)
-    .sort((a, b) => (a.savedAt ?? 0) - (b.savedAt ?? 0));
-  return held[0]?.id ?? null;
+  const held = beaconSlots.list().filter((slot) => !slot.empty).sort(byAge);
+  return (held.find(keepOpens) ?? held[0])?.id ?? null;
 }
 
-/** The keep `Continue` resumes — the newest document, not a remembered flag. */
+/** The keep `Continue` resumes: the newest document this build opens, not a remembered flag. */
+export function newestKeepSlot(): SaveSlotMeta | null {
+  return beaconSlots.list().filter(keepOpens).sort(byAge).at(-1) ?? null;
+}
+
 export function newestKeep(): string | null {
-  return beaconSlots.mostRecent()?.id ?? null;
+  return newestKeepSlot()?.id ?? null;
 }
 
 /** Draft a fresh run into a keep: the run that follows is saved under that keep. */
@@ -483,5 +557,4 @@ export async function prepareKeep(ctx: GameContext, slot: string): Promise<void>
   state.failed = false;
   unsavedKeep.write(ctx, true);
 }
-
 
