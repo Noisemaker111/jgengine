@@ -2,25 +2,25 @@ import type { SpoilRule } from "../../engine-local/inventory/spoilage";
 import type { VitalDose } from "@jgengine/core/stats/vitals";
 import type { ToolProfile } from "@jgengine/core/world/resourceNode";
 
-import { EGG_LABEL, EGG_SIZES, eggItem, KIBBLE_LABEL, KIBBLE_TIERS, kibbleItem } from "./kibble";
+import { EGG_LABEL, EGG_SIZES, eggItem, FIRMWARE_LABEL, FIRMWARE_TIERS, firmwareItem } from "./firmware";
 import { SPECIES } from "./species";
 import { STRUCTURES } from "./structures";
 
 /**
- * Food goes off in the bag, a unit at a time per stack, as in ARK: raw meat in 10 minutes, cooked meat
- * in 20, both into spoiled meat, the narcotic's base. Spoiled meat itself rots away in an hour.
+ * Gel goes off in the bag, a unit at a time per stack: raw biogel in 10 minutes, gel rations
+ * in 20, both into soured gel, the drain spike's base. Soured gel itself breaks down in an hour.
  */
 export const SPOILS: Readonly<Record<string, SpoilRule>> = {
-  raw_meat: { seconds: 600, into: "spoiled_meat" },
-  raw_prime_meat: { seconds: 600, into: "spoiled_meat" },
-  cooked_meat: { seconds: 1200, into: "spoiled_meat" },
-  spoiled_meat: { seconds: 3600, into: null },
-  // ARK's wild eggs and kibble go bad too, kibble much slower (approx).
+  biogel: { seconds: 600, into: "soured_gel" },
+  prime_biogel: { seconds: 600, into: "soured_gel" },
+  gel_ration: { seconds: 1200, into: "soured_gel" },
+  soured_gel: { seconds: 3600, into: null },
+  // Wild cores and firmware go bad too, firmware much slower (approx).
   ...Object.fromEntries(EGG_SIZES.map((size) => [eggItem(size), { seconds: 1800, into: null }])),
-  ...Object.fromEntries(KIBBLE_TIERS.map((tier) => [kibbleItem(tier), { seconds: 7200, into: null }])),
+  ...Object.fromEntries(FIRMWARE_TIERS.map((tier) => [firmwareItem(tier), { seconds: 7200, into: null }])),
 };
 
-/** What eating or drinking one unit does to the survivor. */
+/** What slotting one unit does to the technician. */
 export interface Consume {
   food?: number;
   water?: number;
@@ -31,27 +31,27 @@ export interface Consume {
 
 /** A tool's swing: how it gathers, how far it reaches and what it hits for. */
 export interface ToolDef {
-  /** Gathering against trees, rocks and bushes. */
+  /** Gathering against cable trees, rocks and coil shrubs. */
   gather: ToolProfile;
   /** Metres. */
   reach: number;
   /** Damage at 100% melee. */
   damage: number;
-  /** What a hit doses into a creature's body, at 100% melee (a club's torpor knocks out). */
+  /** What a hit doses into a bot, at 100% melee (a club's discharge shuts it down). */
   hits?: readonly VitalDose[];
   /** Stamina per swing. */
   stamina: number;
   /** Seconds between swings. */
   cooldown: number;
-  /** What a structure tier sees this hit as (ARK: wood ignores fists and stone tools). Default `"primitive"`. */
+  /** What a structure tier sees this hit as (timber ignores fists and stone tools). Default `"primitive"`. */
   damageClass?: "fist" | "primitive" | "ranged" | "metal";
-  /** A weapon that fires instead of swinging: a click spends one ammo and hits the first creature along the aim. */
+  /** A weapon that fires instead of swinging: a click spends one ammo and hits the first bot along the aim. */
   ranged?: RangedDef;
   /** Swings or shots that land before it breaks; absent for what never wears. */
   durability?: number;
 }
 
-/** What one shot of an ammo lands: damage, and doses into the body it hits (a tranq arrow's torpor, a bola's hold). */
+/** What one shot of an ammo lands: damage, and doses into the bot it hits (an EMP arrow's discharge, a Mag Bola's hold). */
 export interface ShotDef {
   damage: number;
   doses: readonly VitalDose[];
@@ -66,7 +66,7 @@ export interface RangedDef {
 
 export type ItemKind = "resource" | "consumable" | "tool" | "structure" | "armor" | "saddle" | "ammo";
 
-/** One item as the survivor carries it: weight in kg per unit and how many stack in one slot. */
+/** One item as the technician carries it: weight in kg per unit and how many stack in one slot. */
 export interface ItemDef {
   id: string;
   label: string;
@@ -77,11 +77,11 @@ export interface ItemDef {
   tool?: ToolDef;
   /** Armour: the body slot it is worn in and how far it widens the comfortable band, in °C. */
   wear?: WearDef;
-  /** Short words for the tooltip, ours not ARK's. */
+  /** Short words for the tooltip. */
   note: string;
 }
 
-/** ARK's armour slots, in the order its inventory lists them. */
+/** The armour slots, in the order the inventory lists them. */
 export const GEAR_SLOTS = [
   { id: "head", label: "Head" },
   { id: "torso", label: "Torso" },
@@ -94,27 +94,27 @@ export type GearSlot = (typeof GEAR_SLOTS)[number]["id"];
 
 export interface WearDef {
   slot: GearSlot;
-  /** °C added to the top of the comfortable band (ARK's hyperthermal insulation). */
+  /** °C added to the top of the comfortable band (heat shielding). */
   heatC: number;
-  /** °C taken off the bottom of the comfortable band (ARK's hypothermal insulation). */
+  /** °C taken off the bottom of the comfortable band (cold shielding). */
   coldC: number;
 }
 
-/** Cloth keeps the sun off more than it keeps the cold out; five pieces add 10 °C at the hot end and 7.5 °C at the cold end. */
+/** Thermal cloth keeps the sun off more than it keeps the cold out; five pieces add 10 °C at the hot end and 7.5 °C at the cold end. */
 const cloth = (id: string, label: string, slot: GearSlot, weight: number): ItemDef => ({
   id, label, kind: "armor", weight, stack: 1, wear: { slot, heatC: 2, coldC: 1.5 }, note: "Keeps the sun off. Double-click to wear it.",
 });
 
 const resource = (id: string, label: string, weight: number, stack: number, note: string): ItemDef => ({ id, label, kind: "resource", weight, stack, note });
-const berry = (id: string, label: string, consume: Consume, note: string): ItemDef => ({ id, label, kind: "consumable", weight: 0.1, stack: 100, consume, note });
+const pod = (id: string, label: string, consume: Consume, note: string): ItemDef => ({ id, label, kind: "consumable", weight: 0.1, stack: 100, consume, note });
 
 /**
- * Bare hands: ARK's 8-damage punch, thatch from trees, a little stone from rocks. A punch knocks out
- * as well as hurts: ARK deals 1.75x a fist's damage as torpor, so a dodo sleeps before it dies.
- * Each tool's `hits` are the doses one hit lands in a creature's body.
+ * Bare hands: an 8-damage punch, foil from cable trees, a little stone from rocks. A punch drains charge
+ * as well as hurts: it lands 1.75x its damage as discharge, so a mowbot shuts down before it is wrecked.
+ * Each tool's `hits` are the doses one hit lands in a bot.
  */
 export const FIST: ToolDef = {
-  gather: { power: 1, biases: { thatch: 1, wood: 0.35, stone: 0.5, flint: 0.25, fiber: 0, raw_meat: 0.5, hide: 0.5 }, defaultBias: 0 },
+  gather: { power: 1, biases: { foil: 1, timber: 0.35, stone: 0.5, flint: 0.25, filament: 0, biogel: 0.5, salvage: 0.5 }, defaultBias: 0 },
   reach: 1.6,
   damage: 8,
   hits: [{ vital: "torpor", amount: 8 * 1.75 }],
@@ -123,9 +123,9 @@ export const FIST: ToolDef = {
   cooldown: 0.55,
 };
 
-/** Hand picking with E: fiber and berries from bushes, stones off the ground. */
+/** Hand picking with E: filament and pods from coil shrubs, stones off the ground. */
 export const PICK_UP: ToolDef = {
-  gather: { power: 1, biases: { fiber: 1, stone: 1, flint: 1 }, defaultBias: 1 },
+  gather: { power: 1, biases: { filament: 1, stone: 1, flint: 1 }, defaultBias: 1 },
   reach: 2.2,
   damage: 0,
   stamina: 0,
@@ -133,124 +133,124 @@ export const PICK_UP: ToolDef = {
 };
 
 export const ITEMS: readonly ItemDef[] = [
-  resource("thatch", "Thatch", 0.02, 200, "Bundled twigs and leaves, punched from trees."),
-  resource("wood", "Wood", 0.5, 100, "Logs chopped from trees. A hatchet gets far more."),
+  resource("foil", "Foil", 0.02, 200, "Light metal sheet torn from cable trees."),
+  resource("timber", "Scrap Timber", 0.5, 100, "Beam stock chopped from cable trees. A hatchet gets far more."),
   resource("stone", "Stone", 0.5, 100, "Broken rock. A hatchet on boulders gets plenty."),
   resource("flint", "Flint", 0.05, 100, "Sharp stone flakes. A pick on boulders gets plenty."),
-  resource("fiber", "Fiber", 0.01, 300, "Plant fiber pulled from bushes by hand."),
-  resource("hide", "Hide", 0.01, 200, "Skin from a carcass."),
+  resource("filament", "Filament", 0.01, 300, "Fine wire pulled from coil shrubs by hand."),
+  resource("salvage", "Salvage", 0.01, 200, "Plating, wire and servos stripped from a wreck."),
   resource("metal", "Metal", 1, 300, "Raw ore from the glinting rocks high in the mountains."),
-  resource("metal_ingot", "Metal Ingot", 1, 200, "Smelted from metal ore in a lit refining forge. Metal tools are made of it."),
+  resource("metal_ingot", "Metal Ingot", 1, 200, "Smelted from metal ore in a lit smelter. Metal tools are made of it."),
   resource("obsidian", "Obsidian", 1, 100, "Black volcanic glass from the volcano and the high cliffs."),
   resource("crystal", "Crystal", 1, 100, "Clear shards from the highest peaks and the snow."),
   resource("oil", "Oil", 0.2, 100, "Thick black oil from the dark rocks on the frozen shore."),
-  resource("sparkpowder", "Sparkpowder", 0.01, 100, "Ground flint and stone that lights fires."),
-  resource("mejoberry_seed", "Mejoberry Seed", 0.01, 100, "Picked from berry bushes now and then. Plant it in a crop plot."),
-  resource("fertilizer", "Fertilizer", 0.1, 20, "Ground from spoiled meat and thatch. A crop plot's crop grows only while it has some."),
-  // ARK's cave artifacts: one on a pedestal at the end of each cave, back half an hour after it is taken.
-  resource("artifact_clever", "Artifact of the Clever", 1, 1, "A glowing relic from the deepest chamber of the central cave; the island's guardian wants it."),
-  resource("artifact_skylord", "Artifact of the Skylord", 1, 1, "A glowing relic from the deepest chamber of the north-west cave. The Broodmother never asks for it; brood gauntlets are made with it."),
-  resource("artifact_hunter", "Artifact of the Hunter", 1, 1, "A glowing relic from the deepest chamber of the lower south cave; the island's guardian wants it."),
-  resource("artifact_devourer", "Artifact of the Devourer", 1, 1, "A glowing relic from the deepest chamber of the north-east cave. The Broodmother never asks for it; brood treads are made with it."),
-  resource("artifact_pack", "Artifact of the Pack", 1, 1, "A glowing relic from the deepest chamber of the upper south cave. The Broodmother never asks for it; brood greaves are made with it."),
-  resource("artifact_massive", "Artifact of the Massive", 1, 1, "A glowing relic from the deepest chamber of the lava cave; the island's guardian wants it."),
-  resource("artifact_immune", "Artifact of the Immune", 1, 1, "A glowing relic from the deepest chamber of the swamp cave. The Broodmother never asks for it; brood gauntlets are made with it."),
-  resource("artifact_strong", "Artifact of the Strong", 1, 1, "A glowing relic from the deepest chamber of the snow cave. The Broodmother never asks for it; brood greaves are made with it."),
-  // The Broodmother's tribute trophies, found on the bodies of the creatures that carry them, and what she leaves.
-  resource("argentavis_talon", "Argentavis Talon", 2, 100, "Found on a dead Argentavis. The Broodmother's Beta and Alpha tribute asks for them."),
-  resource("sarcosuchus_skin", "Sarcosuchus Skin", 2, 100, "Found on a dead Sarco. The Broodmother's Beta and Alpha tribute asks for them."),
-  resource("sauropod_vertebra", "Sauropod Vertebra", 2, 100, "Found on a dead Brontosaurus or Diplodocus. The Broodmother's Beta and Alpha tribute asks for them."),
-  resource("titanoboa_venom", "Titanoboa Venom", 2, 100, "Found on a dead Titanoboa. The Broodmother's Beta and Alpha tribute asks for them."),
-  resource("element", "Element", 0.1, 100, "Strange glowing matter the guardians leave behind. The element pick and brood gear are made with it."),
-  resource("spider_flag", "Spider Flag", 2, 1, "A banner of the Broodmother, for whoever beat her. Brood greaves are sewn from it."),
-  resource("broodmother_trophy_gamma", "Gamma Broodmother Trophy", 5, 1, "Proof you beat the Gamma Broodmother. Brood greaves are made around it."),
-  resource("broodmother_trophy_beta", "Beta Broodmother Trophy", 5, 1, "Proof you beat the Beta Broodmother. Brood gauntlets are made around it."),
-  resource("broodmother_trophy_alpha", "Alpha Broodmother Trophy", 5, 1, "Proof you beat the Alpha Broodmother. Brood treads are made around it."),
-  { id: "raw_meat", label: "Raw Meat", kind: "consumable", weight: 0.1, stack: 40, consume: { food: 10, health: -5 }, note: "Edible, barely. Cook it on a campfire." },
-  { id: "raw_prime_meat", label: "Raw Prime Meat", kind: "consumable", weight: 0.1, stack: 20, consume: { food: 15, health: -5 }, note: "The best cut. Carnivores tame fastest on it." },
-  { id: "cooked_meat", label: "Cooked Meat", kind: "consumable", weight: 0.1, stack: 40, consume: { food: 20, health: 8 }, note: "Filling and heals a little." },
-  { id: "spoiled_meat", label: "Spoiled Meat", kind: "consumable", weight: 0.1, stack: 50, consume: { food: 5, health: -10, torpor: 25 }, note: "Rotten. Good for making narcotics." },
-  berry("mejoberry", "Mejoberry", { food: 1.5, water: 0.2 }, "A sweet berry plant-eaters love."),
-  berry("amarberry", "Amarberry", { food: 1.5, water: 0.2 }, "A common red berry."),
-  berry("azulberry", "Azulberry", { food: 1.5, water: 0.2 }, "A common blue berry."),
-  berry("tintoberry", "Tintoberry", { food: 1.5, water: 0.2 }, "A common yellow berry."),
-  berry("narcoberry", "Narcoberry", { food: 1.5, torpor: 8 }, "Makes the eater drowsy."),
-  berry("stimberry", "Stimberry", { food: 1.5, water: -5, torpor: -7.5 }, "Wakes the eater up and dries them out."),
-  // Wild eggs (ARK's unfertilized eggs): edible, but worth more cooked into kibble.
-  ...EGG_SIZES.map((size): ItemDef => ({ id: eggItem(size), label: EGG_LABEL[size], kind: "consumable", weight: 0.5, stack: 100, consume: { food: 10, health: -2 }, note: "Laid by a wild creature. Cook it into kibble in a cooking pot." })),
-  ...KIBBLE_TIERS.map((tier): ItemDef => ({ id: kibbleItem(tier), label: KIBBLE_LABEL[tier], kind: "consumable", weight: 0.1, stack: 100, consume: { food: 30 }, note: "Taming food. Creatures of this tier and below tame fastest and cleanest on it." })),
-  { id: "narcotic", label: "Narcotic", kind: "consumable", weight: 0.1, stack: 100, consume: { health: -5, torpor: 40 }, note: "Force-fed to a sleeping creature to keep it under." },
-  { id: "stimulant", label: "Stimulant", kind: "consumable", weight: 0.1, stack: 100, consume: { stamina: 30, water: -10, torpor: -40 }, note: "Wakes the eater fast." },
+  resource("spark_grit", "Spark Grit", 0.01, 100, "Ground flint and stone that lights fires."),
+  resource("glowpod_chip", "Glowpod Seed Chip", 0.01, 100, "Picked from pod shrubs now and then. Plant it in a circuit bed."),
+  resource("fertilizer", "Slag Fertilizer", 0.1, 20, "Ground from soured gel and foil. A circuit bed's circuitry grows only while it has some."),
+  // Data shards: one on a pedestal at the end of each cave, back half an hour after it is taken.
+  resource("shard_logic", "Data Shard: Logic", 1, 1, "A glowing colony data shard from the deepest chamber of the Undervault; the island's guardian wants it."),
+  resource("shard_aerial", "Data Shard: Aerial", 1, 1, "A glowing colony data shard from the deepest chamber of the Maze Vault. The Hivemind never asks for it; hive gauntlets are made with it."),
+  resource("shard_tracker", "Data Shard: Tracker", 1, 1, "A glowing colony data shard from the deepest chamber of the Breathing Hollow; the island's guardian wants it."),
+  resource("shard_shredder", "Data Shard: Shredder", 1, 1, "A glowing colony data shard from the deepest chamber of the Flooded Conduit. The Hivemind never asks for it; hive treads are made with it."),
+  resource("shard_swarm", "Data Shard: Swarm", 1, 1, "A glowing colony data shard from the deepest chamber of the Lamp Gallery. The Hivemind never asks for it; hive greaves are made with it."),
+  resource("shard_bulk", "Data Shard: Bulk", 1, 1, "A glowing colony data shard from the deepest chamber of the Furnace Shaft; the island's guardian wants it."),
+  resource("shard_firewall", "Data Shard: Firewall", 1, 1, "A glowing colony data shard from the deepest chamber of the Mire Vault. The Hivemind never asks for it; hive gauntlets are made with it."),
+  resource("shard_torque", "Data Shard: Torque", 1, 1, "A glowing colony data shard from the deepest chamber of the Frost Vault. The Hivemind never asks for it; hive greaves are made with it."),
+  // The Hivemind's tribute trophies, found in the wrecks of the bots that carry them, and what she leaves.
+  resource("homer_beacon", "Homer Homing Beacon", 2, 100, "Found in a wrecked Homer. The Hivemind's Surge tribute asks for them."),
+  resource("arcwire_coil", "Arcwire Coil", 2, 100, "Found in a wrecked Arcwire. The Hivemind's Surge tribute asks for them."),
+  resource("hoover_turbine", "Hoover Turbine", 2, 100, "Found in a wrecked Hoover Leviathan or Pylon Walker. The Hivemind's Blackout tribute asks for them."),
+  resource("coilcobra_capacitor", "Coilcobra Capacitor", 2, 100, "Found in a wrecked Coilcobra. The Hivemind's Blackout tribute asks for them."),
+  resource("alloy", "Hive Alloy", 0.1, 100, "Strange glowing matter the guardians leave behind. The alloy pick and hive gear are made with it."),
+  resource("hive_flag", "Hive Banner", 2, 1, "A banner of the Hivemind, for whoever beat her. Hive greaves are woven from it."),
+  resource("hivemind_trophy_gamma", "Relay Hivemind Trophy", 5, 1, "Proof you beat the Relay Hivemind. Hive greaves are made around it."),
+  resource("hivemind_trophy_beta", "Surge Hivemind Trophy", 5, 1, "Proof you beat the Surge Hivemind. Hive gauntlets are made around it."),
+  resource("hivemind_trophy_alpha", "Blackout Hivemind Trophy", 5, 1, "Proof you beat the Blackout Hivemind. Hive treads are made around it."),
+  { id: "biogel", label: "Raw Biogel", kind: "consumable", weight: 0.1, stack: 40, consume: { food: 10, health: -5 }, note: "Conductive gel from a wreck's reserve tank. The colony printed it as fuel; the bots learned to run on it. Cure it on a campfire." },
+  { id: "prime_biogel", label: "Prime Biogel", kind: "consumable", weight: 0.1, stack: 20, consume: { food: 15, health: -5 }, note: "Rich gel from a big machine's core tank. Scavenger bots upload fastest on it." },
+  { id: "gel_ration", label: "Gel Ration", kind: "consumable", weight: 0.1, stack: 40, consume: { food: 20, health: 8 }, note: "A full charge, and repairs a little." },
+  { id: "soured_gel", label: "Soured Gel", kind: "consumable", weight: 0.1, stack: 50, consume: { food: 5, health: -10, torpor: 25 }, note: "Gone sour and conductive. Ground into drain spikes." },
+  pod("glowpod", "Glowpod", { food: 1.5, water: 0.2 }, "A bright pod grazer bots love."),
+  pod("rustpod", "Rustpod", { food: 1.5, water: 0.2 }, "A common red pod."),
+  pod("cobaltpod", "Cobaltpod", { food: 1.5, water: 0.2 }, "A common blue pod."),
+  pod("amberpod", "Amberpod", { food: 1.5, water: 0.2 }, "A common yellow pod."),
+  pod("drainpod", "Drainpod", { food: 1.5, torpor: 8 }, "Drains whoever slots it toward shutdown."),
+  pod("joltpod", "Joltpod", { food: 1.5, water: -5, torpor: -7.5 }, "Jolts whoever slots it awake and boils off coolant."),
+  // Wild cores: a charge in a pinch, but worth more flashed into firmware.
+  ...EGG_SIZES.map((size): ItemDef => ({ id: eggItem(size), label: EGG_LABEL[size], kind: "consumable", weight: 0.5, stack: 100, consume: { food: 10, health: -2 }, note: "A spare core shed by a wild bot. Flash it into firmware in a flash pot." })),
+  ...FIRMWARE_TIERS.map((tier): ItemDef => ({ id: firmwareItem(tier), label: FIRMWARE_LABEL[tier], kind: "consumable", weight: 0.1, stack: 100, consume: { food: 30 }, note: "Firmware: bots of this tier and below upload fastest and cleanest on it." })),
+  { id: "drain_spike", label: "Drain Spike", kind: "consumable", weight: 0.1, stack: 100, consume: { health: -5, torpor: 40 }, note: "Jacked into a downed bot's port to keep its battery flat." },
+  { id: "jumpstart", label: "Jumpstart", kind: "consumable", weight: 0.1, stack: 100, consume: { stamina: 30, water: -10, torpor: -40 }, note: "Jolts a discharged unit back up fast." },
   {
-    id: "stone_pick", label: "Stone Pick", kind: "tool", weight: 1, stack: 1, note: "Thatch from trees, flint from rocks, ore from metal, obsidian, crystal and oil rocks.",
-    tool: { durability: 40, gather: { power: 1.5, biases: { thatch: 1.6, wood: 0.25, flint: 1.6, stone: 0.35, metal: 1.6, obsidian: 1.6, crystal: 1.6, oil: 1.6, raw_meat: 1.4, hide: 0.4 }, defaultBias: 0 }, reach: 2.2, damage: 15, stamina: 3, cooldown: 0.7 },
+    id: "stone_pick", label: "Stone Pick", kind: "tool", weight: 1, stack: 1, note: "Foil from cable trees, flint from rocks, ore from metal, obsidian, crystal and oil rocks.",
+    tool: { durability: 40, gather: { power: 1.5, biases: { foil: 1.6, timber: 0.25, flint: 1.6, stone: 0.35, metal: 1.6, obsidian: 1.6, crystal: 1.6, oil: 1.6, biogel: 1.4, salvage: 0.4 }, defaultBias: 0 }, reach: 2.2, damage: 15, stamina: 3, cooldown: 0.7 },
   },
   {
-    id: "stone_hatchet", label: "Stone Hatchet", kind: "tool", weight: 1, stack: 1, note: "Wood from trees, stone from rocks.",
-    tool: { durability: 40, gather: { power: 1.5, biases: { wood: 2.2, thatch: 0.3, stone: 2.2, flint: 0.25, metal: 0.3, obsidian: 0.25, crystal: 0.25, oil: 0.25, hide: 1.4, raw_meat: 0.4 }, defaultBias: 0 }, reach: 2.2, damage: 10, stamina: 3, cooldown: 0.7 },
+    id: "stone_hatchet", label: "Stone Hatchet", kind: "tool", weight: 1, stack: 1, note: "Scrap timber from cable trees, stone from rocks.",
+    tool: { durability: 40, gather: { power: 1.5, biases: { timber: 2.2, foil: 0.3, stone: 2.2, flint: 0.25, metal: 0.3, obsidian: 0.25, crystal: 0.25, oil: 0.25, salvage: 1.4, biogel: 0.4 }, defaultBias: 0 }, reach: 2.2, damage: 10, stamina: 3, cooldown: 0.7 },
   },
-  // ARK's metal tools: more of everything per swing, they last longer, and only metal breaks stone (numbers approx).
+  // Metal tools: more of everything per swing, they last longer, and only metal breaks stone (numbers approx).
   {
     id: "metal_pick", label: "Metal Pick", kind: "tool", weight: 1, stack: 1, note: "Far more flint and ore than a stone pick, and it breaks stone.",
-    tool: { durability: 100, gather: { power: 2.5, biases: { thatch: 1.6, wood: 0.25, flint: 1.6, stone: 0.35, metal: 1.6, obsidian: 1.6, crystal: 1.6, oil: 1.6, raw_meat: 1.4, hide: 0.4 }, defaultBias: 0 }, reach: 2.2, damage: 20, damageClass: "metal", stamina: 3, cooldown: 0.7 },
+    tool: { durability: 100, gather: { power: 2.5, biases: { foil: 1.6, timber: 0.25, flint: 1.6, stone: 0.35, metal: 1.6, obsidian: 1.6, crystal: 1.6, oil: 1.6, biogel: 1.4, salvage: 0.4 }, defaultBias: 0 }, reach: 2.2, damage: 20, damageClass: "metal", stamina: 3, cooldown: 0.7 },
   },
   {
-    id: "metal_hatchet", label: "Metal Hatchet", kind: "tool", weight: 1, stack: 1, note: "Far more wood and stone than a stone hatchet, and it breaks stone.",
-    tool: { durability: 100, gather: { power: 2.5, biases: { wood: 2.2, thatch: 0.3, stone: 2.2, flint: 0.25, metal: 0.3, obsidian: 0.25, crystal: 0.25, oil: 0.25, hide: 1.4, raw_meat: 0.4 }, defaultBias: 0 }, reach: 2.2, damage: 18, damageClass: "metal", stamina: 3, cooldown: 0.7 },
+    id: "metal_hatchet", label: "Metal Hatchet", kind: "tool", weight: 1, stack: 1, note: "Far more scrap timber and stone than a stone hatchet, and it breaks stone.",
+    tool: { durability: 100, gather: { power: 2.5, biases: { timber: 2.2, foil: 0.3, stone: 2.2, flint: 0.25, metal: 0.3, obsidian: 0.25, crystal: 0.25, oil: 0.25, salvage: 1.4, biogel: 0.4 }, defaultBias: 0 }, reach: 2.2, damage: 18, damageClass: "metal", stamina: 3, cooldown: 0.7 },
   },
-  // Past the Broodmother (ours, not ARK's): Element in a metal head gets the most from every rock and lasts three metal picks.
+  // Past the Hivemind: Hive Alloy in a metal head gets the most from every rock and lasts three metal picks.
   {
-    id: "element_pick", label: "Element Pick", kind: "tool", weight: 1, stack: 1, note: "Element set in metal: the most flint, ore, obsidian, crystal and oil a swing gets, and it breaks stone.",
-    tool: { durability: 300, gather: { power: 4, biases: { thatch: 1.6, wood: 0.25, flint: 1.6, stone: 0.35, metal: 1.6, obsidian: 1.6, crystal: 1.6, oil: 1.6, raw_meat: 1.4, hide: 0.4 }, defaultBias: 0 }, reach: 2.2, damage: 30, damageClass: "metal", stamina: 3, cooldown: 0.7 },
+    id: "alloy_pick", label: "Alloy Pick", kind: "tool", weight: 1, stack: 1, note: "Hive Alloy set in metal: the most flint, ore, obsidian, crystal and oil a swing gets, and it breaks stone.",
+    tool: { durability: 300, gather: { power: 4, biases: { foil: 1.6, timber: 0.25, flint: 1.6, stone: 0.35, metal: 1.6, obsidian: 1.6, crystal: 1.6, oil: 1.6, biogel: 1.4, salvage: 0.4 }, defaultBias: 0 }, reach: 2.2, damage: 30, damageClass: "metal", stamina: 3, cooldown: 0.7 },
   },
   {
-    id: "wooden_club", label: "Wooden Club", kind: "tool", weight: 1, stack: 1, note: "Knocks creatures out.",
-    // ARK's club lands about 3.75x its damage as torpor: a level-1 raptor (180 torpor) sleeps in 9 hits, a
-    // phiomia (240) in 12. Fists land more per swing than they did, but the club still outsleeps them.
+    id: "grounding_club", label: "Grounding Club", kind: "tool", weight: 1, stack: 1, note: "An insulated cudgel: every hit knocks charge out of a bot.",
+    // A club hit lands 20 discharge: a level-1 lodestone (180) shuts down in 9 hits, a
+    // craneback (240) in 12. Fists land more per swing than they did, but the club still drains faster.
     tool: { durability: 40, gather: { power: 1, biases: {}, defaultBias: 0 }, reach: 2.3, damage: 5, hits: [{ vital: "torpor", amount: 20 }], stamina: 6, cooldown: 0.9 },
   },
   {
-    id: "spear", label: "Spear", kind: "tool", weight: 2, stack: 1, note: "A long, sharp stick for fighting.",
-    tool: { durability: 30, gather: { power: 1, biases: { raw_meat: 1, hide: 0.5 }, defaultBias: 0 }, reach: 2.8, damage: 25, stamina: 7, cooldown: 0.9 },
+    id: "spear", label: "Spear", kind: "tool", weight: 2, stack: 1, note: "A long, sharpened rod for fighting.",
+    tool: { durability: 30, gather: { power: 1, biases: { biogel: 1, salvage: 0.5 }, defaultBias: 0 }, reach: 2.8, damage: 25, stamina: 7, cooldown: 0.9 },
   },
   { id: "torch", label: "Torch", kind: "tool", weight: 0.5, stack: 1, note: "Light and a little warmth.", tool: { gather: { power: 1, biases: {}, defaultBias: 0 }, reach: 1.8, damage: 8, stamina: 5, cooldown: 0.7 } },
-  cloth("cloth_shirt", "Cloth Shirt", "torso", 1),
-  cloth("cloth_pants", "Cloth Pants", "legs", 1),
-  cloth("cloth_hat", "Cloth Hat", "head", 0.5),
-  cloth("cloth_gloves", "Cloth Gloves", "hands", 0.5),
-  cloth("cloth_boots", "Cloth Boots", "feet", 0.5),
-  // Gear for the far end of the climb (ours, not ARK's): crystal from the snow peaks and oil from the frozen shore keep
-  // the cold out, and past the Broodmother her trophies, flag and Element, with the five artifacts her tribute never
-  // asks for, make brood gear that widens the comfortable band at both ends.
-  { id: "snow_mask", label: "Snow Mask", kind: "armor", weight: 1, stack: 1, wear: { slot: "head", heatC: 1, coldC: 6 }, note: "Crystal lenses in thick hide: the peaks' cold and glare stay out. Double-click to wear it." },
-  { id: "oilskin_coat", label: "Oilskin Coat", kind: "armor", weight: 3, stack: 1, wear: { slot: "torso", heatC: 3, coldC: 7 }, note: "Hide sealed with oil: the frozen shore's wind runs off it. Double-click to wear it." },
-  { id: "brood_greaves", label: "Brood Greaves", kind: "armor", weight: 4, stack: 1, wear: { slot: "legs", heatC: 6, coldC: 6 }, note: "Built round the Gamma Broodmother's trophy. Double-click to wear it." },
-  { id: "brood_gauntlets", label: "Brood Gauntlets", kind: "armor", weight: 2, stack: 1, wear: { slot: "hands", heatC: 6, coldC: 6 }, note: "Built round the Beta Broodmother's trophy. Double-click to wear it." },
-  { id: "brood_treads", label: "Brood Treads", kind: "armor", weight: 3, stack: 1, wear: { slot: "feet", heatC: 8, coldC: 8 }, note: "Built round the Alpha Broodmother's trophy. Double-click to wear it." },
-  { id: "waterskin", label: "Waterskin", kind: "consumable", weight: 0.5, stack: 1, consume: { water: 20 }, note: "Carry a drink with you." },
-  // ARK's slingshot throws the stones in the bag: little damage, a lot of torpor, a short range.
+  cloth("thermal_vest", "Thermal Vest", "torso", 1),
+  cloth("thermal_leggings", "Thermal Leggings", "legs", 1),
+  cloth("thermal_hood", "Thermal Hood", "head", 0.5),
+  cloth("thermal_gloves", "Thermal Gloves", "hands", 0.5),
+  cloth("thermal_boots", "Thermal Boots", "feet", 0.5),
+  // Gear for the far end of the climb: crystal from the snow peaks and oil from the frozen shore keep
+  // the cold out, and past the Hivemind her trophies, flag and Hive Alloy, with the five data shards her tribute never
+  // asks for, make hive gear that widens the comfortable band at both ends.
+  { id: "snow_mask", label: "Snow Mask", kind: "armor", weight: 1, stack: 1, wear: { slot: "head", heatC: 1, coldC: 6 }, note: "Crystal lenses in thick salvage: the peaks' cold and glare stay out. Double-click to wear it." },
+  { id: "oilskin_coat", label: "Oilskin Coat", kind: "armor", weight: 3, stack: 1, wear: { slot: "torso", heatC: 3, coldC: 7 }, note: "Salvage sealed with oil: the frozen shore's wind runs off it. Double-click to wear it." },
+  { id: "hive_greaves", label: "Hive Greaves", kind: "armor", weight: 4, stack: 1, wear: { slot: "legs", heatC: 6, coldC: 6 }, note: "Built round the Relay Hivemind's trophy. Double-click to wear it." },
+  { id: "hive_gauntlets", label: "Hive Gauntlets", kind: "armor", weight: 2, stack: 1, wear: { slot: "hands", heatC: 6, coldC: 6 }, note: "Built round the Surge Hivemind's trophy. Double-click to wear it." },
+  { id: "hive_treads", label: "Hive Treads", kind: "armor", weight: 3, stack: 1, wear: { slot: "feet", heatC: 8, coldC: 8 }, note: "Built round the Blackout Hivemind's trophy. Double-click to wear it." },
+  { id: "coolant_flask", label: "Coolant Flask", kind: "consumable", weight: 0.5, stack: 1, consume: { water: 20 }, note: "Carry spare coolant with you." },
+  // The slingshot throws the stones in the bag: little damage, a lot of discharge, a short range.
   {
-    id: "slingshot", label: "Slingshot", kind: "tool", weight: 1, stack: 1, note: "Throws stones from the bag. Knocks small creatures out from a few metres away.",
+    id: "slingshot", label: "Slingshot", kind: "tool", weight: 1, stack: 1, note: "Throws stones from the bag. Shuts small bots down from a few metres away.",
     tool: { durability: 40, gather: { power: 1, biases: {}, defaultBias: 0 }, reach: 2, damage: 0, damageClass: "ranged", stamina: 4, cooldown: 1, ranged: { range: 20, ammo: { stone: { damage: 4, doses: [{ vital: "torpor", amount: 25 }] } } } },
   },
-  // ARK's bow: stone arrows wound, tranquilizer arrows (a stone arrow dipped in narcotic) knock out from
-  // range. A level-1 raptor (180 torpor) sleeps on two tranq arrows. Numbers approx.
+  // The bow: stone arrows wound, EMP arrows (a stone arrow with a drain spike head) shut bots down from
+  // range. A level-1 lodestone (180 discharge) shuts down on two EMP arrows. Numbers approx.
   {
-    id: "bow", label: "Bow", kind: "tool", weight: 1, stack: 1, note: "Fires arrows from the bag: tranquilizer arrows first, then obsidian, then stone arrows.",
-    tool: { durability: 50, gather: { power: 1, biases: {}, defaultBias: 0 }, reach: 2, damage: 0, damageClass: "ranged", stamina: 2, cooldown: 1.1, ranged: { range: 45, ammo: { tranq_arrow: { damage: 8, doses: [{ vital: "torpor", amount: 95 }] }, obsidian_arrow: { damage: 40, doses: [{ vital: "torpor", amount: 5 }] }, stone_arrow: { damage: 25, doses: [{ vital: "torpor", amount: 10 }] } } } },
+    id: "bow", label: "Bow", kind: "tool", weight: 1, stack: 1, note: "Fires arrows from the bag: EMP arrows first, then obsidian, then stone arrows.",
+    tool: { durability: 50, gather: { power: 1, biases: {}, defaultBias: 0 }, reach: 2, damage: 0, damageClass: "ranged", stamina: 2, cooldown: 1.1, ranged: { range: 45, ammo: { emp_arrow: { damage: 8, doses: [{ vital: "torpor", amount: 95 }] }, obsidian_arrow: { damage: 40, doses: [{ vital: "torpor", amount: 5 }] }, stone_arrow: { damage: 25, doses: [{ vital: "torpor", amount: 10 }] } } } },
   },
-  // ARK's bola: thrown, it wraps a creature's legs and holds it still for a while; the biggest shrug it off.
+  // The Mag Bola: thrown, it clamps a bot's legs and holds it still for a while; the biggest shrug it off.
   // The bola in hand is its own ammo. Hold time approx.
   {
-    id: "bola", label: "Bola", kind: "tool", weight: 0.5, stack: 10, note: "Throw it to tangle a creature's legs and hold it still. Too small for the biggest.",
+    id: "bola", label: "Mag Bola", kind: "tool", weight: 0.5, stack: 10, note: "Magnet weights on a cable: clamps a bot's legs and holds it still. Too small for the biggest.",
     tool: { gather: { power: 1, biases: {}, defaultBias: 0 }, reach: 2, damage: 0, damageClass: "ranged", stamina: 4, cooldown: 1, ranged: { range: 25, ammo: { bola: { damage: 0, doses: [{ vital: "held", amount: 15 }] } } } },
   },
   { id: "stone_arrow", label: "Stone Arrow", kind: "ammo", weight: 0.05, stack: 100, note: "A flint-tipped arrow for the bow." },
-  { id: "tranq_arrow", label: "Tranquilizer Arrow", kind: "ammo", weight: 0.06, stack: 100, note: "A stone arrow dipped in narcotic: knocks creatures out from range." },
+  { id: "emp_arrow", label: "EMP Arrow", kind: "ammo", weight: 0.06, stack: 100, note: "A stone arrow with a capacitor head: its pulse drains a bot's battery from range." },
   { id: "obsidian_arrow", label: "Obsidian Arrow", kind: "ammo", weight: 0.05, stack: 100, note: "A volcanic-glass head that cuts deeper than flint. The bow fires it before stone arrows." },
   ...STRUCTURES.map((entry): ItemDef => ({ id: entry.id, label: entry.label, kind: "structure", weight: entry.weight, stack: 100, note: entry.note })),
   ...Object.values(SPECIES).flatMap((def): ItemDef[] =>
-    def.saddle === null ? [] : [{ id: def.saddle, label: `${def.label} Saddle`, kind: "saddle", weight: Math.max(4, Math.round(def.weight.base / 40)), stack: 1, note: `Lets you ride a tamed ${def.label}.` }],
+    def.saddle === null ? [] : [{ id: def.saddle, label: `${def.label} Rig`, kind: "saddle", weight: Math.max(4, Math.round(def.weight.base / 40)), stack: 1, note: `A harness rig: lets you ride an uploaded ${def.label}.` }],
   ),
 ];
 

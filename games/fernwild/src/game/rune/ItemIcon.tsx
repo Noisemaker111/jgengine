@@ -7,7 +7,7 @@ import { RuneGlyph, RuneLabel, RuneView } from "@jgengine/core/ui/rune/primitive
 import { itemDef, itemLabel } from "../data/items";
 import { itemIconKey } from "../data/itemIcons";
 
-/** Our own item tiles: a colour per kind under a game-icons.net glyph (ARK's painted icons are theirs). */
+/** Our own item tiles: a colour per kind under a game-icons.net glyph. */
 const KIND_COLOR: Record<string, string> = {
   resource: "#8a6a3c",
   consumable: "#a33b4a",
@@ -19,18 +19,18 @@ const KIND_COLOR: Record<string, string> = {
 };
 
 const RESOURCE_COLOR: Record<string, string> = {
-  thatch: "#b49a4c",
-  wood: "#7a5230",
+  foil: "#b49a4c",
+  timber: "#7a5230",
   stone: "#8d8d88",
   flint: "#5d6670",
-  fiber: "#7fa24a",
-  hide: "#9b6e4e",
-  mejoberry: "#5a4bb0",
-  amarberry: "#c0392b",
-  azulberry: "#2e6fd0",
-  tintoberry: "#d4b21e",
-  narcoberry: "#3b2b55",
-  stimberry: "#9b2fae",
+  filament: "#7fa24a",
+  salvage: "#9b6e4e",
+  glowpod: "#5a4bb0",
+  rustpod: "#c0392b",
+  cobaltpod: "#2e6fd0",
+  amberpod: "#d4b21e",
+  drainpod: "#3b2b55",
+  joltpod: "#9b2fae",
 };
 
 export function itemColor(itemId: string): string {

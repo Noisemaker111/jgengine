@@ -8,7 +8,7 @@ import {
 } from "../eggs";
 import type { ProbeFrame } from "./frame";
 
-/** The closest egg to `here` within `within` metres, or null. */
+/** The closest core to `here` within `within` metres, or null. */
 function nearestEgg(eggs: readonly { at: readonly [number, number, number] }[], here: readonly [number, number, number], within: number): readonly [number, number, number] | null {
   let best: readonly [number, number, number] | null = null;
   let bestDistance = within;
@@ -22,15 +22,15 @@ function nearestEgg(eggs: readonly { at: readonly [number, number, number] }[], 
   return best;
 }
 
-/** What proofs and flows read about breeding: its part of the capture probe. */
+/** What proofs and flows read about forging: its part of the capture probe. */
 export function breedingProbe(ctx: GameContext, { here, sight }: ProbeFrame) {
   const breeding = breedingView(ctx);
   const babyAt = breeding.baby === null ? null : (ctx.scene.entity.get(breeding.baby.id)?.position ?? null);
   return {
-    // The nearest egg on the ground within 60 m, and the nearest cooking pot placed.
+    // The nearest core on the ground within 60 m.
     ...sight("wildEgg", nearestEgg(eggsOnGround(ctx), here, 60)),
-    // Breeding: 1 while a pair is mating; eggs lying, the nearest's incubation and health in percent and its °C;
-    // babies growing, the first one's maturation and imprint in percent, 1 while it asks for care, its size in percent.
+    // Forging: 1 while a pair is pairing; cores lying, the nearest's curing and health in percent and its °C;
+    // newbuilds building, the first one's build and calibration in percent, 1 while it asks for care, its size in percent.
     mating: breeding.mating ? 1 : 0,
     eggs: breeding.eggs,
     eggProgress: breeding.egg === null ? -1 : Math.round(breeding.egg.progress * 100),

@@ -6,8 +6,8 @@ export default defineProof(game, {
   proves: ["cave.artifact-run"],
   setup(s) {
     s.waitFor((p) => p.pedestals === 8, { timeoutMs: 60_000 });
-    s.command("cheat", { goto: { cave: "cave_lower_south_cave", back: 6 } });
-    s.hold("KeyW", { until: (p) => Math.abs(p.yaw - 2.75) < 0.15, ms: 60, timeoutMs: 3000 });
+    s.command("cheat", { goto: { cave: "cave_breathing_hollow", back: 6 } });
+    s.hold("KeyW", { until: (p) => Math.abs(p.yaw + 3.12) < 0.15, ms: 60, timeoutMs: 3000 });
   },
   async play(p) {
     await p.hold("KeyW", { until: (r) => r.caveDepth > 12, ms: 200, timeoutMs: 8000 });

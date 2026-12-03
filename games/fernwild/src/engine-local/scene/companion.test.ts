@@ -108,7 +108,7 @@ describe("resolveCompanionIntent", () => {
     expect(resolveCompanionIntent(recordOf("stay"), { ownerPosition, ownerTargetId: "boss" })).toMatchObject({ kind: "assist", anchor: "home", targetId: "boss" });
   });
 
-  test("passive never engages, even with threats, an owner target and creatures nearby", () => {
+  test("passive never engages, even with threats, an owner target and bots nearby", () => {
     for (const command of ["follow", "stay"] as const) {
       const intent = resolveCompanionIntent(recordOf(command, "passive"), { ownerPosition, ownerTargetId: "boss", threats: ["t1"], nearby: ["n1"] });
       expect(intent.candidates).toEqual([]);

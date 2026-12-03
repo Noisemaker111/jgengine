@@ -5,7 +5,7 @@ import { bind } from "@jgengine/core/ui/rune/primitives";
 import { useRuneViewport } from "@jgengine/core/ui/rune/elements.view";
 import { useGameContext } from "@jgengine/core/ui/provider.view";
 
-import { BODIES, cleanLook, DEFAULT_LOOK, HEIGHT, START_REGIONS, type SurvivorLook } from "../character";
+import { BODIES, cleanLook, DEFAULT_LOOK, HEIGHT, START_REGIONS, type TechnicianLook } from "../character";
 import { islandBake } from "../islandMap";
 import { Button, CYAN, FULL, INK, Panel, Row, Small, Tag, Text } from "./kit";
 import { imageUrl } from "./live";
@@ -14,9 +14,9 @@ const DIFFICULTY_COLOR = { Easy: "#7fd67f", Medium: "#e7c84a", Hard: "#ef6b5b" }
 
 /**
  * Names the creator offers. The native UI has no text field yet, so the name is chosen from this list
- * (the run's `createSurvivor` command still accepts any name up to the limit).
+ * (the run's `createTechnician` command still accepts any name up to the limit).
  */
-export const SURVIVOR_NAMES = [DEFAULT_LOOK.name, "Ada", "Bram", "Cass", "Dane", "Ezra", "Fern", "Juno", "Kito", "Mara", "Nell", "Rook", "Sable", "Tane", "Wren"] as const;
+export const TECHNICIAN_NAMES = [DEFAULT_LOOK.name, "Ada", "Bram", "Cass", "Dane", "Ezra", "Fern", "Juno", "Kito", "Mara", "Nell", "Rook", "Sable", "Tane", "Wren"] as const;
 
 /** The height slider: drag or arrow keys, snapped to whole percent. */
 function HeightSlider({ value, set }: { value: number; set: (height: number) => void }): ReactNode {
@@ -37,16 +37,16 @@ function HeightSlider({ value, set }: { value: number; set: (height: number) => 
 }
 
 /**
- * ARK's survivor creation, then its spawn screen, on one page over the island: name, body and height on the left,
- * the spawn regions on the island map and in a list on the right. Body and height show on the survivor at once;
+ * Technician creation, then the spawn screen, on one page over the island: name, chassis and height on the left,
+ * the spawn regions on the island map and in a list on the right. Chassis and height show on the technician at once;
  * Wake up applies the choices and starts the run.
  */
 export function Creator({ begin, back }: { begin: () => void; back: () => void }): ReactNode {
   const ctx = useGameContext();
   const { width, height } = useRuneViewport();
   const phone = width < 600;
-  const [look, setLook] = useState<SurvivorLook>(DEFAULT_LOOK);
-  const choose = (patch: Partial<SurvivorLook>) => setLook((current) => cleanLook({ ...current, ...patch }));
+  const [look, setLook] = useState<TechnicianLook>(DEFAULT_LOOK);
+  const choose = (patch: Partial<TechnicianLook>) => setLook((current) => cleanLook({ ...current, ...patch }));
   useEffect(() => {
     ctx.scene.entity.update(ctx.player.userId, { look: look.body, size: look.height });
   }, [ctx, look.body, look.height]);
@@ -55,20 +55,20 @@ export function Creator({ begin, back }: { begin: () => void; back: () => void }
     back();
   };
   const wake = () => {
-    void ctx.game.commands.run("createSurvivor", { ...look });
+    void ctx.game.commands.run("createTechnician", { ...look });
     begin();
   };
-  const nameAt = Math.max(0, SURVIVOR_NAMES.indexOf(look.name as (typeof SURVIVOR_NAMES)[number]));
-  const cycle = (step: number) => choose({ name: SURVIVOR_NAMES[(nameAt + step + SURVIVOR_NAMES.length) % SURVIVOR_NAMES.length] ?? DEFAULT_LOOK.name });
+  const nameAt = Math.max(0, TECHNICIAN_NAMES.indexOf(look.name as (typeof TECHNICIAN_NAMES)[number]));
+  const cycle = (step: number) => choose({ name: TECHNICIAN_NAMES[(nameAt + step + TECHNICIAN_NAMES.length) % TECHNICIAN_NAMES.length] ?? DEFAULT_LOOK.name });
   const bake = useMemo(() => islandBake(ctx), [ctx]);
   const mapSize = phone ? Math.min(340, width - 40) : 438;
   const span = bake.mapBounds.maxX - bake.mapBounds.minX;
   return (
-    <RuneView anchor="fill" radial={{ center: [0.5, 0.4], radius: [0.8, 0.8], stops: [[0.3, "#00000000"], [1, "#000000aa"]] }} label="Create your survivor">
+    <RuneView anchor="fill" radial={{ center: [0.5, 0.4], radius: [0.8, 0.8], stops: [[0.3, "#00000000"], [1, "#000000aa"]] }} label="Create your technician">
       <RuneView anchor="center" maxHeight={height - 16} scroll padding={phone ? 8 : 24}>
         <RuneView layout={phone ? "stack" : "row"} gap={18} items="start">
           <Panel width={phone ? Math.min(370, width - 16) : 330} gap={12}>
-            <Tag text="Create your survivor" />
+            <Tag text="Create your technician" />
             <RuneView gap={4}>
               <Small text="Name" />
               <Row gap={6}>
@@ -87,7 +87,7 @@ export function Creator({ begin, back }: { begin: () => void; back: () => void }
               <HeightSlider value={look.height} set={(h) => choose({ height: h })} />
               <Small width={40} align="right" color={INK} text={`${Math.round(look.height * 100)}%`} />
             </Row>
-            <Small text="Body and height show on your survivor in the world as you choose." />
+            <Small text="Chassis and height show on your technician in the world as you choose." />
           </Panel>
           <Panel width={phone ? Math.min(370, width - 16) : 470} gap={10}>
             <Tag text="Choose where you wake" />

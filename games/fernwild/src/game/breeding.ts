@@ -6,6 +6,7 @@ import { perContext } from "@jgengine/core/runtime/perContext";
 
 import { BAG, HOTBAR } from "./bags";
 import { climateAt } from "./climate";
+import { rollGlitch } from "./data/bots";
 import { aimedCreature, creatureAlive, genesOf, setImprint, spawnBaby, tames, viewedCreature, type CreatureGenes, type Lineage, type StatSource } from "./creatures";
 import {
   breedingOf,
@@ -23,19 +24,19 @@ import { speciesDef, WILD_STATS, type WildStat } from "./data/species";
 import { BABY_FOOD_DRAIN_SECONDS, NEWBORN_FOOD, TAME_FOOD_DRAIN_SECONDS } from "./data/tameFood";
 import { setFoodPace, setTameFood } from "./tameHunger";
 
-/** How close the survivor stands to a baby to cuddle or feed it. */
+/** How close the technician stands to a newbuild to tune it up or feed it. */
 const CARE_REACH = 4;
 
-/** What a hungry baby wants fed by hand: ARK's kibble, here its kind's favourite food. */
+/** What a low newbuild wants fed by hand: its kind's favourite charge. */
 function favouriteFood(species: string): string {
-  return speciesDef(species)?.diet === "carnivore" ? "raw_meat" : "mejoberry";
+  return speciesDef(species)?.diet === "scavenger" ? "biogel" : "glowpod";
 }
 
 interface Nursery {
   field: BreedingField<CreatureGenes>;
-  /** Metres each baby asking for a walk has followed the survivor, and where it last stood. */
+  /** Metres each newbuild asking for a walk has followed the technician, and where it last stood. */
   walked: Map<string, { metres: number; x: number; z: number }>;
-  /** The chance of each of a baby's mutation rolls: ARK's 2.5%, unless a cheat changed it. */
+  /** The chance of each of a newbuild's mutation rolls: 2.5%, unless a cheat changed it. */
   mutationChance: number;
 }
 
@@ -62,7 +63,7 @@ const nurseryOf = perContext(
   }),
 );
 
-/** Which parent each of a baby's stats came from: its levels less what mutations added, matched to a parent's. */
+/** Which parent each of a newbuild's stats came from: its levels less what mutations added, matched to a parent's. */
 function lineageOf(mother: string, father: string, mum: Record<WildStat, number>, dad: Record<WildStat, number>, inherited: Inherited<WildStat>): Lineage {
   const from = Object.fromEntries(
     WILD_STATS.map((stat) => {
@@ -73,7 +74,7 @@ function lineageOf(mother: string, father: string, mum: Record<WildStat, number>
   return { mother, father, from, mutated: [...inherited.mutations] };
 }
 
-/** Set the chance of each mutation roll a baby gets (a cheat, for proofs: ARK's is 2.5%). */
+/** Set the chance of each mutation roll a newbuild gets (a cheat, for proofs: the normal chance is 2.5%). */
 export function setMutationChance(ctx: GameContext, chance: number): void {
   nurseryOf(ctx).mutationChance = Math.max(0, Math.min(1, chance));
 }
@@ -82,16 +83,18 @@ const label = (species: string) => speciesDef(species)?.label ?? species;
 
 function bringIntoWorld(ctx: GameContext, species: string, at: readonly [number, number, number], genes: CreatureGenes): void {
   const nursery = nurseryOf(ctx);
-  const id = spawnBaby(ctx, species, [at[0], at[2]], genes, NEWBORN_SIZE);
+  // A forged bot with a fresh mutation rolls a glitch: good, bad or just weird.
+  const glitch = rollGlitch(genes.lineage?.mutated.length ?? 0, ctx.rng);
+  const id = spawnBaby(ctx, species, [at[0], at[2]], genes, NEWBORN_SIZE, glitch === null ? [] : [glitch]);
   if (id === null) return;
   nursery.field.raise(id, species, ctx.time.now());
   setTameFood(ctx, id, NEWBORN_FOOD);
 }
 
-/** A baby is hungrier while small: its food drains R x (1 - maturation) on top of a grown tame's rate. */
+/** A newbuild draws more while small: its charge drains R x (1 - maturation) on top of a finished bot's rate. */
 const babyPace = (matured: number): number => 1 + (TAME_FOOD_DRAIN_SECONDS / BABY_FOOD_DRAIN_SECONDS) * (1 - matured);
 
-/** Mating, eggs, births and babies growing, each fixed tick. */
+/** Pairing, cores, in-chassis builds and newbuilds building, each fixed tick. */
 export function tickBreeding(ctx: GameContext, dt: number): void {
   const nursery = nurseryOf(ctx);
   const now = ctx.time.now();
@@ -101,36 +104,36 @@ export function tickBreeding(ctx: GameContext, dt: number): void {
   for (const event of nursery.field.mate(candidates, dt, ctx.rng)) {
     if (event.type === "conceived") {
       const carries = breedingOf(event.species, 1)?.egg === null;
-      ctx.game.notices.push({ text: carries ? `Your ${label(event.species)} is pregnant` : `Your ${label(event.species)}s mated`, tone: "success" });
+      ctx.game.notices.push({ text: carries ? `Your ${label(event.species)} is building a newbuild` : `Your ${label(event.species)}s paired`, tone: "success" });
     } else if (event.type === "laid") {
       const band = incubationBand(event.egg.species)?.join("–") ?? "";
-      ctx.game.notices.push({ text: `A fertilized ${label(event.egg.species)} egg was laid. Keep it ${band} °C`, tone: "success" });
+      ctx.game.notices.push({ text: `A forged ${label(event.egg.species)} core dropped. Keep it ${band} °C`, tone: "success" });
     }
   }
   for (const event of nursery.field.tick(now, dt, (at) => climateAt(ctx, at).temperature, ctx.rng)) {
     if (event.type === "hatched") {
       bringIntoWorld(ctx, event.egg.species, event.egg.at, event.egg.offspring);
-      ctx.game.notices.push({ text: `A baby ${label(event.egg.species)} hatched!`, tone: "success" });
+      ctx.game.notices.push({ text: `A newbuild ${label(event.egg.species)} booted!`, tone: "success" });
     } else if (event.type === "eggLost") {
       const band = incubationBand(event.egg.species);
       const temperature = climateAt(ctx, event.egg.at).temperature;
       const tooCold = band !== null && temperature < band[0];
-      ctx.game.notices.push({ text: `A ${label(event.egg.species)} egg was too ${tooCold ? "cold" : "hot"} and is lost`, tone: "deny" });
+      ctx.game.notices.push({ text: `A ${label(event.egg.species)} core was too ${tooCold ? "cold" : "hot"} and is lost`, tone: "deny" });
     } else if (event.type === "born") {
-      // A mother who died carrying takes her baby with her.
+      // A cathode wrecked mid-build takes its newbuild with it.
       const mother = all.find((tame) => tame.id === event.mother);
       if (mother === undefined) continue;
       bringIntoWorld(ctx, event.species, mother.at, event.offspring);
-      ctx.game.notices.push({ text: `A baby ${label(event.species)} was born!`, tone: "success" });
+      ctx.game.notices.push({ text: `A newbuild ${label(event.species)} was built!`, tone: "success" });
     } else if (event.type === "wants") {
       const baby = nursery.field.offspringOf(event.offspring);
       if (event.care === "walk") nursery.walked.delete(event.offspring);
-      ctx.game.notices.push({ text: `Your baby ${label(baby?.species ?? "")} wants ${event.care === "feed" ? itemLabel(favouriteFood(baby?.species ?? "")) : `a ${event.care}`}`, tone: "info" });
+      ctx.game.notices.push({ text: `Your newbuild ${label(baby?.species ?? "")} wants ${event.care === "feed" ? itemLabel(favouriteFood(baby?.species ?? "")) : event.care === "cuddle" ? "a tune-up" : `a ${event.care}`}`, tone: "info" });
     } else if (event.type === "grown") {
       ctx.scene.entity.update(event.offspring, { size: 1 });
       setFoodPace(ctx, event.offspring, 1);
       nursery.walked.delete(event.offspring);
-      ctx.game.notices.push({ text: `Your bred tame is fully grown, ${Math.round(event.bond * 100)}% imprinted`, tone: "success" });
+      ctx.game.notices.push({ text: `Your forged bot is finished, ${Math.round(event.bond * 100)}% calibrated`, tone: "success" });
     }
   }
   for (const baby of nursery.field.offspring()) {
@@ -161,10 +164,10 @@ function giveCare(ctx: GameContext, id: string, kind: string): void {
   const isBaby = nursery.field.offspringOf(id);
   if (isBaby === null) return;
   setImprint(ctx, id, isBaby.bond);
-  ctx.scene.entity.floatText({ instanceId: id, text: `Imprinting ${Math.round(isBaby.bond * 100)}%`, kind: "pickup" });
+  ctx.scene.entity.floatText({ instanceId: id, text: `Calibrating ${Math.round(isBaby.bond * 100)}%`, kind: "pickup" });
 }
 
-/** The baby in front of the survivor, close enough to cuddle or feed. */
+/** The newbuild in front of the technician, close enough to tune up or feed. */
 function babyInReach(ctx: GameContext) {
   const id = aimedCreature(ctx);
   const baby = id === null ? null : nurseryOf(ctx).field.offspringOf(id);
@@ -174,7 +177,7 @@ function babyInReach(ctx: GameContext) {
   return Math.hypot(entity.position[0] - me.position[0], entity.position[2] - me.position[2]) <= CARE_REACH ? { baby, at: entity.position } : null;
 }
 
-/** E on a baby asking for a cuddle, or for food the survivor carries: give it. */
+/** E on a newbuild asking for a tune-up, or for charge the technician carries: give it. */
 export function careForBaby(ctx: GameContext): void {
   const near = babyInReach(ctx);
   if (near === null || near.baby.wants === null) return;
@@ -194,23 +197,23 @@ export function careForBaby(ctx: GameContext): void {
 export function breedingPrompts(ctx: GameContext): PositionedPrompt[] {
   const near = babyInReach(ctx);
   if (near === null || (near.baby.wants !== "cuddle" && near.baby.wants !== "feed")) return [];
-  const text = near.baby.wants === "cuddle" ? `Cuddle the baby ${label(near.baby.species)}` : `Feed the baby ${label(near.baby.species)} ${itemLabel(favouriteFood(near.baby.species))}`;
+  const text = near.baby.wants === "cuddle" ? `Tune up the newbuild ${label(near.baby.species)}` : `Feed the newbuild ${label(near.baby.species)} ${itemLabel(favouriteFood(near.baby.species))}`;
   return [{ id: `baby:${near.baby.id}`, position: { x: near.at[0], z: near.at[2] }, priority: 3, prompt: proximityPrompt({ radius: CARE_REACH + 1, display: keybind("interact", text), invoke: command("careForBaby") }) }];
 }
 
-/** Every egg lying in the world, for drawing. */
+/** Every forged core lying in the world, for drawing. */
 export function eggs(ctx: GameContext) {
   return nurseryOf(ctx).field.eggs();
 }
 
-/** ARK's breeding multipliers as an admin setting: hatch, maturation, mating interval and care all this much faster. */
+/** Forging speed as an admin setting: booting, building, pairing interval and care all this much faster. */
 export function setBreedingSpeed(ctx: GameContext, multiplier: number): void {
   const speed = Math.max(0.001, multiplier);
   const speeds: BreedingSpeeds = { pair: speed, carry: speed, grow: speed, bond: speed };
   nurseryOf(ctx).field.setSpeeds(speeds);
 }
 
-/** Breeding for one creature, for its inventory screen: mating, pregnancy, or a baby's growing and imprint. */
+/** Forging for one bot, for its inventory screen: pairing, an in-chassis build, or a newbuild's building and calibration. */
 export function breedingCard(ctx: GameContext, id: string) {
   const nursery = nurseryOf(ctx);
   const now = ctx.time.now();
@@ -235,7 +238,7 @@ export function breedingCard(ctx: GameContext, id: string) {
             matured: baby.matured,
             secondsLeft: Math.ceil(((1 - baby.matured) * def.maturationSeconds) / speeds.grow),
             imprint: baby.bond,
-            wants: baby.wants === "feed" ? `Feed it ${itemLabel(favouriteFood(baby.species))}` : baby.wants === "cuddle" ? "A cuddle" : baby.wants === "walk" ? `A walk: whistle it to follow and walk ${WALK_METRES} m` : null,
+            wants: baby.wants === "feed" ? `Feed it ${itemLabel(favouriteFood(baby.species))}` : baby.wants === "cuddle" ? "A tune-up" : baby.wants === "walk" ? `A walk: whistle it to follow and walk ${WALK_METRES} m` : null,
             nextCare: Math.max(0, Math.ceil(baby.nextCareAt - now)),
           },
   };
@@ -243,13 +246,13 @@ export function breedingCard(ctx: GameContext, id: string) {
 
 export type BreedingCard = NonNullable<ReturnType<typeof breedingCard>>;
 
-/** The open creature screen's breeding card, for the UI. */
+/** The open bot screen's forging card, for the UI. */
 export function viewedBreeding(ctx: GameContext): BreedingCard | null {
   const id = viewedCreature(ctx);
   return id === null ? null : breedingCard(ctx, id);
 }
 
-/** For probes and the HUD: eggs lying, the nearest one's incubation and health, and babies growing with their imprint. */
+/** For probes and the HUD: cores lying, the nearest one's curing and health, and newbuilds building with their calibration. */
 export function breedingView(ctx: GameContext) {
   const nursery = nurseryOf(ctx);
   const me = ctx.scene.entity.get(ctx.player.userId);

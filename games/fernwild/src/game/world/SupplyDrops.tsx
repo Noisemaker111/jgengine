@@ -10,7 +10,7 @@ import { useRef } from "@jgengine/core/ui/jsx";
 
 import { supplyDrops } from "../supplyDrops";
 
-/** Tall enough to see over the redwoods from across the island, the way ARK's beams are. */
+/** Tall enough to see over the canopy pylons from across the island. */
 const BEAM_HEIGHT = 220;
 
 /**

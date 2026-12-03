@@ -9,41 +9,44 @@ import { perContext } from "@jgengine/core/runtime/perContext";
 import { editorLayers } from "../editorLayers";
 import { CAVE_HAZARDS, type CaveHazard } from "./data/caveHazards";
 import { itemLabel } from "./data/items";
-import { give, grantXp } from "./survivor";
+import { give, grantXp } from "./technician";
 
 /** The layer the caves' rock occupies in the world's collision. */
 const SOLIDS_LAYER = "fernwild:caves";
 /** How near the artifact's pedestal E reaches, metres. */
 const TAKE_REACH = 3;
-/** ARK's artifacts come back about half an hour after they are taken. */
+/** Data shards come back about half an hour after they are taken. */
 const ARTIFACT_RESPAWN = 1800;
 /** XP for bringing one out. */
 const ARTIFACT_XP = 200;
 
-/** One of the Island's caves: where it runs, what it guards, and when its artifact is back. */
+/** One of the island's caves: where it runs, what it guards, and when its artifact is back. */
 export interface IslandCave {
   id: string;
   label: string;
   artifact: string;
-  /** ARK's hard caves: deeper, more dwellers. */
+  /** Hard caves: deeper, more dwellers. */
   hard: boolean;
+  /** The guardian idling in its chamber, if any (the Root Server). */
+  boss?: string;
   layout: CaveLayout;
 }
 
 /**
  * The caves are `cave` paths in editor.scene.json, mouth to chamber, each with the artifact its chamber
- * holds; the creatures inside are ordinary spawn zones in the chamber.
+ * holds; the bots inside are ordinary spawn zones in the chamber.
  */
 export function islandCaves(ground: (x: number, z: number) => number): IslandCave[] {
   return editorLayers.paths
     .filter((path) => path.kind === "cave")
     .map((path) => {
-      const meta = (path.meta ?? {}) as { artifact?: string; height?: number; chamber?: number; cover?: number; hard?: boolean };
+      const meta = (path.meta ?? {}) as { artifact?: string; height?: number; chamber?: number; cover?: number; hard?: boolean; boss?: string };
       return {
         id: path.id,
         label: path.label ?? path.id,
         artifact: meta.artifact ?? "",
         hard: meta.hard === true,
+        ...(meta.boss === undefined ? {} : { boss: meta.boss }),
         layout: caveLayout(
           {
             path: path.points.map((point) => [point.x, point.z] as const),
@@ -113,7 +116,7 @@ export function artifactHere(ctx: GameContext, cave: IslandCave): boolean {
   return (caveStateOf(ctx).takenUntil.get(cave.id) ?? -Infinity) <= ctx.time.now();
 }
 
-/** The cave the survivor stands in, and how far in (metres from the mouth); null outside every cave. */
+/** The cave the technician stands in, and how far in (metres from the mouth); null outside every cave. */
 export function caveAt(ctx: GameContext, x: number, z: number): { cave: IslandCave; depth: number } | null {
   for (const cave of cavesOf(ctx)) {
     const depth = cave.layout.depth(x, z);
@@ -148,7 +151,7 @@ export function cavePrompts(ctx: GameContext): PositionedPrompt[] {
   return [{ id: `artifact:${cave.id}`, position: { x, z }, priority: 3, prompt: proximityPrompt({ radius: TAKE_REACH + 1, display: keybind("interact", `Take ${itemLabel(cave.artifact)}`), invoke: command("takeArtifact") }) }];
 }
 
-/** What the world draws and the HUD reads: each cave, whether its artifact is in place, and the cave the survivor is in. */
+/** What the world draws and the HUD reads: each cave, whether its artifact is in place, and the cave the technician is in. */
 export function cavesView(ctx: GameContext) {
   const me = ctx.scene.entity.get(ctx.player.userId);
   const here = me === null ? null : caveAt(ctx, me.position[0], me.position[2]);

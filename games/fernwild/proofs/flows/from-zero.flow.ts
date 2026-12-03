@@ -3,8 +3,8 @@ import { game } from "../../src/game.config";
 
 type Probe = ReturnType<NonNullable<NonNullable<typeof game.capture>["probe"]>>;
 type Check = (p: Probe) => boolean;
-/** Things the survivor can see and walk to: the path's pointer, the nearest tree, flint rock, bush or easy prey, or a station it built. */
-type Sight = "point" | "tree" | "rock" | "bush" | "prey" | "campfire" | "mortar" | "floor" | "doorway" | "carcass" | "note" | "danger" | "phiomia";
+/** Things the technician can see and walk to: the path's pointer, the nearest cable tree, flint rock, coil shrub or easy prey, or a station it built. */
+type Sight = "point" | "tree" | "rock" | "bush" | "prey" | "campfire" | "grinder" | "floor" | "doorway" | "carcass" | "note" | "danger" | "craneback";
 
 /** The number keys, by the hotbar key they take in hand (Digit0 is the tenth). */
 const DIGITS = ["Digit0", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Digit6", "Digit7", "Digit8", "Digit9"] as const;
@@ -12,9 +12,9 @@ const DIGITS = ["Digit0", "Digit1", "Digit2", "Digit3", "Digit4", "Digit5", "Dig
 const digit = (n: number): (typeof DIGITS)[number] => DIGITS[n % 10] ?? "Digit0";
 
 /** Where the hut goes: flat beach sand a few metres from the spawn, x and z. */
-const HUT_SITE: [number, number] = [238, 1333];
+const HUT_SITE: [number, number] = [-528.1, 1185.9];
 
-/** Metres a walking survivor covers in a second. */
+/** Metres a walking technician covers in a second. */
 const WALK = 4.9;
 
 const yawOf = (p: Probe, what: Sight): number => p[`${what}Yaw`];
@@ -29,12 +29,12 @@ const toSpot =
   (x: number, z: number): Bearing =>
   (p) => ({ yaw: Math.atan2(x - p.x, z - p.z), distance: Math.hypot(x - p.x, z - p.z) });
 
-/** A station the survivor built: walk to it by sight, or back to where it was built once it is out of sight. */
+/** A station the technician built: walk to it by sight, or back to where it was built once it is out of sight. */
 const toBuilt =
   (what: Sight, at: [number, number]): Bearing =>
   (p) => (distOf(p, what) >= 0 ? toSight(what)(p) : toSpot(at[0], at[1])(p));
 
-/** Where a sight stands, as x and z, from the survivor's bearing and distance to it. */
+/** Where a sight stands, as x and z, from the technician's bearing and distance to it. */
 const spotOf = (p: Probe, what: Sight): [number, number] => [p.x + Math.sin(yawOf(p, what)) * distOf(p, what), p.z + Math.cos(yawOf(p, what)) * distOf(p, what)];
 /** The spot `metres` out in front of the hut's doorway, on the line from the floor's middle through it. */
 function outside(p: Probe, metres: number): [number, number] {
@@ -83,7 +83,7 @@ async function walkTo(f: Flow<Probe>, near: number, what: Sight | Bearing = "poi
 }
 
 /**
- * Work the nearest tree, rock or bush until `done`: strike it (left mouse) or pick it (E), moving on to
+ * Work the nearest cable tree, rock or coil shrub until `done`: strike it (left mouse) or pick it (E), moving on to
  * the next one in sight when one is spent.
  */
 async function gather(f: Flow<Probe>, what: "tree" | "rock" | "bush", done: Check, maxMs = 240_000): Promise<void> {
@@ -92,10 +92,10 @@ async function gather(f: Flow<Probe>, what: "tree" | "rock" | "bush", done: Chec
   for (let spent = 0; spent < maxMs; ) {
     const now = await f.probe();
     if (done(now)) return;
-    // E on a bush with the tame standing in front opens the tame's inventory instead: close it, as a player would.
+    // E on a coil shrub with the uploaded bot standing in front opens its inventory instead: close it, as a player would.
     if (now.screen === 1) await f.command("closeCreature", {});
     if (what !== "bush" && now.stamina < 10) {
-      // Too tired to swing: get the breath back first.
+      // Too tired to swing: get the stamina back first.
       await f.wait(5000);
       spent += 5000;
       continue;
@@ -142,7 +142,7 @@ async function gather(f: Flow<Probe>, what: "tree" | "rock" | "bush", done: Chec
 }
 
 /**
- * Keep clear of a hunter: turn the spear on one that is on the survivor, back off from one close by.
+ * Keep clear of a hunter: turn the spear on one that is on the technician, back off from one close by.
  * Returns the milliseconds spent, 0 when nothing hunts nearby.
  */
 async function keepClear(f: Flow<Probe>, p: Probe, health: number): Promise<number> {
@@ -169,7 +169,7 @@ async function keepClear(f: Flow<Probe>, p: Probe, health: number): Promise<numb
   return 0;
 }
 
-/** Wait until `done` while staying alive: a tame takes minutes, and a hunter finds a survivor standing still. */
+/** Wait until `done` without being wrecked: an upload takes minutes, and a hunter finds a technician standing still. */
 async function guardUntil(f: Flow<Probe>, done: Check, note: string, maxMs: number): Promise<void> {
   let health = (await f.probe()).health;
   for (let spent = 0; spent < maxMs; ) {
@@ -202,13 +202,13 @@ const bare = (): number => 0;
 const pick = (p: Probe): number => p.pickKey;
 const hatchet = (p: Probe): number => p.hatchetKey;
 
-/** Craft a worn-out stone tool again: a pick from stone, a hatchet from flint, each with wood and thatch from a tree. */
+/** Craft a worn-out stone tool again: a pick from stone, a hatchet from flint, each with scrap timber and foil from a cable tree. */
 async function remake(f: Flow<Probe>, recipe: "stone_pick" | "stone_hatchet"): Promise<void> {
   const made = recipe === "stone_pick" ? (q: Probe) => q.pickKey > 0 : (q: Probe) => q.hatchetKey > 0;
   const p = await f.probe();
-  if (p.thatch < 10 || p.wood < 1) {
+  if (p.foil < 10 || p.timber < 1) {
     await hand(f, bare);
-    await gather(f, "tree", (q) => q.thatch >= 10 && q.wood >= 1);
+    await gather(f, "tree", (q) => q.foil >= 10 && q.timber >= 1);
   }
   if (recipe === "stone_pick" && p.stone < 1) await gather(f, "rock", (q) => q.stone >= 1);
   if (recipe === "stone_hatchet" && p.flint < 1) {
@@ -233,7 +233,7 @@ async function placePiece(f: Flow<Probe>, maxLift = 1.5, look: readonly number[]
   const headings = look.length > 0 ? look : [onBar.yaw];
   let found = false;
   for (let attempt = 0; attempt < 6 && !found; attempt += 1) {
-    // Nothing would stand from here (a tree in the way on open ground): step aside and look again.
+    // Nothing would stand from here (a cable tree in the way on open ground): step aside and look again.
     if (attempt > 0) await f.hold("KeyA", { ms: 400 });
     for (const heading of headings) {
       await f.heading(heading);
@@ -251,21 +251,21 @@ async function placePiece(f: Flow<Probe>, maxLift = 1.5, look: readonly number[]
   await f.waitFor((p) => p.structures === before + 1, { timeoutMs: 3000, note: "the piece is placed" });
 }
 
-/** Learn an engram in the Engrams tab, craft one and wait for it. */
+/** Learn a schematic in the Schematics tab, craft one and wait for it. */
 async function learnAndCraft(f: Flow<Probe>, id: string, made: Check, learn = true): Promise<void> {
-  if (learn) await f.command("learn", { engramId: id });
+  if (learn) await f.command("learn", { schematicId: id });
   await f.command("craft", { recipeId: id });
   await f.waitFor(made, { timeoutMs: 30_000, note: `${id} is made` });
 }
 
-/** Run the pointed creature down and hit it, turning after it each swing, until it lies unconscious. */
+/** Run the pointed bot down and hit it, turning after it each swing, until it is discharged. */
 async function chaseDown(f: Flow<Probe>, maxMs = 150_000): Promise<void> {
   for (let spent = 0; spent < maxMs; ) {
     const p = await f.probe();
     if (p.aimedDown === 1) return;
     await f.heading(p.pointYaw);
     if (p.pointDist > 1.4) {
-      // Run it down while there is breath for it, as a skittish one outpaces a walk.
+      // Run it down while there is stamina for it, as a skittish one outpaces a walk.
       const run = p.pointDist > 4 && p.stamina > 20;
       const ms = Math.max(120, Math.min(800, ((p.pointDist - 1.2) / (run ? WALK * 1.8 : WALK)) * 1000));
       await f.hold(run ? ["ShiftLeft", "KeyW"] : "KeyW", { ms });
@@ -275,12 +275,12 @@ async function chaseDown(f: Flow<Probe>, maxMs = 150_000): Promise<void> {
       spent += 300;
     }
   }
-  throw new Error("the creature never went down");
+  throw new Error("the bot never went down");
 }
 
 /**
- * Hunt the nearest easy prey until `done`: kill it with the spear once there is one, then carve the body
- * with the tool in hand when the hunt began (the pick for meat, the hatchet for hide). Keep clear of hunters,
+ * Hunt the nearest easy prey until `done`: wreck it with the spear once there is one, then carve the wreck
+ * with the tool in hand when the hunt began (the pick for biogel, the hatchet for salvage). Keep clear of hunters,
  * and fight the one that closes in.
  */
 async function hunt(f: Flow<Probe>, done: Check, maxMs = 300_000): Promise<void> {
@@ -299,23 +299,23 @@ async function hunt(f: Flow<Probe>, done: Check, maxMs = 300_000): Promise<void>
       continue;
     }
     if (p.stamina < 30) {
-      // Winded from the chase: get the breath back before a hunter finds the survivor with none.
+      // Winded from the chase: get the stamina back before a hunter finds the technician with none.
       await f.wait(5000);
       spent += 5000;
       continue;
     }
     if (p.pickKey === 0) {
-      // The pick wore out mid-hunt: bare hands neither kill nor carve, so make another first.
+      // The pick wore out mid-hunt: bare hands neither wreck nor carve, so make another first.
       await remake(f, "stone_pick");
       continue;
     }
     if (p.aimedWild === 1) {
-      // A wild one in front: the spear while it lives, the carving tool on the body it leaves.
+      // A wild one in front: the spear while it lives, the carving tool on the wreck it leaves.
       await hand(f, p.aimedHealth > 0 ? kill : carve);
       await f.hold("mouse0", { ms: 500 });
       spent += 500;
       const q = await f.probe();
-      if (q.aimedHealth === p.aimedHealth && q.hide === p.hide && q.rawMeat === p.rawMeat) {
+      if (q.aimedHealth === p.aimedHealth && q.salvage === p.salvage && q.biogel === p.biogel) {
         // In sight but out of the tool's reach: close in.
         await f.heading(q.preyYaw);
         await f.hold("KeyW", { ms: 250 });
@@ -324,7 +324,7 @@ async function hunt(f: Flow<Probe>, done: Check, maxMs = 300_000): Promise<void>
       continue;
     }
     if (p.carcassDist >= 0) {
-      // A body still to carve close by: back to it before running down the next one.
+      // A wreck still to carve close by: back to it before running down the next one.
       await f.heading(p.carcassYaw);
       if (p.carcassDist > 1.2) await f.hold("KeyW", { ms: Math.max(120, Math.min(800, ((p.carcassDist - 1) / WALK) * 1000)) });
       else await f.hold("KeyS", { ms: 150 });
@@ -341,75 +341,77 @@ async function hunt(f: Flow<Probe>, done: Check, maxMs = 300_000): Promise<void>
 }
 
 /**
- * The first loop: a new survivor punches a tree, makes a pick and a hatchet, eats, tames a dodo, builds a
- * fire and cooks the first meat. Returns the way back to the campfire for the hour that follows.
+ * The first loop: a new technician punches a cable tree, makes a pick and a hatchet, draws charge, uploads a mowbot, builds a
+ * fire and cooks the first gel ration. Returns the way back to the campfire for the hour that follows.
  */
 export async function firstLoop(f: Flow<Probe>): Promise<Bearing> {
     await f.waitFor((p) => p.health > 0, { timeoutMs: 60000 });
-    await f.expect((p) => p.thatch === 0 && p.level === 1 && p.taught === 0 && p.itemsSeen === 0, "a new survivor: empty hands, level 1, nothing taught, nothing in the dossier");
-    // the path points at the nearest tree: walk to it and punch it, enough thatch for a pick and a hatchet
+    await f.expect((p) => p.foil === 0 && p.level === 1 && p.taught === 0 && p.itemsSeen === 0, "a new technician: empty hands, level 1, nothing taught, nothing in the logbook");
+    // the path points at the nearest cable tree: walk to it and punch it, enough foil for a pick and a hatchet
     await walkTo(f, 1.6);
-    await f.hold("mouse0", { until: (p) => p.thatch >= 22 && p.wood >= 2, timeoutMs: 60000 });
-    await f.waitFor((p) => p.taught >= 1, { timeoutMs: 2000, note: "punching a tree is the first step done" });
+    await f.hold("mouse0", { until: (p) => p.foil >= 22 && p.timber >= 2, timeoutMs: 60000 });
+    await f.waitFor((p) => p.taught >= 1, { timeoutMs: 2000, note: "punching a cable tree is the first step done" });
     // stones next: walk to the pointer and press E
     await walkTo(f, 1.5);
+    await f.heading((await f.probe()).pointYaw);
+    await f.hold("KeyW", { ms: 80 });
     await f.press("KeyE");
     await f.waitFor((p) => p.stone >= 1, { timeoutMs: 2000 });
-    // the inventory's craft button: a Stone Pick from 1 stone, 1 wood and 10 thatch
+    // the inventory's craft button: a Stone Pick from 1 stone, 1 timber and 10 foil
     await f.press("KeyI");
     await f.command("craft", { recipeId: "stone_pick" });
     await f.press("KeyI");
     await f.waitFor((p) => p.picks >= 1 && p.level >= 3, { timeoutMs: 20000, note: "the pick is made; the step's experience makes level 3" });
 
-    // the Engrams tab: learn the Stone Hatchet with the level's points
-    await f.command("learn", { engramId: "stone_hatchet" });
-    await f.expect((p) => p.unlocks === 3, "the hatchet engram is the first learned");
+    // the Schematics tab: learn the Stone Hatchet with the level's points
+    await f.command("learn", { schematicId: "stone_hatchet" });
+    await f.expect((p) => p.unlocks === 3, "the hatchet schematic is the first learned");
     // the pick in hand; the path points at a rock with flint
     await hand(f, pick);
     await walkTo(f, 1.8);
     await f.hold("mouse0", { until: (p) => p.flint >= 3, timeoutMs: 30000 });
     await f.command("craft", { recipeId: "stone_hatchet" });
     await f.waitFor((p) => p.hatchets >= 1, { timeoutMs: 20000, note: "the hatchet is made" });
-    // empty hands to pick berries
+    // empty hands to pick pods
     await hand(f, bare);
 
-    // berries: E on the bushes the path points at
+    // pods: E on the coil shrubs the path points at
     for (let bush = 0; bush < 12; bush += 1) {
       const p = await f.probe();
-      if (p.berries >= 12) break;
+      if (p.pods >= 12) break;
       await walkTo(f, 1.4);
       for (let pick = 0; pick < 4; pick += 1) await f.press("KeyE");
     }
-    await f.waitFor((p) => p.berries >= 12, { timeoutMs: 2000, note: "a dozen berries" });
+    await f.waitFor((p) => p.pods >= 12, { timeoutMs: 2000, note: "a dozen pods" });
 
-    // a drink at the shore
+    // coolant topped up at the shore
     await walkTo(f, 0.5);
     await f.press("KeyE");
-    await f.waitFor((p) => p.drinks >= 1, { timeoutMs: 3000, note: "drank" });
+    await f.waitFor((p) => p.drinks >= 1, { timeoutMs: 3000, note: "coolant topped up" });
 
-    // the dodo: punch it asleep, open its inventory and give it the berries
+    // the mowbot: punch it into discharge, open its inventory and give it the pods
     await chaseDown(f);
     await f.hold("KeyE", { until: (p) => p.screen === 1, timeoutMs: 3000 });
     await f.waitFor((p) => p.foodSlot >= 0, { timeoutMs: 2000 });
-    // every berry stack it eats, as a player drags them all across
+    // every pod stack it takes, as a player drags them all across
     for (let stack = 0; stack < 8; stack += 1) {
       const fed = await f.probe();
       if (fed.foodSlot < 0) break;
       await f.command("giveCreature", { inventoryId: "inventory", slot: fed.foodSlot });
     }
-    await guardUntil(f, (p) => p.tamed === 1, "the dodo eats the berries on its clock and is tamed", 300_000);
+    await guardUntil(f, (p) => p.tamed === 1, "the mowbot draws down the pods on its clock and is uploaded", 300_000);
     await f.command("closeCreature", {});
 
     // a level's stat point into health
     await f.command("levelStat", { stat: "health" });
     await f.expect((p) => p.spentPoints === 1, "a stat point spent");
 
-    // the campfire: the hatchet on a rock for stone and flint, the pick on a tree for thatch
+    // the campfire: the hatchet on a rock for stone and flint, the pick on a cable tree for foil
     await hand(f, hatchet);
     await gather(f, "rock", (p) => p.stone >= 16 && p.flint >= 3);
     await hand(f, pick);
-    // Two wood for the fire's frame, and three more to burn in it.
-    await gather(f, "tree", (p) => p.thatch >= 12 && p.wood >= 5);
+    // Two timber for the fire's frame, and three more to burn in it.
+    await gather(f, "tree", (p) => p.foil >= 12 && p.timber >= 5);
     await learnAndCraft(f, "campfire", (p) => p.pieceSlot >= 0);
     await placePiece(f);
     await f.waitFor((p) => p.campfires === 1, { timeoutMs: 2000, note: "a campfire stands" });
@@ -419,57 +421,57 @@ export async function firstLoop(f: Flow<Probe>): Promise<Bearing> {
     // A hunt runs far past where the fire can be seen; a player remembers where they built it.
     const campfire = toBuilt("campfire", spotOf(lit, "campfire"));
 
-    // meat: the pick on a dodo, lystrosaurus or phiomia, then on its body
+    // biogel: the pick on a mowbot, puckbot or craneback, then on its wreck
     await hand(f, pick);
-    await hunt(f, (p) => p.rawMeat >= 2);
+    await hunt(f, (p) => p.biogel >= 2);
     // cook it at the campfire
     await walkTo(f, 2.5, campfire);
-    // It burned down during the hunt: another log on before the meat goes on.
+    // It burned down during the hunt: another log on before the biogel goes on.
     await f.heading(campfire(await f.probe()).yaw);
     await f.press("KeyE");
     await f.waitFor((p) => p.campfireDist >= 0, { timeoutMs: 2000, note: "the campfire burns again" });
     await f.command("craft", { recipeId: "cook_meat" });
-    await f.waitFor((p) => p.cookedMeat >= 1, { timeoutMs: 40_000, note: "meat cooked on the campfire" });
+    await f.waitFor((p) => p.gelRation >= 1, { timeoutMs: 40_000, note: "a gel ration cooked on the campfire" });
     return campfire;
 }
 
-/** After the first loop: the spear, the thatch hut, a Phiomia tamed, saddled and ridden, narcotics and the club. */
+/** After the first loop: the spear, the foil hut, a Craneback uploaded, saddled and ridden, drain spikes and the club. */
 export async function firstHour(f: Flow<Probe>, campfire: Bearing): Promise<void> {
-    // the spear: fiber from bushes (bare hands), wood from trees (the hatchet), flint from a rock (the pick)
+    // the spear: filament from coil shrubs (bare hands), scrap timber from cable trees (the hatchet), flint from a rock (the pick)
     await hand(f, bare);
-    await gather(f, "bush", (p) => p.fiber >= 12);
+    await gather(f, "bush", (p) => p.filament >= 12);
     await hand(f, hatchet);
-    await gather(f, "tree", (p) => p.wood >= 8);
+    await gather(f, "tree", (p) => p.timber >= 8);
     await hand(f, pick);
     await gather(f, "rock", (p) => p.flint >= 2);
     await learnAndCraft(f, "spear", (p) => p.spearKey > 0);
 
-    // the thatch hut, a piece at a time: gather for it, learn it, craft it, place it
-    const hut: { id: string; thatch: number; wood: number; fiber: number }[] = [
-      { id: "thatch_foundation", thatch: 20, wood: 6, fiber: 15 },
-      { id: "thatch_doorframe", thatch: 8, wood: 6, fiber: 6 },
-      { id: "thatch_wall", thatch: 10, wood: 2, fiber: 7 },
-      { id: "thatch_wall", thatch: 10, wood: 2, fiber: 7 },
-      { id: "thatch_wall", thatch: 10, wood: 2, fiber: 7 },
-      { id: "thatch_ceiling", thatch: 15, wood: 4, fiber: 10 },
-      { id: "thatch_door", thatch: 7, wood: 0, fiber: 4 },
+    // the foil hut, a piece at a time: gather for it, learn it, craft it, place it
+    const hut: { id: string; foil: number; timber: number; filament: number }[] = [
+      { id: "foil_foundation", foil: 20, timber: 6, filament: 15 },
+      { id: "foil_doorframe", foil: 8, timber: 6, filament: 6 },
+      { id: "foil_wall", foil: 10, timber: 2, filament: 7 },
+      { id: "foil_wall", foil: 10, timber: 2, filament: 7 },
+      { id: "foil_wall", foil: 10, timber: 2, filament: 7 },
+      { id: "foil_ceiling", foil: 15, timber: 4, filament: 10 },
+      { id: "foil_door", foil: 7, timber: 0, filament: 4 },
     ];
     const learned = new Set<string>();
     for (const piece of hut) {
       await hand(f, pick);
-      await gather(f, "tree", (p) => p.thatch >= piece.thatch);
+      await gather(f, "tree", (p) => p.foil >= piece.foil);
       await hand(f, hatchet);
-      await gather(f, "tree", (p) => p.wood >= piece.wood);
+      await gather(f, "tree", (p) => p.timber >= piece.timber);
       await hand(f, bare);
-      await gather(f, "bush", (p) => p.fiber >= piece.fiber);
+      await gather(f, "bush", (p) => p.filament >= piece.filament);
       await learnAndCraft(f, piece.id, (p) => p.pieceSlot >= 0, !learned.has(piece.id));
       learned.add(piece.id);
       const at = await f.probe();
       if (at.floorDist < 0) {
-        // The foundation goes down on the open sand beside the spawn, clear of the jungle's trees and slopes.
+        // The foundation goes down on the open sand beside the spawn, clear of the jungle's cable trees and slopes.
         await walkTo(f, 1, toSpot(...HUT_SITE));
         await placePiece(f);
-      } else if (piece.id === "thatch_door") {
+      } else if (piece.id === "foil_door") {
         // The door from outside, in front of the doorway, turned back to hang it.
         if (at.doorwayDist >= 0) await walkTo(f, 0.8, toSpot(...outside(at, 2.2)));
         const back = await f.probe();
@@ -487,7 +489,7 @@ export async function firstHour(f: Flow<Probe>, campfire: Bearing): Promise<void
         await walkTo(f, 0.6, "floor");
         const on = await f.probe();
         const sides = [0, 1, 2, 3].map((k) => on.yaw + (k * Math.PI) / 2);
-        await placePiece(f, piece.id === "thatch_ceiling" ? Number.POSITIVE_INFINITY : 1.5, sides);
+        await placePiece(f, piece.id === "foil_ceiling" ? Number.POSITIVE_INFINITY : 1.5, sides);
         // Back out through the doorway to gather for the next piece.
         const done = await f.probe();
         if (done.doorwayDist >= 0) {
@@ -498,12 +500,12 @@ export async function firstHour(f: Flow<Probe>, campfire: Bearing): Promise<void
     }
     await f.waitFor((p) => p.taught >= 13, { timeoutMs: 3000, note: "the hut is the path's thirteenth step" });
 
-    // the Phiomia saddle engram, then the path's order: tame a Phiomia (the one by the beach, before a hunt takes it), then make its saddle
-    await f.command("learn", { engramId: "phiomia_saddle" });
-    await f.waitFor((p) => p.taught >= 14, { timeoutMs: 3000, note: "the saddle engram is learned" });
+    // the Craneback saddle schematic, then the path's order: upload a Craneback (the one by the beach, before a hunt takes it), then make its saddle
+    await f.command("learn", { schematicId: "craneback_rig" });
+    await f.waitFor((p) => p.taught >= 14, { timeoutMs: 3000, note: "the saddle schematic is learned" });
     await hand(f, bare);
-    await gather(f, "bush", (p) => p.berries >= 40);
-    // punch a Phiomia asleep and feed it the berries
+    await gather(f, "bush", (p) => p.pods >= 40);
+    // punch a Craneback into discharge and feed it the pods
     await chaseDown(f, 300_000);
     await f.hold("KeyE", { until: (p) => p.screen === 1, timeoutMs: 3000 });
     for (let stack = 0; stack < 8; stack += 1) {
@@ -511,70 +513,70 @@ export async function firstHour(f: Flow<Probe>, campfire: Bearing): Promise<void
       if (p.foodSlot < 0) break;
       await f.command("giveCreature", { inventoryId: "inventory", slot: p.foodSlot });
     }
-    await guardUntil(f, (p) => p.tamed === 2, "the Phiomia eats its way to tamed", 600_000);
+    await guardUntil(f, (p) => p.tamed === 2, "the Craneback draws down the pods and is uploaded", 600_000);
     await f.command("closeCreature", {});
-    // its saddle: hide from a hunt with the hatchet, then fiber and wood
+    // its saddle: salvage from a hunt with the hatchet, then filament and timber
     await hand(f, hatchet);
-    await hunt(f, (p) => p.hide >= 20, 900_000);
+    await hunt(f, (p) => p.salvage >= 20, 900_000);
     await hand(f, bare);
-    await gather(f, "bush", (p) => p.fiber >= 15);
+    await gather(f, "bush", (p) => p.filament >= 15);
     await hand(f, hatchet);
-    await gather(f, "tree", (p) => p.wood >= 5);
-    await f.command("craft", { recipeId: "phiomia_saddle" });
+    await gather(f, "tree", (p) => p.timber >= 5);
+    await f.command("craft", { recipeId: "craneback_rig" });
     await f.waitFor((p) => p.saddleSlot >= 0, { timeoutMs: 30_000, note: "the saddle is made" });
-    // back to the Phiomia, the saddle into its inventory, then E to climb on
+    // back to the Craneback, the saddle into its inventory, then E to climb on
     await hand(f, bare);
-    await walkTo(f, 2.2, "phiomia");
-    await f.heading(yawOf(await f.probe(), "phiomia"));
+    await walkTo(f, 2.2, "craneback");
+    await f.heading(yawOf(await f.probe(), "craneback"));
     await f.hold("KeyE", { until: (p) => p.screen === 1, timeoutMs: 3000 });
     await f.command("giveCreature", { inventoryId: "inventory", slot: (await f.probe()).saddleSlot });
     await f.command("closeCreature", {});
     await f.hold("KeyE", { until: (p) => p.riding === 1, timeoutMs: 3000 });
 
-    // ride to the nearest explorer note and read it
-    await f.waitFor((p) => p.taught >= 16, { timeoutMs: 3000, note: "riding the Phiomia is the path's sixteenth step" });
+    // ride to the nearest logbook note and read it
+    await f.waitFor((p) => p.taught >= 16, { timeoutMs: 3000, note: "riding the Craneback is the path's sixteenth step" });
     await walkTo(f, 2, "point", 600_000);
     await f.press("KeyE");
-    await f.waitFor((p) => p.notesSeen >= 1, { timeoutMs: 3000, note: "the note is read into the dossier" });
+    await f.waitFor((p) => p.notesSeen >= 1, { timeoutMs: 3000, note: "the note is read into the logbook" });
     await f.command("closeNote", {});
-    // off the Phiomia to work by hand
+    // off the Craneback to work by hand
     await f.hold("KeyE", { until: (p) => p.riding === 0, timeoutMs: 3000 });
 
-    // narcotics: a Mortar and Pestle from stone and hide, narcoberries, and meat left to spoil
+    // drain spikes: a Grinder from stone and salvage, drainpods, and biogel left to sour
     await hand(f, hatchet);
     await gather(f, "rock", (p) => p.stone >= 65);
-    // the engram learned with the stone in, to see what the hide is for
-    await f.command("learn", { engramId: "mortar_and_pestle" });
-    await hunt(f, (p) => p.hide >= 15 && p.rawMeat + p.spoiledMeat >= 1, 900_000);
+    // the schematic learned with the stone in, to see what the salvage is for
+    await f.command("learn", { schematicId: "grinder" });
+    await hunt(f, (p) => p.salvage >= 15 && p.biogel + p.souredGel >= 1, 900_000);
     // A pick remade on the hunt took stone from the pile: top it back up first.
     await hand(f, hatchet);
     await gather(f, "rock", (p) => p.stone >= 65);
-    await learnAndCraft(f, "mortar_and_pestle", (p) => p.pieceSlot >= 0, false);
+    await learnAndCraft(f, "grinder", (p) => p.pieceSlot >= 0, false);
     await placePiece(f);
     await hand(f, bare);
-    await gather(f, "bush", (p) => p.narcoberries >= 5);
-    await walkTo(f, 2.5, "mortar");
-    await f.command("learn", { engramId: "narcotic" });
-    await f.waitFor((p) => p.spoiledMeat >= 1, { timeoutMs: 600_000, note: "the meat has gone off" });
-    await f.command("craft", { recipeId: "narcotic" });
-    await f.waitFor((p) => p.narcotics >= 1, { timeoutMs: 30_000, note: "a narcotic is ground" });
+    await gather(f, "bush", (p) => p.drainpods >= 5);
+    await walkTo(f, 2.5, "grinder");
+    await f.command("learn", { schematicId: "drain_spike" });
+    await f.waitFor((p) => p.souredGel >= 1, { timeoutMs: 600_000, note: "the biogel has soured" });
+    await f.command("craft", { recipeId: "drain_spike" });
+    await f.waitFor((p) => p.drainSpikes >= 1, { timeoutMs: 30_000, note: "a drain spike is ground" });
 
     // the club: level 8 opens it
     await f.waitFor((p) => p.level >= 8, { timeoutMs: 1000, note: "level 8" });
     await hand(f, hatchet);
-    await gather(f, "tree", (p) => p.wood >= 4);
+    await gather(f, "tree", (p) => p.timber >= 4);
     await hand(f, bare);
-    await gather(f, "bush", (p) => p.fiber >= 15);
-    await learnAndCraft(f, "wooden_club", (p) => p.clubs >= 1);
-    // wood laid in for the next walls, as a survivor would before nightfall, until the bag is near full
+    await gather(f, "bush", (p) => p.filament >= 15);
+    await learnAndCraft(f, "grounding_club", (p) => p.clubs >= 1);
+    // timber laid in for the next walls, as a technician would before nightfall, until the bag is near full
     await hand(f, hatchet);
-    await gather(f, "tree", (p) => p.wood >= 230 || p.weight >= p.weightMax - 4, 480_000);
+    await gather(f, "tree", (p) => p.timber >= 230 || p.weight >= p.weightMax - 4, 480_000);
     // and carried home to the campfire
     await walkTo(f, 3, campfire, 300_000);
     await f.wait(1000);
 }
 
-// A new game with no save, played to the end of its first loop: the cooked meat. Every game's from-zero
+// A new game with no save, played to the end of its first loop: the first gel ration. Every game's from-zero
 // check runs this one; first-hour.flow.ts plays on from here.
 export default defineFlow(game, {
   async run(f) {

@@ -2,7 +2,7 @@ import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import { perContext } from "@jgengine/core/runtime/perContext";
 
 import { creaturesView, type CreaturesView } from "../creatures";
-import { survivorView, type SurvivorView } from "../survivor";
+import { technicianView, type TechnicianView } from "../technician";
 
 /** Wall-clock milliseconds a frame read stays fresh: many bound leaves read one view per drawn frame. */
 const FRAME_MS = 12;
@@ -20,9 +20,9 @@ function frameCached<T>(compute: (ctx: GameContext) => T): (ctx: GameContext) =>
   };
 }
 
-/** The survivor's view as bound leaves read it: computed at most once a frame. */
-export const liveSurvivor: (ctx: GameContext) => SurvivorView = frameCached(survivorView);
-/** The aimed, viewed and ridden creature cards as bound leaves read them. */
+/** The technician's view as bound leaves read it: computed at most once a frame. */
+export const liveTechnician: (ctx: GameContext) => TechnicianView = frameCached(technicianView);
+/** The aimed, viewed and ridden bot cards as bound leaves read them. */
 export const liveCreatures: (ctx: GameContext) => CreaturesView = frameCached(creaturesView);
 
 export const same = <T,>(a: T, b: T): boolean => JSON.stringify(a) === JSON.stringify(b);

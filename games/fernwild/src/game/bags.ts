@@ -1,6 +1,6 @@
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
 
-/** The survivor's two inventories, as ARK lays them out: the bag and the ten-slot hotbar. */
+/** The technician's two inventories: the bag and the ten-slot hotbar. */
 export const BAG = "inventory";
 export const HOTBAR = "hotbar";
 export const BAG_SLOTS = 60;

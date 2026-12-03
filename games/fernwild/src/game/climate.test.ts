@@ -4,14 +4,14 @@ import { createHeadlessRunner, type HeadlessRunner } from "@jgengine/core/runtim
 import { markersOfKind } from "@jgengine/core/world/authoredSpawn";
 
 import { editorLayers } from "../editorLayers";
-import { onNewPlayer, survivorStart, systems } from "../loop";
+import { onNewPlayer, technicianStart, systems } from "../loop";
 import { time, world } from "../world";
 import { baseBuilding } from "./base";
 import { BAG, BAG_SLOTS, HOTBAR, HOTBAR_SLOTS } from "./bags";
 import { biomeAt, climateAt } from "./climate";
 import { content } from "./content";
 import { itemTraits } from "./data/items";
-import { survivorView } from "./survivor";
+import { technicianView } from "./technician";
 
 function runner(): HeadlessRunner {
   const definition = defineGameDefinition({
@@ -23,7 +23,7 @@ function runner(): HeadlessRunner {
     world,
     inventories: { [BAG]: { slots: BAG_SLOTS, traits: itemTraits }, [HOTBAR]: { slots: HOTBAR_SLOTS, traits: itemTraits } },
     systems,
-    newGame: survivorStart,
+    newGame: technicianStart,
     loop: { onNewPlayer },
   });
   return createHeadlessRunner({ definition, content, loop: definition.loop! });
@@ -45,7 +45,7 @@ const NOON = DAY / 2;
 const MIDNIGHT = DAY;
 const RAINING = 2500;
 
-test("each spawn zone's biome is where ARK puts it, and open sea is coast", () => {
+test("each spawn zone's biome is where the map puts it, and open sea is coast", () => {
   const snow = marker("herd_snow_");
   const redwood = marker("herd_redwood_");
   expect(biomeAt(snow.x, snow.z)).toBe("snow");
@@ -53,33 +53,33 @@ test("each spawn zone's biome is where ARK puts it, and open sea is coast", () =
   expect(biomeAt(9000, 9000)).toBe("coast");
 });
 
-test("the snow freezes a survivor at night while the beach stays warm, and night is colder than noon", () => {
+test("the snow freezes a technician up at night while the beach stays warm, and night is colder than noon", () => {
   const game = runner();
   tick(game, 0.1);
   const beach = game.ctx.scene.entity.get(game.userId)!.position;
   clock(game, NOON);
   tick(game, 0.1);
-  const beachNoon = survivorView(game.ctx).temperature;
+  const beachNoon = technicianView(game.ctx).temperature;
   expect(beachNoon).toBeGreaterThan(24);
-  expect(survivorView(game.ctx).comfort).not.toBe("cold");
+  expect(technicianView(game.ctx).comfort).not.toBe("cold");
 
   clock(game, MIDNIGHT);
   tick(game, 0.1);
-  expect(survivorView(game.ctx).temperature).toBeLessThan(beachNoon - 6);
+  expect(technicianView(game.ctx).temperature).toBeLessThan(beachNoon - 6);
 
   const snow = marker("herd_snow_");
   stand(game, snow.x, snow.z);
   tick(game, 0.1);
   expect(here(game).biome).toBe("snow");
-  expect(survivorView(game.ctx).temperature).toBeLessThan(0);
-  expect(survivorView(game.ctx).comfort).toBe("freezing");
+  expect(technicianView(game.ctx).temperature).toBeLessThan(0);
+  expect(technicianView(game.ctx).comfort).toBe("freezing");
   const health = game.ctx.scene.entity.stats.get(game.userId, "health")!.current;
   tick(game, 5);
   expect(game.ctx.scene.entity.stats.get(game.userId, "health")!.current).toBeLessThan(health);
 
   stand(game, beach[0], beach[2]);
   tick(game, 0.1);
-  expect(survivorView(game.ctx).temperature).toBeGreaterThan(10);
+  expect(technicianView(game.ctx).temperature).toBeGreaterThan(10);
 });
 
 test("the same storm falls as rain on the beach and as snow on the peaks, and rain soaks and chills", () => {
@@ -97,7 +97,7 @@ test("the same storm falls as rain on the beach and as snow on the peaks, and ra
   expect(rain.weather).toBe("rain");
   expect(rain.precipitation).toBeGreaterThan(0.2);
   expect(rain.wet).toBe(true);
-  expect(survivorView(game.ctx).weather).toBe("rain");
+  expect(technicianView(game.ctx).weather).toBe("rain");
 
   const snow = marker("herd_snow_");
   stand(game, snow.x, snow.z);
@@ -116,7 +116,7 @@ function build(game: HeadlessRunner, itemId: string): void {
   tick(game, 0.3);
 }
 
-test("a thatch roof keeps the rain off, and a campfire warms whoever stands by it", () => {
+test("a foil roof keeps the rain off, and a campfire warms whoever stands by it", () => {
   const game = runner();
   tick(game, 0.1);
   clock(game, RAINING);
@@ -126,11 +126,11 @@ test("a thatch roof keeps the rain off, and a campfire warms whoever stands by i
   expect(open.covered).toBe(false);
 
   // A foundation, a wall and the roof the wall holds up, then stand on the floor under it.
-  build(game, "thatch_foundation");
-  build(game, "thatch_wall");
-  build(game, "thatch_ceiling");
-  const roof = baseBuilding(game.ctx).list().find((piece) => piece.pieceId === "thatch_ceiling")!;
-  const floor = baseBuilding(game.ctx).list().find((piece) => piece.pieceId === "thatch_foundation")!;
+  build(game, "foil_foundation");
+  build(game, "foil_wall");
+  build(game, "foil_ceiling");
+  const roof = baseBuilding(game.ctx).list().find((piece) => piece.pieceId === "foil_ceiling")!;
+  const floor = baseBuilding(game.ctx).list().find((piece) => piece.pieceId === "foil_foundation")!;
   game.ctx.scene.entity.setPose(game.userId, { position: [roof.position[0], floor.position[1] + 0.2, roof.position[2]] });
   tick(game, 0.1);
   const under = here(game);
@@ -138,7 +138,7 @@ test("a thatch roof keeps the rain off, and a campfire warms whoever stands by i
   expect(under.wet).toBe(false);
   // Out of the rain's 4 degrees of chill.
   expect(under.temperature).toBeGreaterThan(open.temperature + 3);
-  expect(survivorView(game.ctx).sheltered).toBe(true);
+  expect(technicianView(game.ctx).sheltered).toBe(true);
 
   build(game, "campfire");
   game.ui.tryInvoke("cheat", { fuel: 600 });
@@ -152,20 +152,20 @@ test("shut in a hut, roof and walls all round, the snow's night is held toward i
   const snow = marker("herd_snow_");
   stand(game, snow.x, snow.z);
   tick(game, 0.1);
-  game.ui.tryInvoke("cheat", { hut: "thatch" });
+  game.ui.tryInvoke("cheat", { hut: "foil" });
   tick(game, 0.1);
   const outside = here(game);
   expect(outside.enclosed).toBe(false);
 
   // Stand on the floor inside the shut hut.
   const pieces = baseBuilding(game.ctx).list();
-  const floor = pieces.find((piece) => piece.pieceId === "thatch_foundation")!;
-  const door = pieces.find((piece) => piece.pieceId === "thatch_door")!;
+  const floor = pieces.find((piece) => piece.pieceId === "foil_foundation")!;
+  const door = pieces.find((piece) => piece.pieceId === "foil_door")!;
   game.ctx.scene.entity.setPose(game.userId, { position: [floor.position[0], floor.position[1] + 0.2, floor.position[2]] });
   tick(game, 0.1);
   const inside = here(game);
   expect(inside.enclosed).toBe(true);
-  expect(survivorView(game.ctx).indoors).toBe(true);
+  expect(technicianView(game.ctx).indoors).toBe(true);
   // Halfway from the outside air to 20 °C: the snow is well below it, so the room is many degrees warmer.
   expect(inside.temperature - outside.temperature).toBeGreaterThan(8);
 

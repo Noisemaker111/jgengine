@@ -4,22 +4,25 @@ import { markersOfKind } from "@jgengine/core/world/authoredSpawn";
 
 import { editorLayers } from "../editorLayers";
 
-/** ARK's creator bodies: two men and two women from Quaternius' modular people, each a look on the survivor model. */
+/**
+ * The creator's chassis: four android frames, each a look on the technician model. Each rides one of
+ * Quaternius' modular figures for its rig and clips, re-surfaced and fitted out as a machine (android.ts).
+ */
 export const BODIES = [
-  { id: "man-1", label: "Man 1", sex: "male", model: "quaternius-modular-men/Adventurer" },
-  { id: "man-2", label: "Man 2", sex: "male", model: "quaternius-modular-men/Farmer" },
-  { id: "woman-1", label: "Woman 1", sex: "female", model: "quaternius-modular-women/Adventurer" },
-  { id: "woman-2", label: "Woman 2", sex: "female", model: "quaternius-modular-women/Hooded_Adventurer" },
+  { id: "man-1", label: "Chassis 1", sex: "male", model: "quaternius-modular-men/Astronaut" },
+  { id: "man-2", label: "Chassis 2", sex: "male", model: "quaternius-modular-men/SWAT" },
+  { id: "woman-1", label: "Chassis 3", sex: "female", model: "quaternius-modular-women/Sci_Fi_Character" },
+  { id: "woman-2", label: "Chassis 4", sex: "female", model: "quaternius-modular-women/Soldier" },
 ] as const;
 
 export type BodyId = (typeof BODIES)[number]["id"];
 
-/** ARK's height slider, as a share of the body's own height. */
+/** The height slider, as a share of the chassis' own height. */
 export const HEIGHT = { min: 0.9, max: 1.1 } as const;
 
 export const NAME_LIMIT = 24;
 
-/** How hard a start region is, as ARK's spawn screen says it: danger rises with distance from the south beach. */
+/** How hard a start region is, as the spawn screen says it: danger rises with distance from the south beach. */
 export type RegionDifficulty = "Easy" | "Medium" | "Hard";
 
 /** Metres from the south beach where Medium and then Hard begin. */
@@ -35,7 +38,7 @@ export interface StartRegion {
 }
 
 /**
- * The spawn regions on ARK's spawn screen: every player_spawn marker in editor.scene.json, the first
+ * The spawn regions on the spawn screen: every player_spawn marker in editor.scene.json, the first
  * being the south beach the island's danger is measured from (the herds' level cap uses the same distance).
  */
 export const START_REGIONS: readonly StartRegion[] = (() => {
@@ -53,19 +56,19 @@ export const START_REGIONS: readonly StartRegion[] = (() => {
   });
 })();
 
-/** What the creator made: shown as the survivor's body, kept in the save. */
-export interface SurvivorLook {
+/** What the creator made: shown as the technician's chassis, kept in the save. */
+export interface TechnicianLook {
   name: string;
   body: BodyId;
   height: number;
   region: string;
 }
 
-export const DEFAULT_LOOK: SurvivorLook = { name: "Survivor", body: "man-1", height: 1, region: START_REGIONS[0]?.id ?? "player_spawn" };
+export const DEFAULT_LOOK: TechnicianLook = { name: "Technician", body: "man-1", height: 1, region: START_REGIONS[0]?.id ?? "player_spawn" };
 
-const made = perContext((_ctx: GameContext): { look: SurvivorLook } => ({ look: { ...DEFAULT_LOOK } }));
+const made = perContext((_ctx: GameContext): { look: TechnicianLook } => ({ look: { ...DEFAULT_LOOK } }));
 
-export function survivorLook(ctx: GameContext): SurvivorLook {
+export function technicianLook(ctx: GameContext): TechnicianLook {
   return made(ctx).look;
 }
 
@@ -74,10 +77,10 @@ export function startRegion(id: string): StartRegion | undefined {
 }
 
 /** What a creator command or an old save may carry: any field, of any type. */
-export type LookInput = Partial<Record<keyof SurvivorLook, unknown>>;
+export type LookInput = Partial<Record<keyof TechnicianLook, unknown>>;
 
-/** A creator choice made safe: a known body and region, a height on the slider, a name trimmed to fit. */
-export function cleanLook(input: LookInput): SurvivorLook {
+/** A creator choice made safe: a known chassis and region, a height on the slider, a name trimmed to fit. */
+export function cleanLook(input: LookInput): TechnicianLook {
   const name = typeof input.name === "string" ? input.name.trim().slice(0, NAME_LIMIT) : "";
   const height = typeof input.height === "number" && Number.isFinite(input.height) ? Math.min(HEIGHT.max, Math.max(HEIGHT.min, input.height)) : 1;
   return {
@@ -88,8 +91,8 @@ export function cleanLook(input: LookInput): SurvivorLook {
   };
 }
 
-/** Draw the survivor as made: the body as its look, the height as its size, and respawn in the chosen region. */
-function showLook(ctx: GameContext, look: SurvivorLook): void {
+/** Draw the technician as made: the chassis as its look, the height as its size, and rebuild in the chosen region. */
+function showLook(ctx: GameContext, look: TechnicianLook): void {
   const id = ctx.player.userId;
   ctx.scene.entity.update(id, { look: look.body, size: look.height });
   const region = startRegion(look.region);
@@ -98,8 +101,8 @@ function showLook(ctx: GameContext, look: SurvivorLook): void {
   ctx.scene.entity.setSpawnPose(id, { position: [x, ctx.world.groundHeightAt(x, z), z], rotationY: region.rotationY });
 }
 
-/** Make the survivor and wake them in the chosen region, facing inland as the marker does. */
-export function createSurvivor(ctx: GameContext, input: LookInput): SurvivorLook {
+/** Make the technician and boot it in the chosen region, facing inland as the marker does. */
+export function createTechnician(ctx: GameContext, input: LookInput): TechnicianLook {
   const look = cleanLook(input);
   made(ctx).look = look;
   showLook(ctx, look);
@@ -110,9 +113,9 @@ export function createSurvivor(ctx: GameContext, input: LookInput): SurvivorLook
   return look;
 }
 
-/** The teaching area of the survivor's path: the beach of the region they woke in. */
+/** The teaching area of the Technician's path: the beach of the region it booted in. */
 export function startArea(ctx: GameContext): { center: readonly [number, number]; radius: number; label: string } {
-  const region = startRegion(survivorLook(ctx).region) ?? START_REGIONS[0];
+  const region = startRegion(technicianLook(ctx).region) ?? START_REGIONS[0];
   const [x, , z] = region?.position ?? [0, 0, 0];
   return { center: [x, z], radius: 260, label: "the beach" };
 }
@@ -120,7 +123,7 @@ export function startArea(ctx: GameContext): { center: readonly [number, number]
 export function characterSave(ctx: GameContext) {
   return {
     key: "fernwild.character",
-    snapshot: (): SurvivorLook => ({ ...survivorLook(ctx) }),
+    snapshot: (): TechnicianLook => ({ ...technicianLook(ctx) }),
     hydrate: (data: LookInput) => {
       const look = cleanLook(data);
       made(ctx).look = look;

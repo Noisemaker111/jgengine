@@ -4,23 +4,24 @@ import { libraryTerrainSurface } from "@jgengine/assets/catalogs/materialLibrary
 import { environment, ocean, sky, terrain } from "@jgengine/core/world/features";
 
 import { editorLayers } from "./editorLayers";
-import { BROOD_LAIR } from "./game/data/bosses";
+import { HIVE_LAIR } from "./game/data/bosses";
 
 /** Sea level; the survey's shores ease the land down to the sand just above it. */
 export const SEA_LEVEL = 0;
-/** The map square: ARK's Island at 3/8 scale (30 m a grid unit) with sea all round. */
+/** The map square: the island and its islets, with sea all round. */
 const SIZE = 3300;
 
 /**
- * The Island lives in editor.scene.json: shores, summits, mountain chains, hills, cliffs, rivers, biome outlines,
- * spawn zones and foliage (F2+E). This file only says how the plains roll and how ground, sea and
- * sky are drawn.
+ * The island lives in editor.scene.json: an original layout, snow along the northern spine and the
+ * Cinderforge volcano on the south-east peninsula, with shores, summits, mountain chains, hills, cliffs,
+ * rivers, biome outlines, spawn zones and foliage (F2+E). This file only says how the plains roll and
+ * how ground, sea and sky are drawn.
  */
 const survey = surveyFromDocument(editorLayers);
 const authored = environmentContentFromDocument(editorLayers, { minBounds: { w: SIZE, d: SIZE } });
 const shaped = surveyTerrain(survey, {
-  plains: { height: 7, roll: 5, frequency: 0.0045, seed: "the-island" },
-  shore: { falloff: 70, shoreHeight: 0.8, seaFloor: -28, shelf: 140, wobble: 0.35, seed: "the-island" },
+  plains: { height: 7, roll: 5, frequency: 0.0045, seed: "wildwire" },
+  shore: { falloff: 70, shoreHeight: 0.8, seaFloor: -28, shelf: 140, wobble: 0.35, seed: "wildwire" },
 });
 
 export const world = environment({
@@ -28,12 +29,12 @@ export const world = environment({
     bounds: authored.bounds,
     cellSize: 8,
     ...shaped,
-    // The Broodmother's lair: a flat islet out in the far corner's sea, ringed by its wall (game/broodmother.ts).
-    flatten: [{ center: BROOD_LAIR.center, radius: BROOD_LAIR.radius + 8, height: BROOD_LAIR.floor, falloff: 30 }],
+    // The Hivemind's lair: a flat islet in the sea off the west coast, ringed by its wall.
+    flatten: [{ center: HIVE_LAIR.center, radius: HIVE_LAIR.radius + 8, height: HIVE_LAIR.floor, falloff: 30 }],
     material: "grass",
     colors: { low: "#4f7f35", high: "#7d9a4a" },
     waterLevel: SEA_LEVEL,
-    // ARK's beaches: a strip of sand about 25 m deep before the ground climbs into the jungle. Snow is painted by the snow biomes.
+    // Beaches: a strip of sand about 25 m deep before the ground climbs into the jungle. Snow is painted by the snow biomes.
     detail: {
       waterLevel: 1.6,
       snowHeight: 10_000,
@@ -46,7 +47,7 @@ export const world = environment({
       },
     },
   }),
-  // ARK keeps a long blue day; dawn and dusk are short. The high cumulus deck that drifts over it and
+  // A long blue day; dawn and dusk are short. The high cumulus deck that drifts over it and
   // fills in with the weather is authored in editor.scene.json's environment (Lighting panel).
   sky: sky({
     preset: "day",
@@ -63,17 +64,20 @@ export const world = environment({
       bounds: { w: SIZE * 1.6, d: SIZE * 1.6 },
       level: SEA_LEVEL,
       color: "#3fd0c9",
-      palette: { deep: "#0b4f78", crest: "#9fe8ef", foam: "#f4fbff", fresnel: 0.8 },
+      // Deep water goes properly dark, the shelf stays a narrow bright band, and the shore wears a wide foam line.
+      palette: { deep: "#06304f", crest: "#9fe8ef", foam: "#f4fbff", fresnel: 0.8 },
+      depthRange: 4.5,
+      shore: { width: 0.45, waves: 0.9 },
       waveHeight: 0.35,
       waveScale: 30,
       waveSpeed: 0.45,
       horizon: true,
-      clarity: 1.6,
+      clarity: 1.1,
       bedResolution: 512,
     }),
   ],
   clearings: authored.clearings,
 });
 
-/** ARK's default day is about an hour of play; the survivor wakes late morning. */
+/** A day is about an hour of play; the technician wakes late morning. */
 export const time = { dayLength: 3600, start: (11 / 24) * 3600 };

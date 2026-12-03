@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { defineGameDefinition } from "@jgengine/core/game/defineGame";
 import { createHeadlessRunner, type HeadlessRunner } from "@jgengine/core/runtime/headlessRunner";
 
-import { onNewPlayer, survivorStart, systems } from "../loop";
+import { onNewPlayer, technicianStart, systems } from "../loop";
 import { world } from "../world";
 import { content } from "./content";
 import { itemTraits } from "./data/items";
@@ -18,19 +18,19 @@ function runner(): HeadlessRunner {
     world,
     inventories: { [BAG]: { slots: BAG_SLOTS, traits: itemTraits }, [HOTBAR]: { slots: HOTBAR_SLOTS, traits: itemTraits } },
     systems,
-    newGame: survivorStart,
+    newGame: technicianStart,
     loop,
   });
   return createHeadlessRunner({ definition, content, loop, playerMovement: true });
 }
 
-test("the map marks every unread note, the three obelisks and the eight cave mouths", () => {
+test("the map marks every unread note, the three spires and the eight cave mouths", () => {
   const game = runner();
   game.step(0.05);
   const marks = islandMarks(game.ctx);
   const of = (kind: string) => marks.filter((mark) => mark.kind === kind).length;
   expect(of("note")).toBe(NOTES.length);
-  expect(of("obelisk")).toBe(3);
+  expect(of("spire")).toBe(3);
   expect(of("cave")).toBe(8);
 });
 

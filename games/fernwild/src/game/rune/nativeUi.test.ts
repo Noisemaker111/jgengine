@@ -4,21 +4,21 @@ import { FIXTURES, runeUiFixtureSizes } from "../../../proofs/runeUiFixture";
 
 const EXPECT: Partial<Record<(typeof FIXTURES)[number], string>> = {
   title: "New game",
-  controls: "Whistle your tames to follow / stay",
+  controls: "Whistle your bots to follow / stay",
   settings: "Master volume",
-  credits: "Fernwild — made with JGengine.",
+  credits: "Wildwire — made with JGengine.",
   creator: "Choose where you wake",
   hud: "Island",
   inventory: "Crafting",
-  engrams: "engram points",
-  dossier: "Explorer notes",
-  creature: "· Tamed",
+  schematics: "schematic points",
+  logbook: "Field notes",
+  creature: "· Uploaded",
   storage: " slots",
-  obelisk: "Green Obelisk",
+  spire: "Green Spire",
   paused: "Quit to title",
 };
 
-test("every Fernwild UI state serializes native elements at desktop and phone widths", async () => {
+test("every Wildwire UI state serializes native elements at desktop and phone widths", async () => {
   const sizes = [[1280, 720], [390, 844]] as const;
   for (const state of FIXTURES) {
     const specs = await runeUiFixtureSizes(state, sizes);

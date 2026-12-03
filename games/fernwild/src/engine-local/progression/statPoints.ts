@@ -1,12 +1,12 @@
 /**
  * Stat points: each level earns points the player puts into stats, and each point adds a fixed
- * amount (a survivor's +10 health) or scales the stat by a fraction of itself (a tame's +5.4% health).
+ * amount (a technician's +10 health) or scales the stat by a fraction of itself (an uploaded bot's +5.4% health).
  * Sheets are plain `{ stat: points }` records, so they save as they are.
  */
 
 /** One stat points can go into. */
 export interface StatPointLine {
-  /** The stat with no points in it. A sheet can override it per owner (a tame's stat at its level). */
+  /** The stat with no points in it. A sheet can override it per owner (an uploaded bot's stat at its level). */
   base: number;
   /** What one point adds: an amount (`"add"`) or a fraction of the base (`"scale"`). */
   perPoint: number;

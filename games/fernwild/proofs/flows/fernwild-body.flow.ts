@@ -4,7 +4,7 @@ import { game } from "../../src/game.config";
 export default defineFlow(game, {
   browser: true,
   async run(f) {
-    // arrival on the beach: a realistic survivor, empty fists
+    // arrival on the beach: a realistic technician, empty fists
     await f.waitFor((p) => p.pedestals === 8, { timeoutMs: 60000 });
     await f.shot("fernwild-body-idle");
     // walk, then run
@@ -29,7 +29,7 @@ export default defineFlow(game, {
     await f.hold("mouse0", { ms: 200 });
     await f.shot("fernwild-body-punch");
     await f.wait(1200);
-    // V: first person, out of the survivor's own eyes, the pick in hand and swung
+    // V: first person, out of the technician's own eyes, the pick in hand and swung
     await f.press("KeyV");
     await f.press("Digit1");
     await f.wait(800);
@@ -40,7 +40,7 @@ export default defineFlow(game, {
     await f.press("KeyV");
     await f.press("Digit1");
     // out into the sea: treading water, then swimming
-    await f.command("cheat", { teleport: [229.5, 1400, 0] });
+    await f.command("cheat", { teleport: [-536.6, 1252.9, 0] });
     await f.wait(2500);
     await f.shot("fernwild-body-tread");
     await f.hold("KeyW", { ms: 1500 });

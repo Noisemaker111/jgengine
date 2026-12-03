@@ -6,7 +6,7 @@ import { GAME_IDS, gameCover, gameTitle } from "../../lib/games";
  * card size. Every game stays on /games; this list only decides which ones the homepage leads with.
  */
 const FEATURED: readonly { id: string; genre: string; pitch: string }[] = [
-  { id: "fernwild", genre: "Survival", pitch: "Tame dinosaurs and survive the wild." },
+  { id: "fernwild", genre: "Survival", pitch: "Upload wild robots and survive a feral machine island." },
   { id: "drift-foundry", genre: "Racing", pitch: "Race a welded buggy ahead of a compactor." },
   { id: "harbor-heat", genre: "Open city", pitch: "Run deliveries through a coastal city." },
   { id: "scrap-signal", genre: "Looter-shooter", pitch: "Loot guns across six wasteland zones." },

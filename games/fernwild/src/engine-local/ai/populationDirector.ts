@@ -1,11 +1,11 @@
 import type { NavPoint } from "@jgengine/core/nav/navGrid";
 import { pickUniform, pickWeighted } from "@jgengine/core/random/pick";
-import { randomSeedFrom, stepRandomSeed, type RandomSeed } from "@jgengine/core/random/rng";
+import { hashString, randomSeedFrom, stepRandomSeed, type RandomSeed } from "@jgengine/core/random/rng";
 import { createPacedSchedule, type PacedSchedule } from "@jgengine/core/time/pacedSchedule";
 
 /** One species that ambiently populates a region: how heavily it is favoured and its alive ceiling. */
 export interface PopulationSpeciesEntry {
-  /** Opaque species/creature id the engine never interprets. */
+  /** Opaque species/bot id the engine never interprets. */
   species: string;
   /** Relative pick weight among species below their cap (default 1). */
   weight?: number;
@@ -84,6 +84,12 @@ export interface PopulationDirectorState {
   queue: readonly PopulationRespawnSlot[];
   /** Opaque PRNG cursor — round-trip as part of the state, never read or set it directly. */
   rng: RandomSeed;
+  /**
+   * Opaque per-region PRNG cursors. Each region draws from its own stream, seeded from the director's
+   * seed and the region id, so adding, waking or refilling one region never shifts another's rolls.
+   * Absent on state from before streams; such a state starts each region's stream fresh.
+   */
+  streams?: Record<string, RandomSeed>;
 }
 
 /** Stateful ambient population manager for one world; drive it with `tick` and lifecycle notifications. */
@@ -94,12 +100,12 @@ export interface PopulationDirector {
    */
   tick(dt: number, ctx?: PopulationTickContext): PopulationSpawnRequest[];
   /**
-   * Register that a creature left the region (killed/despawned/tamed), freeing a slot to refill after the
-   * delay. `options.delay` overrides it — 0 for a creature put away because its region went to sleep,
+   * Register that a bot left the region (wrecked/despawned/uploaded), freeing a slot to refill after the
+   * delay. `options.delay` overrides it — 0 for a bot put away because its region went to sleep,
    * so it is back as soon as the region wakes.
    */
   notifyRemoved(region: string, species: string, id?: string, options?: { delay?: number }): void;
-  /** Register a creature the game introduced itself (not via a request), so caps account for it. */
+  /** Register a bot the game introduced itself (not via a request), so caps account for it. */
   notifySpawned(region: string, species: string, id?: string): void;
   /** Snap believed alive counts to a live census and re-queue any deficit toward the caps. */
   reconcile(census: PopulationCensus): void;
@@ -132,13 +138,14 @@ function cloneState(state: PopulationDirectorState): PopulationDirectorState {
     alive,
     queue: state.queue.map((slot) => ({ region: slot.region, readyAt: slot.readyAt })),
     rng: state.rng,
+    streams: { ...(state.streams ?? {}) },
   };
 }
 
 /**
- * Ambient open-world population director. Holds a target creature population per region and refills
+ * Ambient open-world population director. Holds a target bot population per region and refills
  * it over time, distinct from wave/horde spawning: instead of a budget draining down a wave, each
- * region has per-species caps and a timed respawn queue. Removing a creature frees a slot; after a
+ * region has per-species caps and a timed respawn queue. Removing a bot frees a slot; after a
  * respawn delay `tick` emits weighted spawn requests (bounded per tick) that refill toward the caps
  * without ever exceeding them. Species are chosen through a persisted, serializable {@link RandomSeed}
  * cursor, so the same seed and the same lifecycle events always yield the same requests. Regions are
@@ -157,8 +164,17 @@ export function createPopulationDirector(config: PopulationDirectorConfig): Popu
     alive: {},
     queue: [],
     rng: randomSeedFrom(config.seed ?? 1),
+    streams: {},
   };
   let queue: QueuedRefill[] = [];
+
+  /** One roll from `regionId`'s own stream. */
+  const roll = (regionId: string): number => {
+    const streams = (state.streams ??= {});
+    const [value, next] = stepRandomSeed(streams[regionId] ?? randomSeedFrom(((config.seed ?? 1) ^ hashString(regionId)) | 0));
+    streams[regionId] = next;
+    return value;
+  };
 
   const totalCap = (region: PopulationRegionConfig): number => {
     let sum = 0;
@@ -214,9 +230,8 @@ export function createPopulationDirector(config: PopulationDirectorConfig): Popu
       total += entry.weight ?? 1;
     }
     if (eligible.length === 0 || total <= 0) return null;
-    const [roll, nextRng] = stepRandomSeed(state.rng);
-    state.rng = nextRng;
-    return pickWeighted(() => roll, eligible, (entry) => entry.weight ?? 1)?.species ?? null;
+    const value = roll(region.region);
+    return pickWeighted(() => value, eligible, (entry) => entry.weight ?? 1)?.species ?? null;
   };
 
   const choosePoint = (
@@ -225,13 +240,12 @@ export function createPopulationDirector(config: PopulationDirectorConfig): Popu
   ): NavPoint | undefined => {
     const points = region.spawnPoints;
     if (points === undefined || points.length === 0) return undefined;
-    const [roll, nextRng] = stepRandomSeed(state.rng);
-    state.rng = nextRng;
+    const value = roll(region.region);
     if (ctx?.pickSpawnPoint !== undefined) {
-      const chosen = ctx.pickSpawnPoint(region.region, points, roll);
+      const chosen = ctx.pickSpawnPoint(region.region, points, value);
       return chosen ?? undefined;
     }
-    return pickUniform(() => roll, points);
+    return pickUniform(() => value, points);
   };
 
   return {

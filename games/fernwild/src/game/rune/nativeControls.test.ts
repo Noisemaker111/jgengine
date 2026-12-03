@@ -6,10 +6,10 @@ import { onboardingOf } from "@jgengine/core/onboarding/onboardingSystem";
 import { mountRuneUi } from "../../../proofs/runeUiFixture";
 import { storeView } from "../base";
 import { BAG, HOTBAR } from "../bags";
-import { survivorLook } from "../character";
+import { technicianLook } from "../character";
 import { creaturesView } from "../creatures";
 import { openScreen } from "../screens";
-import { survivorView } from "../survivor";
+import { technicianView } from "../technician";
 
 const SIZES = [[1280, 720], [390, 844]] as const;
 
@@ -17,7 +17,7 @@ test("title pages open from their buttons, mirror the menu pane, and Back return
   for (const [width, height] of SIZES) {
     const ui = await mountRuneUi("title", width, height);
     try {
-      for (const [verb, pane, shows] of [["Controls", "controls", "Whistle your tames to follow / stay"], ["Settings", "settings", "Master volume"], ["Credits", "credits", "Fernwild — made with JGengine."]] as const) {
+      for (const [verb, pane, shows] of [["Controls", "controls", "Whistle your bots to follow / stay"], ["Settings", "settings", "Master volume"], ["Credits", "credits", "Wildwire — made with JGengine."]] as const) {
         await ui.press(verb);
         expect(menuPane(ui.ctx), `${verb} at ${width}`).toBe(pane);
         expect(ui.text()).toContain(shows);
@@ -45,21 +45,21 @@ test("settings tabs switch categories and a row press sets its value", async () 
   }
 }, 60000);
 
-test("New game opens the creator; a name, a body and a region chosen there start the run as that survivor", async () => {
+test("New game opens the creator; a name, a chassis and a region chosen there start the run as that technician", async () => {
   for (const [width, height] of SIZES) {
     const ui = await mountRuneUi("title", width, height);
     try {
       await ui.press("New game");
       expect(ui.text()).toContain("Choose where you wake");
       await ui.press("Next name");
-      await ui.press("Woman 1");
-      await ui.press("Wake at North Zone 1");
+      await ui.press("Chassis 3");
+      await ui.press("Wake at Frostwater Landing");
       expect(ui.text()).toContain("Ada");
       await ui.press("Wake up");
       ui.tick(0.5);
       await ui.settle();
       expect(gamePhase(ui.ctx), `run starts at ${width}`).toBe("playing");
-      expect(survivorLook(ui.ctx)).toMatchObject({ name: "Ada", body: "woman-1", region: "spawn_north_1" });
+      expect(technicianLook(ui.ctx)).toMatchObject({ name: "Ada", body: "woman-1", region: "spawn_frostwater" });
     } finally {
       ui.unmount();
     }
@@ -71,21 +71,21 @@ test("the inventory screen crafts, levels a stat, moves an item, switches tabs a
     const ui = await mountRuneUi("inventory", width, height);
     try {
       await ui.press("Craft Stone Pick");
-      expect(survivorView(ui.ctx).queue.length, `craft at ${width}`).toBeGreaterThan(0);
+      expect(technicianView(ui.ctx).queue.length, `craft at ${width}`).toBeGreaterThan(0);
       await ui.press("Craft five Stone Pick");
-      expect(survivorView(ui.ctx).queue.length).toBeGreaterThan(1);
-      const points = survivorView(ui.ctx).statPoints;
+      expect(technicianView(ui.ctx).queue.length).toBeGreaterThan(1);
+      const points = technicianView(ui.ctx).statPoints;
       await ui.press("Level Health");
-      expect(survivorView(ui.ctx).statPoints).toBe(points - 1);
-      const inHotbar = ui.ctx.player.inventory.count(HOTBAR, "wood");
-      await ui.press("Wood ×");
-      expect(ui.ctx.player.inventory.count(HOTBAR, "wood")).toBeGreaterThan(inHotbar);
-      await ui.press("Engrams");
-      expect(openScreen(ui.ctx)).toBe("engrams");
+      expect(technicianView(ui.ctx).statPoints).toBe(points - 1);
+      const inHotbar = ui.ctx.player.inventory.count(HOTBAR, "timber");
+      await ui.press("Timber ×");
+      expect(ui.ctx.player.inventory.count(HOTBAR, "timber")).toBeGreaterThan(inHotbar);
+      await ui.press("Schematics");
+      expect(openScreen(ui.ctx)).toBe("schematics");
       await ui.press("Learn Campfire");
-      expect(survivorView(ui.ctx).engrams.find((engram) => engram.id === "campfire")?.learned).toBe(true);
-      await ui.press("Dossier");
-      expect(openScreen(ui.ctx)).toBe("dossier");
+      expect(technicianView(ui.ctx).schematics.find((schematic) => schematic.id === "campfire")?.learned).toBe(true);
+      await ui.press("Logbook");
+      expect(openScreen(ui.ctx)).toBe("logbook");
       await ui.key("KeyI");
       expect(openScreen(ui.ctx)).toBeNull();
       ui.session.command("screen", { screen: "inventory" });
@@ -98,7 +98,7 @@ test("the inventory screen crafts, levels a stat, moves an item, switches tabs a
   }
 }, 180000);
 
-test("a tame's inventory takes orders and closes; a storage box takes and returns items", async () => {
+test("an uploaded bot's inventory takes orders and closes; a storage box takes and returns items", async () => {
   const tame = await mountRuneUi("creature");
   try {
     expect(openScreen(tame.ctx)).toBe("creature");
@@ -148,7 +148,7 @@ test("pause saves, quits to the title with Continue offered, and Continue loads 
   }
 }, 120000);
 
-test("Resume leaves pause, and the HUD's Skip tutorial ends the survivor's path", async () => {
+test("Resume leaves pause, and the HUD's Skip tutorial ends the technician's path", async () => {
   const ui = await mountRuneUi("paused");
   try {
     await ui.press("Resume");

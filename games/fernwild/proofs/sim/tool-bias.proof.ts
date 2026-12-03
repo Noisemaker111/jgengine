@@ -17,11 +17,11 @@ export default defineProof(game, {
     const fist = await p.probe();
     await p.press("Digit1");
     await p.hold("mouse0", { ms: 3000 });
-    const fistWood = fist.wood - atTree.wood;
-    const fistThatch = fist.thatch - atTree.thatch;
+    const fistTimber = fist.timber - atTree.timber;
+    const fistFoil = fist.foil - atTree.foil;
     await p.expect(
-      (r) => fistThatch > fistWood && r.wood - fist.wood > fistWood && r.wood - fist.wood > r.thatch - fist.thatch,
-      "a fist gets thatch from the tree, a hatchet gets wood",
+      (r) => fistFoil > fistTimber && r.timber - fist.timber > fistTimber && r.timber - fist.timber > r.foil - fist.foil,
+      "a fist gets foil from the cable tree, a hatchet gets scrap timber",
     );
   },
 });

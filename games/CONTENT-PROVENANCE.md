@@ -29,14 +29,12 @@ Harbor Heat's building block, Islander bus and cruiser light bar are original ge
 
 ## Games first generated from ideas
 
-Hold the Line, Fernwild and Apex Nights were first generated from one-sentence ideas by a since-retired generator. Their names, story text and settings are original. The generator copied the pack models each game uses from the engine's `apps/dev/public/models/` into `<game>/public/models/imported/`. Textures over 1 MB are scaled down to 1024 px. Library models (`city/...`, `vehicle/...`) come from `bun run games:provision <game>`, as with Harbor Heat above. Every copied file is CC0 1.0 and keeps its source name. Each game's Credits screen lists them.
+Hold the Line, Wildwire (`fernwild`) and Apex Nights were first generated from one-sentence ideas by a since-retired generator. Their names, story text and settings are original. The generator copied the pack models each game uses from the engine's `apps/dev/public/models/` into `<game>/public/models/imported/`. Textures over 1 MB are scaled down to 1024 px. Library models (`city/...`, `vehicle/...`) come from `bun run games:provision <game>`, as with Harbor Heat above. Every copied file is CC0 1.0 and keeps its source name. Each game's Credits screen lists them.
 
 | Game | Pack (folder under `public/models/imported/`) | Author | License |
 | --- | --- | --- | --- |
 | Hold the Line, Apex Nights | KayKit City Builder Bits (`kaykit-city-builder`): buildings, cars, water tower, dumpster | Kay Lousberg | CC0 1.0 |
-| Hold the Line, Fernwild | Quaternius Stylized Nature (`quaternius-stylized-nature`): trees, pines, bushes, ferns, rocks, pebbles, grass | Quaternius | CC0 1.0 |
-| Fernwild | Quaternius animated animals and dinosaurs (`creatures/velociraptor.glb`, `trex`, `triceratops`, `stegosaurus`, `parasaurolophus`, `apatosaurus`, `wolf`, `stag`, `horse`, `sheep`, `yeti`, `spider`, `frog`, `snake`), from poly.pizza | Quaternius | CC0 1.0 |
-| Fernwild | Poly by Google animals (the other `creatures/*.glb`), rigged by the engine's `autoRig` at bake time; fire salamander by madtrollstudio. Every file's title and page: `games/fernwild/src/game/data/creatureModels.ts` | Poly by Google, madtrollstudio | CC-BY 3.0 |
+| Hold the Line, Wildwire (`fernwild`) | Quaternius Stylized Nature (`quaternius-stylized-nature`): trees, pines, bushes, ferns, rocks, pebbles, grass | Quaternius | CC0 1.0 |
 
 ## Bundled fonts
 

@@ -36,9 +36,9 @@ export interface HarvestStrike {
   /** Half-angle of the swing cone in radians. Default 0.9. */
   cone?: number;
   tool: ToolProfile;
-  /** Scales every grant (a harvesting stat, a creature's gather bonus). Default 1. */
+  /** Scales every grant (a harvesting stat, a bot's gather bonus). Default 1. */
   multiplier?: number;
-  /** Only these species can be hit by this swing (a fist strikes trees, a hand picks bushes). Default every harvestable. */
+  /** Only these species can be hit by this swing (a fist strikes cable trees, a hand picks coil shrubs). Default every harvestable. */
   accepts?: (item: string) => boolean;
 }
 
@@ -70,7 +70,7 @@ export interface ScatterHarvestState {
   nodes: Record<string, ResourceNodeState>;
 }
 
-/** Strikeable scatter: trees, rocks and bushes the player hits for resources, which vanish when spent and regrow. */
+/** Strikeable scatter: cable trees, rocks and coil shrubs the player hits for resources, which vanish when spent and regrow. */
 export interface ScatterHarvest {
   /** Index the placements a strike can reach (call when the scatter resolves, before `restore`). Non-harvestable items are skipped. */
   setPlacements(placements: readonly HarvestPlacement[]): void;
@@ -92,13 +92,13 @@ export interface ScatterHarvest {
 const REACH_SLACK = 4;
 
 /**
- * Turn scatter into resources: every placed tree, rock or bush of a listed species is a depletable,
- * respawning node (backed by {@link createResourceNodeField} resolved on first hit, so ten thousand trees
+ * Turn scatter into resources: every placed cable tree, rock or coil shrub of a listed species is a depletable,
+ * respawning node (backed by {@link createResourceNodeField} resolved on first hit, so ten thousand cable trees
  * cost nothing until someone swings). A strike picks the nearest standing placement inside reach and a
- * facing cone, applies the tool's biases (a hatchet favours wood, a pick favours stone, a fist gets
- * thatch), and a spent node is hidden through {@link ScatterClearing} until it regrows.
+ * facing cone, applies the tool's biases (a hatchet favours timber, a pick favours stone, a fist gets
+ * foil), and a spent node is hidden through {@link ScatterClearing} until it regrows.
  *
- * @capability scatter-harvest strike scatter trees, rocks and bushes for tool-biased resources; spent ones vanish and regrow
+ * @capability scatter-harvest strike scatter cable trees, rocks and coil shrubs for tool-biased resources; spent ones vanish and regrow
  */
 export function createScatterHarvest(config: ScatterHarvestConfig): ScatterHarvest {
   let kinds = config.kinds;
@@ -140,7 +140,7 @@ export function createScatterHarvest(config: ScatterHarvestConfig): ScatterHarve
     const facingZ = Math.cos(strike.yaw);
     const full = strike.reach + REACH_SLACK + widestRadius;
     // Nearest first, so look near first: a ring that holds a hit no farther than its own radius holds the
-    // nearest one, and a lookout over 80 m (the probe, onboarding's hints) stops reading thousands of trees.
+    // nearest one, and a lookout over 80 m (the probe, onboarding's hints) stops reading thousands of cable trees.
     for (let searched = Math.min(full, cellSize); ; searched = Math.min(full, searched * 2)) {
       let best: HarvestPlacement | null = null;
       let bestDistance = Number.POSITIVE_INFINITY;
