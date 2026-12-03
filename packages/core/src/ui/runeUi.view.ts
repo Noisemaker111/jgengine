@@ -29,7 +29,7 @@ export interface RuneUiEvent {
 }
 
 /** Scroll offset, viewport and content size in layout pixels. */
-export type RuneScrollValues = readonly [number, number, number, number, number, number];
+export type RuneScrollValues = readonly [x: number, y: number, viewportWidth: number, viewportHeight: number, contentWidth: number, contentHeight: number];
 
 export interface RuneUiFrame {
   /** Each layer's page-side tree revision whose layout this frame describes, as `[layerId, revision]`. */
@@ -125,6 +125,7 @@ export function createRunePointerSurface(canvas: HTMLCanvasElement, zIndex: () =
   }, { passive: false });
 
   return {
+    ownsTarget: (target: EventTarget | null): boolean => target === canvas || target === surface,
     update(regions: RuneUiFrame["regions"], isModal: boolean): void {
       modal = isModal;
       const path = modal ? "" : regions.map(([x1, y1, x2, y2]) => `M${x1} ${y1}H${x2}V${y2}H${x1}Z`).join("");
@@ -177,6 +178,7 @@ export interface JgUiModule {
   remove_layer: (layerId: number) => void;
   add_fonts: (urlsJson: string) => void;
   scroll_native_into_view: (id: string) => void;
+  scroll_native_to: (id: string, x: number, y: number) => void;
   focus_native: (id: string) => void;
   blur_native: () => void;
   values_changed: () => void;
@@ -257,6 +259,10 @@ class RuneHost {
   get isDestroyed(): boolean { return this.destroyed; }
   get hitRegions(): readonly [number, number, number, number][] { return this.regions; }
   get modal(): boolean { return this.modalFlag; }
+
+  ownsPointerTarget(target: EventTarget | null): boolean {
+    return target === this.canvas || (this.pointer?.ownsTarget(target) ?? false);
+  }
 
   constructor(
     readonly canvasId: string,
@@ -388,6 +394,10 @@ class RuneHost {
 
   scrollNativeIntoView(id: string): void {
     this.send(() => this.api?.scroll_native_into_view(id));
+  }
+
+  scrollNativeTo(id: string, x: number, y: number): void {
+    this.send(() => this.api?.scroll_native_to(id, x, y));
   }
 
   focusNative(id: string | null): void {
@@ -657,6 +667,11 @@ export class RuneUi {
     if (!this.destroyed) this.host.scrollNativeIntoView(id);
   }
 
+  /** Seek a native scroll viewport by offset, including a virtualized range. */
+  scrollNativeTo(id: string, x: number, y: number): void {
+    if (!this.destroyed) this.host.scrollNativeTo(id, x, y);
+  }
+
   /** Give a native field keyboard focus, or drop it with `null`. */
   focusNative(id: string | null): void {
     if (!this.destroyed) this.host.focusNative(id);
@@ -665,6 +680,11 @@ export class RuneUi {
   /** The shared canvas Rune draws on and winit reads keys from. */
   get surfaceCanvas(): HTMLCanvasElement {
     return this.host.canvas;
+  }
+
+  /** @internal Whether the shared Rune canvas or its pass-through input surface received the event. */
+  ownsPointerTarget(target: EventTarget | null): boolean {
+    return this.host.ownsPointerTarget(target);
   }
 
   /** Subscribe to a widget's events by its spec `id`; `"*"` gets every event. */

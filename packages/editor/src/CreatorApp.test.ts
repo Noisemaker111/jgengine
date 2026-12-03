@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdir } from "node:fs/promises";
 import { decodePng } from "../../assets/src/imageCodec";
 import { computeShotMetrics } from "../../../scripts/shot-metrics";
-import { creatorAppFixture, runeClick, runeText, type CreatorAppSession } from "../../../scripts/creator-app-fixture";
+import { creatorAppFixture, runeClick, runeFill, runeText, type CreatorAppSession } from "../../../scripts/creator-app-fixture";
 
 setDefaultTimeout(30_000);
 
@@ -33,8 +33,9 @@ test("production menu mounts the actual editor and repeats save/play/return/reop
   expect(await page.locator("[data-jg-editor-surface]").evaluate((element) => getComputedStyle(element).position)).toBe("relative");
   expect(await page.evaluate(() => window.__jg?.editorHost !== undefined)).toBe(false);
   for (let iteration = 0; iteration < 2; iteration += 1) {
-    await page.getByRole("treeitem").filter({ hasText: iteration === 0 ? "Start marker" : "Saved start 0" }).last().getByRole("button").first().click();
-    await page.getByRole("textbox", { name: "Object name" }).fill(`Saved start ${iteration}`);
+    await runeClick(page, iteration === 0 ? "Start marker" : "Saved start 0");
+    await runeFill(page, "Object name", `Saved start ${iteration}`);
+    await runeText(page, "Unsaved changes");
     await runeClick(page, "Save");
     await page.waitForFunction((label) => JSON.parse(localStorage.getItem("creator-fixture:v1")!).documents[0].document.markers[0].label === label, `Saved start ${iteration}`);
     await runeClick(page, "Enter Play mode");
@@ -63,7 +64,7 @@ test("production menu mounts the actual editor and repeats save/play/return/reop
   await page.reload();
   await page.getByRole("button", { name: "Create or edit", exact: true }).click();
   await page.getByRole("button", { name: "Edit Cloud course", exact: true }).click();
-  await page.getByRole("treeitem").filter({ hasText: "Saved start 1" }).waitFor();
+  await page.getByRole("treeitem", { name: "Saved start 1" }).waitFor();
   await page.waitForFunction(() => window.__jg?.nativeUi?.point("Editor menu"));
   await page.waitForFunction(() => window.__jg?.loading === undefined);
   const canvas = page.locator(RUNE_CANVAS);
@@ -83,13 +84,13 @@ test("production menu mounts the actual editor and repeats save/play/return/reop
   await runeText(page, "Export scene JSON");
   await page.keyboard.press("Escape");
   await runeText(page, "Export scene JSON", false);
-  await page.getByRole("treeitem").filter({ hasText: "Saved start 1" }).last().getByRole("button").first().click();
+  await runeClick(page, "Saved start 1");
   const objectName = page.getByRole("textbox", { name: "Object name" });
   await objectName.focus();
   await page.keyboard.press("End");
   await page.keyboard.type("!");
   expect(await objectName.inputValue()).toBe("Saved start 1!");
-  await page.getByRole("treeitem").filter({ hasText: "Saved start 1!" }).last().getByRole("button").first().click({ button: "right" });
+  await runeClick(page, "Saved start 1!", "right");
   await page.getByRole("menu").waitFor();
   await page.keyboard.press("Control+k");
   await page.getByRole("menu").waitFor({ state: "hidden" });

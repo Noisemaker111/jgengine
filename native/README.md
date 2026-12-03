@@ -114,6 +114,14 @@ The games' JSX uses `@jgengine/core/ui/jsx`. The browser host in
 boxes; Rune lays out and paints the resulting tree. Its committed browser bundle
 is rebuilt with `bun scripts/build-jg-ui-wasm.ts` after native changes.
 
+For windowed lists, `RuneView scroll onScrollMetrics={...}` subscribes to Rune's
+native viewport geometry. A viewport ref's `scrollTo(x, y)` can reveal an index
+before its row mounts. These use the watcher and instant seek in `jg-ui`; the
+older bundle does not have this protocol. Rebuild `native/wasm/jg-ui/` with the
+script above before running the browser fixtures or shipping a source-only
+transport patch. The generated files changed by this bridge are `jg_ui.js`,
+`jg_ui.d.ts`, `jg_ui_bg.wasm`, and `jg_ui_bg.wasm.d.ts`.
+
 Embedded canvases use Rune's image paint order, so controls and labels can overlap
 previews. The host supplies an initial canvas snapshot, then forwards changed
 captured frames to dedicated GPU image textures. It does not read pixels back to

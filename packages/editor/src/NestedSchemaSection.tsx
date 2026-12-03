@@ -2,7 +2,8 @@
 import type { ParamSchema } from "@jgengine/core/generator/paramSchema";
 
 import { SchemaInspector } from "./SchemaInspector";
-import { CONTROL } from "./shell/theme";
+import { RuneView } from "@jgengine/core/ui/rune/primitives.view";
+import { EditorRuneButton } from "./shell/runeChrome";
 
 /**
  * A settings bag that lives as one nested object (a world's `grassStyle`, a grass patch's `style`)
@@ -34,7 +35,7 @@ export function NestedSchemaSection({
   // The effective values already include the preset's, so the named preset only marks the choice.
   const display = { ...effective, ...(presetKey === undefined || preset === undefined ? {} : { [presetKey]: preset }) };
   return (
-    <div className="space-y-1">
+    <RuneView gap={4}>
       <SchemaInspector
         schema={schema}
         label={label}
@@ -44,10 +45,8 @@ export function NestedSchemaSection({
         onMeta={(patch, coalesce) => onChange({ ...(authored ?? {}), ...patch }, coalesce)}
       />
       {authored === undefined ? null : (
-        <button type="button" className={`${CONTROL} px-2 py-1 text-[10px]`} title={`Remove every ${label.toLowerCase()} setting set here`} onClick={() => onChange(undefined, `clear:${label}`)}>
-          Clear {label.toLowerCase()}
-        </button>
+        <EditorRuneButton label={`Clear ${label.toLowerCase()}`} accessibleLabel={`Remove every ${label.toLowerCase()} setting set here`} run={() => onChange(undefined, `clear:${label}`)} />
       )}
-    </div>
+    </RuneView>
   );
 }

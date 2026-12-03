@@ -3,6 +3,7 @@ import { nativeEnabled, nativeLabel, type RuneNode } from "./nativeTree";
 type Control = HTMLButtonElement | HTMLInputElement | HTMLTextAreaElement;
 type Projection = { peers: Set<NativeAccessibility>; setModal: (active: boolean) => void; release: () => void };
 const projections = new WeakMap<HTMLCanvasElement, Projection>();
+const containerRoles = new Set(["tree", "treeitem", "tablist", "menu"]);
 
 function ownProjection(canvas: HTMLCanvasElement): Projection {
   const parent = canvas.parentElement;
@@ -40,11 +41,22 @@ function attribute(element: HTMLElement, name: string, value: string | undefined
   } else if (element.getAttribute(name) !== value) element.setAttribute(name, value);
 }
 
+function syncChildren(parent: HTMLElement, children: readonly HTMLElement[]): void {
+  const retained = new Set<Element>(children);
+  for (const element of Array.from(parent.children)) if (!retained.has(element)) element.remove();
+  let next = parent.firstElementChild;
+  for (const element of children) {
+    if (element === next) next = next.nextElementSibling;
+    else parent.insertBefore(element, next);
+  }
+}
+
 /** Browser semantics for an opted-in Rune surface. Only Rune paints and hit-tests the UI. @internal */
 export class NativeAccessibility {
   private readonly group = document.createElement("div");
   private readonly controls = new WeakMap<RuneNode, Control>();
-  private readonly text = new WeakMap<RuneNode, HTMLElement>();
+  private readonly semantics = new WeakMap<RuneNode, HTMLElement>();
+  private readonly controlNodes = new WeakMap<EventTarget, RuneNode>();
   private modal: RuneNode | undefined;
   private returnFocus: HTMLElement | undefined;
 
@@ -74,6 +86,7 @@ export class NativeAccessibility {
     const modal = nodes[0]?.props.modal ? nodes[0] : undefined;
     const active = document.activeElement;
     const hadFocus = active instanceof HTMLElement && this.group.contains(active);
+    const focusedTree = hadFocus ? active.closest<HTMLElement>('[role="tree"]') : null;
     const changedScope = modal !== this.modal;
     if (modal !== undefined && this.modal === undefined && hadFocus) this.returnFocus = active;
     this.modal = modal;
@@ -83,9 +96,47 @@ export class NativeAccessibility {
     attribute(this.group, "aria-modal", modal === undefined ? undefined : "true");
     attribute(this.group, "aria-label", title);
 
-    const desired: HTMLElement[] = [];
+    const contents = new Map<HTMLElement, HTMLElement[]>([[this.group, []]]);
+    const containers = new Map<RuneNode, HTMLElement>();
+    const activeItems = new Map<HTMLElement, string>();
+    const append = (node: RuneNode, element: HTMLElement) => {
+      for (let parent = node.parent; parent !== null; parent = parent.parent) {
+        const container = containers.get(parent);
+        if (container === undefined) continue;
+        contents.get(container)!.push(element);
+        return;
+      }
+      contents.get(this.group)!.push(element);
+    };
     for (const node of nodes) {
       const field = node.tag === "rune-field";
+      const role = node.props.role;
+      if (role !== undefined && containerRoles.has(role)) {
+        const container = this.semantics.get(node) ?? document.createElement("div");
+        if (role === "tree" && !this.semantics.has(node)) {
+          container.tabIndex = -1;
+          container.addEventListener("focus", () => node.focus());
+          this.controlNodes.set(container, node);
+        } else if (role === "treeitem" && node.props.activeItem === true) {
+          for (let parent = node.parent; parent !== null; parent = parent.parent) {
+            const tree = parent.props.role === "tree" ? containers.get(parent) : undefined;
+            if (tree !== undefined) {
+              container.id = `rune-ax-${node.id}`;
+              activeItems.set(tree, container.id);
+              break;
+            }
+          }
+        }
+        attribute(container, "role", role);
+        attribute(container, "aria-label", node.props.label);
+        attribute(container, "aria-selected", node.props.selected?.toString());
+        attribute(container, "aria-expanded", node.props.expanded?.toString());
+        this.semantics.set(node, container);
+        containers.set(node, container);
+        contents.set(container, []);
+        append(node, container);
+        if (node.props.onPress === undefined || role === "tree") continue;
+      }
       if (!field && node.props.onPress === undefined) {
         if (modal === undefined || node.tag !== "rune-text") continue;
         let controlCaption = false;
@@ -96,10 +147,10 @@ export class NativeAccessibility {
         }
         const label = nativeLabel(node).trim();
         if (controlCaption || label.length === 0 || label === title) continue;
-        const text = this.text.get(node) ?? document.createElement("span");
+        const text = this.semantics.get(node) ?? document.createElement("span");
         if (text.textContent !== label) text.textContent = label;
-        this.text.set(node, text);
-        desired.push(text);
+        this.semantics.set(node, text);
+        append(node, text);
         continue;
       }
       const tag = field ? node.props.multiline && !node.props.secret ? "TEXTAREA" : "INPUT" : "BUTTON";
@@ -110,7 +161,16 @@ export class NativeAccessibility {
       }
       const label = nativeLabel(node).trim() || node.props.tooltip || (field ? node.props.placeholder || "Text" : "");
       attribute(element, "aria-label", label || undefined);
-      if (!field) attribute(element, "aria-pressed", node.props.pressed === undefined ? undefined : String(node.props.pressed));
+      if (!field) {
+        attribute(element, "role", role === "button" ? undefined : role);
+        attribute(element, "aria-pressed", role === "tab" ? undefined : node.props.pressed?.toString());
+        attribute(element, "aria-selected", role === "tab" ? (node.props.selected ?? node.props.pressed)?.toString() : undefined);
+        attribute(element, "aria-expanded", node.props.expanded?.toString());
+        attribute(element, "aria-orientation", node.props.orientation);
+        attribute(element, "aria-valuemin", node.props.range?.min.toString());
+        attribute(element, "aria-valuemax", node.props.range?.max.toString());
+        attribute(element, "aria-valuenow", node.props.range?.value.toString());
+      }
       const disabled = !nativeEnabled(node);
       if (element.disabled !== disabled) element.disabled = disabled;
       if (element instanceof HTMLInputElement) {
@@ -118,16 +178,13 @@ export class NativeAccessibility {
         if (element.type !== type) element.type = type;
       }
       if (!(element instanceof HTMLButtonElement) && element.value !== (node.props.value ?? "")) element.value = node.props.value ?? "";
-      desired.push(element);
+      append(node, element);
     }
 
-    const retained = new Set<Element>(desired);
-    for (const element of Array.from(this.group.children)) if (!retained.has(element)) element.remove();
-    let next = this.group.firstElementChild;
-    for (const element of desired) {
-      if (element === next) next = next.nextElementSibling;
-      else this.group.insertBefore(element, next);
+    for (const [node, element] of containers) {
+      if (node.props.role === "tree") attribute(element, "aria-activedescendant", activeItems.get(element));
     }
+    for (const [parent, children] of contents) syncChildren(parent, children);
     this.scope();
     if (this.group.hidden) return;
     if (changedScope && modal === undefined && this.returnFocus !== undefined) {
@@ -139,7 +196,8 @@ export class NativeAccessibility {
     } else if (hadFocus && (!this.group.contains(active) || active.matches(":disabled"))) {
       const preferred = nodes.find(node => node.tag === "rune-field" && node.props.autoFocus && nativeEnabled(node));
       const first = (preferred === undefined ? undefined : this.controls.get(preferred)) ?? this.group.querySelector<Control>("button:enabled, input:enabled, textarea:enabled");
-      (modal === undefined ? this.canvas : first)?.focus({ preventScroll: true });
+      (modal === undefined ? focusedTree !== null && this.group.contains(focusedTree) ? focusedTree : this.canvas : first)
+        ?.focus({ preventScroll: true });
     } else if (hadFocus && document.activeElement !== active) {
       active.focus({ preventScroll: true });
     }
@@ -147,6 +205,7 @@ export class NativeAccessibility {
 
   private create(node: RuneNode, tag: "BUTTON" | "INPUT" | "TEXTAREA"): Control {
     const element = document.createElement(tag === "BUTTON" ? "button" : tag === "INPUT" ? "input" : "textarea");
+    this.controlNodes.set(element, node);
     element.tabIndex = -1;
     const available = () => element.isConnected && this.group.contains(element) && !this.group.hidden && nativeEnabled(node);
     element.addEventListener("focus", () => {
@@ -168,6 +227,7 @@ export class NativeAccessibility {
       };
       element.addEventListener("input", event => { if (!(event instanceof InputEvent && event.isComposing)) replace(); });
       element.addEventListener("compositionend", replace);
+      element.addEventListener("blur", () => { if (available()) node.props.onFieldLeave?.("blur"); });
       element.addEventListener("keydown", event => {
         if (event instanceof KeyboardEvent && available() && event.key === "Enter" && !event.isComposing && !node.props.multiline) {
           event.preventDefault();
@@ -180,7 +240,30 @@ export class NativeAccessibility {
 
   private readonly key = (event: KeyboardEvent): void => {
     event.stopPropagation();
-    if (this.modal === undefined || this.group.hidden || event.isComposing || event.defaultPrevented) return;
+    if (this.group.hidden || event.isComposing || event.defaultPrevented) return;
+    const target = event.target === null ? undefined : this.controlNodes.get(event.target);
+    const tree = event.target instanceof Element ? event.target.closest<HTMLElement>('[role="tree"]') : null;
+    if (target?.tag === "rune-field") {
+      if (event.key === "Escape" && target.props.onFieldLeave !== undefined) {
+        event.preventDefault();
+        target.props.onFieldLeave("escape");
+        return;
+      }
+      if (target.props.onFocusedKey?.(event) === true) {
+        event.preventDefault();
+        return;
+      }
+    } else {
+      for (let node = target; node != null; node = node.parent ?? undefined) {
+        if (node.props.onFocusedKey?.(event) !== true) continue;
+        event.preventDefault();
+        if (tree !== null && ["Home", "End", "ArrowUp", "ArrowDown"].includes(event.key)) {
+          tree.focus({ preventScroll: true });
+        }
+        return;
+      }
+    }
+    if (this.modal === undefined) return;
     if (event.key === "Escape" && this.modal.props.onBack !== undefined) {
       event.preventDefault();
       this.modal.props.onBack();

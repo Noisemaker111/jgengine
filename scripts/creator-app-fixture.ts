@@ -13,10 +13,34 @@ import { takeRenderSlot, type RenderSlot } from "./renderSlots";
 const repoRoot = resolve(import.meta.dir, "..");
 const editorRoot = resolve(repoRoot, "packages/editor");
 
-export async function runeClick(page: Page, label: string): Promise<void> {
+export async function runeClick(page: Page, label: string, button: "left" | "right" = "left"): Promise<void> {
   const point = await (await page.waitForFunction((name) => window.__jg?.nativeUi?.point(name), label)).jsonValue();
   if (point == null) throw new Error(`Rune control did not lay out: ${label}`);
-  await page.mouse.click(point.x, point.y);
+  await page.mouse.click(point.x, point.y, { button });
+}
+
+export async function runeFill(page: Page, label: string, value: string): Promise<void> {
+  await runeClick(page, label);
+  await page.waitForFunction(name => {
+    const focused = window.__jg?.nativeUi?.tree().focused;
+    return focused?.tag === "rune-field" && focused.props.label === name &&
+      document.activeElement?.matches("canvas[data-rune-live]") === true;
+  }, label);
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type(value);
+  try {
+    await page.waitForFunction(({ label, value }) => {
+      const field = window.__jg?.nativeUi?.tree().focused;
+      return field?.props.label === label && field.props.value === value;
+    }, { label, value }, { timeout: 10000 });
+  } catch (error) {
+    const focused = await page.evaluate(() => {
+      const props = window.__jg?.nativeUi?.tree().focused?.props;
+      return { label: props?.label, value: props?.value };
+    });
+    throw new Error(`Rune input ${label} did not accept ${value}: ${JSON.stringify(focused)}`, { cause: error });
+  }
+  await page.keyboard.press("Tab");
 }
 
 export async function runeText(page: Page, text: string, present = true): Promise<void> {

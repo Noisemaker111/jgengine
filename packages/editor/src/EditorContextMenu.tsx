@@ -1,16 +1,36 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
+import type { ReactNode } from "@jgengine/core/ui/jsx";
+import { useRuneViewport } from "@jgengine/core/ui/rune/elements.view";
+import { RuneLabel, RuneView } from "@jgengine/core/ui/rune/primitives.view";
+
+import { EditorRuneButton, editorRuneTheme } from "./shell/runeChrome";
 import type { EditorContextAction } from "./viewportContextMenu";
 
-/**
- * @internal Headless chrome-skinned viewport context menu (#866). Parent owns placement and action dispatch.
- */
-export function EditorContextMenu({
-  x,
-  y,
-  actions,
-  onPick,
-  onClose,
-}: {
+/** A shell-local, viewport-clamped menu and input-capturing backdrop. @internal */
+export function EditorMenuSurface({ x, y, width, height, title, onClose, children }: {
+  x: number; y: number; width: number; height: number; title: string; onClose: () => void; children: ReactNode;
+}) {
+  const viewport = useRuneViewport();
+  const w = Math.max(1, Math.min(width, viewport.width - 8));
+  const h = Math.max(1, Math.min(height, viewport.height - 8));
+  const left = Math.max(4, Math.min(x, viewport.width - w - 4));
+  const top = Math.max(4, Math.min(y, viewport.height - h - 4));
+  return (
+    <RuneView pin={[0, 0, 0, 0]} modal onBack={onClose} label={title} role="menu">
+      <RuneView pin={[0, 0, 0, 0]} tabStop={false} onPointerActivate={onClose} onContextMenu={() => {}} />
+      <RuneView pin={[left, top, null, null]} width={w} height={h} clip radius={7} fill="#171b21"
+        border={{ width: 1, color: "#ffffff22" }} shadow={{ y: 8, blur: 24, color: "#00000099" }}
+        tabStop={false} onContextMenu={() => {}} onPointerActivate={() => {}}>
+        <RuneLabel value={title} width={{ fraction: 1 }} height={24} shrink={false} padding={[4, 9, 4, 9]}
+          size={10} color={editorRuneTheme.colors.subtle} weight={650} fill="#1e232b" />
+        {children}
+      </RuneView>
+    </RuneView>
+  );
+}
+
+/** Shell-local viewport and hierarchy context actions. The host owns dispatch. @internal */
+export function EditorContextMenu({ x, y, actions, onPick, onClose }: {
   x: number;
   y: number;
   actions: readonly EditorContextAction[];
@@ -18,40 +38,17 @@ export function EditorContextMenu({
   onClose: () => void;
 }) {
   return (
-    <>
-      <div
-        className="pointer-events-auto fixed inset-0 z-[60]"
-        onPointerDown={onClose}
-        onContextMenu={(event) => event.preventDefault()}
-      />
-      <div
-        role="menu"
-        className="pointer-events-auto fixed z-[61] min-w-44 overflow-hidden rounded-md border border-white/15 bg-neutral-900/95 py-1 shadow-2xl backdrop-blur-sm"
-        style={{ left: x, top: y }}
-        onContextMenu={(event) => event.preventDefault()}
-      >
-        <div className="border-b border-white/10 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/45">
-          Editor
-        </div>
+    <EditorMenuSurface x={x} y={y} width={212} height={32 + actions.length * 27 + actions.filter(action => action.separatorBefore).length * 6}
+      title="Editor" onClose={onClose}>
+      <RuneView scroll grow={1} minHeight={0} width={{ fraction: 1 }} padding={4}>
         {actions.map((action, index) => (
-          <div key={`${action.id}-${index}`}>
-            {action.separatorBefore === true ? <div className="my-1 border-t border-white/10" /> : null}
-            <button
-              type="button"
-              role="menuitem"
-              disabled={action.disabled === true}
-              onPointerDown={(event) => {
-                event.stopPropagation();
-                if (action.disabled === true) return;
-                onPick(action);
-              }}
-              className="flex w-full items-center px-3 py-1.5 text-left text-[13px] text-white/85 hover:bg-cyan-400/20 hover:text-white disabled:cursor-not-allowed disabled:text-white/30 disabled:hover:bg-transparent"
-            >
-              {action.label}
-            </button>
-          </div>
+          <RuneView key={`${action.id}-${index}`} shrink={false}>
+            {action.separatorBefore === true ? <RuneView height={6} shrink={false} justify="center"><RuneView height={1} fill={editorRuneTheme.colors.line} /></RuneView> : null}
+            <EditorRuneButton role="menuitem" label={action.label} width={{ fraction: 1 }} height={27} padding={[0, 7, 0, 7]} justify="start"
+              disabled={action.disabled === true} onContextMenu={() => {}} run={() => onPick(action)} />
+          </RuneView>
         ))}
-      </div>
-    </>
+      </RuneView>
+    </EditorMenuSurface>
   );
 }

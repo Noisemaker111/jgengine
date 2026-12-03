@@ -52,6 +52,7 @@ import { InspectorPanel } from "./InspectorPanel";
 import { BottomDock } from "./shell/BottomDock";
 import { CommandPalette } from "./shell/CommandPalette";
 import { HierarchyPanel } from "./shell/HierarchyPanel";
+import { DOCK_RESIZER_WIDTH, RuneDockResizer } from "./shell/RuneDockResizer";
 import { SceneToolbar } from "./shell/SceneToolbar";
 import { StatusBar } from "./shell/StatusBar";
 import { HEADER_HEIGHT, STATUS_BAR_HEIGHT, WORKSPACE_RAIL_WIDTH, editorRuneTheme, EditorRuneButton } from "./shell/runeChrome";
@@ -62,15 +63,15 @@ import { WorkspaceRail } from "./shell/WorkspaceRail";
 import { buildPaletteCommands } from "./shell/commandRegistry";
 import { createEditorConsoleStore } from "./shell/consoleStore";
 import { installEditorConsoleSink } from "./shell/consoleSink";
-import { Icon } from "./shell/icons";
 import {
   createShellLayoutStore,
+  LAYOUT_LIMITS,
   type BottomDockTab,
   type EditorWorkspace,
   type LeftDockPage,
 } from "./shell/layoutStore";
 import { createPerfHistoryStore } from "./shell/perfHistory";
-import { BORDER, FOCUS_RING } from "./shell/theme";
+import { BORDER } from "./shell/theme";
 import { IconButton, PanelResizer } from "./shell/ui";
 import type { EditorNetworkSnapshot } from "./networkSnapshot";
 import { ScriptingPanel } from "./ScriptingPanel";
@@ -514,25 +515,29 @@ export function EditorChrome({
     [api, closeContextMenu, copySelection, layout, notify, openBottomTab, session, ui],
   );
 
+  const togglePaletteRef = useRef<() => void>(() => {});
+  togglePaletteRef.current = () => {
+    if (paletteQuery === null) showPalette("");
+    else setPaletteQuery(null);
+  };
   useLayoutEffect(() => {
-    const saveShortcut = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.code !== "KeyS") return;
-      event.preventDefault();
-      docSaveRef.current.doSave();
+    const editorShortcut = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || !(event.ctrlKey || event.metaKey)) return;
+      if (event.code === "KeyS") {
+        event.preventDefault();
+        docSaveRef.current.doSave();
+      } else if (event.code === "KeyK") {
+        event.preventDefault();
+        togglePaletteRef.current();
+      }
     };
-    window.addEventListener("keydown", saveShortcut, true);
-    return () => window.removeEventListener("keydown", saveShortcut, true);
+    window.addEventListener("keydown", editorShortcut, true);
+    return () => window.removeEventListener("keydown", editorShortcut, true);
   }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        if (paletteQuery === null) showPalette("");
-        else setPaletteQuery(null);
-        return;
-      }
       const target = event.target;
       const isTyping =
         target instanceof HTMLInputElement ||
@@ -698,7 +703,7 @@ export function EditorChrome({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [session, ui, api, notify, copySelection, openBottomTab, paletteQuery, showPalette, toggleHelp]);
+  }, [session, ui, api, notify, copySelection, openBottomTab, paletteQuery, toggleHelp]);
 
   const placeAsset = (entry: EditorAssetEntry) => {
     const focus = api.getFocusTarget();
@@ -925,10 +930,26 @@ export function EditorChrome({
   };
   const showLeft = compact ? compactDock === "hierarchy" : layoutState.leftOpen;
   const showRight = compact ? compactDock === "inspector" : layoutState.rightOpen;
+  const legacyLeft = layoutState.workspace === "multiplayer" || layoutState.workspace === "materials";
+  const runeSceneDock = showLeft && !legacyLeft;
+  const compactWidth = Math.max(0, (bounds?.width ?? 0) - WORKSPACE_RAIL_WIDTH);
+  const leftMin = showLeft ? LAYOUT_LIMITS.leftWidth.min : 0;
+  const rightMin = showRight ? LAYOUT_LIMITS.rightWidth.min : 0;
+  const leftExtra = showLeft ? layoutState.leftWidth - leftMin : 0;
+  const rightExtra = showRight ? layoutState.rightWidth - rightMin : 0;
+  const worldTool = uiState.tool === "terrain" ? "terrain" : layoutState.workspace === "lighting" ? "lighting" : null;
+  const showWorldTool = worldTool !== null && (!compact || compactDock === null);
+  const dockRoom = compactWidth - leftMin - rightMin - 2 * DOCK_RESIZER_WIDTH - (showWorldTool ? 300 : 112);
+  const dockScale = bounds === null ? 1 : Math.min(1, Math.max(0, dockRoom) / Math.max(1, leftExtra + rightExtra));
+  const leftWidth = compact ? compactWidth : leftMin + Math.floor(leftExtra * dockScale);
+  const rightWidth = compact ? compactWidth : rightMin + Math.floor(rightExtra * dockScale);
+  const dockHeight = Math.max(32, (bounds?.height ?? 0) - HEADER_HEIGHT - STATUS_BAR_HEIGHT);
+  const worldWidth = bounds === null ? 0 : bounds.width - bounds.view.left - bounds.view.right;
+  const worldToolWidth = Math.min(282, Math.max(160, Math.floor(worldWidth * 0.58)));
+  const worldToolHeight = bounds === null ? 0 : Math.max(0, bounds.height - bounds.view.top - bounds.view.bottom - (compact ? 54 : 16));
 
   return (
-    <div ref={shell} data-jg-editor-chrome="" className="pointer-events-none absolute inset-0 z-50 flex flex-col text-xs text-neutral-100"
-      style={uiState.contextMenu !== null || parentPicker !== null ? { zIndex: 61 } : undefined}>
+    <div ref={shell} data-jg-editor-chrome="" className="pointer-events-none absolute inset-0 z-50 flex flex-col text-xs text-neutral-100">
       <div className="pointer-events-auto shrink-0" style={{ height: HEADER_HEIGHT }} aria-hidden="true" />
       <input
         ref={importInputRef}
@@ -947,158 +968,47 @@ export function EditorChrome({
 
         {showLeft ? (
           <>
-            <aside
-              className={`pointer-events-auto min-h-0 flex-col overflow-hidden border-r ${BORDER} bg-[#111318] ${compact ? "flex" : "hidden sm:flex"}`}
-              style={compact ? { ...overlayDockStyle, left: WORKSPACE_RAIL_WIDTH, right: 0 } : { width: layoutState.leftWidth }}
-              aria-label={
-                layoutState.workspace === "multiplayer"
-                  ? "Network workspace dock"
-                  : layoutState.workspace === "materials"
-                    ? "Materials workspace dock"
-                    : layoutState.workspace === "scripting"
-                      ? "Scripting workspace dock"
-                      : "Scene hierarchy dock"
-              }
-            >
-              <div className={`flex h-8 shrink-0 items-center gap-1 border-b ${BORDER} px-1.5`}>
+            {runeSceneDock ? (
+              <div style={compact ? { ...overlayDockStyle, left: WORKSPACE_RAIL_WIDTH, right: 0 }
+                : { width: leftWidth + DOCK_RESIZER_WIDTH }} className="pointer-events-auto shrink-0" aria-hidden="true" />
+            ) : (
+              <aside
+                className={`pointer-events-auto min-h-0 flex-col overflow-hidden border-r ${BORDER} bg-[#111318] ${compact ? "flex" : "hidden sm:flex"}`}
+                style={compact ? { ...overlayDockStyle, left: WORKSPACE_RAIL_WIDTH, right: 0 } : { width: leftWidth }}
+                aria-label={
+                  layoutState.workspace === "multiplayer"
+                    ? "Network workspace dock"
+                    : "Materials workspace dock"
+                }
+              >
+                <div className={`flex h-8 shrink-0 items-center gap-1 border-b ${BORDER} px-1.5`}>
+                  {layoutState.workspace === "multiplayer" ? (
+                    <span className="px-2 text-[11px] font-medium text-neutral-200">Network</span>
+                  ) : (
+                    <span className="px-2 text-[11px] text-neutral-100">Materials</span>
+                  )}
+                  <IconButton
+                    icon="close"
+                    label="Collapse left panel"
+                    size={11}
+                    tone="ghost"
+                    className="ml-auto"
+                    onClick={() => closeDock("hierarchy")}
+                  />
+                </div>
                 {layoutState.workspace === "multiplayer" ? (
-                  <span className="px-2 text-[11px] font-medium text-neutral-200">Network</span>
-                ) : layoutState.workspace === "materials" ? (
-                  <span className="px-2 text-[11px] text-neutral-100">Materials</span>
-                ) : layoutState.workspace === "scripting" ? (
-                  <>
-                    <Icon name="script" size={13} className="ml-1 text-amber-300" />
-                    <span className="px-1 text-[11px] text-neutral-200">Scripting</span>
-                  </>
+                  <NetworkWorkspacePanel snapshot={networkSnapshot} />
                 ) : (
-                  LEFT_PAGES.map((page) => {
-                    const badge =
-                      page.id === "collections"
-                        ? state.document.collections.length
-                        : page.id === "prefabs"
-                          ? state.document.prefabs.length
-                          : page.id === "catalogs"
-                            ? api.getCatalogDefinitions().length
-                            : null;
-                    const selected = layoutState.leftPage === page.id;
-                    return (
-                      <button
-                        key={page.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={selected}
-                        onClick={() => layout.patch({ leftPage: page.id })}
-                        className={`flex h-6.5 items-center gap-1 rounded-[5px] px-2 text-[11px] transition-colors ${FOCUS_RING} ${
-                          selected ? "bg-white/[0.08] text-neutral-100" : "text-neutral-500 hover:bg-white/[0.04] hover:text-neutral-300"
-                        }`}
-                      >
-                        {page.label}
-                        {badge !== null && badge > 0 ? <span className="text-[9px] tabular-nums text-neutral-500">{badge}</span> : null}
-                      </button>
-                    );
-                  })
+                  <MaterialsWorkspacePanel session={session} api={api} materialSlots={materialInventory?.source === materialSourceKey ? materialInventory.slots : []} previewError={materialPreviewConfig.error ?? (materialPreviewFailure?.source === materialSourceKey ? materialPreviewFailure.message : null)} onSave={docSave.available ? docSave.doSave : undefined} preview={(asset, mode) => materialPreviewConfig.error || (!materialPreviewConfig.model && !asset) ? null : <MaterialPreview asset={asset} mode={mode} model={materialPreviewConfig.model} onSlots={reportMaterialSlots} onError={reportMaterialError} environment={state.document.environment} />} />
                 )}
-                <IconButton
-                  icon="close"
-                  label="Collapse left panel"
-                  size={11}
-                  tone="ghost"
-                  className="ml-auto"
-                  onClick={() => closeDock("hierarchy")}
-                />
-              </div>
-              {layoutState.workspace === "multiplayer" ? (
-                <NetworkWorkspacePanel snapshot={networkSnapshot} />
-              ) : layoutState.workspace === "materials" ? (
-                <MaterialsWorkspacePanel session={session} api={api} materialSlots={materialInventory?.source === materialSourceKey ? materialInventory.slots : []} previewError={materialPreviewConfig.error ?? (materialPreviewFailure?.source === materialSourceKey ? materialPreviewFailure.message : null)} onSave={docSave.available ? docSave.doSave : undefined} preview={(asset, mode) => materialPreviewConfig.error || (!materialPreviewConfig.model && !asset) ? null : <MaterialPreview asset={asset} mode={mode} model={materialPreviewConfig.model} onSlots={reportMaterialSlots} onError={reportMaterialError} environment={state.document.environment} />} />
-              ) : layoutState.workspace === "scripting" ? (
-                <ScriptingPanel session={session} api={api} />
-              ) : layoutState.leftPage === "collections" ? (
-                <CollectionsPanel session={session} />
-              ) : layoutState.leftPage === "prefabs" ? (
-                <PrefabsPanel session={session} api={api} />
-              ) : layoutState.leftPage === "catalogs" ? (
-                <CatalogsPanel session={session} definitions={api.getCatalogDefinitions()} />
-              ) : (
-                <HierarchyPanel
-                  session={session}
-                  api={api}
-                  onAdd={() => showPalette("add ")}
-                  onRowContextMenu={(point, id) => {
-                    const current = session.getState().selection;
-                    if (!current.includes(id)) session.dispatch({ type: "select", ids: [id] });
-                    ui.patch({
-                      contextMenu: {
-                        clientX: point.clientX,
-                        clientY: point.clientY,
-                        hitId: id,
-                        ground: null,
-                      },
-                    });
-                  }}
-                />
-              )}
-            </aside>
-            {compact ? null : <PanelResizer orientation="vertical" label="Resize hierarchy panel" onResize={(delta) => layout.resize("leftWidth", delta)} />}
+              </aside>
+            )}
+            {compact || runeSceneDock ? null : <PanelResizer orientation="vertical" label="Resize hierarchy panel" onResize={(delta) => layout.resize("leftWidth", delta)} />}
           </>
         ) : null}
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <main ref={viewport} className="pointer-events-none relative min-h-0 min-w-0 flex-1">
-            {uiState.tool === "terrain" ? (
-              <TerrainPanel session={session} ui={ui} api={api} />
-            ) : layoutState.workspace === "lighting" ? (
-              <LightingPanel session={session} />
-            ) : null}
-            {uiState.contextMenu !== null ? (
-              <EditorContextMenu
-                x={uiState.contextMenu.clientX}
-                y={uiState.contextMenu.clientY}
-                actions={buildEditorContextMenu({
-                  hitId: uiState.contextMenu.hitId,
-                  selection: state.selection,
-                  canPaste: clipboardFragment !== null,
-                  canUnparent: (() => {
-                    const ids =
-                      state.selection.length > 0
-                        ? state.selection
-                        : uiState.contextMenu.hitId !== null
-                          ? [uiState.contextMenu.hitId]
-                          : [];
-                    return ids.some((id) => editorParentOf(state.document, id) !== undefined);
-                  })(),
-                })}
-                onPick={runContextAction}
-                onClose={closeContextMenu}
-              />
-            ) : null}
-            {parentPicker !== null ? (
-              <ParentPickerMenu
-                x={parentPicker.clientX}
-                y={parentPicker.clientY}
-                candidates={listParentCandidates(state.document, parentPicker.ids)}
-                onPick={(parentId) => {
-                  const ids = [...parentPicker.ids];
-                  setParentPicker(null);
-                  const result = api.handle({ method: "set_parent", ids, parentId });
-                  if (!result.ok) {
-                    notify(result.error ?? "Parent to failed", "error");
-                    return;
-                  }
-                  if (parentId === null) {
-                    notify(ids.length === 1 ? "Unparented object" : `Unparented ${ids.length} objects`);
-                  } else {
-                    notify(
-                      ids.length === 1
-                        ? `Parented to ${parentId}`
-                        : `Parented ${ids.length} objects to ${parentId}`,
-                    );
-                  }
-                }}
-                onClose={() => setParentPicker(null)}
-              />
-            ) : null}
-          </main>
+          <main ref={viewport} className="pointer-events-none relative min-h-0 min-w-0 flex-1" />
 
           {layoutState.bottomOpen ? (
             <>
@@ -1129,27 +1039,8 @@ export function EditorChrome({
         </div>
 
         {showRight ? (
-          <>
-            {compact ? null : <PanelResizer orientation="vertical" label="Resize inspector panel" sign={-1} onResize={(delta) => layout.resize("rightWidth", delta)} />}
-            <aside
-              className={`pointer-events-auto min-h-0 flex-col overflow-hidden border-l ${BORDER} bg-[#111318] ${compact ? "flex" : "hidden md:flex"}`}
-              style={compact ? { ...overlayDockStyle, left: WORKSPACE_RAIL_WIDTH, right: 0 } : { width: layoutState.rightWidth }}
-              aria-label="Inspector dock"
-            >
-              <InspectorPanel
-                creatorPolicy={creatorPolicy}
-                session={session}
-                ui={ui}
-                api={api}
-                assets={liveAssets}
-                tab={layoutState.inspectorTab}
-                onSelectTab={(tab) => layout.patch({ inspectorTab: tab })}
-                collapsed={layoutState.collapsed}
-                onToggleSection={(id) => layout.toggleSection(id)}
-                onClose={() => closeDock("inspector")}
-              />
-            </aside>
-          </>
+          <div style={compact ? { ...overlayDockStyle, left: WORKSPACE_RAIL_WIDTH, right: 0 }
+            : { width: rightWidth + DOCK_RESIZER_WIDTH }} className="pointer-events-auto shrink-0" aria-hidden="true" />
         ) : null}
       </div>
 
@@ -1164,7 +1055,79 @@ export function EditorChrome({
                   workspace === "scene" || workspace === "materials" || workspace === "scripting" || workspace === "multiplayer" ? "hierarchy" : null,
                 );
               }} />
-              {compact && compactDock !== null ? null : <PerformanceOverlay api={api} insets={bounds.view} />}
+              {runeSceneDock ? (
+                <RuneView pin={[WORKSPACE_RAIL_WIDTH, HEADER_HEIGHT, null, null]} width={leftWidth} height={dockHeight} clip fill={editorRuneTheme.colors.bar}>
+                  <RuneView role="tablist" label="Scene panels" layout="row" items="center" gap={2} padding={[0, 4, 0, 4]} height={32} shrink={false}>
+                    {layoutState.workspace === "scripting" ? (
+                      <RuneLabel value="Scripting" size={12} padding={[0, 6, 0, 6]} />
+                    ) : LEFT_PAGES.map(page => {
+                      const badge = page.id === "collections" ? state.document.collections.length
+                        : page.id === "prefabs" ? state.document.prefabs.length
+                        : page.id === "catalogs" ? api.getCatalogDefinitions().length : 0;
+                      return <EditorRuneButton key={page.id} label={badge === 0 ? page.label : `${page.label} ${badge}`}
+                        accessibleLabel={page.label} role="tab" active={layoutState.leftPage === page.id}
+                        height={26} size={11} minWidth={0} padding={[0, 5, 0, 5]} run={() => layout.patch({ leftPage: page.id })} />;
+                    })}
+                    <RuneView grow={1} />
+                    <EditorRuneButton icon="close" tooltip="Collapse left panel" height={26} minWidth={24} run={() => closeDock("hierarchy")} />
+                  </RuneView>
+                  {layoutState.workspace === "scripting" ? <ScriptingPanel session={session} api={api} />
+                    : layoutState.leftPage === "collections" ? <CollectionsPanel session={session} />
+                    : layoutState.leftPage === "prefabs" ? <PrefabsPanel session={session} api={api} />
+                    : layoutState.leftPage === "catalogs" ? <CatalogsPanel session={session} definitions={api.getCatalogDefinitions()} />
+                    : (
+                    <HierarchyPanel
+                      width={leftWidth}
+                      height={dockHeight - 32}
+                      session={session}
+                      api={api}
+                      onAdd={() => showPalette("add ")}
+                      onRowContextMenu={(point, id) => {
+                        const current = session.getState().selection;
+                        if (!current.includes(id)) session.dispatch({ type: "select", ids: [id] });
+                        ui.patch({
+                          contextMenu: {
+                            clientX: point.clientX,
+                            clientY: point.clientY,
+                            hitId: id,
+                            ground: null,
+                          },
+                        });
+                      }}
+                    />
+                  )}
+                </RuneView>
+              ) : null}
+              {showRight ? (
+                <RuneView pin={[null, HEADER_HEIGHT, 0, null]} width={rightWidth} height={dockHeight} clip fill={editorRuneTheme.colors.bar}>
+                  <InspectorPanel
+                    width={rightWidth}
+                    height={dockHeight}
+                    creatorPolicy={creatorPolicy}
+                    session={session}
+                    ui={ui}
+                    api={api}
+                    assets={liveAssets}
+                    tab={layoutState.inspectorTab}
+                    onSelectTab={(tab) => layout.patch({ inspectorTab: tab })}
+                    collapsed={layoutState.collapsed}
+                    onToggleSection={(id) => layout.toggleSection(id)}
+                    onClose={() => closeDock("inspector")}
+                  />
+                </RuneView>
+              ) : null}
+              {!compact && runeSceneDock ? <RuneDockResizer label="Resize hierarchy panel" left={WORKSPACE_RAIL_WIDTH + leftWidth}
+                top={HEADER_HEIGHT} height={dockHeight} sign={1} onResize={delta => layout.resize("leftWidth", delta)} /> : null}
+              {!compact && showRight ? <RuneDockResizer label="Resize inspector panel" left={bounds.width - rightWidth - DOCK_RESIZER_WIDTH}
+                top={HEADER_HEIGHT} height={dockHeight} sign={-1} onResize={delta => layout.resize("rightWidth", delta)} /> : null}
+              {compact && (compactDock !== null || showWorldTool) ? null : <PerformanceOverlay api={api} insets={bounds.view} />}
+              {showWorldTool && worldToolHeight >= 40 ? (
+                <RuneView pin={[null, bounds.view.top + 8, bounds.view.right + 8, null]} width={worldToolWidth} height={worldToolHeight}>
+                  {worldTool === "terrain"
+                    ? <TerrainPanel session={session} ui={ui} api={api} width={worldToolWidth} height={worldToolHeight} />
+                    : <LightingPanel session={session} width={worldToolWidth} height={worldToolHeight} />}
+                </RuneView>
+              ) : null}
               {uiState.tool !== "terrain" && layoutState.workspace !== "lighting" && (!compact || compactDock === null) ? (
                 <ViewportUtilityPanel document={state.document} api={api} selectionCount={state.selection.length} insets={bounds.view} />
               ) : null}
@@ -1275,6 +1238,54 @@ export function EditorChrome({
                   onToggleHelp={toggleHelp}
                   onResetLayout={() => layout.reset()}
                 />
+              {uiState.contextMenu !== null ? (
+                <EditorContextMenu
+                  x={uiState.contextMenu.clientX - bounds.pin[0]}
+                  y={uiState.contextMenu.clientY - bounds.pin[1]}
+                  actions={buildEditorContextMenu({
+                    hitId: uiState.contextMenu.hitId,
+                    selection: state.selection,
+                    canPaste: clipboardFragment !== null,
+                    canUnparent: (() => {
+                      const ids =
+                        state.selection.length > 0
+                          ? state.selection
+                          : uiState.contextMenu.hitId !== null
+                            ? [uiState.contextMenu.hitId]
+                            : [];
+                      return ids.some((id) => editorParentOf(state.document, id) !== undefined);
+                    })(),
+                  })}
+                  onPick={runContextAction}
+                  onClose={closeContextMenu}
+                />
+              ) : null}
+              {parentPicker !== null ? (
+                <ParentPickerMenu
+                  x={parentPicker.clientX - bounds.pin[0]}
+                  y={parentPicker.clientY - bounds.pin[1]}
+                  candidates={listParentCandidates(state.document, parentPicker.ids)}
+                  onPick={(parentId) => {
+                    const ids = [...parentPicker.ids];
+                    setParentPicker(null);
+                    const result = api.handle({ method: "set_parent", ids, parentId });
+                    if (!result.ok) {
+                      notify(result.error ?? "Parent to failed", "error");
+                      return;
+                    }
+                    if (parentId === null) {
+                      notify(ids.length === 1 ? "Unparented object" : `Unparented ${ids.length} objects`);
+                    } else {
+                      notify(
+                        ids.length === 1
+                          ? `Parented to ${parentId}`
+                          : `Parented ${ids.length} objects to ${parentId}`,
+                      );
+                    }
+                  }}
+                  onClose={() => setParentPicker(null)}
+                />
+              ) : null}
               {paletteQuery !== null ? <CommandPalette commands={paletteCommands} initialQuery={paletteQuery} onClose={() => setPaletteQuery(null)} /> : null}
               {helpOpen ? (
                 <RuneView pin={[0, 0, 0, 0]} modal role="dialog" label="Keyboard shortcuts" onBack={() => setHelpOpen(false)}>

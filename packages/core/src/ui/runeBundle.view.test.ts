@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
 import { buildBrowserFixture, chromeGraphicsArgs, findChromeExecutable } from "../../../../scripts/browser-lib";
+import type { RunePointerActivation } from "./rune/element";
 
 setDefaultTimeout(60_000);
 
@@ -101,6 +102,8 @@ beforeAll(() => {
       if (path === "/rune-host.js") return new Response(buildBrowserFixture(resolve(import.meta.dir, "runeUi.view.ts")), { headers: { "content-type": "text/javascript" } });
       if (path === "/field-host.js") return new Response(buildBrowserFixture(resolve(import.meta.dir, "rune/testFixtures/nativeField.view.ts")), { headers: { "content-type": "text/javascript" } });
       if (path === "/accessibility-host.js") return new Response(buildBrowserFixture(resolve(import.meta.dir, "rune/testFixtures/nativeAccessibility.view.tsx")), { headers: { "content-type": "text/javascript" } });
+      if (path === "/activation") return new Response('<script type="module" src="/activation-host.js"></script>', { headers: { "content-type": "text/html" } });
+      if (path === "/activation-host.js") return new Response(buildBrowserFixture(resolve(import.meta.dir, "rune/testFixtures/nativePointer.view.ts")), { headers: { "content-type": "text/javascript" } });
       if (path === "/favicon.ico") return new Response(null, { status: 204 });
       const file = Bun.file(join(bundle, ...path.replace(/^\/jg-ui\//, "/").split("/").filter((part) => part !== "" && part !== "..")));
       return file.size > 0 ? new Response(file) : new Response("missing", { status: 404 });
@@ -211,6 +214,55 @@ test("Rune shell semantics reach Chromium's AX tree and operate the native surfa
     expect(ax("button", "Toggle grid")).toBeUndefined();
     expect(ax("button", "Other Rune surface")).toBeUndefined();
     expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("Rune pointer activation preserves browser click metadata and drops only onto clipped native rows", async () => {
+  const browser = await chromium.launch({ executablePath: findChromeExecutable(), args: browserArgs(true) });
+  try {
+    const page = await browser.newPage({ viewport: { width: 377, height: 600 }, hasTouch: true });
+    await page.addInitScript(() => { delete (Navigator.prototype as { gpu?: unknown }).gpu; });
+    await page.goto(new URL("/activation", server.url).href);
+    type Fixture = { pointerFixture: {
+      events: { name: string; activation?: RunePointerActivation; value?: string }[];
+      contains(x: number, y: number): boolean[];
+    } };
+    await page.waitForFunction(() => (window as unknown as Fixture).pointerFixture?.contains(30, 105)[2] === true);
+    expect(await page.evaluate(() => (window as unknown as Fixture).pointerFixture.contains(30, 125))).toEqual([false, false, false]);
+    const records = () => page.evaluate(() => (window as unknown as Fixture).pointerFixture.events);
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("Control");
+    await page.keyboard.down("Meta");
+    await page.mouse.dblclick(30, 20);
+    await page.keyboard.up("Shift");
+    await page.keyboard.up("Control");
+    await page.keyboard.up("Meta");
+    expect(await records()).toEqual([1, 2].map(clickCount => ({
+      name: "source",
+      activation: { clientX: 30, clientY: 20, button: 0, clickCount, altKey: false, ctrlKey: true, shiftKey: true, metaKey: true },
+    })));
+    await page.mouse.click(30, 20, { button: "right" });
+    expect((await records()).at(-1)).toMatchObject({ name: "context", activation: { clientX: 30, clientY: 20, button: 2 } });
+    await page.keyboard.press("Enter");
+    expect((await records()).at(-1)).toEqual({ name: "keyboard" });
+    const drag = async (x: number, y: number) => {
+      await page.mouse.move(30, 20);
+      await page.mouse.down();
+      await page.mouse.move(x, y, { steps: 5 });
+      await page.mouse.up();
+      await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    };
+    await drag(90, 20);
+    await drag(30, 125);
+    expect(await records()).toHaveLength(4);
+    await drag(30, 70);
+    expect((await records()).slice(4)).toEqual([{ name: "drop first", value: "source" }]);
+    await drag(30, 105);
+    expect((await records()).slice(5)).toEqual([{ name: "drop last", value: "source" }]);
+    await page.touchscreen.tap(30, 70);
+    expect((await records()).at(-1)).toMatchObject({ name: "first", activation: { button: 0, clickCount: 1 } });
   } finally {
     await browser.close();
   }

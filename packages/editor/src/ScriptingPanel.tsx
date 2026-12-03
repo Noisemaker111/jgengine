@@ -12,8 +12,8 @@ import type { EditorSession } from "@jgengine/core/editor/index";
 import { listDocumentTriggers, type DocumentTriggerEntry } from "./listDocumentTriggers";
 import type { EditorHostApi } from "./session";
 import { TriggerInspector } from "./TriggerInspector";
-import { Icon } from "./shell/icons";
-import { BORDER, CONTROL, CONTROL_ACTIVE, FOCUS_RING, MICRO_LABEL, TEXT_MUTED } from "./shell/theme";
+import { RuneLabel, RuneView } from "@jgengine/core/ui/rune/primitives.view";
+import { EditorRuneButton, editorRuneTheme } from "./shell/runeChrome";
 import { shallowArrayEqual, useStoreSelector } from "./useStoreSelector";
 
 function bindingSummary(entry: DocumentTriggerEntry): string {
@@ -50,47 +50,34 @@ export const ScriptingPanel = memo(function ScriptingPanel({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 space-y-1 overflow-auto p-2">
-        <div className="flex items-center gap-2">
-          <div className={MICRO_LABEL}>Authored triggers</div>
-          <span className={`ml-auto tabular-nums ${TEXT_MUTED}`}>{entries.length}</span>
-        </div>
+    <RuneView grow={1} minHeight={0} clip>
+      <RuneView scroll {...(selectedEntry === undefined ? { grow: 1 } : { height: { fraction: 0.42 }, shrink: false })}
+        minHeight={0} gap={4} padding={8}>
+        <RuneView layout="row" items="center" justify="between">
+          <RuneLabel value="Authored triggers" size={10} weight={600} color={editorRuneTheme.colors.muted} />
+          <RuneLabel value={entries.length} format={String} size={10} mono color={editorRuneTheme.colors.muted} />
+        </RuneView>
         {entries.length === 0 ? (
-          <div className="rounded-[6px] border border-dashed border-white/[0.08] bg-white/[0.02] px-3 py-4 text-[11px] leading-relaxed text-neutral-500">
-            No behavior triggers on this scene yet. Select a marker or volume in the hierarchy, open the Components
-            tab, and add a trigger — or place a zone and set <span className="text-neutral-400">on</span> /{" "}
-            <span className="text-neutral-400">action</span> in the inspector.
-          </div>
-        ) : (
-          entries.map((entry) => {
-            const selected = entry.sourceId === selectedId;
-            return (
-              <button
-                key={`${entry.sourceKind}:${entry.sourceId}`}
-                type="button"
-                onClick={() => selectEntry(entry)}
-                className={`flex w-full flex-col gap-0.5 rounded-[6px] px-2.5 py-2 text-left transition-colors ${FOCUS_RING} ${
-                  selected ? CONTROL_ACTIVE : `${CONTROL} hover:bg-white/[0.06]`
-                }`}
-              >
-                <div className="flex items-center gap-1.5">
-                  <Icon name={entry.sourceKind === "volume" ? "cube" : "target"} size={12} />
-                  <span className="min-w-0 flex-1 truncate text-[12px] text-neutral-100">{entry.label}</span>
-                  <span className={`shrink-0 text-[10px] ${TEXT_MUTED}`}>{entry.sourceKind}</span>
-                </div>
-                <div className={`truncate pl-[18px] text-[10px] ${TEXT_MUTED}`}>
-                  {entry.objectKind} · {bindingSummary(entry)}
-                </div>
-              </button>
-            );
-          })
-        )}
-      </div>
+          <RuneLabel value="No behavior triggers yet. Select a marker or volume in the hierarchy, then add a trigger in Components."
+            size={11} color={editorRuneTheme.colors.muted} padding={8} />
+        ) : entries.map(entry => (
+          <EditorRuneButton key={`${entry.sourceKind}:${entry.sourceId}`} width={{ fraction: 1 }} height={42}
+            icon={entry.sourceKind === "volume" ? "cube" : "target"} iconSize={12} variant="button" justify="start"
+            active={entry.sourceId === selectedId} accessibleLabel={entry.label} run={() => selectEntry(entry)}>
+            <RuneView grow={1} minWidth={0} padding={[0, 5, 0, 0]} gap={2}>
+              <RuneView layout="row" items="center" gap={4}>
+                <RuneLabel value={entry.label} size={12} grow={1} minWidth={0} height={15} clip />
+                <RuneLabel value={entry.sourceKind} size={10} color={editorRuneTheme.colors.muted} />
+              </RuneView>
+              <RuneLabel value={`${entry.objectKind} · ${bindingSummary(entry)}`} height={13} clip size={10} color={editorRuneTheme.colors.muted} />
+            </RuneView>
+          </EditorRuneButton>
+        ))}
+      </RuneView>
 
       {selectedMarker !== undefined ? (
-        <div className={`shrink-0 space-y-2 border-t ${BORDER} p-2.5`}>
-          <div className={MICRO_LABEL}>Edit · {selectedMarker.label ?? selectedMarker.id}</div>
+        <RuneView scroll grow={1} minHeight={0} gap={5} padding={8} fill={editorRuneTheme.colors.strip}>
+          <RuneLabel value={`Edit · ${selectedMarker.label ?? selectedMarker.id}`} size={10} weight={600} color={editorRuneTheme.colors.muted} />
           <TriggerInspector
             target="marker"
             meta={selectedMarker.meta}
@@ -105,12 +92,12 @@ export const ScriptingPanel = memo(function ScriptingPanel({
               )
             }
           />
-        </div>
+        </RuneView>
       ) : null}
 
       {selectedVolume !== undefined ? (
-        <div className={`shrink-0 space-y-2 border-t ${BORDER} p-2.5`}>
-          <div className={MICRO_LABEL}>Edit · {selectedVolume.label ?? selectedVolume.id}</div>
+        <RuneView scroll grow={1} minHeight={0} gap={5} padding={8} fill={editorRuneTheme.colors.strip}>
+          <RuneLabel value={`Edit · ${selectedVolume.label ?? selectedVolume.id}`} size={10} weight={600} color={editorRuneTheme.colors.muted} />
           <TriggerInspector
             target="volume"
             meta={selectedVolume.meta}
@@ -125,14 +112,13 @@ export const ScriptingPanel = memo(function ScriptingPanel({
               )
             }
           />
-        </div>
+        </RuneView>
       ) : null}
 
       {selectedId !== undefined && selectedEntry === undefined ? (
-        <div className={`shrink-0 border-t ${BORDER} px-2.5 py-2 text-[10px] text-neutral-500`}>
-          Selection has no authored trigger. Pick a row above, or add a trigger on this object in the inspector.
-        </div>
+        <RuneLabel value="Selection has no authored trigger. Pick a row above or add a trigger in Components."
+          size={10} color={editorRuneTheme.colors.muted} padding={8} />
       ) : null}
-    </div>
+    </RuneView>
   );
 });

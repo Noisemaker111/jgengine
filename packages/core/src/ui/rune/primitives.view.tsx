@@ -2,7 +2,7 @@
 import { Children, createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "../jsx";
 import { isLive, live, type Live } from "../liveValue";
 import { RuneBox, RuneIcon, RuneSurface, RuneText, RuneTextField, useRuneViewport } from "./elements.view";
-import type { RuneElementProps, RuneBoundStyle, RuneBoundFont, RuneSpan } from "./element";
+import type { RuneElementProps, RuneBoundStyle, RuneBoundFont, RuneFieldLeaveReason, RuneSpan } from "./element";
 import { bind, runeFormat, runeViewportClass, ownRuneFlow, type RuneFlow, type RuneSource, type RuneTheme, type RuneViewportClass } from "./primitives";
 import type { GameContext } from "../../runtime/gameContext";
 
@@ -87,7 +87,7 @@ export interface RuneActionProps extends RuneViewProps {
 }
 
 /** Command interaction with native focus, pointer/touch, keyboard, pad, hold and drag/drop. */
-export function RuneAction({ command, run, acceptDrop, children, ...props }: RuneActionProps) {
+export function RuneAction({ command, run, acceptDrop, children, role = "button", ...props }: RuneActionProps) {
   const env = useEnvironment();
   const parts = Children.toArray(children);
   const textOnly = parts.every(part => typeof part === "string" || typeof part === "number");
@@ -98,18 +98,20 @@ export function RuneAction({ command, run, acceptDrop, children, ...props }: Run
     }
     run?.();
   };
-  return <RuneView {...props} role="button" onPress={activate} {...(acceptDrop === undefined ? {} : { onDrop: acceptDrop })}>
+  return <RuneView {...props} role={role} onPress={activate} {...(acceptDrop === undefined ? {} : { onDrop: acceptDrop })}>
     {textOnly ? <RuneLabel value={parts.join("")} /> : children}
   </RuneView>;
 }
 
 /** Props for {@link RuneField}: the controlled text, its callbacks and native field options. */
-export interface RuneFieldProps extends Omit<RuneElementProps, "text" | "value" | "rev" | "onEdit" | "onSubmit" | "onReplace" | "children"> {
+export interface RuneFieldProps extends Omit<RuneElementProps, "text" | "value" | "rev" | "onEdit" | "onSubmit" | "onReplace" | "onFieldLeave" | "children"> {
   /** The game's text. Typing reports through `onChange`; a different `value` replaces the field's text. */
   value: string;
   onChange: (text: string) => void;
   /** Enter in a single-line field (the phone keyboard's send key too). */
   onSubmit?: (text: string) => void;
+  /** The current text when focus leaves. Escape lets callers cancel rather than commit. */
+  onFieldLeave?: (reason: RuneFieldLeaveReason, text: string) => void;
   placeholder?: string;
   multiline?: boolean;
   secret?: boolean;
@@ -127,7 +129,7 @@ export interface RuneFieldProps extends Omit<RuneElementProps, "text" | "value" 
  * Keyboard and pad users reach it with navigation and Enter. On touch devices the surface raises the
  * phone keyboard through one offscreen proxy at the loader boundary.
  */
-export function RuneField({ value, onChange, onSubmit, maxLength, variant, textStyle, ...props }: RuneFieldProps) {
+export function RuneField({ value, onChange, onSubmit, onFieldLeave, maxLength, variant, textStyle, ...props }: RuneFieldProps) {
   const env = useEnvironment();
   const skin = variant === undefined ? undefined : env.theme.variants[variant];
   if (variant !== undefined && skin === undefined) throw new Error(`Unknown Rune variant: ${variant}`);
@@ -149,6 +151,7 @@ export function RuneField({ value, onChange, onSubmit, maxLength, variant, textS
   return <RuneTextField {...(textStyle === undefined ? {} : env.theme.text[textStyle])} {...skin} {...props}
     value={state.current.shown} rev={state.current.rev} role="textbox"
     onEdit={text => take(text, false)} onReplace={text => take(text, true)}
+    {...(onFieldLeave === undefined ? {} : { onFieldLeave: (reason: RuneFieldLeaveReason) => onFieldLeave(reason, state.current.shown) })}
     {...(onSubmit === undefined ? {} : { onSubmit: (text: string) => onSubmit(cut(text)) })} />;
 }
 
