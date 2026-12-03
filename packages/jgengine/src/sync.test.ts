@@ -71,6 +71,26 @@ describe("jgengine sync", () => {
     expect(planSync(dir, standalone)).toEqual([]);
   });
 
+  test("sync keeps a legacy game's stylesheet imports and Tailwind config", async () => {
+    const dir = await createdGame();
+    const css = '@import "tailwindcss";\n@import "./style.css";\n';
+    const custom = 'body { background: navy; }\n';
+    const vite = 'import tailwindcss from "@tailwindcss/vite";\nexport default { plugins: [tailwindcss()] };\n';
+    writeFileSync(join(dir, "src/index.css"), css);
+    writeFileSync(join(dir, "src/style.css"), custom);
+    writeFileSync(join(dir, "src/main.tsx"), 'import "./index.css";\n// old main\n');
+    writeFileSync(join(dir, "vite.config.ts"), vite);
+    const writes = planSync(dir, standalone);
+    expect(writes.map((write) => write.path)).toEqual(["src/main.tsx"]);
+    applySync(dir, writes);
+    expect(readFileSync(join(dir, "src/main.tsx"), "utf8")).toContain('import "./index.css";');
+    expect(readFileSync(join(dir, "src/main.tsx"), "utf8")).toContain("<GameHost ");
+    expect(readFileSync(join(dir, "vite.config.ts"), "utf8")).toBe(vite);
+    expect(readFileSync(join(dir, "src/index.css"), "utf8")).toBe(css);
+    expect(readFileSync(join(dir, "src/style.css"), "utf8")).toBe(custom);
+    expect(planSync(dir, standalone)).toEqual([]);
+  });
+
   test("a game with no template keeps its files and syncs its engine packages", async () => {
     const dir = await createdGame();
     editConfig(dir, (config) => {

@@ -117,10 +117,15 @@ export function planSync(dir: string, context: SyncContext): SyncWrite[] {
       editor: config.template !== "2d" && (config.editor ?? true),
       ...(config.template === "builder" ? { shape: "shared-world-builder" as const } : {}),
     });
+    const styleImports = read("src/main.tsx")?.match(/^[\t ]*import[\t ]+["'][^"'\r\n]+\.css["'];?[\t ]*(?=\r?$)/gm) ?? [];
     for (const file of files) {
       if (!(TEMPLATE_SHARED_FILES as readonly string[]).includes(file.path) || owned.has(file.path)) continue;
       const current = read(file.path);
-      if (current === null || !sameText(current, file.contents)) writes.push(file);
+      if (file.path === "vite.config.ts" && current?.includes("@tailwindcss/vite")) continue;
+      const contents = file.path === "src/main.tsx" && styleImports.length > 0
+        ? `${styleImports.join("\n")}\n${file.contents}`
+        : file.contents;
+      if (current === null || !sameText(current, contents)) writes.push({ path: file.path, contents });
     }
     for (const path of RETIRED_TEMPLATE_FILES) {
       if (!owned.has(path) && existsSync(join(dir, path))) writes.push({ path, contents: null });
@@ -176,6 +181,7 @@ const SYNC_USAGE = `usage: jgengine sync [dir...] [--check]
   @jgengine packages in package.json, its template's shared files and scripts (wiring, page,
   jgengine/AGENTS.md, shoot/drive). Run at a workspace
   root it also moves the @jgengine pins in the root's Bun catalogs, then syncs every workspace game.
+  Existing stylesheet imports and Tailwind Vite configs are preserved.
   When versions move it prints the release notes in between: Migrate steps first, oldest release
   first. Run a newer CLI (npx jgengine@latest sync) to move to a newer engine.
   With no dir: the game or workspace root here.

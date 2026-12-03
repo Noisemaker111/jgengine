@@ -29,6 +29,8 @@ export const GAME_SKELETON_OPTIONAL_FILES = [
   "editorKinds.ts",
   "editorKinds.test.ts",
   "editor.scene.json",
+  "index.css",
+  "style.css",
 ] as const;
 
 /**

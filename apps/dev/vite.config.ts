@@ -96,6 +96,9 @@ const devProxy: Record<string, string | ProxyOptions> = Object.fromEntries(
 );
 
 export default defineConfig({
+  define: {
+    "import.meta.env.VITE_JG_GAME_HAS_STYLE": JSON.stringify(servedGameDir !== undefined && servedGameDir !== "" && existsSync(join(servedGameDir, "src/style.css"))),
+  },
   plugins: [devServerMarkerPlugin({ kind: "runner" }), tunableDiscoveryPlugin(), devSave(servedGameDir), devReportPlugin(), gamePublicPlugin(servedGameDir, gamesDir), viteProvisionRunner(), textureCompression(), viteJgUiWasm(), tailwindcss()],
   clearScreen: false,
   // The engine UI runtime these names alias to is source: one module instance, never pre-bundled.

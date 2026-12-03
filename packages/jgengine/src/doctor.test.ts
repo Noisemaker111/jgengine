@@ -84,6 +84,7 @@ describe("diagnoseProject", () => {
     const labels = diagnoseProject(dir).map(entry => entry.label);
     expect(labels.filter(label => /tailwind|index\.css/i.test(label))).toEqual([]);
     expect(failingLabels(dir)).not.toContain("vite.config.ts present");
+    expect(failingLabels(dir)).not.toContain("src/ holds only the skeleton (everything else under src/game/)");
   });
 
   test("flags a silent game until it declares or plays audio cues", () => {
