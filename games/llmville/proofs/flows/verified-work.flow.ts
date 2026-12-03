@@ -86,8 +86,13 @@ export default defineFlow(null, {
     const launch = async (kind: "Format" | "Route") => {
       const action = `Start with ${kind.toLowerCase()} verifier`;
       await go(`${kind} verifier`, action);
-      await downTo(action);
-      await tap(action);
+      if (kind === "Format") await tap(action);
+      else {
+        const focused = `window.__jg?.nativeUi?.tree().focused?.props.label === ${JSON.stringify(action)}`;
+        for (let i = 0; i < 16 && !(await f.page(focused)); i++) await f.press("Tab");
+        await f.expectPage(focused, "the strict verifier confirmation has keyboard focus");
+        await f.press("Enter");
+      }
       await f.waitForPage(`${text}.includes("${kind} verifier running") || ${text}.includes("${kind} verifier comparison")`,
         { timeoutMs: 30000, note: `${kind} rollout is running or completed on the server` });
     };
@@ -103,6 +108,7 @@ export default defineFlow(null, {
     await launch("Route");
     await f.see("Route verifier comparison", { timeoutMs: 120000 });
     await f.expectPage(`(${comparison("Held-out routing accuracy")})?.[1] > (${comparison("Held-out routing accuracy")})?.[0]`, "strict verification improves blind accuracy");
+    await downTo("Open child model");
     await downTo("Open child model");
     await shot("route-improvement");
     const childName = await f.waitForPage(String.raw`${text}.match(/^Open ([^\n]+)$/m)?.[1]?.trim()`) as string;
