@@ -1,5 +1,16 @@
 {
   "game": "odd-orbit",
-  "proofs": [],
+  "proofs": [
+    {
+      "file": "proofs/sim/household-charter.proof.ts",
+      "proves": [
+        "life.home-decor",
+        "life.job-income",
+        "save.continue",
+        "failure.lose-and-recover"
+      ],
+      "ok": true
+    }
+  ],
   "data": []
 }

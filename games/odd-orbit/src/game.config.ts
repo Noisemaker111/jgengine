@@ -14,7 +14,9 @@ import { renderEntity } from "./game/render/renderEntity";
 import { GameUI } from "./game/ui/GameUI";
 import { loop } from "./loop";
 import { editorLayers } from "./editorLayers";
+import { orbitSession } from "./game/session/lifecycle";
 import { householdStore } from "./game/session/store";
+import { charterOf } from "./game/sim/charter";
 import { INCIDENTS } from "./game/sim/events";
 import { DAY_LENGTH, physics, terrainField, world } from "./world";
 
@@ -74,6 +76,10 @@ export const game = defineGame({
     },
     probe: (ctx) => {
       const state = householdStore.read(ctx);
+      const session = orbitSession.read(ctx);
+      const charter = charterOf(state);
+      const first = state.members[state.order[0] ?? ""];
+      const pod = ctx.scene.object.list().find((object) => object.catalogId === "sleep_pod" && object.instanceId.startsWith("placed:"));
       let working = 0;
       for (const id of state.order) {
         const member = state.members[id];
@@ -81,7 +87,28 @@ export const game = defineGame({
       }
       // Which transmission waits on an answer, as its place in the storyteller's list (-1 for none).
       const incidentKind = state.incident == null ? -1 : INCIDENTS.findIndex((def) => def.id === state.incident?.id);
-      return { day: state.day, members: state.order.length, working, credits: state.credits, incident: state.incident == null ? 0 : 1, incidentKind, term: state.charter?.term ?? 0, review: state.charter?.review == null ? 0 : 1 };
+      return {
+        day: state.day,
+        members: state.order.length,
+        working,
+        credits: state.credits,
+        incident: state.incident == null ? 0 : 1,
+        incidentKind,
+        term: charter.term,
+        review: charter.review === null ? 0 : 1,
+        playing: session.screen === null ? 1 : 0,
+        canContinue: session.canContinue ? 1 : 0,
+        clock: ctx.time.now(),
+        income: state.dayIncome,
+        firstShifts: first?.completedShifts ?? 0,
+        firstEnergy: first?.needs.energy ?? 0,
+        directedShift: first?.assignedByPlayer && (first.action.kind === "seek" || first.action.kind === "use") && first.action.goal === "work" ? 1 : 0,
+        builtPod: pod === undefined ? 0 : 1,
+        podX: pod?.position[0] ?? 0,
+        podZ: pod?.position[2] ?? 0,
+        strikes: charter.strikes,
+        evicted: charter.outcome === "evicted" ? 1 : 0,
+      };
     },
   },
   rendering: {
