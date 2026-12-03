@@ -215,6 +215,13 @@ describe("scheduler", () => {
   });
 });
 
+test("functions register from module namespaces, as a backend's index imports them", async () => {
+  const fixture = await import("./fixtures/notesBackend");
+  const definition = fixture.default;
+  const t = createTestBackend(defineBackend({ ...definition, functions: { fixture: await import("./fixtures/notesModule") } }));
+  expect(t.runtime.hasFunction("fixture:count")).toBe(true);
+});
+
 describe("actions, http and accounts", () => {
   test("actions call queries and http routes see the caller", async () => {
     const t = createTestBackend<DM>(backend);
