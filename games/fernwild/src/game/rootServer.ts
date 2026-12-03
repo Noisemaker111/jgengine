@@ -109,12 +109,12 @@ export function rootServerChamber(ctx: GameContext): readonly [number, number] |
 export function rootServerSave(ctx: GameContext) {
   return {
     key: "fernwild.rootServer",
-    snapshot: () => ({ defeated: stateOf(ctx).defeated }),
-    hydrate: (data: { defeated: boolean }) => {
+    snapshot: (): RootServerState => {
       const state = stateOf(ctx);
-      state.defeated = data.defeated;
-      state.id = null;
-      state.firewall = [];
+      return { ...state, firewall: [...state.firewall] };
+    },
+    hydrate: (data: RootServerState) => {
+      Object.assign(stateOf(ctx), data, { firewall: [...data.firewall] });
       if (data.defeated) endStorms(ctx);
     },
   };

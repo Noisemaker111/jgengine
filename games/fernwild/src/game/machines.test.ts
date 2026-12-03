@@ -247,7 +247,9 @@ test("Lampjaws spawn and stay in deep water off the beaches; Arcwires spawn in t
   const anglers = g.ctx.scene.entity.list().filter((entity) => entity.name === "lampjaw");
   expect(anglers.length).toBeGreaterThan(0);
   tick(g, 10);
-  for (const angler of g.ctx.scene.entity.list().filter((entity) => entity.name === "lampjaw")) {
+  const swimmers = g.ctx.scene.entity.list().filter((entity) => entity.name === "lampjaw");
+  expect(swimmers.length).toBeGreaterThan(0);
+  for (const angler of swimmers) {
     const [x, y, z] = angler.position;
     expect(g.ctx.world.groundHeightAt(x, z)).toBeLessThan(-0.3);
     // A big body: it swims low enough that its back breaks the surface.

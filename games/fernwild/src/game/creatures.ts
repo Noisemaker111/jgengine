@@ -348,11 +348,15 @@ function body(ctx: GameContext, world: World, creature: Creature): CreatureBody 
   const def = defOf(creature);
   const overclocked = !creature.tamed && world.storm;
   const pace = overclocked ? SIGNAL_STORM.speed : 1;
-  const melee = statOf(creature, "melee") * (creature.tamed ? 1 : wildMelee(ctx, world, creature)) * (overclocked ? SIGNAL_STORM.melee : 1);
   return {
     walk: def.walk * statOf(creature, "speed") * loadOf(creature).moveMultiplier * pace,
     sprint: def.sprint * statOf(creature, "speed") * loadOf(creature).moveMultiplier * pace,
-    attack: def.attack === null ? null : { effect: "damage", amount: def.attack.damage * melee, interval: def.attack.interval, reach: def.attack.reach + def.radius },
+    attack: def.attack === null ? null : {
+      effect: "damage",
+      amount: def.attack.damage * statOf(creature, "melee") * (creature.tamed ? 1 : wildMelee(ctx, world, creature)) * (overclocked ? SIGNAL_STORM.melee : 1),
+      interval: def.attack.interval,
+      reach: def.attack.reach + def.radius,
+    },
     // An ambusher holds its post; everything else grazes its zone.
     wander: { radius: botProfile(creature.species)?.temperament === "ambush" ? 0.5 : (world.regions.get(creature.region)?.radius ?? 16) },
     // Swimmers keep to their element: tamed ones too, except when ridden (riding has its own swim).

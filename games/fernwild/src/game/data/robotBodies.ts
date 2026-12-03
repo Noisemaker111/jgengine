@@ -234,4 +234,6 @@ export function backDeck(species: string): { halfX: number; halfZ: number; heigh
 export const AMBIENT_BODIES = {
   microdrone: { height: 0.25, plan: PLANS["choir"]!.plan },
   watchwing: PLANS["watchwing"]!,
+  reedDrone: { height: 0.45, plan: PLANS["arcwire"]!.plan },
+  reefDrone: { height: 0.7, plan: PLANS["lampjaw"]!.plan },
 } as const satisfies Record<string, RobotBody>;

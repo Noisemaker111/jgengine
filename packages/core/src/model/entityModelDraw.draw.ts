@@ -575,13 +575,20 @@ function applyGlow(root: THREE.Object3D, glow: number | undefined): void {
   if (state === undefined) {
     if (glow === undefined) return;
     const materials: { material: THREE.MeshStandardMaterial; base: number }[] = [];
+    const replacements = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
     root.traverse((object) => {
       const mesh = object as THREE.Mesh;
       if (!mesh.isMesh) return;
       const swap = (material: THREE.Material): THREE.Material => {
         const standard = material as THREE.MeshStandardMaterial;
         if (!standard.isMeshStandardMaterial || standard.emissive.getHex() === 0) return material;
+        const replacement = replacements.get(standard);
+        if (replacement !== undefined) return replacement;
         const own = standard.clone();
+        own.onBeforeCompile = standard.onBeforeCompile;
+        own.customProgramCacheKey = standard.customProgramCacheKey;
+        ownModelMaterial(root, own);
+        replacements.set(standard, own);
         materials.push({ material: own, base: standard.emissiveIntensity });
         return own;
       };
@@ -970,7 +977,7 @@ export function entityModelDraw(options: EntityModelDrawOptions): EngineDraw {
       frameState = state;
       children.frame(state);
       if (built === null) return;
-      if (ctx !== null && instanceId !== undefined) applyGlow(built.scene, ctx.scene.entity.get(instanceId)?.glow);
+      if (ctx !== null && instanceId !== undefined) applyGlow(built.content, ctx.scene.entity.get(instanceId)?.glow);
       // Pose order matches the hook subscriptions: animation, first-person
       // head/arms, foot IK, glance.
       built.animation?.pose(state.delta);

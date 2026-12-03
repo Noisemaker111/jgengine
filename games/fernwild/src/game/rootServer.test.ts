@@ -31,6 +31,23 @@ const tick = (game: HeadlessRunner, seconds: number) => {
   for (let t = 0; t < seconds - 1e-9; t += 0.05) game.step(0.05);
 };
 
+test("continuing an active Root Server fight keeps the same server and firewall", () => {
+  const game = runner();
+  tick(game, 0.1);
+  const chamber = rootServerChamber(game.ctx)!;
+  game.ui.tryInvoke("cheat", { teleport: [chamber[0] + 13, chamber[1], 0] });
+  tick(game, ROOT_SERVER.phases[0].firewallEvery + 1);
+  const active = game.ctx.scene.entity.list().filter((entity) => entity.name === ROOT_SERVER.species).map((entity) => entity.id);
+  expect(active).toHaveLength(1);
+  const firewall = rootServerView(game.ctx).firewall;
+  expect(firewall).toBeGreaterThan(0);
+  const restored = runner();
+  restored.ctx.restore(game.ctx.state());
+  tick(restored, 0.1);
+  expect(restored.ctx.scene.entity.list().filter((entity) => entity.name === ROOT_SERVER.species).map((entity) => entity.id)).toEqual(active);
+  expect(rootServerView(restored.ctx).firewall).toBe(firewall);
+});
+
 test("the Root Server sleeps at the bottom of the Furnace Shaft, boots when the technician walks in, and spins up its firewall", () => {
   const game = runner();
   tick(game, 0.1);

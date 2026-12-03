@@ -16191,7 +16191,7 @@
       "radius": 40,
       "label": "Shallows shoal",
       "meta": {
-        "species": "minnow",
+        "species": "reedDrone",
         "motion": "school",
         "count": 80,
         "window": "day",
@@ -16213,7 +16213,7 @@
       "radius": 40,
       "label": "Shallows shoal",
       "meta": {
-        "species": "minnow",
+        "species": "reedDrone",
         "motion": "school",
         "count": 80,
         "window": "day",
@@ -16235,7 +16235,7 @@
       "radius": 40,
       "label": "Shallows shoal",
       "meta": {
-        "species": "minnow",
+        "species": "reedDrone",
         "motion": "school",
         "count": 80,
         "window": "day",
@@ -16257,7 +16257,7 @@
       "radius": 40,
       "label": "Shallows shoal",
       "meta": {
-        "species": "minnow",
+        "species": "reedDrone",
         "motion": "school",
         "count": 80,
         "window": "day",
@@ -16279,7 +16279,7 @@
       "radius": 40,
       "label": "Shallows shoal",
       "meta": {
-        "species": "minnow",
+        "species": "reedDrone",
         "motion": "school",
         "count": 80,
         "window": "day",
@@ -16301,7 +16301,7 @@
       "radius": 40,
       "label": "Shallows shoal",
       "meta": {
-        "species": "minnow",
+        "species": "reedDrone",
         "motion": "school",
         "count": 80,
         "window": "day",
@@ -16323,7 +16323,7 @@
       "radius": 40,
       "label": "Shallows shoal",
       "meta": {
-        "species": "minnow",
+        "species": "reedDrone",
         "motion": "school",
         "count": 80,
         "window": "day",
@@ -16343,9 +16343,9 @@
         "z": 1276.1
       },
       "radius": 70,
-      "label": "Reef fish",
+      "label": "Reef drones",
       "meta": {
-        "species": "reefFish",
+        "species": "reefDrone",
         "motion": "school",
         "count": 24,
         "window": "day",
@@ -16369,9 +16369,9 @@
         "y": 0.01,
         "z": 58
       },
-      "label": "Pollen",
+      "label": "Metal dust",
       "meta": {
-        "species": "pollen",
+        "species": "dust",
         "motion": "drift",
         "density": 3.84,
         "window": "day",
@@ -16397,9 +16397,9 @@
         "y": 0.01,
         "z": 58
       },
-      "label": "Fireflies",
+      "label": "Sparks",
       "meta": {
-        "species": "firefly",
+        "species": "spark",
         "motion": "swarm",
         "density": 2.88,
         "window": "night",
@@ -16425,9 +16425,9 @@
         "y": 0.01,
         "z": 58
       },
-      "label": "Dragonflies",
+      "label": "Microdrones",
       "meta": {
-        "species": "dragonfly",
+        "species": "microdrone",
         "motion": "swarm",
         "density": 0.6,
         "window": "day",
@@ -16453,9 +16453,9 @@
         "y": 0.01,
         "z": 100
       },
-      "label": "Pollen",
+      "label": "Metal dust",
       "meta": {
-        "species": "pollen",
+        "species": "dust",
         "motion": "drift",
         "density": 2.2399999999999998,
         "window": "day",
@@ -16481,9 +16481,9 @@
         "y": 0.01,
         "z": 100
       },
-      "label": "Fireflies",
+      "label": "Sparks",
       "meta": {
-        "species": "firefly",
+        "species": "spark",
         "motion": "swarm",
         "density": 1.68,
         "window": "night",
@@ -16509,9 +16509,9 @@
         "y": 0.01,
         "z": 100
       },
-      "label": "Dragonflies",
+      "label": "Microdrones",
       "meta": {
-        "species": "dragonfly",
+        "species": "microdrone",
         "motion": "swarm",
         "density": 0.35,
         "window": "day",
@@ -16537,9 +16537,9 @@
         "y": 0.01,
         "z": 200
       },
-      "label": "Pollen",
+      "label": "Metal dust",
       "meta": {
-        "species": "pollen",
+        "species": "dust",
         "motion": "drift",
         "density": 0.8,
         "window": "day",
@@ -16565,9 +16565,9 @@
         "y": 0.01,
         "z": 200
       },
-      "label": "Fireflies",
+      "label": "Sparks",
       "meta": {
-        "species": "firefly",
+        "species": "spark",
         "motion": "swarm",
         "density": 0.6,
         "window": "night",
@@ -16593,9 +16593,9 @@
         "y": 0.01,
         "z": 200
       },
-      "label": "Dragonflies",
+      "label": "Microdrones",
       "meta": {
-        "species": "dragonfly",
+        "species": "microdrone",
         "motion": "swarm",
         "density": 0.125,
         "window": "day",
@@ -16621,9 +16621,9 @@
         "y": 0.01,
         "z": 200
       },
-      "label": "Pollen",
+      "label": "Metal dust",
       "meta": {
-        "species": "pollen",
+        "species": "dust",
         "motion": "drift",
         "density": 0.8,
         "window": "day",
@@ -16649,9 +16649,9 @@
         "y": 0.01,
         "z": 200
       },
-      "label": "Fireflies",
+      "label": "Sparks",
       "meta": {
-        "species": "firefly",
+        "species": "spark",
         "motion": "swarm",
         "density": 0.6,
         "window": "night",
@@ -16677,9 +16677,9 @@
         "y": 0.01,
         "z": 200
       },
-      "label": "Dragonflies",
+      "label": "Microdrones",
       "meta": {
-        "species": "dragonfly",
+        "species": "microdrone",
         "motion": "swarm",
         "density": 0.125,
         "window": "day",
@@ -16705,9 +16705,9 @@
         "y": 0.01,
         "z": 150
       },
-      "label": "Pollen",
+      "label": "Metal dust",
       "meta": {
-        "species": "pollen",
+        "species": "dust",
         "motion": "drift",
         "density": 2.2399999999999998,
         "window": "day",
@@ -16733,9 +16733,9 @@
         "y": 0.01,
         "z": 150
       },
-      "label": "Fireflies",
+      "label": "Sparks",
       "meta": {
-        "species": "firefly",
+        "species": "spark",
         "motion": "swarm",
         "density": 1.68,
         "window": "night",
@@ -16761,9 +16761,9 @@
         "y": 0.01,
         "z": 150
       },
-      "label": "Dragonflies",
+      "label": "Microdrones",
       "meta": {
-        "species": "dragonfly",
+        "species": "microdrone",
         "motion": "swarm",
         "density": 0.35,
         "window": "day",
@@ -16789,9 +16789,9 @@
         "y": 0.01,
         "z": 160
       },
-      "label": "Pollen",
+      "label": "Metal dust",
       "meta": {
-        "species": "pollen",
+        "species": "dust",
         "motion": "drift",
         "density": 0.8,
         "window": "day",
@@ -16817,9 +16817,9 @@
         "y": 0.01,
         "z": 160
       },
-      "label": "Fireflies",
+      "label": "Sparks",
       "meta": {
-        "species": "firefly",
+        "species": "spark",
         "motion": "swarm",
         "density": 0.6,
         "window": "night",
@@ -16845,9 +16845,9 @@
         "y": 0.01,
         "z": 160
       },
-      "label": "Dragonflies",
+      "label": "Microdrones",
       "meta": {
-        "species": "dragonfly",
+        "species": "microdrone",
         "motion": "swarm",
         "density": 0.125,
         "window": "day",
@@ -16873,9 +16873,9 @@
         "y": 0.01,
         "z": 300
       },
-      "label": "Pollen",
+      "label": "Metal dust",
       "meta": {
-        "species": "pollen",
+        "species": "dust",
         "motion": "drift",
         "density": 0.8,
         "window": "day",
@@ -16901,9 +16901,9 @@
         "y": 0.01,
         "z": 300
       },
-      "label": "Fireflies",
+      "label": "Sparks",
       "meta": {
-        "species": "firefly",
+        "species": "spark",
         "motion": "swarm",
         "density": 0.6,
         "window": "night",
@@ -16929,9 +16929,9 @@
         "y": 0.01,
         "z": 300
       },
-      "label": "Dragonflies",
+      "label": "Microdrones",
       "meta": {
-        "species": "dragonfly",
+        "species": "microdrone",
         "motion": "swarm",
         "density": 0.125,
         "window": "day",
@@ -16957,9 +16957,9 @@
         "y": 0.01,
         "z": 220
       },
-      "label": "Pollen",
+      "label": "Metal dust",
       "meta": {
-        "species": "pollen",
+        "species": "dust",
         "motion": "drift",
         "density": 0.8,
         "window": "day",
@@ -16985,9 +16985,9 @@
         "y": 0.01,
         "z": 220
       },
-      "label": "Fireflies",
+      "label": "Sparks",
       "meta": {
-        "species": "firefly",
+        "species": "spark",
         "motion": "swarm",
         "density": 0.6,
         "window": "night",
@@ -17013,9 +17013,9 @@
         "y": 0.01,
         "z": 220
       },
-      "label": "Dragonflies",
+      "label": "Microdrones",
       "meta": {
-        "species": "dragonfly",
+        "species": "microdrone",
         "motion": "swarm",
         "density": 0.125,
         "window": "day",

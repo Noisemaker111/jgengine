@@ -6,8 +6,8 @@ import { game } from "../../src/game.config";
 const SPIRE = [430, 251, 0] as const;
 
 // Summon the Hivemind, beat her, and make what only her trophy makes. Setup brings a level-100 technician, their
-// points in health and melee (her bite takes 180), to the Green Spire with the Gamma tribute (the Clever, Hunter and
-// Massive artifacts), a spear in hand, and what hive greaves take besides her trophy and flag; and turns the
+// points in health and melee (her bite takes 180), to the Green Spire with the Relay tribute (Logic, Tracker and
+// Bulk Shards), a spear in hand, and what hive greaves take besides her trophy and flag; and turns the
 // server's boss difficulty down to a thousandth of her health, so one spear finishes her. Play opens the terminal, pays the tribute, goes through the portal, wrecks her in her
 // lair, takes the trophy, Hive Alloy and flag she leaves, then learns hive greaves and makes them round the trophy.
 export default defineProof(game, {

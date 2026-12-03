@@ -242,6 +242,7 @@ export function TitleMenu(): ReactNode {
                   <RuneView gap={6}>
                     <Verb label="Continue" hint={continueHint(slotState)} disabled={slotState !== "loaded"} run={() => void continueGame(ctx)} />
                     <Verb label="New game" hint="Start from nothing" run={startNew} />
+                    {slotState === "empty" && <Small text="Wildwire starts a new save. Saves from Fernwild stay on this device and aren’t loaded here." />}
                     <Verb label="Controls" run={() => flow.push("controls")} />
                     <Verb label="Settings" hint="Graphics, sound, keys" run={() => flow.push("settings")} />
                     <Verb label="Credits" run={() => flow.push("credits")} />

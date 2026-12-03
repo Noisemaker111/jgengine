@@ -23,9 +23,9 @@ export default defineFlow(game, {
     // the three artifacts from the caves; the clock back to noon so the portal's 25 s are counted from here
     await f.command("cheat", {"clock":1800,"give":{"shard_logic":1,"shard_tracker":1,"shard_bulk":1}});
     await f.wait(600);
-    // Gamma's tribute met, its Summon lit; Beta and Alpha still ask for trophies and levels
+    // Relay's tribute met, its Summon lit; Surge and Blackout still ask for trophies and levels
     await f.shot("fernwild-hive-terminal");
-    // Summon the Gamma Hivemind
+    // Summon the Relay Hivemind
     await f.command("summonBoss", {"tier":"gamma"});
     // the portal counts down; the artifacts are gone
     await f.waitFor((p) => p.hive === 1 && p.artifacts === 0, { timeoutMs: 3000 });

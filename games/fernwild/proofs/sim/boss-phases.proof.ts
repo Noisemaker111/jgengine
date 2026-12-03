@@ -3,7 +3,7 @@ import { defineProof } from "@jgengine/core/suite/suiteProof";
 import { game } from "../../src/game.config";
 import { HIVE_LAIR } from "../../src/game/data/bosses";
 
-// The Hivemind fights harder as she is hurt. Setup summons the Gamma Hivemind and brings her just
+// The Hivemind fights harder as she is hurt. Setup summons the Relay Hivemind and brings her just
 // above two thirds of her health, with a spear in the technician's hand a few steps from her. Play wounds her
 // past two thirds: she cries out and calls six more Hive Drone out of the walls.
 export default defineProof(game, {

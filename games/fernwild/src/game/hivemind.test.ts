@@ -89,7 +89,7 @@ test("tribute at the Green Spire: the portal takes you and your tames to her lai
   expect(hiveView(game.ctx).inside).toBe(false);
   tick(game, 1.5);
   const view = hiveView(game.ctx);
-  expect(view).toMatchObject({ phase: "fight", inside: true, technicians: 1, companions: 1, tier: "Gamma", hive: HIVE_PHASES[0]!.hive });
+  expect(view).toMatchObject({ phase: "fight", inside: true, technicians: 1, companions: 1, tier: "Relay", hive: HIVE_PHASES[0]!.hive });
   expect(fromLair(me(game).position)).toBeLessThan(HIVE_LAIR.radius);
   expect(fromLair(tames(game.ctx)[0]!.at)).toBeLessThan(HIVE_LAIR.radius);
   expect(view.boss?.health).toBe(1);

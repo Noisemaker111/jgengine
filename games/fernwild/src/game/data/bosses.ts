@@ -22,18 +22,17 @@ export interface HiveTier extends SummonTier {
 }
 
 const ARTIFACTS = { shard_logic: 1, shard_tracker: 1, shard_bulk: 1 } as const;
-const trophies = (each: number) => ({ homer_beacon: each, arcwire_coil: each, hoover_turbine: each, coilcobra_capacitor: each });
 const levelAtLeast = (level: number): Predicate => ({ gte: ["level", level] });
 
 /**
  * The Hivemind Prime at the Green Spire: the technician level each difficulty asks, its
- * cost (the Clever, Hunter and Massive artifacts, plus five or ten of each of four trophies past Gamma), and what
+ * cost (data shards for Relay, with stronger circuits assembled from specialist wrecks), and what
  * each technician takes home: Hive Alloy, a Hive Banner and her trophy.
  */
 export const HIVE_TIERS: readonly HiveTier[] = [
-  { id: "gamma", at: 0, label: "Gamma", minLevel: 30, cost: { ...ARTIFACTS }, requirement: levelAtLeast(30), species: "hivemind_gamma", rewards: { alloy: 20, hive_flag: 1, hivemind_trophy_gamma: 1 } },
-  { id: "beta", at: 1, label: "Beta", minLevel: 50, cost: { ...ARTIFACTS, ...trophies(5) }, requirement: levelAtLeast(50), species: "hivemind_beta", rewards: { alloy: 56, hive_flag: 1, hivemind_trophy_beta: 1 } },
-  { id: "alpha", at: 2, label: "Alpha", minLevel: 70, cost: { ...ARTIFACTS, ...trophies(10) }, requirement: levelAtLeast(70), species: "hivemind_alpha", rewards: { alloy: 148, hive_flag: 1, hivemind_trophy_alpha: 1 } },
+  { id: "gamma", at: 0, label: "Relay", minLevel: 30, cost: { ...ARTIFACTS }, requirement: levelAtLeast(30), species: "hivemind_gamma", rewards: { alloy: 20, hive_flag: 1, hivemind_trophy_gamma: 1 } },
+  { id: "beta", at: 1, label: "Surge", minLevel: 50, cost: { ...ARTIFACTS, homer_beacon: 3, arcwire_coil: 4 }, requirement: levelAtLeast(50), species: "hivemind_beta", rewards: { alloy: 56, hive_flag: 1, hivemind_trophy_beta: 1 } },
+  { id: "alpha", at: 2, label: "Blackout", minLevel: 70, cost: { ...ARTIFACTS, hoover_turbine: 3, coilcobra_capacitor: 6 }, requirement: levelAtLeast(70), species: "hivemind_alpha", rewards: { alloy: 148, hive_flag: 1, hivemind_trophy_alpha: 1 } },
 ];
 
 export function hiveTier(id: string): HiveTier | null {

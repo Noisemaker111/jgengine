@@ -10,23 +10,23 @@ const weather = editorLayers.simulation?.weather?.wind;
 const GROW_ABOVE = 2.4;
 
 /**
- * Life the art direction's pass 8 asks for: fish in the shallows, pollen and spark motes over the grass,
+ * Life the art direction's pass 8 asks for: drone shoals in the shallows, dust and spark motes over the grass,
  * micro-drones skimming it and Watchwings circling overhead. The groups are `ambient_fauna` zones in
  * editor.scene.json; this table says how each looks. The drones are robot bodies built in code.
  */
 export const ambientFauna: AmbientFaunaConfig = {
   species: {
-    minnow: {
-      model: { url: "/models/quaternius-animated-fish/Fish1.glb", targetHeight: 0.45 },
+    reedDrone: {
+      model: robotModel(AMBIENT_BODIES.reedDrone.plan, AMBIENT_BODIES.reedDrone.height),
       sprite: { color: "#bfe9e4", size: 0.07, length: 3 },
     },
-    reefFish: {
-      model: { url: "/models/quaternius-animated-fish/Fish2.glb", targetHeight: 0.7 },
+    reefDrone: {
+      model: robotModel(AMBIENT_BODIES.reefDrone.plan, AMBIENT_BODIES.reefDrone.height),
       sprite: { color: "#f2b24a", size: 0.12, length: 3 },
     },
-    pollen: { sprite: { color: "#fff3c4", size: 0.045, glow: true } },
-    firefly: { sprite: { color: "#d8f26a", size: 0.07, glow: true } },
-    dragonfly: {
+    dust: { sprite: { color: "#fff3c4", size: 0.045, glow: true } },
+    spark: { sprite: { color: "#d8f26a", size: 0.07, glow: true } },
+    microdrone: {
       model: robotModel(AMBIENT_BODIES.microdrone.plan, AMBIENT_BODIES.microdrone.height),
       sprite: { color: "#3fb7c9", size: 0.06, length: 4 },
     },

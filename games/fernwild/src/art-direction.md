@@ -58,4 +58,4 @@ Wildwire: a lush tropical island a century after its colony fell silent. White b
 5. Dress the ground: Ground033 beaches, Grass005 meadows, Ground020 jungle floor; dense foil ferns at the jungle edge.
 6. Set the day mood, the HDRI, a dark moonlit night and the tropical lush LUT.
 7. Build a real HUD and menu on the holo kit with Oswald and Source Sans 3; credits in game.
-8. Ambient life: Watchwings circling overhead, micro-drones skimming the wire grass, fish in the shallows, spark motes and dust in jungle light shafts.
+8. Ambient life: Watchwings circling overhead, micro-drones skimming the wire grass, drone shoals in the shallows, spark motes and dust in jungle light shafts.

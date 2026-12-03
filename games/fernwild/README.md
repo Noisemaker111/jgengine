@@ -95,14 +95,15 @@ the suite score and the roadmap.
   Banner and her trophy.
 - **Failure.** Charge or coolant empty costs health; heat and cold hurt past the comfort band; at 0
   health the unit is wrecked and rebuilt at its cradle or chosen landing, its bag left at the wreck.
-- **Gap to target.** Machines are procedural bodies; the flora still uses the Quaternius nature models
-  under machine names.
+
+Wildwire starts a separate run. Existing Fernwild saves stay on the device; Wildwire can't load
+them because the island and its item, region and bot identifiers changed.
 
 Loop proofs: `fernwild-loop`, `fernwild-tame`, `fernwild-build`; `from-zero` plays a new game with keys
 and mouse only, no cheats, from the first tree to a ridden craneback.
 
 ## Credits
 
-Nature models: Quaternius Stylized Nature MegaKit, CC0 1.0. Machines: built in code from the
-body-plan builder, no external models. Technician model: the engine's starter pack. See
+Rock and pebble meshes: Quaternius Stylized Nature MegaKit, CC0 1.0. Bots, machine flora and
+technician shells are built in code; the technician uses the engine's existing humanoid rig. See
 [content provenance](../CONTENT-PROVENANCE.md).

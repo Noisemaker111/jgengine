@@ -6,7 +6,7 @@ export default defineFlow(game, {
   browser: true,
   async run(f) {
     await f.waitFor((p) => p.phase === 1 && p.health > 0, { timeoutMs: 120000 });
-    // A level-30 technician at the Green Spire with two uploaded bots and Gamma's tribute.
+    // A level-30 technician at the Green Spire with two uploaded bots and Relay's tribute.
     await f.command("cheat", { clock: 1800, xp: 5000, spend: { health: 30 }, teleport: [430, 240, 0] });
     await f.command("cheat", { summon: { species: "scrapper", level: 30, distance: 9, side: -7, tamed: true } });
     await f.command("cheat", { summon: { species: "lodestone", level: 20, distance: 6, side: 5, tamed: true } });
