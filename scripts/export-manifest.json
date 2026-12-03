@@ -1507,6 +1507,7 @@
     "./world/wind",
     "./world/windEffects",
     "./world/worldSolids",
+    "./worldModel/factTree",
     "./worldModel/gameSpec",
     "./worldModel/upgradePaths",
     "./worldModel/worldModel"

@@ -26,7 +26,7 @@ import {
   type WorldModel,
   type WorldModelDecl,
   type WorldModelDef,
-  type WorldModelState,
+  type WorldModelStoredState,
   type WorldRefusal,
   type WorldRemoved,
 } from "./worldModel";
@@ -98,7 +98,7 @@ export interface GameSpec {
   readonly def: WorldModelDef;
   /** Install with `defineGame({ systems: [spec.system] })`. */
   readonly system: SystemDefinition;
-  readonly store: StoreHandle<WorldModelState | undefined>;
+  readonly store: StoreHandle<WorldModelStoredState | undefined>;
   /** The live world of one game context. */
   of(ctx: GameContext): WorldModel;
   /** Report a world event (gunfire, a breakdown, a leak); it ripples through the declaration. */
@@ -129,7 +129,7 @@ const refusal = (result: WorldRefusal | null) => (result === null ? null : { rea
 export function defineGameSpec(spec: GameSpecDecl): GameSpec {
   if (spec.id.trim().length === 0 || spec.id.includes(" ")) throw new Error("game spec: id must be one word");
   const def = defineWorldModel(spec.world);
-  const store = defineStore<WorldModelState | undefined>(`${spec.id}.world`, undefined);
+  const store = defineStore<WorldModelStoredState | undefined>(`${spec.id}.world`, undefined);
   for (const hook of namedHooks(def)) {
     if (spec.hooks?.[hook] === undefined) throw new Error(`game spec "${spec.id}": the declaration names hook "${hook}" but hooks has no "${hook}"`);
   }

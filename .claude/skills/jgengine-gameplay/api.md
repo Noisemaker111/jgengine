@@ -3268,6 +3268,7 @@
 - `WorldModelOptions` (interface): interface WorldModelOptions — Hooks that connect a world model to a game: markers, storage, rewards and outputs such as heat.
 - `WorldModelState` (interface): interface WorldModelState — The saved form of a world model: facts, live mission, news log, placed instances and queued work.
 - `WorldModelStorage` (interface): interface WorldModelStorage — Where a world model keeps its state, usually a store so saves and co-op sync come for free.
+- `WorldModelStoredState` (type): type WorldModelStoredState = WorldModelState | IndexedWorldState — A store slot can still contain the flat record from an older world snapshot.
 - `WorldNext` (interface): interface WorldNext — The one thing the player should do next, with where to go.
 - `WorldOrderSpec` (type): type WorldOrderSpec = | { type: "place"; instance: string; takes: number; paid: WorldChanges } | { type: "act"; action: string; target: string | null; scale: number; takes: number; paid: WorldChanges } — What a queued order does when it finishes.
 - `WorldOrderView` (interface): interface WorldOrderView — Queued work as a progress bar reads it.
@@ -3289,3 +3290,4 @@
 - `calm` (function): function calm(value: number, perSecond: number, bounds: { rest?: number; min?: number; max?: number } = {}): WorldFactSpec — A number fact that drifts back to `rest` (default its start) at `perSecond`, kept within 0-100 unless the bounds say otherwise.
 - `createWorldModel` (function): function createWorldModel(def: WorldModelDef, options: WorldModelOptions = {}): WorldModel — Run a declared world: facts that ripple and calm, jobs on the shared mission machine, and every view a HUD, phone, map, dialogue or resident needs, all over one serializable state.
 - `defineWorldModel` (function): function defineWorldModel(decl: WorldModelDecl): WorldModelDef — Check a world declaration once: subject ids unique across kinds, owners and factions declared, people at declared places, job givers, requirements and missions valid.
+- `readStoredWorldFact` (function): function readStoredWorldFact(state: WorldModelStoredState | undefined, key: string): WorldFactValue | undefined — Read one saved fact from either store shape, without evaluating live facts or totals.

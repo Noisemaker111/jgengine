@@ -24,6 +24,7 @@ import { fairChance } from "../random/fairChance";
 import { hashUnit } from "../random/rng";
 import { cancelJob, createWorkQueue, enqueue, jobProgress, tick as tickQueue, type WorkQueueConfig, type WorkQueueState } from "../work/jobQueue";
 import type { ScenePoint3 } from "../world/sceneShapes";
+import { flatFacts, getFact, indexFacts, setFact, visitFacts, type FactTree } from "./factTree";
 
 /** A fact's value: a number that moves, a name (an owner, a place) or a flag. */
 export type WorldFactValue = number | string | boolean;
@@ -411,6 +412,18 @@ export interface WorldModelState {
   seed?: string;
 }
 
+type IndexedWorldState = Omit<WorldModelState, "facts"> & { readonly factTree: FactTree };
+
+/** A store slot can still contain the flat record from an older world snapshot. */
+export type WorldModelStoredState = WorldModelState | IndexedWorldState;
+
+/** Read one saved fact from either store shape, without evaluating live facts or totals. */
+export function readStoredWorldFact(state: WorldModelStoredState | undefined, key: string): WorldFactValue | undefined {
+  if (state === undefined) return undefined;
+  if ("factTree" in state) return getFact(state.factTree, key);
+  return Object.hasOwn(state.facts, key) ? state.facts[key] : undefined;
+}
+
 /** How to place: `free` skips paying (a starting layout, a reward); a sale still refunds its share of the price. */
 export interface WorldPlaceOptions {
   free?: boolean;
@@ -460,8 +473,8 @@ export interface WorldOrderView {
 
 /** Where a world model keeps its state, usually a store so saves and co-op sync come for free. */
 export interface WorldModelStorage {
-  read(): WorldModelState | undefined;
-  write(next: WorldModelState): void;
+  read(): WorldModelStoredState | undefined;
+  write(next: WorldModelStoredState): void;
 }
 
 /** Hooks that connect a world model to a game: markers, storage, rewards and outputs such as heat. */
@@ -635,7 +648,7 @@ export interface WorldModel {
   next(): WorldNext | null;
   log(): readonly WorldLogEntry[];
   snapshot(): WorldModelState;
-  restore(next: WorldModelState): void;
+  restore(next: WorldModelStoredState): void;
   /** Place an instance of a kind: pays its cost, takes its slot or cells, and builds over `takes`. */
   place(kind: string, at?: WorldPlacement, options?: WorldPlaceOptions): WorldResult;
   canPlace(kind: string, at?: WorldPlacement, options?: WorldPlaceOptions): WorldRefusal | null;
@@ -764,7 +777,7 @@ function specOf(value: WorldFactValue | WorldFactSpec): WorldFactSpec {
 }
 
 function initialFacts(def: WorldModelDef): { facts: Record<string, WorldFactValue>; specs: Map<string, WorldFactSpec> } {
-  const facts: Record<string, WorldFactValue> = {};
+  const facts: Record<string, WorldFactValue> = Object.create(null);
   const specs = new Map<string, WorldFactSpec>();
   const put = (key: string, raw: WorldFactValue | WorldFactSpec) => {
     const spec = specOf(raw);
@@ -802,6 +815,11 @@ function passes(value: WorldFactValue | undefined, condition: WorldCondition): b
   return condition.not === true ? !ok : ok;
 }
 
+function indexState(state: WorldModelState): IndexedWorldState {
+  const { facts, ...rest } = state;
+  return { ...rest, factTree: indexFacts(facts) };
+}
+
 const DECAY_STEP = 0.25;
 
 /**
@@ -817,15 +835,15 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
   const jobs = def.jobs ?? {};
   const jobIds = Object.keys(jobs);
   const missionToJob = new Map(jobIds.map((id) => [jobs[id]!.mission.id, id]));
-  const fresh = (): WorldModelState => ({
+  const initial: IndexedWorldState = {
     time: 0,
-    facts: { ...startFacts },
+    factTree: indexFacts(startFacts),
     activeJob: null,
     mission: null,
     log: [],
     ...(options.seed !== undefined ? { seed: String(options.seed) } : {}),
-  });
-  let local: WorldModelState = fresh();
+  };
+  let local: WorldModelStoredState = initial;
   const storage: WorldModelStorage = options.storage ?? { read: () => local, write: (next) => { local = next; } };
   const runtime: MissionRuntime = createMissionRuntime({
     missions: jobIds.map((id) => jobs[id]!.mission),
@@ -868,8 +886,23 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
   let pendingRemoved: WorldRemoved[] = [];
   let pendingLanded: { action: string; target: string | null }[] = [];
 
-  const state = (): WorldModelState => {
-    const current = storage.read() ?? fresh();
+  let legacySource: WorldModelState | undefined;
+  let legacyIndexed: IndexedWorldState | undefined;
+  const readState = (): IndexedWorldState => {
+    const saved = storage.read();
+    if (saved === undefined || "factTree" in saved) {
+      legacySource = undefined;
+      legacyIndexed = undefined;
+      return saved ?? initial;
+    }
+    if (saved !== legacySource) {
+      legacyIndexed = indexState(saved);
+      legacySource = saved;
+    }
+    return legacyIndexed!;
+  };
+  const state = (): IndexedWorldState => {
+    const current = readState();
     liveInstances = current.instances ?? {};
     // A save load or a replicated host write swaps the stored mission under the runtime; follow it.
     if (current.mission !== restoredFrom) {
@@ -890,18 +923,24 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
       cause = null;
     }
   };
-  const write = (next: WorldModelState, touched?: readonly string[]) => {
+  const write = (next: IndexedWorldState, touched?: readonly string[]) => {
     const watch = options.watch;
-    const previous = storage.read();
-    if (touched !== undefined && previous !== null && totalsFrom === previous && previous.instances === next.instances && !touched.some(readByTotals)) totalsFrom = next;
-    const before = watch === undefined ? null : (previous ?? fresh()).facts;
+    const previous = readState();
+    if (touched !== undefined && totalsFrom === previous && previous.instances === next.instances && !touched.some(readByTotals)) totalsFrom = next;
     restoredFrom = next.mission;
     liveInstances = next.instances ?? {};
-    storage.write(next);
-    if (watch === undefined || before === null) return;
+    try {
+      storage.write(next);
+    } catch (error) {
+      totalsFrom = null;
+      restoredFrom = undefined;
+      liveInstances = previous.instances ?? {};
+      throw error;
+    }
+    if (watch === undefined) return;
     for (const key of watch.facts) {
-      const from = numberOf(before[key]);
-      const to = numberOf(next.facts[key]);
+      const from = numberOf(getFact(previous.factTree, key));
+      const to = numberOf(getFact(next.factTree, key));
       if (from !== to) watch.onChange({ key, from, to, cause: cause ?? { kind: "change", name: null, target: null } });
     }
   };
@@ -917,32 +956,33 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
     const kind = def.subjects.get(subject);
     if (kind === "place") return placePosition(subject);
     if (kind === "person" || kind === "thing") {
-      const at = state().facts[`${subject}.at`];
+      const at = getFact(state().factTree, `${subject}.at`);
       return typeof at === "string" ? placePosition(at) : null;
     }
     return null;
   };
 
-  const applyInto = (facts: Record<string, WorldFactValue>, key: string, value: WorldFactValue, scale: number) => {
-    const before = facts[key];
+  const applyInto = (facts: FactTree, key: string, value: WorldFactValue, scale: number): FactTree => {
     let next: WorldFactValue = value;
     if (typeof value === "number") {
+      const before = getFact(facts, key);
       next = (typeof before === "number" ? before : 0) + value * scale;
       const spec = specFor(key);
       if (spec?.min !== undefined) next = Math.max(spec.min, next);
       if (spec?.max !== undefined) next = Math.min(spec.max, next);
     }
-    facts[key] = next;
+    return setFact(facts, key, next);
   };
-  const changeAll = (facts: Record<string, WorldFactValue>, prefix: string, changes: WorldChanges | undefined, scale: number) => {
-    if (changes === undefined) return;
-    for (const [fact, value] of Object.entries(changes)) applyInto(facts, prefix === "" ? fact : `${prefix}.${fact}`, value, scale);
+  const changeAll = (facts: FactTree, prefix: string, changes: WorldChanges | undefined, scale: number): FactTree => {
+    if (changes === undefined) return facts;
+    for (const [fact, value] of Object.entries(changes)) facts = applyInto(facts, prefix === "" ? fact : `${prefix}.${fact}`, value, scale);
+    return facts;
   };
 
   /** A kind id matches itself and every tag it carries. */
   const matchesKind = (kindId: string | null, want: string): boolean =>
     kindId !== null && (kindId === want || (kinds[kindId]?.tags ?? []).includes(want));
-  const kindOf = (id: string, current: WorldModelState): string | null =>
+  const kindOf = (id: string, current: IndexedWorldState): string | null =>
     current.instances?.[id]?.kind ?? def.things?.[id]?.kind ?? null;
   // Members are read on every total and timer, so they are indexed: things once (the declaration
   // never changes), placed instances once per instance table (every write that places, removes or
@@ -950,7 +990,7 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
   const thingMembers = new Map<string, readonly string[]>();
   let membersFrom: WorldModelState["instances"] | null = null;
   const instanceMembers = new Map<string, readonly string[]>();
-  const membersOf = (kind: string, current: WorldModelState, building: boolean): readonly string[] => {
+  const membersOf = (kind: string, current: IndexedWorldState, building: boolean): readonly string[] => {
     let things = thingMembers.get(kind);
     if (things === undefined) {
       things = Object.entries(def.things ?? {}).filter(([, thing]) => thing.kind !== undefined && matchesKind(thing.kind, kind)).map(([id]) => id);
@@ -969,9 +1009,9 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
     }
     return members;
   };
-  const testOn = (conditions: WorldConditions | undefined, subject: string, facts: Readonly<Record<string, WorldFactValue>>): boolean => {
+  const testOn = (conditions: WorldConditions | undefined, subject: string, read: (key: string) => WorldFactValue | undefined): boolean => {
     if (conditions === undefined) return true;
-    for (const [key, condition] of Object.entries(conditions)) if (!passes(facts[`${subject}.${key}`], condition)) return false;
+    for (const [key, condition] of Object.entries(conditions)) if (!passes(read(`${subject}.${key}`), condition)) return false;
     return true;
   };
   const numberOf = (value: WorldFactValue | undefined): number => (typeof value === "number" ? value : 0);
@@ -986,9 +1026,9 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
   // the same number and a read of any other fact never pays for the totals. A write that names the
   // facts it touched carries the totals over when none of them is one a total reads (see `write`),
   // so a park writing its mood and rating every tick does not recount every total each tick.
-  let totalsFrom: WorldModelState | null = null;
+  let totalsFrom: IndexedWorldState | null = null;
   const totalValues = new Map<string, number>();
-  const totalOf = (key: string, total: WorldTotalDecl, current: WorldModelState): number => {
+  const totalOf = (key: string, total: WorldTotalDecl, current: IndexedWorldState): number => {
     if (totalsFrom !== current) {
       totalsFrom = current;
       totalValues.clear();
@@ -996,26 +1036,26 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
     const cached = totalValues.get(key);
     if (cached !== undefined) return cached;
     let value = 0;
+    const read = (key: string) => getFact(current.factTree, key);
     for (const id of membersOf(total.of, current, total.building === true)) {
-      if (!testOn(total.where, id, current.facts)) continue;
-      if (total.sum !== undefined) value += numberOf(current.facts[`${id}.${total.sum}`]);
-      else if (total.max !== undefined) value = Math.max(value, numberOf(current.facts[`${id}.${total.max}`]));
+      if (!testOn(total.where, id, read)) continue;
+      if (total.sum !== undefined) value += numberOf(read(`${id}.${total.sum}`));
+      else if (total.max !== undefined) value = Math.max(value, numberOf(read(`${id}.${total.max}`)));
       else value += 1;
     }
     totalValues.set(key, value);
     return value;
   };
   /** One fact as every reader sees it: a live fact, else a total, else the saved fact. No table is copied. */
-  const factOf = (key: string, current: WorldModelState, live: Readonly<Record<string, WorldFactValue>> | undefined): WorldFactValue | undefined => {
+  const factOf = (key: string, current: IndexedWorldState, live: Readonly<Record<string, WorldFactValue>> | undefined): WorldFactValue | undefined => {
     if (live !== undefined && Object.hasOwn(live, key)) return live[key];
     const total = def.totals !== undefined && Object.hasOwn(def.totals, key) ? def.totals[key] : undefined;
-    return total === undefined ? current.facts[key] : totalOf(key, total, current);
+    return total === undefined ? getFact(current.factTree, key) : totalOf(key, total, current);
   };
   /** The whole fact table with totals and live facts in: one copy, for the few readers that hand it on. */
-  const allFacts = (current: WorldModelState): Readonly<Record<string, WorldFactValue>> => {
+  const allFacts = (current: IndexedWorldState): Readonly<Record<string, WorldFactValue>> => {
     const live = options.live?.();
-    if (def.totals === undefined && (live === undefined || Object.keys(live).length === 0)) return current.facts;
-    const merged: Record<string, WorldFactValue> = { ...current.facts };
+    const merged = flatFacts(current.factTree);
     for (const [key, total] of Object.entries(def.totals ?? {})) merged[key] = totalOf(key, total, current);
     if (live !== undefined) for (const key of Object.keys(live)) merged[key] = live[key]!;
     return merged;
@@ -1030,7 +1070,7 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
 
   const factWord = (key: string): string => specFor(key)?.label ?? key.slice(key.lastIndexOf(".") + 1).replace(/_/g, " ");
   /** What is missing to pay `cost` × `scale`: each spend must keep its fact at or above its floor. */
-  const shortfall = (cost: WorldChanges | undefined, scale: number, current: WorldModelState): Record<string, number> | null => {
+  const shortfall = (cost: WorldChanges | undefined, scale: number, current: IndexedWorldState): Record<string, number> | null => {
     if (cost === undefined) return null;
     const live = options.live?.();
     let short: Record<string, number> | null = null;
@@ -1044,7 +1084,7 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
   };
   const refuse = (reason: WorldRefusal["reason"], message: string, short?: Record<string, number>): WorldRefusal =>
     short === undefined ? { ok: false, reason, message } : { ok: false, reason, message, short };
-  const costRefusal = (cost: WorldChanges | undefined, scale: number, current: WorldModelState, what: string): WorldRefusal | null => {
+  const costRefusal = (cost: WorldChanges | undefined, scale: number, current: IndexedWorldState, what: string): WorldRefusal | null => {
     const short = shortfall(cost, scale, current);
     if (short === null) return null;
     const words = Object.entries(short).map(([key, amount]) => `${amount} more ${factWord(key)}`);
@@ -1079,7 +1119,7 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
   const footprint = (kind: string): readonly [number, number] => kinds[kind]?.size ?? [1, 1];
   const cellsOverlap = (a: readonly [number, number], aSize: readonly [number, number], b: readonly [number, number], bSize: readonly [number, number]) =>
     a[0] < b[0] + bSize[0] && b[0] < a[0] + aSize[0] && a[1] < b[1] + bSize[1] && b[1] < a[1] + aSize[1];
-  const instancePosition = (id: string, instance: WorldInstance, current: WorldModelState): readonly [number, number] | null => {
+  const instancePosition = (id: string, instance: WorldInstance, current: IndexedWorldState): readonly [number, number] | null => {
     if (instance.slot !== undefined) return slotPosition(instance.slot);
     const kind = kinds[instance.kind];
     if (instance.cell !== undefined && kind?.grid !== undefined) {
@@ -1089,10 +1129,10 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
       const origin = grid.origin ?? [0, 0];
       return [origin[0] + (instance.cell[0] + w / 2) * cell, origin[1] + (instance.cell[1] + h / 2) * cell];
     }
-    const at = current.facts[`${id}.at`];
+    const at = getFact(current.factTree, `${id}.at`);
     return typeof at === "string" ? placePosition(at) : null;
   };
-  const instanceView = (id: string, current: WorldModelState): WorldInstanceView | null => {
+  const instanceView = (id: string, current: IndexedWorldState): WorldInstanceView | null => {
     const instance = current.instances?.[id];
     if (instance === undefined) return null;
     return {
@@ -1114,7 +1154,7 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
     output: (job) => job.spec,
   });
 
-  const placeRefusal = (kindId: string, at: WorldPlacement, current: WorldModelState, options: WorldPlaceOptions = {}): WorldRefusal | null => {
+  const placeRefusal = (kindId: string, at: WorldPlacement, current: IndexedWorldState, options: WorldPlaceOptions = {}): WorldRefusal | null => {
     const kind = kinds[kindId];
     if (kind === undefined) return refuse("unknown", `Nothing called "${kindId}" can be placed`);
     const what = kind.label ?? kindId;
@@ -1140,9 +1180,9 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
     return options.free === true ? null : costRefusal(kind.cost, 1, current, what);
   };
 
-  const actionScale = (action: WorldActionDecl, target: string | null, current: WorldModelState): number =>
-    action.scaleBy === undefined || target === null ? 1 : numberOf(current.facts[`${target}.${action.scaleBy}`]);
-  const actRefusal = (actionId: string, target: string | null, current: WorldModelState): WorldRefusal | null => {
+  const actionScale = (action: WorldActionDecl, target: string | null, current: IndexedWorldState): number =>
+    action.scaleBy === undefined || target === null ? 1 : numberOf(getFact(current.factTree, `${target}.${action.scaleBy}`));
+  const actRefusal = (actionId: string, target: string | null, current: IndexedWorldState): WorldRefusal | null => {
     const action = def.actions?.[actionId];
     if (action === undefined) return refuse("unknown", `No action called "${actionId}"`);
     const what = action.label ?? actionId;
@@ -1151,7 +1191,10 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
       if (current.instances?.[target]?.ready === false) return refuse("busy", `${what}: still being built`);
     }
     if (!test(action.when, current)) return refuse("locked", action.refuse ?? `${what} isn't available yet`);
-    if (target !== null && !testOn(action.whenTarget, target, allFacts(current))) return refuse("locked", action.refuse ?? `${what} can't be done to that`);
+    if (target !== null && action.whenTarget !== undefined) {
+      const live = options.live?.();
+      if (!testOn(action.whenTarget, target, (key) => factOf(key, current, live))) return refuse("locked", action.refuse ?? `${what} can't be done to that`);
+    }
     if (target !== null && action.takes !== undefined && action.takes > 0) {
       const queued = Object.values(current.orders ?? {}).some((queue) =>
         queue.jobs.some((job) => job.spec.type === "act" && job.spec.action === actionId && job.spec.target === target));
@@ -1161,26 +1204,27 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
   };
 
   /** Drop an instance and its facts from `next`, paying back `share` of what it cost. */
-  const dropInstance = (next: WorldModelState, id: string, share: number): WorldModelState => {
+  const dropInstance = (next: IndexedWorldState, id: string, share: number): IndexedWorldState => {
     const instance = next.instances?.[id];
     if (instance === undefined) return next;
-    const facts: Record<string, WorldFactValue> = {};
-    for (const [key, value] of Object.entries(next.facts)) if (!key.startsWith(`${id}.`)) facts[key] = value;
+    const prefix = `${id}.`;
+    let factTree = next.factTree;
+    visitFacts(next.factTree, (key) => {
+      if (key.startsWith(prefix)) factTree = setFact(factTree, key, undefined);
+    });
     const refund = payback(instance.paid ?? kinds[instance.kind]?.cost ?? {}, share);
-    changeAll(facts, "", refund, 1);
+    factTree = changeAll(factTree, "", refund, 1);
     const instances = { ...next.instances };
     delete instances[id];
     pendingRemoved.push({ id, kind: instance.kind, label: kinds[instance.kind]?.label ?? instance.kind, refund });
-    return { ...next, facts, instances };
+    return { ...next, factTree, instances };
   };
 
   /** Apply what an action does to `next`; returns the new state and the ripple to fire after writing. */
-  const landAction = (next: WorldModelState, actionId: string, target: string | null, scale: number): { next: WorldModelState; ripple: WorldEvent | null } => {
+  const landAction = (next: IndexedWorldState, actionId: string, target: string | null, scale: number): { next: IndexedWorldState; ripple: WorldEvent | null } => {
     const action = def.actions![actionId]!;
-    const facts = { ...next.facts };
-    if (target !== null) changeAll(facts, target, action.effect, 1);
-    changeAll(facts, "", action.world, scale);
-    let out: WorldModelState = { ...next, facts };
+    const affected = target === null ? next.factTree : changeAll(next.factTree, target, action.effect, 1);
+    let out: IndexedWorldState = { ...next, factTree: changeAll(affected, "", action.world, scale) };
     const where = target === null ? null : (() => {
       const instance = out.instances?.[target];
       const at = instance === undefined ? position(target) : instancePosition(target, instance, out);
@@ -1200,14 +1244,14 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
   };
 
   /** Count what an action cost toward its target's refund. */
-  const addPaid = (current: WorldModelState, target: string | null, paid: WorldChanges): WorldModelState => {
+  const addPaid = (current: IndexedWorldState, target: string | null, paid: WorldChanges): IndexedWorldState => {
     const owned = target === null ? undefined : current.instances?.[target];
     if (owned === undefined || target === null || Object.keys(paid).length === 0) return current;
     return { ...current, instances: { ...current.instances, [target]: { ...owned, paid: addChanges(owned.paid ?? {}, paid) } } };
   };
 
   /** Advance every queue by `dt`, landing what finished. */
-  const tickOrders = (next: WorldModelState, dt: number): { next: WorldModelState; ripples: WorldEvent[] } => {
+  const tickOrders = (next: IndexedWorldState, dt: number): { next: IndexedWorldState; ripples: WorldEvent[] } => {
     const ripples: WorldEvent[] = [];
     if (next.orders === undefined) return { next, ripples };
     let out = next;
@@ -1263,7 +1307,7 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
   };
 
   /** An instance by its slot's name, else its kind's label; a thing or subject by its label. */
-  const targetLabel = (id: string, current: WorldModelState): string => {
+  const targetLabel = (id: string, current: IndexedWorldState): string => {
     const instance = current.instances?.[id];
     if (instance === undefined) return label(id);
     if (instance.slot !== undefined) {
@@ -1274,14 +1318,14 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
     return kinds[instance.kind]?.label ?? instance.kind;
   };
   /** The place an instance or thing stands in. */
-  const targetPlace = (id: string | null, current: WorldModelState): string | null => {
+  const targetPlace = (id: string | null, current: IndexedWorldState): string | null => {
     if (id === null) return null;
     const instance = current.instances?.[id];
     const at = instance === undefined ? position(id) : instancePosition(id, instance, current);
     return at === null ? null : placeAt(at[0], at[1]);
   };
 
-  const pushLog = (current: WorldModelState, entry: WorldLogEntry): WorldLogEntry[] => {
+  const pushLog = (current: IndexedWorldState, entry: WorldLogEntry): WorldLogEntry[] => {
     const log = [...current.log, entry];
     return log.length > logSize ? log.slice(log.length - logSize) : log;
   };
@@ -1289,9 +1333,9 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
   const jobStatus = (id: string, current = state()): WorldJobStatus => {
     const job = jobs[id]!;
     if (current.activeJob === id) return "active";
-    const recorded = current.facts[`jobs.${id}`];
+    const recorded = getFact(current.factTree, `jobs.${id}`);
     if (recorded === "done" && job.repeatable !== true) return "done";
-    const open = (job.requires ?? []).every((need) => current.facts[`jobs.${need}`] === "done") && test(job.when, current);
+    const open = (job.requires ?? []).every((need) => getFact(current.factTree, `jobs.${need}`) === "done") && test(job.when, current);
     if (!open) return "locked";
     return recorded === "failed" ? "failed" : "available";
   };
@@ -1313,7 +1357,7 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
     };
   };
 
-  const settleMission = (events: readonly MissionEvent[], current: WorldModelState): { next: WorldModelState; jobs: WorldJobEvent[] } => {
+  const settleMission = (events: readonly MissionEvent[], current: IndexedWorldState): { next: IndexedWorldState; jobs: WorldJobEvent[] } => {
     const out: WorldJobEvent[] = [];
     let next = current;
     for (const event of events) {
@@ -1322,13 +1366,12 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
       if (event.kind === "reward") options.onReward?.(event.rewards, jobId);
       if (event.kind === "completed") {
         const job = jobs[jobId]!;
-        const facts = { ...next.facts, [`jobs.${jobId}`]: "done" };
-        changeAll(facts, "", job.beat, 1);
-        next = { ...next, facts, activeJob: null, log: pushLog(next, { at: next.time, kind: "job-done", place: job.at ?? null, text: job.title }) };
+        const factTree = changeAll(setFact(next.factTree, `jobs.${jobId}`, "done"), "", job.beat, 1);
+        next = { ...next, factTree, activeJob: null, log: pushLog(next, { at: next.time, kind: "job-done", place: job.at ?? null, text: job.title }) };
         out.push({ kind: "job-done", jobId, beat: job.beat ?? null });
         if (job.hook !== undefined) pendingHooks.push({ name: job.hook, call: { world: model, event: null, place: job.at ?? null, jobId, target: null } });
       } else if (event.kind === "failed") {
-        next = { ...next, facts: { ...next.facts, [`jobs.${jobId}`]: "failed" }, activeJob: null };
+        next = { ...next, factTree: setFact(next.factTree, `jobs.${jobId}`, "failed"), activeJob: null };
         out.push({ kind: "job-failed", jobId, reason: event.reason });
       }
     }
@@ -1336,17 +1379,16 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
     return { next, jobs: out };
   };
 
-  const decay = (facts: Record<string, WorldFactValue>, dt: number, current: WorldModelState): boolean => {
-    let moved = false;
+  const decay = (dt: number, current: IndexedWorldState): FactTree => {
+    let facts = current.factTree;
     const settle = (key: string, spec: WorldFactSpec) => {
       if (spec.decay === undefined || spec.decay <= 0) return;
-      const value = facts[key];
+      const value = getFact(facts, key);
       if (typeof value !== "number") return;
       const rest = spec.rest ?? (typeof spec.value === "number" ? spec.value : 0);
       if (value === rest) return;
       const step = spec.decay * dt;
-      facts[key] = value > rest ? Math.max(rest, value - step) : Math.min(rest, value + step);
-      moved = true;
+      facts = setFact(facts, key, value > rest ? Math.max(rest, value - step) : Math.min(rest, value + step));
     };
     for (const [key, spec] of specs) settle(key, spec);
     for (const [id, instance] of Object.entries(current.instances ?? {})) {
@@ -1359,11 +1401,10 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
         if (!test(flow.when, current)) continue;
         const amount = (flow.rate ?? 1) * (flow.from === undefined ? 1 : numberOf(factOf(flow.from, current, live))) * dt;
         if (amount === 0) continue;
-        applyInto(facts, flow.to, amount, 1);
-        moved = true;
+        facts = applyInto(facts, flow.to, amount, 1);
       }
     }
-    return moved;
+    return facts;
   };
 
   /** A stable 0-1 roll for one key, so a replayed or reloaded world rolls the same. */
@@ -1375,8 +1416,9 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
     if (timer.chance !== undefined && !fairChance(key, index, timer.chance)) return;
     let target: string | null = null;
     if (timer.on !== undefined) {
-      const seen = allFacts(current);
-      const candidates = membersOf(timer.on, current, false).filter((member) => testOn(timer.whenTarget, member, seen)).sort();
+      const live = options.live?.();
+      const read = (key: string) => factOf(key, current, live);
+      const candidates = membersOf(timer.on, current, false).filter((member) => testOn(timer.whenTarget, member, read)).sort();
       if (candidates.length === 0) return;
       target = candidates[Math.floor(roll(`${key}:${index}`) * candidates.length)]!;
     }
@@ -1390,17 +1432,16 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
       if (was && trigger.once === true) continue;
       const now = test(trigger.when, current);
       if (now === was) continue;
-      let facts = current.facts;
+      let factTree = current.factTree;
       let log = current.log;
       if (now) {
-        facts = { ...current.facts };
-        changeAll(facts, "", trigger.then, 1);
+        factTree = changeAll(factTree, "", trigger.then, 1);
         if (trigger.note !== undefined) {
           const text = trigger.note.replace("{place}", trigger.place === undefined ? "the city" : label(trigger.place));
           log = pushLog(current, { at: current.time, kind: id, place: trigger.place ?? null, text });
         }
       }
-      write({ ...current, facts, log, triggers: { ...(current.triggers ?? {}), [id]: now } });
+      write({ ...current, factTree, log, triggers: { ...(current.triggers ?? {}), [id]: now } });
       if (!now) continue;
       fired.push(id);
       if (trigger.emit !== undefined) model.emit({ kind: trigger.emit, ...(trigger.place !== undefined ? { place: trigger.place } : {}) });
@@ -1421,29 +1462,29 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
     revision: () => state(),
     change(changes, scale = 1) {
       const current = state();
-      const facts = { ...current.facts };
-      changeAll(facts, "", changes, scale);
-      write({ ...current, facts }, Object.keys(changes));
+      write({ ...current, factTree: changeAll(current.factTree, "", changes, scale) }, Object.keys(changes));
     },
     spend(changes) {
       const current = state();
       if (shortfall(changes, 1, current) !== null) return false;
-      const facts = { ...current.facts };
-      changeAll(facts, "", changes, 1);
-      write({ ...current, facts }, Object.keys(changes));
+      write({ ...current, factTree: changeAll(current.factTree, "", changes, 1) }, Object.keys(changes));
       return true;
     },
     set(key, value) {
       const current = state();
-      // Setting a fact to what it already holds changes nothing: no copy of the table, no new revision.
-      if (Object.hasOwn(current.facts, key) && Object.is(current.facts[key], value)) return;
-      write({ ...current, facts: { ...current.facts, [key]: value } }, [key]);
+      const factTree = setFact(current.factTree, key, value);
+      if (factTree !== current.factTree) write({ ...current, factTree }, [key]);
     },
     setMany(values) {
       const current = state();
-      const keys = Object.keys(values).filter((key) => !Object.hasOwn(current.facts, key) || !Object.is(current.facts[key], values[key]));
-      if (keys.length === 0) return;
-      write({ ...current, facts: { ...current.facts, ...Object.fromEntries(keys.map((key) => [key, values[key]!])) } }, keys);
+      let factTree = current.factTree;
+      const touched: string[] = [];
+      for (const key of Object.keys(values)) {
+        const next = setFact(factTree, key, values[key]!);
+        if (next !== factTree) touched.push(key);
+        factTree = next;
+      }
+      if (touched.length > 0) write({ ...current, factTree }, touched);
     },
     test: (conditions) => test(conditions),
     placeAt,
@@ -1455,27 +1496,28 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
       const current = state();
       const target = event.target ?? null;
       const place = event.place ?? (event.at === undefined ? targetPlace(target, current) : placeAt(event.at[0], event.at.length === 3 ? event.at[2] : event.at[1]));
-      const seen = allFacts(current);
+      const live = options.live?.();
+      const read = (key: string) => factOf(key, current, live);
       const scale = event.scale ?? 1;
-      const facts = { ...current.facts };
+      let factTree = current.factTree;
       let log = current.log;
       let entry: WorldLogEntry | null = null;
       const outputs: [string, number][] = [];
       for (const ripple of variants) {
         if (!test(ripple.when, current)) continue;
-        if (ripple.whenPlace !== undefined && (place === null || !testOn(ripple.whenPlace, place, seen))) continue;
-        if (ripple.whenTarget !== undefined && (target === null || !testOn(ripple.whenTarget, target, seen))) continue;
+        if (ripple.whenPlace !== undefined && (place === null || !testOn(ripple.whenPlace, place, read))) continue;
+        if (ripple.whenTarget !== undefined && (target === null || !testOn(ripple.whenTarget, target, read))) continue;
         if (place !== null) {
-          changeAll(facts, place, ripple.place, scale);
-          const owner = facts[`${place}.owner`];
-          if (typeof owner === "string" && def.subjects.get(owner) === "faction") changeAll(facts, owner, ripple.owner, scale);
+          factTree = changeAll(factTree, place, ripple.place, scale);
+          const owner = getFact(factTree, `${place}.owner`);
+          if (typeof owner === "string" && def.subjects.get(owner) === "faction") factTree = changeAll(factTree, owner, ripple.owner, scale);
           if (ripple.people !== undefined) {
-            for (const person of Object.keys(def.people ?? {})) if (facts[`${person}.at`] === place) changeAll(facts, person, ripple.people, scale);
+            for (const person of Object.keys(def.people ?? {})) if (getFact(factTree, `${person}.at`) === place) factTree = changeAll(factTree, person, ripple.people, scale);
           }
         }
-        if (event.faction !== undefined) changeAll(facts, event.faction, ripple.faction, scale);
-        if (target !== null) changeAll(facts, target, ripple.target, scale);
-        changeAll(facts, "", ripple.world, scale);
+        if (event.faction !== undefined) factTree = changeAll(factTree, event.faction, ripple.faction, scale);
+        if (target !== null) factTree = changeAll(factTree, target, ripple.target, scale);
+        factTree = changeAll(factTree, "", ripple.world, scale);
         const text = (ripple.note ?? event.kind)
           .replace("{place}", place === null ? "the city" : label(place))
           .replace("{target}", target === null ? "" : targetLabel(target, current));
@@ -1485,7 +1527,7 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
         if (ripple.hook !== undefined) pendingHooks.push({ name: ripple.hook, call: { world: model, event, place, jobId: null, target } });
       }
       if (entry === null) return null;
-      write({ ...current, facts, log });
+      write({ ...current, factTree, log });
       for (const [name, amount] of outputs) options.onOutput?.(name, amount, event);
       runHooks();
       return entry;
@@ -1495,16 +1537,10 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
       // calming nudges it back: a grip knocked to exactly zero still flips its block.
       const early = decayClock + Math.max(0, dt) >= DECAY_STEP ? runTriggers() : [];
       const current = state();
-      let facts = current.facts;
       decayClock += Math.max(0, dt);
       const stepped = decayClock >= DECAY_STEP;
       const stepDt = decayClock;
-      if (stepped) {
-        const copy = { ...facts };
-        if (decay(copy, stepDt, current)) facts = copy;
-      }
-      let next: WorldModelState = current;
-      if (stepped) next = { ...current, time: current.time + stepDt, facts };
+      let next = stepped ? { ...current, time: current.time + stepDt, factTree: decay(stepDt, current) } : current;
       if (stepped) decayClock = 0;
       let ripples: WorldEvent[] = [];
       if (stepped) {
@@ -1556,9 +1592,7 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
     advance(seconds, advanceOptions = {}) {
       if (!Number.isFinite(seconds) || seconds <= 0) return { seconds: 0, gained: {}, log: [] };
       const current = state();
-      const facts = { ...current.facts };
-      decay(facts, seconds, current);
-      const ordered = tickOrders({ ...current, time: current.time + seconds, facts }, seconds);
+      const ordered = tickOrders({ ...current, time: current.time + seconds, factTree: decay(seconds, current) }, seconds);
       write(ordered.next);
       for (const ripple of ordered.ripples) model.emit(ripple);
       runHooks();
@@ -1572,12 +1606,12 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
       runTriggers();
       const after = state();
       const gained: Record<string, number> = {};
-      for (const [key, value] of Object.entries(after.facts)) {
-        if (typeof value !== "number") continue;
-        const before = current.facts[key];
+      visitFacts(after.factTree, (key, value) => {
+        if (typeof value !== "number") return;
+        const before = getFact(current.factTree, key);
         const delta = value - (typeof before === "number" ? before : 0);
         if (delta !== 0) gained[key] = delta;
-      }
+      });
       return { seconds, gained, log: after.log.filter((entry) => !current.log.includes(entry)) };
     },
     jobs: () => {
@@ -1590,8 +1624,8 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
       if (jobs[id] === undefined || current.activeJob !== null) return null;
       const status = jobStatus(id, current);
       if (status !== "available" && status !== "failed") return null;
-      runtime.start(jobs[id]!.mission.id, current.facts);
-      write({ ...current, activeJob: id, mission: runtime.snapshot(), facts: { ...current.facts, [`jobs.${id}`]: "active" } });
+      runtime.start(jobs[id]!.mission.id, flatFacts(current.factTree));
+      write({ ...current, activeJob: id, mission: runtime.snapshot(), factTree: setFact(current.factTree, `jobs.${id}`, "active") });
       return { kind: "job-started", jobId: id };
     },
     signal(objectiveId) {
@@ -1607,7 +1641,7 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
       const current = state();
       if (current.activeJob === null) return;
       runtime.abandon();
-      write({ ...current, activeJob: null, mission: null, facts: { ...current.facts, [`jobs.${current.activeJob}`]: "failed" } });
+      write({ ...current, activeJob: null, mission: null, factTree: setFact(current.factTree, `jobs.${current.activeJob}`, "failed") });
     },
     missionView: () => (state().activeJob === null ? null : runtime.view()),
     says(person) {
@@ -1617,7 +1651,7 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
     contacts() {
       const current = state();
       return Object.entries(def.people ?? {})
-        .filter(([id, person]) => person.phone === true && current.facts[`${id}.known`] === true)
+        .filter(([id, person]) => person.phone === true && getFact(current.factTree, `${id}.known`) === true)
         .map(([id, person]) => ({
           id,
           name: person.name,
@@ -1676,13 +1710,12 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
       const kind = kinds[kindId]!;
       // A free placement charges nothing, but the instance is still worth its price when sold.
       const paid = options.free === true ? {} : (kind.cost ?? {});
-      const facts = { ...current.facts };
-      changeAll(facts, "", paid, 1);
+      let factTree = changeAll(current.factTree, "", paid, 1);
       const seq = (current.seq ?? 0) + 1;
       const id = `${kindId}-${seq}`;
-      for (const [fact, raw] of Object.entries(kind.facts ?? {})) facts[`${id}.${fact}`] = specOf(raw).value;
-      if (kind.owner !== undefined) facts[`${id}.owner`] = kind.owner;
-      if (kind.at !== undefined) facts[`${id}.at`] = kind.at;
+      for (const [fact, raw] of Object.entries(kind.facts ?? {})) factTree = setFact(factTree, `${id}.${fact}`, specOf(raw).value);
+      if (kind.owner !== undefined) factTree = setFact(factTree, `${id}.owner`, kind.owner);
+      if (kind.at !== undefined) factTree = setFact(factTree, `${id}.at`, kind.at);
       const takes = options.built === true ? 0 : Math.max(0, kind.takes ?? 0);
       const instance: WorldInstance = {
         kind: kindId,
@@ -1692,7 +1725,7 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
         paid: kind.cost ?? {},
         ...(options.free === true ? { free: true } : {}),
       };
-      let next: WorldModelState = { ...current, facts, seq, instances: { ...(current.instances ?? {}), [id]: instance } };
+      let next: IndexedWorldState = { ...current, factTree, seq, instances: { ...(current.instances ?? {}), [id]: instance } };
       if (takes > 0) {
         const name = kind.queue ?? "build";
         const queued = enqueue(next.orders?.[name] ?? createWorkQueue<WorldOrderSpec, WorldChanges>(), queueConfig(name), { type: "place", instance: id, takes, paid }, { id: `order-${id}` });
@@ -1740,9 +1773,7 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
       const action = def.actions![actionId]!;
       const scale = actionScale(action, target, current);
       const paid = scaled(action.cost, scale);
-      const facts = { ...current.facts };
-      changeAll(facts, "", paid, 1);
-      let next: WorldModelState = { ...current, facts };
+      const next = { ...current, factTree: changeAll(current.factTree, "", paid, 1) };
       const takes = Math.max(0, action.takes ?? 0);
       if (takes > 0) {
         const name = action.queue ?? "build";
@@ -1765,9 +1796,8 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
         if (job.spec.type === "place") return model.remove(job.spec.instance).ok;
         const cancelled = cancelJob(queue, queueConfig(name), orderId);
         if (!cancelled.ok) return false;
-        const facts = { ...current.facts };
-        changeAll(facts, "", payback(job.reservation, 1), 1);
-        write({ ...current, facts, orders: { ...current.orders, [name]: cancelled.state } });
+        const factTree = changeAll(current.factTree, "", payback(job.reservation, 1), 1);
+        write({ ...current, factTree, orders: { ...current.orders, [name]: cancelled.state } });
         return true;
       }
       return false;
@@ -1806,9 +1836,13 @@ export function createWorldModel(def: WorldModelDef, options: WorldModelOptions 
       }
       return out;
     },
-    snapshot: () => structuredClone(state()),
+    snapshot() {
+      const { factTree, ...rest } = state();
+      return { ...structuredClone(rest), facts: flatFacts(factTree) };
+    },
     restore(next) {
-      write(structuredClone(next));
+      const copied = structuredClone(next);
+      write("factTree" in copied ? copied : indexState(copied));
       restoredFrom = undefined;
       state();
     },

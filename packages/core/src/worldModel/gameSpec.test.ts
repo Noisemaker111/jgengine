@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { defineGameDefinition } from "../game/defineGame";
 import { createGameContext } from "../runtime/gameContext";
+import { applyWorldDiff, diffSnapshots } from "../runtime/worldReplication";
 import { defineGameSpec } from "./gameSpec";
 
 const spawned: string[] = [];
@@ -59,6 +60,35 @@ describe("a game spec runs as an engine system", () => {
     restored.restore(saved);
     expect(bastion.of(restored).orders()[0]?.progress).toBeCloseTo(0.5);
     expect(bastion.of(restored).num("keep.gold")).toBe(50);
+  });
+
+  test("a legacy context save loads, then old store values and replication baselines survive writes", () => {
+    const live = boot();
+    const legacy = { time: 3, facts: { "keep.gold": 50, "keep.lives": 10 }, activeJob: null, mission: null, log: [] };
+    live.restore(JSON.parse(JSON.stringify({ ...live.state(), store: [[bastion.store.key, legacy]] })));
+    const world = bastion.of(live);
+    expect(world.num("keep.gold")).toBe(50);
+
+    world.set("keep.gold", 75);
+    const first = bastion.store.read(live);
+    const baseline = live.snapshot();
+    const before = JSON.stringify(baseline);
+    const saved = world.snapshot();
+    world.setMany({ "keep.gold": 90, "keep.lives": 9 });
+    const next = live.snapshot();
+
+    expect(JSON.stringify(baseline)).toBe(before);
+    expect(saved.facts).toEqual({ "keep.gold": 75, "keep.lives": 10 });
+    const reader = boot();
+    expect(first).toBeDefined();
+    bastion.store.write(reader, first);
+    expect(bastion.of(reader).num("keep.gold")).toBe(75);
+    const delta = diffSnapshots(baseline, next, 2, 1);
+    expect(delta.store.map(([key]) => key)).toContain(bastion.store.key);
+    const replay = applyWorldDiff(baseline, JSON.parse(JSON.stringify(delta)));
+    expect(replay).toEqual(next);
+    reader.hydrate(replay);
+    expect(bastion.of(reader).snapshot()).toEqual(world.snapshot());
   });
 
   test("after a save loads, every built instance comes back through onRestored once", () => {
