@@ -64,7 +64,7 @@ function assetsFor(source: string | null): PageAssets {
     fonts,
     modulePreloads: [...js].map((file) => `/${file}`),
     scripts: [`/${client.file}`],
-    analytics: true,
+    analytics: process.env["VITE_JG_REPO_PREVIEW"] !== "1",
   };
 }
 
@@ -92,8 +92,8 @@ try {
   const missing = await render.renderPage("/404", assetsFor);
   if (missing.status !== 404) fail(`the not-found page rendered status ${missing.status}`);
   writeFileSync(join(clientDir, "404.html"), missing.html);
-  writeFileSync(join(clientDir, "sitemap.xml"), render.renderSitemap());
-  console.log(`prerender: ${paths.length} pages, 404.html and sitemap.xml written to dist/client`);
+  if (process.env["VITE_JG_REPO_PREVIEW"] !== "1") writeFileSync(join(clientDir, "sitemap.xml"), render.renderSitemap());
+  console.log(`prerender: ${paths.length} pages and 404.html written to dist/client`);
 } finally {
   await server.close();
 }

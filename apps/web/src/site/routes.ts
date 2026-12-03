@@ -40,6 +40,9 @@ export const PAGE_ROUTES: readonly SiteRoute[] = [
   { path: "/playground", source: "src/routes/playground.tsx", load: () => import("../routes/playground") },
   { path: "/games", source: "src/routes/games.index.tsx", load: () => import("../routes/games.index") },
   { path: "/games/$id", source: "src/routes/games.$id.tsx", load: () => import("../routes/games.$id") },
+  ...(import.meta.env?.["VITE_JG_REPO_PREVIEW"] === "1"
+    ? [{ path: "/previews", source: "src/routes/previews.tsx", load: () => import("../routes/previews") }]
+    : []),
   { path: "/docs", source: "src/routes/docs.tsx", load: () => import("../routes/docs") },
   { path: "/adopt", source: "src/routes/adopt.tsx", load: () => import("../routes/adopt") },
   { path: "/cookbook", source: "src/routes/cookbook.tsx", load: () => import("../routes/cookbook") },

@@ -41,6 +41,7 @@ function computeInputHash(): string {
     if (existsSync(abs)) collectFiles(abs, files);
   }
   const hash = createHash("sha256");
+  hash.update(process.env["VITE_JG_REPO_PREVIEW"] === "1" ? "repo-preview\0" : "default\0");
   for (const file of files.sort()) {
     hash.update(relative(root, file));
     hash.update(readFileSync(file));
