@@ -100,7 +100,7 @@ through `<InventoryGrid>` with `<EquipmentSlots>` above it; pass both grids one 
 so a stack drags (or Enter/Tab/Enter moves) between them through `inventory.move` with `toInventoryId`,
 which swaps, merges up to the stack limit and reports a refusal reason (`wrong-kind`, `no-space`). A Rune
 grid encodes a slot as `inventorySlotKey` for `dragValue` and reads it back with `parseInventorySlotKey`. See
-[inventory, equipment and weight](reference-systems.md#inventory-equipment-and-weight).
+[inventory, equipment and weight](reference-systems.md#inventory-and-weight).
 
 Validate generated quest catalogs with `validateQuestCatalog` (`mission/questCatalog`).
 Follow the [quest authoring recipe](recipes/quest-authoring.md) for bounded batches,

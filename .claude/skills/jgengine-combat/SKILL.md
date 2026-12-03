@@ -78,7 +78,7 @@ Damage types × resistance, the armor curve, hit-zone crits and carried statuses
 compose through `createDamageRuntime` (`combat/damage/damageRuntime`): a readable table,
 time-to-kill quotes, and status ticks that follow the declared stack rule. It
 snapshots/restores as plain data; see
-[reference.md](reference.md#damage-runtime-armor-crits-and-statuses).
+[reference.md](reference.md#damage-model-armor-crits-and-statuses).
 Both damage paths raise `combat.damage` on `ctx.game.events`, one event per target
 application: the runtime with the table `type`, and `ctx.scene.entity.effect` with
 the effect id as `type` and `remaining` read from the last pool in the receive

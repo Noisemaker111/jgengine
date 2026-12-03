@@ -6,10 +6,7 @@ authored scene edited in the browser, one system, one store slot, an empty-canva
 and a win condition. Every new game starts here; add combat, multiplayer, or deeper
 world features only after this loop plays.
 
-Every extension follows the [framework-first decision](../SKILL.md#framework-first-decisions):
-compose an installed SDK capability, improve its upstream contract if needed, then
-remove superseded game glue after published adoption. The game owns its rules and art;
-it should not recreate input, model lifecycle, storage or UI accessibility machinery.
+Reuse an installed SDK capability when it fits. A new mechanic starts in its game; in the engine monorepo, move it to core when a second game needs it. In a standalone game, use `jgengine/AGENTS.md` for local guidance. The game owns its rules and art; it should not recreate input, model lifecycle, storage or UI accessibility machinery.
 
 ## 1. Scaffold
 
