@@ -204,6 +204,11 @@ describe("scheduler", () => {
     await t.mutation(api.items.later, { at: start + 60_000, text: "kept" });
     const cancelled = await t.mutation(api.items.later, { at: start + 60_000, text: "cancelled" });
     await t.mutation(api.items.cancel, { id: cancelled as string });
+    const jobs = await t.run(async (ctx) => ctx.db.system.query("_scheduled_functions").collect());
+    expect(jobs.map((job) => [job.name, job.state.kind, job.args])).toEqual([
+      ["items:writeLog", "pending", [{ text: "kept" }]],
+      ["items:writeLog", "canceled", [{ text: "cancelled" }]],
+    ]);
     await t.finishInProgressScheduledFunctions();
     expect(await t.query(api.items.logs, {})).toEqual([]);
     setSystemTime(new Date(start + 61_000));
