@@ -49,7 +49,7 @@ describe("bakeNavMesh", () => {
   test("only bakes walkable polygons on a ramp below the configured slope limit", () => {
     const ramp = {
       ...agent,
-      agentRadius: 0.1,
+      cellSize: 0.05,
       positions: [0, 0, 0, 4, 0, 0, 4, 4, 4, 0, 4, 4],
       indices: [0, 2, 1, 0, 3, 2],
     };
