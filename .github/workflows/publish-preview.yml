@@ -1,0 +1,181 @@
+name: Publish playable preview
+
+on:
+  workflow_run:
+    workflows: [Build playable preview]
+    types: [completed]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  identify:
+    if: github.repository == 'Noisemaker111/jgengine' && github.event.workflow_run.path == '.github/workflows/build-preview.yml' && github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      branch: ${{ steps.ref.outputs.branch }}
+      pr: ${{ steps.ref.outputs.pr }}
+    steps:
+      - name: Resolve the current preview from GitHub’s run metadata
+        id: ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(jq -r '.workflow_run.head_sha' "$GITHUB_EVENT_PATH")
+          ref=$(jq -r '.workflow_run.head_branch' "$GITHUB_EVENT_PATH")
+          source=$(jq -r '.workflow_run.head_repository.full_name' "$GITHUB_EVENT_PATH")
+          case "$(jq -r '.workflow_run.event' "$GITHUB_EVENT_PATH")" in
+            push|workflow_dispatch)
+              [[ $ref == main && $source == "$GITHUB_REPOSITORY" ]] || exit 0
+              [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) == "$sha" ]] || exit 0
+              echo "branch=main" >> "$GITHUB_OUTPUT"
+              ;;
+            pull_request)
+              pr=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f base=main -f "head=${source%%/*}:$ref" |
+                jq -r --arg sha "$sha" --arg source "$source" '.[] | select(.head.sha == $sha and .head.repo.full_name == $source) | .number')
+              [[ $pr =~ ^[1-9][0-9]*$ ]] || exit 0
+              echo "branch=pr-$pr" >> "$GITHUB_OUTPUT"
+              echo "pr=$pr" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
+  deploy:
+    needs: identify
+    if: needs.identify.outputs.branch != '' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    concurrency:
+      group: preview-publish-${{ needs.identify.outputs.branch }}
+      cancel-in-progress: false
+    outputs:
+      state: ${{ steps.upload.outputs.state }}
+    env:
+      BRANCH: ${{ needs.identify.outputs.branch }}
+      PR: ${{ needs.identify.outputs.pr }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Check out trusted publisher code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          filter: blob:none
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: bun install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-client
+          path: ${{ runner.temp }}/preview-assets
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Validate static files and add trusted deployment controls
+        run: |
+          assets="$RUNNER_TEMP/preview-assets"
+          bun scripts/repo-preview.ts "$assets" "$BRANCH" "$SHA"
+          bun build apps/web/src/previewWorker.ts --target=browser --define 'process.env.GITHUB_TOKEN=undefined' --outfile "$assets/_worker.js"
+      - name: Ignore builds superseded while waiting to publish
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ -z $PR ]]; then
+            head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          else
+            head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq 'select(.state == "open" and .base.ref == "main") | .head.sha')
+          fi
+          if [[ $head == "$SHA" ]]; then echo 'yes=true' >> "$GITHUB_OUTPUT"; fi
+      - name: Upload to the dedicated Cloudflare Pages preview project
+        id: upload
+        if: steps.current.outputs.yes == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.JGENGINE_PREVIEW_CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.JGENGINE_PREVIEW_CF_ACCOUNT_ID }}
+        run: |
+          if [[ -z $CLOUDFLARE_API_TOKEN || -z $CLOUDFLARE_ACCOUNT_ID ]]; then
+            echo 'state=unconfigured' >> "$GITHUB_OUTPUT"
+            echo '::notice::Preview artifact validated; Cloudflare Pages credentials are not configured.'
+            exit 0
+          fi
+          [[ $CLOUDFLARE_ACCOUNT_ID =~ ^[a-f0-9]{32}$ ]]
+          project=jgengine-preview
+          curl --silent --show-error --fail \
+            --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$project" |
+            jq -e '.success and .result.subdomain == "jgengine-preview.pages.dev" and .result.production_branch == "no-production" and (.result.domains == ["jgengine-preview.pages.dev"]) and (.result.source == null)' > /dev/null
+          wrangler="$GITHUB_WORKSPACE/apps/web/node_modules/wrangler/bin/wrangler.js"
+          mkdir "$RUNNER_TEMP/pages-upload"
+          cd "$RUNNER_TEMP/pages-upload"
+          WRANGLER_OUTPUT_FILE_PATH="$RUNNER_TEMP/wrangler-pages.jsonl" node "$wrangler" pages deploy "$RUNNER_TEMP/preview-assets" --force --project-name "$project" --branch "$BRANCH" --commit-hash "$SHA"
+          jq -e -s --arg project "$project" 'any(.[]; .type == "pages-deploy-detailed" and .pages_project == $project and .environment == "preview")' "$RUNNER_TEMP/wrangler-pages.jsonl" > /dev/null
+          echo 'state=published' >> "$GITHUB_OUTPUT"
+      - name: Verify the stable preview alias
+        if: steps.upload.outputs.state == 'published'
+        run: |
+          url="https://$BRANCH.jgengine-preview.pages.dev"
+          for attempt in {1..12}; do
+            if curl --silent --show-error --fail --max-time 10 "$url/__preview.json" |
+              jq -e --arg commit "$SHA" --arg branch "$BRANCH" '.commit == $commit and .branch == $branch' > /dev/null; then
+              printf 'Preview for `%s`: [Site](%s) · [Games](%s/games) · [All previews](%s/previews)\n' "$SHA" "$url" "$url" "$url" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo '::error::Pages did not serve the expected commit at the stable preview alias.'
+          exit 1
+
+  report:
+    needs: [identify, deploy]
+    if: always() && needs.identify.outputs.pr != ''
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ needs.identify.outputs.pr }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      BUILD_RESULT: ${{ github.event.workflow_run.conclusion }}
+      DEPLOY_RESULT: ${{ needs.deploy.result }}
+      DEPLOY_STATE: ${{ needs.deploy.outputs.state }}
+    steps:
+      - name: Update the pull request preview comment
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq 'select(.state == "open" and .base.ref == "main") | .head.sha')
+          [[ $head == "$SHA" ]] || exit 0
+          marker='<!-- jgengine-playable-preview -->'
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          url="https://pr-$PR.jgengine-preview.pages.dev"
+          if [[ $DEPLOY_RESULT == success && $DEPLOY_STATE == published ]]; then
+            detail="[Open preview]($url) · [Play games]($url/games) · [All previews](https://main.jgengine-preview.pages.dev/previews)"
+          elif [[ $DEPLOY_STATE == unconfigured ]]; then
+            detail='The build passed, but Cloudflare Pages preview credentials are not configured yet.'
+          elif [[ $BUILD_RESULT != success ]]; then
+            detail='The build failed. Any existing preview still shows the last successful build.'
+          elif [[ $DEPLOY_RESULT != success ]]; then
+            detail='Publishing or verifying the preview failed. See the workflow for details.'
+          else
+            exit 0
+          fi
+          body=$(printf '%s\n**Playable preview** · `%s`\n\n%s\n\n[Workflow details](%s)' "$marker" "${SHA:0:9}" "$detail" "$run")
+          endpoint="repos/$GITHUB_REPOSITORY/issues/$PR/comments"
+          id=$(gh api --paginate "$endpoint" --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- jgengine-playable-preview -->"))) | .id')
+          if [[ -n $id ]]; then
+            gh api --silent --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/${id%%$'\n'*}" -f "body=$body"
+          else
+            gh api --silent --method POST "$endpoint" -f "body=$body"
+          fi

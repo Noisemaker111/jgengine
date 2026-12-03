@@ -17,7 +17,7 @@ export const env = createEnv({
     VITE_CONVEX_URL: z.url().default(LOCAL_CONVEX_URL),
     VITE_CONVEX_SITE_URL: z.url().default(LOCAL_CONVEX_SITE_URL),
   },
-  runtimeEnv: viteEnv ?? {},
+  runtimeEnv: viteEnv?.VITE_JG_REPO_PREVIEW === "1" ? {} : viteEnv ?? {},
   emptyStringAsUndefined: true,
   // Vite always injects `import.meta.env.MODE`; its absence means we're outside
   // the bundler (e.g. node:test unit runs), so skip rather than hard-crash on load.

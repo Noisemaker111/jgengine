@@ -107,5 +107,14 @@ export function SiteRoot({ location, children }: { location: SiteLocation; child
       flags["jgCapture"] ??= "ready";
     });
   }, []);
-  return <LocationContext value={location}>{children}</LocationContext>;
+  return (
+    <LocationContext value={location}>
+      {import.meta.env?.["VITE_JG_REPO_PREVIEW"] === "1" && (
+        <aside className="border-b border-line bg-sunken px-4 py-2 text-center text-sm text-muted">
+          Development preview · <a className="link" href="/previews">See all builds</a>
+        </aside>
+      )}
+      {children}
+    </LocationContext>
+  );
 }

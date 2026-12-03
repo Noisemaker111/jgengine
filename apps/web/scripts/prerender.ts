@@ -64,7 +64,7 @@ function assetsFor(source: string | null): PageAssets {
     fonts,
     modulePreloads: [...js].map((file) => `/${file}`),
     scripts: [`/${client.file}`],
-    analytics: true,
+    analytics: process.env["VITE_JG_REPO_PREVIEW"] !== "1",
   };
 }
 

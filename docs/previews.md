@@ -1,0 +1,58 @@
+# Playable previews
+
+Use the [preview index](https://main.jgengine-preview.pages.dev/previews) to see the latest successful
+build of main and open pull requests. The main address is `https://main.jgengine-preview.pages.dev`;
+a pull request uses `https://pr-<number>.jgengine-preview.pages.dev`. Add `/games` for the
+gallery or `/games/<game-id>` to play a particular game. A new successful push replaces the build
+at the same address. The PR’s preview comment also reports failed builds or missing credentials.
+
+These are public, noindex test builds, including builds from forks. Don’t enter real credentials
+or sensitive data. A failed build doesn’t replace the previous successful build. The index lists
+open PRs only; old preview deployments are subject to
+[Cloudflare’s retention limits](https://developers.cloudflare.com/pages/platform/limits/#deployments).
+
+## Set up the repository’s preview project
+
+1. In a dedicated non-production Cloudflare account, create a **Direct Upload** Pages project
+   called `jgengine-preview` with `no-production` as its production branch. For example, in a
+   shell authenticated to that account: `bunx wrangler@4.127.1 pages project create jgengine-preview --production-branch no-production`.
+   Don't connect Git, attach a custom domain, set runtime secrets or add database/service bindings.
+2. Add the account ID as the repository Actions **variable** `JGENGINE_PREVIEW_CF_ACCOUNT_ID`.
+   Add a token scoped to that account with **Account → Cloudflare Pages → Edit** as the repository
+   Actions **secret** `JGENGINE_PREVIEW_CF_API_TOKEN`. Do not use the production Worker token.
+3. Push to main or run **Build playable preview** on main. A successful build stages the site and
+   games even before credentials exist. **Publish playable preview** uploads only after checking the
+   separate project's identity, reserved production branch and domains, then checks the stable
+   URL against the commit it uploaded. Open PRs get a build on their next push.
+
+The first workflow builds and provisions assets using read-only GitHub access. The separate
+publisher runs from the default branch and receives only static files from the build. Its own
+Worker serves the site's public GitHub and agent-guide routes; it receives no production secrets.
+Neither workflow runs the release, npm publish, jgengine.com or llmville.com deploy workflows.
+
+## Test without Cloudflare credentials
+
+From the repository root, in a fresh install:
+
+```sh
+bun install --frozen-lockfile
+JG_DEV_PROVISION=1 bun run games:provision
+VITE_JG_REPO_PREVIEW=1 bun --cwd=apps/web run build:checked
+preview=$(mktemp -d)
+cp -a apps/web/dist/client/. "$preview/"
+bun scripts/repo-preview.ts "$preview" main "$(git rev-parse HEAD)"
+bun build apps/web/src/previewWorker.ts --target=browser \
+  --define 'process.env.GITHUB_TOKEN=undefined' --outfile "$preview/_worker.js"
+(cd "$preview" && bunx wrangler@4.127.1 pages dev . --port 3001)
+```
+
+Open `http://localhost:3001/previews` for the index or `http://localhost:3001/games` to play.
+
+## Play LLMville locally
+
+The LLMville preview shows the actual game screens and is compiled to use only the loopback Convex
+endpoints (`127.0.0.1:3210` and `:3211`). Cloud previews do not offer accounts or shared worlds.
+For full gameplay, serve the local preview above on port 3001, and follow the **Develop** steps in the
+[LLMville README](../games/llmville/README.md) to start an anonymous local Convex deployment. Set
+the local backend's `SITE_URL` to `http://localhost:3001`, then open
+`http://localhost:3001/games/llmville`. No Convex account or production credentials are needed.

@@ -272,7 +272,9 @@ A game that doesn't use `defineGame` can still host the engine's systems on `cre
 (`@jgengine/core/runtime/gameContext`). [jgengine.com/adopt](https://jgengine.com/adopt) adds health,
 XP, saves and a minimap to an existing three.js game, one at a time.
 
-**Or play the games in this repo** (needs [Bun](https://bun.sh)):
+**Or play the games in this repo.** The [preview index](https://main.jgengine-preview.pages.dev/previews)
+lists the latest builds of main and open pull requests without waiting for a release.
+See [preview setup and local testing](docs/previews.md). To run the site yourself (needs [Bun](https://bun.sh)):
 
 ```sh
 git clone https://github.com/Noisemaker111/jgengine && cd jgengine
