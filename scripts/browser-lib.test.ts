@@ -297,7 +297,16 @@ describe("capture navigation failures", () => {
   });
 
   test("returns when the page declares the capture ready", async () => {
-    const session = fakeSession({ captureStatus: "ready" });
+    const session = fakeSession({});
+    session.evaluate = (async (expression: string) => {
+      const canvas = { clientWidth: 64, clientHeight: 64, width: 64, height: 64 };
+      const document = { querySelector: () => canvas, documentElement: { dataset: { jgCapture: "ready" } } };
+      const read = new Function("document", "window", `return (${expression});`);
+      expect(read(document, { __jg: { loading: true } }).sizedCanvas).toBe(false);
+      const ready = read(document, {});
+      expect(ready.sizedCanvas).toBe(true);
+      return ready;
+    }) as typeof session.evaluate;
     await expect(navigateCapturePage(session, "http://127.0.0.1:5712/playground", 1_000)).resolves.toBeUndefined();
   });
 
@@ -1330,4 +1339,3 @@ describe("the page console a capture echoes", () => {
     expect(isShaderCompilerChatter("THREE.WebGLProgram: Program Info Log:")).toBe(false);
   });
 });
-
