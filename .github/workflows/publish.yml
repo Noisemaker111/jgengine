@@ -78,7 +78,7 @@ jobs:
           # `npm view` reported success for a version whose tarball returned 404 (#2280), and a
           # re-run then skipped the broken package forever. Only a confirmed 404 is repaired: the
           # plan exits non-zero when the registry did not answer, and that stops the run here.
-          for p in core rapier ws sql navbake convex node assets editor jgengine; do
+          for p in core rapier ws sql agents navbake convex node assets editor jgengine; do
             name=$(node -p "require('./packages/$p/package.json').name")
             version=$(node -p "require('./packages/$p/package.json').version")
             case "$version" in

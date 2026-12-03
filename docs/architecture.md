@@ -14,7 +14,7 @@ registry/jgengine                        copy-in UI components: @jgengine/core a
 packages/jgengine                        the CLI: any engine package
 packages/editor                          core, assets, navbake
 packages/node                            core, ws, sql, assets
-packages/assets, convex, navbake,
+packages/agents, assets, convex, navbake,
   rapier, simulations, sql, ws           core only
 packages/core                            the bottom: no other package
 ```

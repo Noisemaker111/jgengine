@@ -352,6 +352,13 @@
         "vite": "catalog:",
       },
     },
+    "packages/agents": {
+      "name": "@jgengine/agents",
+      "version": "0.60.0",
+      "devDependencies": {
+        "@types/node": "^24",
+      },
+    },
     "packages/assets": {
       "name": "@jgengine/assets",
       "version": "0.60.0",
@@ -778,6 +785,8 @@
     "@jgengine-examples/studios": ["@jgengine-examples/studios@workspace:examples/studios"],
 
     "@jgengine-examples/tanstack-host": ["@jgengine-examples/tanstack-host@workspace:examples/tanstack-host"],
+
+    "@jgengine/agents": ["@jgengine/agents@workspace:packages/agents"],
 
     "@jgengine/assets": ["@jgengine/assets@workspace:packages/assets"],
 

@@ -328,3 +328,43 @@ test.skipIf(process.platform === "win32")("a failed tunnel leaves the local serv
     await rm(root, { recursive: true, force: true });
   }
 }, 8_000);
+
+test.skipIf(process.platform === "win32")("dev serves the agents feed when the project depends on @jgengine/agents", async () => {
+  const firstBytes = (url: URL) => new Promise<string>((resolve, reject) => {
+    const req = request(url, { agent: false }, (res) => {
+      res.setEncoding("utf8");
+      res.once("data", (chunk: string) => { resolve(chunk); req.destroy(); });
+      res.once("end", () => resolve(""));
+    });
+    req.setTimeout(3_000, () => req.destroy(new Error("Loopback request timed out")));
+    req.once("error", reject);
+    req.end();
+  });
+  const run = async (dependencies: object) => {
+    const root = await mkdtemp(join(pkg, ".dev-agents-test-"));
+    await writeFile(join(root, "package.json"), JSON.stringify({ type: "module", dependencies }));
+    await writeFile(join(root, "vite.config.js"), "export default {};");
+    await writeFile(join(root, "index.html"), "<p>game</p>");
+    const home = await mkdtemp(join(tmpdir(), "dev-agents-home-"));
+    const child = Bun.spawn({ cmd: [process.execPath, "-e", 'import {runDev} from "./src/dev"; process.exit(await runDev(process.argv.slice(1)));', root], cwd: pkg, stdout: "pipe", stderr: "pipe", env: { ...process.env, HOME: home } });
+    let stdout = "";
+    try {
+      const reader = (async () => { for await (const bytes of child.stdout) stdout += new TextDecoder().decode(bytes); })();
+      for (let i = 0; i < 100 && !/http:\/\/127\.0\.0\.1:\d+\//.test(stdout); i++) await delay(50);
+      const local = stdout.match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0];
+      expect(local).toBeDefined();
+      const body = await firstBytes(new URL("__jgengine/agents/feed", local));
+      child.kill("SIGINT");
+      await child.exited;
+      await reader;
+      return body;
+    } finally {
+      child.kill();
+      await child.exited;
+      await rm(root, { recursive: true, force: true });
+      await rm(home, { recursive: true, force: true });
+    }
+  };
+  expect(await run({ "@jgengine/agents": "*" })).toStartWith('data: {"t":"hello","v":1');
+  expect(await run({})).not.toContain("data:");
+}, 20_000);

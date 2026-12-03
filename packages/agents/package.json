@@ -1,0 +1,37 @@
+{
+  "name": "@jgengine/agents",
+  "version": "0.60.0",
+  "description": "Live coding agents as game entities: one event schema, in-process adapters for Claude Code, Codex, OpenCode and T3 Code, and a Vite dev-server feed.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Noisemaker111/jgengine.git",
+    "directory": "packages/agents"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsgo -p tsconfig.build.json && bun ../../scripts/fix-extensions.ts dist",
+    "check-types": "tsgo --noEmit -p tsconfig.json",
+    "test": "bun test --preload ../../scripts/test-globals-preload.ts src"
+  },
+  "devDependencies": {
+    "@types/node": "^24"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

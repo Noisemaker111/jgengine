@@ -307,11 +307,11 @@ Only share public-safe projects. The link closes when you stop the command.
 | [`@jgengine/core`](packages/core) | The engine: feature folders with model, view and draw files, `GameContext`, entities, combat, HUD, saves, inventory, world. Game UI on the engine's JSX runtime is `@jgengine/core/ui.view` (`GameProvider`, hooks, primitives); the game player (`defineGame`, the canvas on the frame loop, cameras, input, HUD mounting) is `@jgengine/core/shell/*`. No dependencies; three.js is an optional peer. |
 | [`@jgengine/editor`](packages/editor) | The scene, world and asset editor; `npx jgengine editor` on its own, `jgengine editor-mcp` for agents. |
 | [`@jgengine/rapier`](packages/rapier) | Rapier physics backend. |
-| [`@jgengine/ws`](packages/ws) · [`node`](packages/node) · [`sql`](packages/sql) · [`convex`](packages/convex) | Multiplayer client, Node host, Postgres persistence, Convex transports. |
+| [`@jgengine/ws`](packages/ws) · [`node`](packages/node) · [`sql`](packages/sql) · [`agents`](packages/agents) · [`convex`](packages/convex) | Multiplayer client, Node host, Postgres persistence, live coding-agent feed, Convex transports. |
 | [`@jgengine/navbake`](packages/navbake) | Deterministic navigation-mesh baking. |
 | [`@jgengine/assets`](packages/assets) | A license-checked index of CC0 3D models with a pull CLI. |
 
-`@jgengine/{core,rapier,ws,node,sql,convex,assets,editor,navbake}` are versioned together.
+`@jgengine/{core,rapier,ws,node,sql,agents,convex,assets,editor,navbake}` are versioned together.
 
 ## Work on the engine
 

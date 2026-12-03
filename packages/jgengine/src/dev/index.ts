@@ -1,5 +1,5 @@
 import { rmSync } from "node:fs";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import type { Server } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -99,6 +99,33 @@ async function share(getOrigin: () => ShareOrigin | undefined, base: string, sig
   }
 }
 
+type AgentsModule = { AGENTS_PLUGIN_NAME: string; agents(): { configureServer(server: unknown): void } };
+
+async function agentsPlugins(root: string, projectRequire: NodeRequire, share: boolean): Promise<object[]> {
+  if (share) return [];
+  const manifest = await readFile(join(root, "package.json"), "utf8").then((text) => JSON.parse(text) as Record<string, unknown>).catch(() => ({}) as Record<string, unknown>);
+  const listed = ["dependencies", "devDependencies"].some((field) => Object.hasOwn((manifest[field] ?? {}) as object, "@jgengine/agents"));
+  if (!listed) return [];
+  try {
+    const mod = await import(pathToFileURL(projectRequire.resolve("@jgengine/agents/vite")).href) as AgentsModule;
+    const plugin = mod.agents();
+    let own = true;
+    return [{
+      name: `${mod.AGENTS_PLUGIN_NAME}-auto`,
+      apply: "serve",
+      configResolved(config: { plugins: readonly { name: string }[] }) {
+        own = !config.plugins.some((p) => p.name === mod.AGENTS_PLUGIN_NAME);
+      },
+      configureServer(server: unknown) {
+        if (own) plugin.configureServer(server);
+      },
+    }];
+  } catch {
+    console.error("jgengine dev: @jgengine/agents is a dependency but could not be loaded, so the agents feed is off.");
+    return [];
+  }
+}
+
 export async function runDev(argv: string[]): Promise<number> {
   if (argv.some((arg) => arg === "-h" || arg === "--help")) {
     console.log(`${USAGE}\n  --share  Open a public, temporary Cloudflare Quick Tunnel; no account needed.\n           Only share projects whose client source and GET/HEAD routes are safe to publish.\n           If the tunnel fails, the local Vite server keeps running.\n           On a Vite restart, the public hostname stays the same. If you change the\n           Vite base, update the path in your link. If Vite cannot restart, rerun dev.`);
@@ -119,8 +146,8 @@ export async function runDev(argv: string[]): Promise<number> {
     return 1;
   }
   let vite: Vite;
+  const projectRequire = createRequire(join(root, "package.json"));
   try {
-    const projectRequire = createRequire(join(root, "package.json"));
     vite = await import(pathToFileURL(projectRequire.resolve("vite")).href) as Vite;
   } catch {
     console.error("jgengine dev: could not load the project's Vite. Install its dependencies and use a Node version that Vite supports.");
@@ -148,6 +175,7 @@ export async function runDev(argv: string[]): Promise<number> {
             if (reason === "close") shutdown();
           },
         },
+        ...(await agentsPlugins(root, projectRequire, options.share)),
         ...(options.share ? [{
           name: "jgengine-share-safety",
           enforce: "post",
