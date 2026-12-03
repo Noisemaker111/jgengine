@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
 
 import { anyApi, cronJobs, defineBackend, defineSchema, defineTable, httpAction, httpRouter, serverKit, v, type DataModelFromSchema, type Id } from "./server";
+import indexRangesBackend from "./fixtures/indexRanges";
 import { createTestBackend } from "./test";
 import { compareBytes, compareValues, encodeValue } from "./values";
 
@@ -119,6 +120,18 @@ describe("indexes", () => {
     expect(await t.query(api.items.bidBy, { owner: "zed" })).toHaveLength(1);
     await t.mutation(api.items.setBid, { id });
     expect(await t.query(api.items.bidBy, { owner: "zed" })).toHaveLength(0);
+  });
+
+  test("every field of a four-field index, and _creationTime after an unset field", async () => {
+    const t = createTestBackend(indexRangesBackend);
+    await t.mutation(api.slots.add, { host: "h", rack: "r", slot: 0, live: true });
+    await t.mutation(api.slots.add, { host: "h", rack: "r", slot: 0, live: false, paidAt: 1 });
+    const cutoffId = await t.mutation(api.slots.add, { host: "h", rack: "r", slot: 1, live: true });
+    await t.mutation(api.slots.add, { host: "h", rack: "r", slot: 2, live: true });
+    const cutoff = ((await t.run((ctx) => ctx.db.get(cutoffId as never))) as { _creationTime: number })._creationTime;
+    expect(((await t.query(api.slots.liveSlot, { host: "h", rack: "r", slot: 0 })) as { slot: number }[]).map((row) => row.slot)).toEqual([0]);
+    expect(await t.query(api.slots.liveAbove, { host: "h", rack: "r", slot: 0 })).toHaveLength(1);
+    expect(((await t.query(api.slots.unpaidAfter, { host: "h", after: cutoff })) as { slot: number }[]).map((row) => row.slot)).toEqual([2]);
   });
 
   test("paginate walks every document once", async () => {
