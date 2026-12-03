@@ -12,7 +12,7 @@ import {
   resolveActor,
 } from "./permissions";
 import { requireGameId } from "./world";
-import { addCurrency } from "./currency";
+import { addCurrency, addEarnedCash } from "./currency";
 import { checkpointServingEpoch, clearCheckpointServingWindow, licensedCheckpointManifest, settleCheckpointServing } from "./checkpointMarket";
 import { getEffectiveFrontierForGame } from "./dailyMarket";
 import { loadActiveHostedModels } from "./market";
@@ -201,7 +201,7 @@ async function persistServingIncomeTick(
   const decision = decideServingIncomeTick({ timing, servingSnapshot });
 
   if (decision.gain > 0) {
-    if (!(await addCurrency(ctx, game._id, "money", decision.gain)).success) return NOT_APPLIED_TICK_RESULT;
+    if (!(await addEarnedCash(ctx, game._id, decision.gain)).success) return NOT_APPLIED_TICK_RESULT;
     await ctx.db.patch(game._id, {
       lastServingTickAt: decision.lastServingTickAt,
       updatedAt: Date.now(),

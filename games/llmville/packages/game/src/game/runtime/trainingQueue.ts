@@ -48,6 +48,14 @@ export function enqueueTraining(state: TrainingQueueState, spec: TrainingJobSpec
   return enqueue(state, trainingQueueConfig, spec);
 }
 
+export function pauseTraining(state: TrainingQueueState, jobId: string) {
+  return pauseJob(state, jobId);
+}
+
+export function resumeTraining(state: TrainingQueueState, jobId: string) {
+  return resumeJob(state, jobId);
+}
+
 export function trainingTokensRemaining(job: TrainingJob): number {
   return Math.max(0, Math.round(job.spec.workTokens * (1 - jobProgress(job))));
 }

@@ -15,7 +15,18 @@ export type ExchangeIntent =
   | { kind: "offer-gpu"; rackId: string; slotIndex: number; durationCode: "short"; priceCents: number }
   | { kind: "withdraw-gpu"; offerId: string }
   | { kind: "rent-and-train"; offerId: string; quotedPriceCents: number; baseModelId: string; overtrainBracket?: number }
-  | { kind: "accept-npc-work"; orderId: string; rackId: string; slotIndex: number };
+  | { kind: "accept-npc-work"; orderId: string; rackId: string; slotIndex: number }
+  | { kind: "list-equipment"; lot: EquipmentLotInput; openingBidCents: number; durationCode: EquipmentDurationCode }
+  | { kind: "bid-equipment"; lotId: string; bidCents: number }
+  | { kind: "cancel-equipment"; lotId: string }
+  | { kind: "claim-equipment"; lotId: string }
+  | { kind: "offer-capacity"; rackId: string; slotIndex: number; minBidCents: number; firmPriceCents: number }
+  | { kind: "withdraw-capacity"; offerId: string }
+  | { kind: "reserve-firm"; offerId: string; startsAt: number; endsAt: number; quotedPriceCents: number; baseModelId: string; overtrainBracket?: number }
+  | { kind: "bid-spot"; offerId: string; bidCents: number; baseModelId: string; overtrainBracket?: number }
+  | { kind: "rebid-spot"; bookingId: string; bidCents: number; expectedRevision: number }
+  | { kind: "reattach-spot"; bookingId: string; offerId: string; bidCents: number }
+  | { kind: "cancel-spot"; bookingId: string };
 
 export type ExchangeScreen<T> =
   | { kind: "loading" }
@@ -58,6 +69,7 @@ export interface CheckpointsView {
     name: string;
     list: ExchangeAvailability;
     sellToNpc?: ExchangeAvailability;
+    earnsPeerCash?: boolean;
   }[];
   listings: readonly {
     id: string;
@@ -117,6 +129,7 @@ export interface ComputeView {
     name: string;
     offer: { kind: "ready"; durationCode: "short"; durationMs: number } | { kind: "blocked"; reason: ExchangeFailure };
     acceptNpcWork?: ExchangeAvailability;
+    capacity?: { kind: "new"; list: ExchangeAvailability } | { kind: "retiring" } | { kind: "listed"; offerId: string; withdraw: ExchangeAvailability };
   }[];
   listings: readonly {
     id: string;
@@ -130,6 +143,128 @@ export interface ComputeView {
   receipts: readonly ExchangeReceiptView[];
   moreHost?: ExchangePageControl | undefined;
   moreRenter?: ExchangePageControl | undefined;
+  firm?: ExchangeScreen<FirmComputeView>;
+  spot?: ExchangeScreen<SpotComputeView>;
+  workload?: { options: readonly { id: string; name: string }[]; selectedId: string; select: (id: string) => void };
+}
+
+export type EquipmentKind = "gpu" | "rack" | "rig";
+export type EquipmentDurationCode = "quick" | "day";
+export type EquipmentLotInput =
+  | { kind: "gpu"; gpuId: string }
+  | { kind: "rack"; rackId: string }
+  | { kind: "rig"; rackId: string; gpuIds: string[]; coolerId: string };
+
+export interface EquipmentStockView {
+  id: string;
+  name: string;
+  count: number;
+}
+
+export interface EquipmentLotView {
+  id: string;
+  name: string;
+  kind: EquipmentKind;
+  contents: readonly { name: string; fit: string; power: string }[];
+  counterparty?: string;
+  dueAt: number;
+  nextBidCents: number | null;
+  bid: ExchangeAvailability;
+  maxBidCents?: number;
+}
+
+export interface EquipmentActivityView {
+  rowId?: string;
+  lotId: string;
+  name: string;
+  state: "listed" | "held" | "outbid" | "settled" | "claimed" | "unsold" | "returned" | "canceled";
+  amount?: { kind: "held" | "returned" | "paid" | "earned"; cents: number };
+  claim?: ExchangeAvailability;
+  cancel?: ExchangeAvailability;
+  receipt?: string;
+  at?: number;
+  dueAt?: number;
+  openingBidCents?: number;
+}
+
+export interface EquipmentView {
+  earnedCashCents?: number;
+  lots: readonly EquipmentLotView[];
+  inventory: {
+    gpus: readonly (EquipmentStockView & { vramGb: number; powerWatts: number; rackIds: readonly string[] })[];
+    racks: readonly (EquipmentStockView & { slots: number; coolantTypes: readonly string[] })[];
+    coolers: readonly (EquipmentStockView & { coolantType: string; capacityKw: number; powerWatts: number; rackIds: readonly string[] })[];
+  };
+  list: ExchangeAvailability;
+  activity: readonly EquipmentActivityView[];
+  durations: readonly {
+    code: EquipmentDurationCode; label: string; durationMs: number;
+    antiSnipeWindowMs: number; antiSnipeExtensionMs: number; maxExtensionMs: number;
+  }[];
+}
+
+export interface FirmOfferView {
+  id: string;
+  hardware: string;
+  vramGb: number;
+  startsAt: number;
+  endsAt: number;
+  priceCents: number;
+  availability: ExchangeAvailability;
+  quotes: ExchangeScreen<readonly TrainingQuoteView[]>;
+}
+
+export interface FirmComputeView {
+  offers: readonly FirmOfferView[];
+  reservations: readonly {
+    id: string;
+    name: string;
+    startsAt: number;
+    endsAt: number;
+    priceCents: number;
+    heldCents: number;
+    paidCents: number;
+    returnedCents: number;
+    role: "host" | "renter";
+    status: "reserved" | "active" | "completed" | "refunded" | "cancelled";
+  }[];
+}
+
+export interface SpotOfferView {
+  id: string;
+  slot: string;
+  vramGb: number;
+  floorCents: number;
+  leadingBidCents?: number;
+  maxBidCents?: number;
+  sliceSeconds: number;
+  availability: ExchangeAvailability;
+  quotes: ExchangeScreen<readonly (Omit<TrainingQuoteView, "admission"> & { admission: ExchangeAvailability })[]>;
+}
+
+export interface SpotComputeView {
+  offers: readonly SpotOfferView[];
+  jobs: readonly {
+    bookingId: string;
+    name: string;
+    status: "queued" | "running" | "paused" | "detached" | "completed" | "cancelled";
+    role: "host" | "renter";
+    pauseReason?: "outbid" | "firm" | "insufficient_funds";
+    workedMs: number;
+    progress?: number;
+    checkpointAt?: number;
+    heldCents: number;
+    paidCents: number;
+    bidCents?: number;
+    returnedCents?: number;
+    rebid?: {
+      floorCents: number; expectedRevision: number; availability: ExchangeAvailability; maxBidCents?: number;
+    };
+    reattach?: readonly {
+      offerId: string; hardware: string; vramGb: number; floorCents: number; availability: ExchangeAvailability; maxBidCents?: number;
+    }[];
+    cancel?: ExchangeAvailability;
+  }[];
 }
 
 export interface ExchangeReceiptView {
@@ -145,6 +280,7 @@ export interface ExchangeReceiptView {
 export interface ExchangeViewModel {
   checkpoints: ExchangeScreen<CheckpointsView>;
   compute: ExchangeScreen<ComputeView>;
+  equipment?: ExchangeScreen<EquipmentView>;
 }
 
 export interface ExchangeAdapter {

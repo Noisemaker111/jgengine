@@ -2,7 +2,8 @@ import { afterEach, expect, setSystemTime, test } from "bun:test";
 import { convexTest } from "convex-test";
 import { api, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
-import { LEASE_WALLET_CEILING_CENTS, seedOwnerEconomy } from "../convex/currency";
+import { earnedPeerCashForOwner, LEASE_WALLET_CEILING_CENTS, seedOwnerEconomy } from "../convex/currency";
+import { patchPlayerState } from "../convex/playerProfile";
 import schema from "../convex/schema";
 
 process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
@@ -58,6 +59,7 @@ test("an active peer GPU reservation adds electricity only to the physical host'
   expect(hostIdleBills.map(bill => bill.billType)).toEqual(["rent"]);
   expect(renterIdleBills.map(bill => bill.billType)).toEqual(["rent"]);
 
+  await t.run(ctx => patchPlayerState(ctx, renter.presence.userId, state => ({ ...state, earnedPeerCashCents: 2_000 })));
   const lease = await renter.player.mutation(api.computeExchange.rentAndTrain, {
     gameId: renter.gameId, offerId: offer.offerId, requestId: "rent", quotedPriceCents: 2_000, baseModelId: "llamma_3",
   });
@@ -121,7 +123,9 @@ test("a lease refund reserve blocks legacy serving credit without consuming its 
   expect(await tickAnchor()).toBe(anchor);
 
   await t.run(ctx => seedOwnerEconomy(ctx, presence.userId, { money: 1_000, data: 0 }));
-  expect((await tick()).totalGain).toBeGreaterThan(0);
+  const gain = (await tick()).totalGain;
+  expect(gain).toBeGreaterThan(0);
+  expect(await t.query(ctx => earnedPeerCashForOwner(ctx, presence.userId))).toBe(Math.round(gain * 100));
   expect(await money()).toBeGreaterThan(1_000);
   expect(await tickAnchor()).toBe(Date.now());
 });

@@ -1,5 +1,6 @@
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { capacityBlockingClose } from "./computeCapacityState";
 
 export const MAX_OPEN_OFFERS = 4;
 export const MAX_ACTIVE_HOST_LEASES = 4;
@@ -42,8 +43,10 @@ export async function withdrawOpenGpuOffers(
 }
 
 export async function leasesBlockingClose(ctx: QueryCtx, ownerId: string, gameIds?: ReadonlySet<Id<"games">>) {
-  const [hosts, renter] = await Promise.all([hostLeases(ctx, ownerId, "active"), renterLease(ctx, ownerId)]);
+  const [hosts, renter, capacityEndsAt] = await Promise.all([
+    hostLeases(ctx, ownerId, "active"), renterLease(ctx, ownerId), capacityBlockingClose(ctx, ownerId, gameIds),
+  ]);
   const blocking: Doc<"gpuLeaseOffers">[] = hosts.filter(lease => !gameIds || (lease.hostGameId && gameIds.has(lease.hostGameId)));
   if (renter && (!gameIds || (renter.renterGameId && gameIds.has(renter.renterGameId)))) blocking.push(renter);
-  return blocking.length ? Math.max(...blocking.map(lease => lease.endsAt ?? 0)) : null;
+  return blocking.length ? Math.max(capacityEndsAt ?? 0, ...blocking.map(lease => lease.endsAt ?? 0)) : capacityEndsAt;
 }

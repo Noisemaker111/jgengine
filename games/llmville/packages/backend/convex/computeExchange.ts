@@ -1,12 +1,8 @@
 import { paginationOptsValidator } from "convex/server";
 import { ConvexError, v } from "convex/values";
-import { fromMinorUnits, toMinorUnits } from "@jgengine/core/economy/currency";
-import { worldChunkKeyAt } from "@llmville/game/datacenter/worldChunks";
-import { CURRENCIES } from "@llmville/game/economy/currency";
 import { LLMVILLE_GAME_ID } from "@llmville/game/game/runtime/definition";
 import { tickTraining } from "@llmville/game/game/runtime/trainingQueue";
 import { getHardwareDefinition } from "@llmville/game/infrastructure/catalog";
-import { computeAllRackThermalStatesV3, computePowerThrottle, getRackCoolerOverheadKw, rackThermalInputs } from "@llmville/game/infrastructure/infrastructure";
 import { getBaseModelDefinition } from "@llmville/game/models/baseModels";
 import { isBaseModelUnlockedForGame } from "@llmville/game/models/scraping";
 import { computeTrainingDurationMs, decideTrainingStart } from "@llmville/game/models/trainingTransition";
@@ -16,23 +12,22 @@ import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { isBotActorExternalId } from "./botActor";
+import { capacityHostOffers, capacityRenter, capacitySlotOffer, MAX_CAPACITY_OFFERS } from "./computeCapacityState";
+import { computeSite, readHostSlot, reservedSlotStillInstalled, userRow } from "./computeSlot";
 import { currentLab, hostLeases, MAX_ACTIVE_HOST_LEASES, MAX_OPEN_OFFERS, renterLease, slotLease } from "./computeLeaseState";
-import { canReserveLeaseCash, currencyBalanceForOwner, MAX_LEASE_PRICE_CENTS, moneyCents } from "./currency";
-import { ownedClaimChunkKeys } from "./datacenter";
+import { canReserveLeaseCash, currencyBalanceForOwner, earnedPeerCashCents, MAX_LEASE_PRICE_CENTS, moneyCents, settleReservedCash } from "./currency";
 import { startTrainingForGame, writeTrainedModel } from "./models";
 import { getOwnerAccess } from "./permissions";
 import { patchPlayerState, readPlayerState } from "./playerProfile";
 import { helpers } from "./runtime";
 import { readTrainingStateForOwner, writeTrainingStateForOwner } from "./training";
 import { readModelCatalog } from "./unlocks";
-import { placedObjectsInChunks, rackSnapshots, selectRacks } from "./worldObjects";
 
 const DURATION_CODE = "short" as const;
 const DURATION_MS = 120_000;
 const OFFER_WINDOW_MS = 3_600_000;
 const LEASE_PAGE_SIZE = 24;
 const LEASE_PAGE_READ_LIMITS = { maximumRowsRead: LEASE_PAGE_SIZE, maximumBytesRead: 256 * 1024 };
-const MAX_LEASE_SITE_CHUNKS = 24;
 const STARTER_MODEL = "llamma_3";
 const STARTER_DATA_TOKENS = 500;
 const CLOUD_OFFER_ID = "cloud-starter" as const;
@@ -112,56 +107,16 @@ async function adjustNpcQuota(ctx: MutationCtx, lane: NpcLane, epoch: number, ow
   await adjustUsage(ctx, lane, epoch, POOL_BUCKET, units, cents);
 }
 
-function userRow(ctx: QueryCtx, ownerId: string) {
-  return ctx.db.query("users").withIndex("by_external_id", q => q.eq("externalId", ownerId)).unique();
+async function readPhase2Slot(ctx: QueryCtx, game: Doc<"games">, rackId: string, slotIndex: number, readSite?: () => ReturnType<typeof computeSite>) {
+  if (await capacitySlotOffer(ctx, game.createdBy, rackId, slotIndex)) return rejected("gpu_leased");
+  return readHostSlot(ctx, game, rackId, slotIndex, readSite);
 }
 
-async function site(ctx: QueryCtx, game: Doc<"games">) {
-  const chunkKeys = await ownedClaimChunkKeys(ctx, game._id);
-  if (chunkKeys.length > MAX_LEASE_SITE_CHUNKS) return null;
-  const [racks, user, queue] = await Promise.all([
-    placedObjectsInChunks(ctx, chunkKeys).then(objects => selectRacks(objects.filter(object => object.ownerUserId === game.createdBy))),
-    userRow(ctx, game.createdBy),
-    readTrainingStateForOwner(ctx, game.createdBy, Date.now()),
-  ]);
-  const inputs = rackThermalInputs(rackSnapshots(racks));
-  const thermals = new Map(computeAllRackThermalStatesV3(inputs).map(rack => [rack.rackId, rack]));
-  const powerDraw = [...thermals.values()].reduce((sum, rack) => sum + rack.rackHeatKw, getRackCoolerOverheadKw(inputs));
-  const powerThrottle = computePowerThrottle(powerDraw, computeUpgradeEffects(user).powerCapacityKw);
-  return {
-    racks,
-    rate: (rackId: string, slot: number, tflops: number) =>
-      Math.floor(tflops * (thermals.get(rackId)?.cards.find(card => card.slotIndex === slot)?.throttleFactor ?? 0) * powerThrottle),
-    localTraining: queue.queue.jobs.some(job => job.spec.leaseOfferId === undefined),
-  };
-}
-
-async function hostSlot(
-  ctx: QueryCtx, game: Doc<"games">, rackId: string, slotIndex: number,
-  readSite = () => site(ctx, game),
-) {
-  if (game.closingAt !== undefined) return rejected("lab_closing");
-  const [hostSite, active] = await Promise.all([
-    readSite(), slotLease(ctx, game.createdBy, rackId, slotIndex, "active"),
-  ]);
-  if (active) return rejected("gpu_leased");
-  if (!hostSite) return rejected("site_too_large");
-  if (hostSite.localTraining) return rejected("host_training");
-  const rack = hostSite.racks.find(rack => rack.instanceId === rackId);
-  const hardwareId = rack?.installedHardwareModuleIds[slotIndex];
-  if (!rack || !hardwareId || rack.assignments[slotIndex]) return rejected("gpu_not_spare");
-  const chunkKey = worldChunkKeyAt(rack.position);
-  const hardware = getHardwareDefinition(hardwareId);
-  const ratedTflops = hostSite.rate(rackId, slotIndex, hardware.trainingPowerFp16);
-  if (ratedTflops < 1) return rejected("gpu_unpowered");
-  return { ok: true as const, hardwareId, rackPlacedAt: rack.placedAt, chunkKey, ratedTflops, vramGb: hardware.vramGb };
-}
-
-async function realOfferSlot(ctx: QueryCtx, lease: Lease, readSite?: typeof site) {
+async function realOfferSlot(ctx: QueryCtx, lease: Lease, readSite?: typeof computeSite) {
   if (!lease.hostOwnerId || !lease.hostGameId || !lease.rackId || lease.slotIndex === undefined) return rejected("offer_unavailable");
   const game = await currentLab(ctx, lease.hostOwnerId);
   if (!game || game._id !== lease.hostGameId || game.createdBy !== lease.hostOwnerId) return rejected("offer_unavailable");
-  const slot = await hostSlot(ctx, game, lease.rackId, lease.slotIndex, () => (readSite ?? site)(ctx, game));
+  const slot = await readPhase2Slot(ctx, game, lease.rackId, lease.slotIndex, () => (readSite ?? computeSite)(ctx, game));
   if (!slot.ok) return slot;
   if (slot.hardwareId !== lease.hardwareId || slot.rackPlacedAt !== lease.rackPlacedAt || slot.chunkKey !== lease.chunkKey) {
     return rejected("offer_unavailable");
@@ -169,31 +124,24 @@ async function realOfferSlot(ctx: QueryCtx, lease: Lease, readSite?: typeof site
   return slot;
 }
 
-async function reservedSlotStillInstalled(ctx: QueryCtx, lease: Lease) {
-  if (!lease.hostGameId || !lease.chunkKey || lease.slotIndex === undefined) return false;
-  const game = await ctx.db.get(lease.hostGameId);
-  if (!game || game.createdBy !== lease.hostOwnerId || game.closingAt !== undefined) return false;
-  const rack = selectRacks(await placedObjectsInChunks(ctx, [lease.chunkKey])).find(rack => rack.instanceId === lease.rackId);
-  return rack !== undefined && rack.ownerUserId === game.createdBy && rack.placedAt === lease.rackPlacedAt
-    && rack.installedHardwareModuleIds[lease.slotIndex] === lease.hardwareId && !rack.assignments[lease.slotIndex];
-}
-
 async function trainingInputs(ctx: QueryCtx, game: Doc<"games">) {
-  const [player, training, user, catalog, starter, active] = await Promise.all([
+  const [player, training, user, catalog, starter, active, capacity] = await Promise.all([
     readPlayerState(ctx, game.createdBy),
     readTrainingStateForOwner(ctx, game.createdBy, Date.now()),
     userRow(ctx, game.createdBy),
     readModelCatalog(ctx, game),
     usage(ctx, STARTER_LANE, 0, ownerBucket(game.createdBy)),
     renterLease(ctx, game.createdBy),
+    capacityRenter(ctx, game.createdBy),
   ]);
   return {
     data: player.economy["data"] ?? 0,
     moneyCents: moneyCents(player.economy["money"] ?? 0),
+    earnedCents: earnedPeerCashCents(player),
     training: training.queue.jobs.length > 0,
     durationMultiplier: computeUpgradeEffects(user).trainingDurationMultiplier,
     starter: (starter?.units ?? 0) === 0,
-    alreadyBooked: active !== null,
+    alreadyBooked: active !== null || capacity !== null,
     catalog,
   };
 }
@@ -233,28 +181,20 @@ function preview(
   priceCents: number,
   durationMs: number,
   now: number,
+  peer = false,
 ): Fit {
   if (!inputs) return rejected("renter_lab_required");
   const fit = fitTraining(inputs, rating, STARTER_MODEL, 1, durationMs, now);
   if (!fit.ok) return fit;
   if (inputs.moneyCents === null) return rejected("wallet_limit");
   if (inputs.moneyCents < priceCents) return rejected("insufficient_funds");
+  if (peer && inputs.earnedCents < priceCents) return rejected("insufficient_earned_cash");
   return fit;
 }
 
 async function canReserveHostPayout(ctx: QueryCtx, owner: string, priceCents: number) {
   const balance = moneyCents(await currencyBalanceForOwner(ctx, owner, "money"));
   return balance !== null && await canReserveLeaseCash(ctx, owner, balance, priceCents);
-}
-
-async function moveMoney(ctx: MutationCtx, ownerId: string, deltaCents: number) {
-  await patchPlayerState(ctx, ownerId, (state) => {
-    const cents = toMinorUnits(CURRENCIES.money, state.economy["money"] ?? 0) + deltaCents;
-    if (!Number.isSafeInteger(cents) || cents < 0) throw new Error("Invalid compute lease wallet adjustment");
-    const money = fromMinorUnits(CURRENCIES.money, cents);
-    if (toMinorUnits(CURRENCIES.money, money) !== cents) throw new Error("Compute lease wallet exceeds cent precision");
-    return { ...state, economy: { ...state.economy, money } };
-  });
 }
 
 export const offerGpu = mutation({
@@ -279,7 +219,7 @@ export const offerGpu = mutation({
     const live = open.filter(offer => offer.expiresAt > now);
     if (live.some(offer => offer.rackId === args.rackId && offer.slotIndex === args.slotIndex)) return rejected("slot_already_offered");
     if (live.length >= MAX_OPEN_OFFERS) return rejected("offer_limit");
-    const slot = await hostSlot(ctx, game, args.rackId, args.slotIndex);
+    const slot = await readPhase2Slot(ctx, game, args.rackId, args.slotIndex);
     if (!slot.ok) return slot;
     for (const expired of open.filter(offer => offer.expiresAt <= now)) {
       await ctx.db.patch(expired._id, { status: "withdrawn", finishedAt: now });
@@ -350,6 +290,7 @@ export const rentAndTrain = mutation({
     if (inputs.moneyCents < priceCents) return rejected("insufficient_funds");
     const fit = fitTraining(inputs, rating, args.baseModelId, bracket, durationMs, now);
     if (!fit.ok) return fit;
+    if (!cloud && inputs.earnedCents < priceCents) return rejected("insufficient_earned_cash");
     if (!await canReserveLeaseCash(ctx, owner, inputs.moneyCents - priceCents, priceCents)
       || (offer?.hostOwnerId && !await canReserveHostPayout(ctx, offer.hostOwnerId, priceCents))) {
       return rejected("wallet_limit");
@@ -359,10 +300,13 @@ export const rentAndTrain = mutation({
     const joined = await helpers.ensureJoined(ctx, { gameId: LLMVILLE_GAME_ID, userId: owner, serverId: server._id });
     if (!joined.ok) throw new Error(joined.reason);
     const endsAt = now + durationMs;
+    const earnedCentsInCloudHold = cloud ? Math.max(0, inputs.earnedCents - (inputs.moneyCents - priceCents)) : 0;
     const activation = {
       status: "active" as const, ratedTflops: rating.ratedTflops, renterOwnerId: owner, renterGameId: game._id,
       renterRequestId: args.requestId, baseModelId: args.baseModelId, overtrainBracket: bracket,
       startsAt: now, endsAt, etaMs: fit.etaMs, heldCents: priceCents,
+      ...(!cloud ? { earnedHold: true as const } : {}),
+      ...(earnedCentsInCloudHold > 0 ? { earnedCentsInCloudHold } : {}),
       reservedDataTokens: fit.reservedDataTokens, includedDataTokens: fit.includedDataTokens,
     };
     const offerId = offer?._id ?? await ctx.db.insert("gpuLeaseOffers", {
@@ -377,7 +321,7 @@ export const rentAndTrain = mutation({
     const job = state.queue.jobs.find(job => job.spec.leaseOfferId === offerId);
     if (!job || job.spec.reservedDataTokens !== activation.reservedDataTokens) throw new Error("GPU lease job was not committed");
 
-    await moveMoney(ctx, owner, -priceCents);
+    await settleReservedCash(ctx, owner, -priceCents, cloud ? "regular" : "earned");
     if (cloud) await adjustNpcQuota(ctx, SUPPLY_LANE, epoch, owner, 1);
     if (fit.includedDataTokens > 0) await adjustUsage(ctx, STARTER_LANE, 0, ownerBucket(owner), 1, 0);
     await ctx.db.patch(offerId, { ...activation, jobId: job.id });
@@ -404,7 +348,7 @@ export const acceptNpcGpuWork = mutation({
     const epoch = currentEpoch(now);
     if (await npcRemaining(ctx, WORK_LANE, epoch, owner) === 0) return rejected("npc_capacity_exhausted");
     if ((await hostLeases(ctx, owner, "active")).length >= MAX_ACTIVE_HOST_LEASES) return rejected("host_capacity_exhausted");
-    const slot = await hostSlot(ctx, game, args.rackId, args.slotIndex);
+    const slot = await readPhase2Slot(ctx, game, args.rackId, args.slotIndex);
     if (!slot.ok) return slot;
     const etaMs = Math.ceil(NPC_WORK_TFLOP_SECONDS * 1000 / slot.ratedTflops);
     if (etaMs > DURATION_MS) return rejected("lease_too_short");
@@ -467,8 +411,15 @@ export const finishLease = internalMutation({
 
     const paidCents = delivered ? lease.priceCents : 0;
     const refundedCents = delivered ? 0 : lease.heldCents ?? 0;
-    if (paidCents && lease.hostOwnerId) await moveMoney(ctx, lease.hostOwnerId, paidCents);
-    if (refundedCents && lease.renterOwnerId) await moveMoney(ctx, lease.renterOwnerId, refundedCents);
+    const earnedHold = lease.source === "player" && lease.earnedHold === true;
+    if (paidCents && lease.hostOwnerId) {
+      await settleReservedCash(ctx, lease.hostOwnerId, paidCents, earnedHold || lease.source === "npc_work" ? "earned" : "regular");
+    }
+    if (refundedCents && lease.renterOwnerId) {
+      const earnedRefund = earnedHold ? refundedCents : Math.min(refundedCents, lease.earnedCentsInCloudHold ?? 0);
+      await settleReservedCash(ctx, lease.renterOwnerId, refundedCents - earnedRefund);
+      await settleReservedCash(ctx, lease.renterOwnerId, earnedRefund, "earned");
+    }
     const npcOwner = lease.source === "npc_work" ? lease.hostOwnerId : lease.renterOwnerId;
     if (lease.source !== "player" && npcOwner && lease.npcEpoch !== undefined) {
       await adjustNpcQuota(ctx, lease.source === "npc_work" ? WORK_LANE : SUPPLY_LANE, lease.npcEpoch, npcOwner,
@@ -520,18 +471,18 @@ export const offers = query({
       args.gameId ? ctx.db.get(args.gameId) : currentLab(ctx, owner),
     ]);
     const inputs = game && game.createdBy === owner && game.closingAt === undefined ? await trainingInputs(ctx, game) : null;
-    const hostSites = new Map<Id<"games">, ReturnType<typeof site>>();
+    const hostSites = new Map<Id<"games">, ReturnType<typeof computeSite>>();
     const live = result.page.filter(lease => lease.expiresAt > now);
     const rows = await Promise.all(live.map(async lease => {
       const ownOffer = lease.hostOwnerId === owner;
       const rated = await realOfferSlot(ctx, lease, (ctx, game) => {
-        const pending = hostSites.get(game._id) ?? site(ctx, game);
+        const pending = hostSites.get(game._id) ?? computeSite(ctx, game);
         hostSites.set(game._id, pending);
         return pending;
       });
       return {
         ...publicQuote(lease), source: "player" as const, ownOffer, starterDataTokens: STARTER_DATA_TOKENS,
-        fit: ownOffer ? rejected("self_trade") : rated.ok ? preview(inputs, rated, lease.priceCents, lease.durationMs, now) : rated,
+        fit: ownOffer ? rejected("self_trade") : rated.ok ? preview(inputs, rated, lease.priceCents, lease.durationMs, now, true) : rated,
       };
     }));
     return { ...result, page: rows, isDone: result.isDone || live.length < result.page.length };
@@ -596,9 +547,9 @@ export const listableSlots = query({
     const game = await currentLab(ctx, owner);
     if (!game || game._id !== gameId || game.closingAt !== undefined) return [];
     const now = Date.now();
-    const [hostSite, open, active, npcWorkRemaining] = await Promise.all([
-      site(ctx, game), hostLeases(ctx, owner, "open"), hostLeases(ctx, owner, "active"),
-      npcRemaining(ctx, WORK_LANE, currentEpoch(now), owner),
+    const [hostSite, open, active, capacity, npcWorkRemaining] = await Promise.all([
+      computeSite(ctx, game), hostLeases(ctx, owner, "open"), hostLeases(ctx, owner, "active"),
+      capacityHostOffers(ctx, owner), npcRemaining(ctx, WORK_LANE, currentEpoch(now), owner),
     ]);
     if (!hostSite) return [];
     const liveOffers = open.filter(lease => lease.expiresAt > now);
@@ -607,13 +558,15 @@ export const listableSlots = query({
       const match = (lease: Lease) => lease.rackId === rack.instanceId && lease.slotIndex === slotIndex;
       const booking = active.find(match);
       const listing = liveOffers.find(match);
+      const capacityOffer = capacity.find(offer => offer.rackId === rack.instanceId && offer.slotIndex === slotIndex);
       const hardware = getHardwareDefinition(hardwareId);
       const ratedTflops = hostSite.rate(rack.instanceId, slotIndex, hardware.trainingPowerFp16);
-      const status = booking ? "leased" : rack.assignments[slotIndex] ? "assigned" : hostSite.localTraining ? "host_training"
+      const status = booking || capacityOffer ? "leased" : rack.assignments[slotIndex] ? "assigned" : hostSite.localTraining ? "host_training"
         : ratedTflops < 1 ? "unpowered" : listing ? "open" : "available";
       return [{
         rackId: rack.instanceId, slotIndex, hardwareId, vramGb: hardware.vramGb, ratedTflops, status,
-        offerId: (booking ?? listing)?._id, endsAt: booking?.endsAt,
+        offerId: (booking ?? listing)?._id, endsAt: booking?.endsAt ?? capacityOffer?.expiresAt,
+        capacityOfferId: capacityOffer?._id, canOfferCapacity: status === "available" && capacity.length < MAX_CAPACITY_OFFERS,
         canOffer: status === "available" && liveOffers.length < MAX_OPEN_OFFERS,
         canAcceptNpcWork: (status === "available" || status === "open") && npcWorkRemaining > 0
           && active.length < MAX_ACTIVE_HOST_LEASES && NPC_WORK_TFLOP_SECONDS * 1000 / ratedTflops <= DURATION_MS,

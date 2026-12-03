@@ -5,7 +5,7 @@ import { convexTest } from "convex-test";
 import { api, internal } from "../convex/_generated/api";
 import type { Doc, Id } from "../convex/_generated/dataModel";
 import type * as market from "../convex/checkpointMarket";
-import { currencyBalanceForOwner } from "../convex/currency";
+import { currencyBalanceForOwner, earnedPeerCashForOwner } from "../convex/currency";
 import { patchPlayerState } from "../convex/playerProfile";
 import schema from "../convex/schema";
 
@@ -47,7 +47,10 @@ function fixture() {
     if (sync) await t.withIdentity({ subject: player.userId }).mutation(api.presence.sync, { serverId: player.serverId });
     return t.mutation(internal.serving.tickServingIncomeBatch, { players: [player], nowMs: now });
   };
-  return { t, lab, at, balance, serveTick, now: () => now };
+  const seedEarned = (subject: string, earnedPeerCashCents: number) =>
+    t.run(ctx => patchPlayerState(ctx, subject, state => ({ ...state, earnedPeerCashCents })));
+  const earned = (subject: string) => t.query(ctx => earnedPeerCashForOwner(ctx, subject));
+  return { t, lab, at, balance, earned, seedEarned, serveTick, now: () => now };
 }
 
 type Lab = Awaited<ReturnType<ReturnType<typeof fixture>["lab"]>>;
@@ -139,6 +142,8 @@ test("a completed fine-tune trades once per buyer, pins its stats, and pays comp
     .toEqual({ ok: false, reason: "self_trade" });
   expect(await server.as.mutation(checkout.buyCheckpoint, { ...buy, buyerGameId: other.gameId })).toEqual({ ok: false, reason: "unauthorized" });
   expect(await server.as.mutation(checkout.buyCheckpoint, { ...buy, quotedPriceCents: 2536 })).toEqual({ ok: false, reason: "stale_quote" });
+  await f.seedEarned(server.subject, 2537);
+  await f.seedEarned(other.subject, 2537);
 
   const [purchase, replay, independentRequests, competing] = await Promise.all([
     server.as.mutation(checkout.buyCheckpoint, buy),
@@ -253,6 +258,7 @@ test("a closing source cannot sell, and explicit replacement preserves account g
   const buyerRequest = { buyerGameId: buyer.gameId, listingId, quotedPriceCents: 501, requestId: "closing-purchase" };
   const visitorRequest = { ...buyerRequest, buyerGameId: visitor.gameId };
   expect(await visitor.as.mutation(checkout.buyCheckpoint, visitorRequest)).toEqual({ ok: false, reason: "insufficient_funds" });
+  await f.seedEarned(buyer.subject, 600);
   const bought = await buyer.as.mutation(checkout.buyCheckpoint, buyerRequest);
   if (!bought.ok) throw new Error(bought.reason);
   const { licenseId } = bought;
@@ -273,6 +279,7 @@ test("a closing source cannot sell, and explicit replacement preserves account g
   expect(await buyer.as.mutation(api.world.deleteWorld, {})).toEqual({ deletedCount: 1 });
   const replacement = await f.lab(buyer.subject);
   expect(replacement.gameId).not.toBe(buyer.gameId);
+  expect(await f.earned(replacement.subject)).toBe(99);
   expect(await replacement.as.mutation(checkout.buyCheckpoint, buyerRequest)).toEqual(bought);
   expect(await replacement.as.query(checkout.licenses, { gameId: replacement.gameId, paginationOpts: { cursor: null, numItems: 10 } })).toMatchObject({
     page: [{ licenseId, deploymentModelId: null }],
@@ -286,6 +293,7 @@ test("older account licenses remain discoverable and deployable after the first 
   const f = fixture();
   const seller = await f.lab("paging-seller");
   const buyer = await f.lab("paging-buyer");
+  await f.seedEarned(buyer.subject, 100_000);
   const ids = [];
   for (let i = 0; i < 13; i++) {
     f.at(f.now() + 1);
@@ -331,9 +339,20 @@ test("no-peer Train and Serve use bounded NPC orders and app traffic without cat
   expect(sale).toMatchObject({ ok: true, priceCents });
   expect(replay).toEqual(sale);
   expect(await f.balance(trainer.subject)).toBe(beforeSale + priceCents);
+  expect(await f.earned(trainer.subject)).toBe(priceCents);
   expect(await trainer.as.query(checkout.receipts, { gameId: trainer.gameId })).toMatchObject({
-    npcSales: [{ sourceModelId: trained, priceCents }],
+    npcSales: [{ sourceModelId: trained, priceCents, earnedCash: true }],
   });
+  const supplier = await f.lab("train-only-equipment-supplier");
+  expect(await supplier.as.mutation(api.store.buy, { gameId: supplier.gameId, itemId: "gpu_1" })).toMatchObject({ ok: true });
+  const item = await supplier.as.mutation(api.equipmentAuctions.postLot, {
+    gameId: supplier.gameId, lot: { kind: "gpu", gpuId: "gpu_1" }, requestId: "train-only-auction", startPriceCents: 3200,
+  });
+  if (!item.ok) throw new Error(item.reason);
+  expect(await trainer.as.mutation(api.equipmentAuctions.bid, {
+    gameId: trainer.gameId, auctionId: item.auctionId, requestId: "trained-and-bid", amountCents: 3200,
+  })).toMatchObject({ ok: true, amountCents: 3200 });
+  expect(await f.earned(trainer.subject)).toBe(priceCents - 3200);
   const otherFineTune = await persistedOutput(f, trainer.gameId);
   expect(await trainer.as.mutation(checkout.sellCheckpointToNpc, {
     ...order, modelId: otherFineTune, requestId: "next-train-order",
@@ -363,6 +382,7 @@ test("no-peer Train and Serve use bounded NPC orders and app traffic without cat
 
   await f.serveTick(server.player, 2_000);
   expect((await f.serveTick(server.player, 5_000)).totalGain).toBeGreaterThan(0);
+  expect(await f.earned(server.subject)).toBe(await f.balance(server.subject) - baseline);
   expect(await server.as.query(api.world.scene, { gameId: server.gameId })).toMatchObject({ activeTrainingSessions: [] });
   await server.as.mutation(api.inference.unassignCard, { gameId: server.gameId, rackId: serverRack, slotIndex: 0 });
   await f.t.run(ctx => clearCheckpointServingWindow(ctx, server.gameId, f.now()));
@@ -402,6 +422,27 @@ test("no-peer Train and Serve use bounded NPC orders and app traffic without cat
   });
 });
 
+test("an NPC model order from the complimentary cloud dataset remains shop cash", async () => {
+  const f = fixture();
+  const trainer = await f.lab("starter-cloud-order");
+  const booked = await trainer.as.mutation(api.computeExchange.rentAndTrain, {
+    gameId: trainer.gameId, offerId: "cloud-starter", requestId: "cloud-for-npc-order", baseModelId: "llamma_3", quotedPriceCents: 4000,
+  });
+  if (!booked.ok || booked.etaMs === undefined) throw new Error(booked.ok ? "No ETA" : booked.reason);
+  f.at(f.now() + booked.etaMs);
+  await f.t.mutation(internal.computeExchange.finishLease, { offerId: booked.offerId });
+  const { models } = await trainer.as.query(api.world.scene, { gameId: trainer.gameId });
+  const model = models[0]!;
+  expect((await f.t.run(ctx => ctx.db.get(model._id)))?.trainedWithLabData).toBeUndefined();
+  await trainer.as.mutation(api.models.reveal, { modelId: model._id });
+  const { orderId, priceCents } = (await trainer.as.query(checkout.npcOptions, {})).npcOrder;
+  expect(await trainer.as.mutation(checkout.sellCheckpointToNpc, {
+    modelId: model._id, orderId, quotedPriceCents: priceCents, requestId: "cloud-shop-cash",
+  })).toMatchObject({ ok: true, priceCents });
+  expect(await f.earned(trainer.subject)).toBe(0);
+  expect(await f.balance(trainer.subject)).toBe(150_000 - 4000 + priceCents);
+});
+
 test("licensed precision and grants cannot fall back to legacy payments", async () => {
   const f = fixture();
   const owner = await f.lab("fit-owner");
@@ -410,6 +451,7 @@ test("licensed precision and grants cannot fall back to legacy payments", async 
   const modelId = await persistedOutput(f, seller.gameId, { precision: "fp8" });
   const listing = await seller.as.mutation(checkout.listCheckpoint, { modelId, priceCents: 999, requestId: "fp8-checkpoint" });
   if (!listing.ok) throw new Error(listing.reason);
+  await f.seedEarned(owner.subject, 999);
   const purchased = await owner.as.mutation(checkout.buyCheckpoint, {
     buyerGameId: owner.gameId, listingId: listing.listingId, quotedPriceCents: 999, requestId: "buy-fp8-license",
   });

@@ -69,9 +69,16 @@ Genres: tycoon, online. 0/20 proven · 20 missing.
 ## Economy milestones
 
 - [x] **1. Foundations.** Make training authoritative, record actual job inputs, clarify bills and preserve labs through insolvency. Remove old garage copy and replace the forced two-card tutorial with a choice of Train or Serve. Shipped in [#3298](https://github.com/noisemaker111/jgengine/pull/3298).
-- [ ] **2. The first trade.** One trainer sells a pinned checkpoint license, one server buys it and earns from inference, and one host rents out compute. Bounded simulated counterparties sustain a quiet world. Prove that rights, cash and reservations settle once across reconnects.
+- [x] **2. The first trade.** One trainer sells a pinned checkpoint license, one server buys it and earns from inference, and one host rents out compute. Bounded simulated counterparties sustain a quiet world. Rights, cash and reservations settle once across reconnects. Shipped in [#3317](https://github.com/noisemaker111/jgengine/pull/3317).
 - [ ] **3. Scarce equipment and capacity.** Bid on used GPUs, racks and rigs with stated fit and power constraints. Choose interruptible GPU time with checkpoint recovery or a firm reservation. Prevent double-booking, duplicate ownership and self-trade profit.
 - [ ] **4. More professions.** Run RL with an inspectable verifier and independent evaluation. Sell eval work; add data, refurbishment, cooling and colocation when preceding activities create demand. Test small, sparse and mature markets before expanding the catalog.
+
+### Phase 3: buying equipment and choosing compute risk
+
+- Bid for a used GPU, rack or assembled rig from another lab. The seller stakes the actual equipment in the listing. An outbid player gets their hold back, and the winner can collect the equipment into Storage after settlement. A rig preview shows what fits, the GPU mix and its power draw before the buyer commits.
+- Spend starter cash at the store and on NPC supply. Earn cash for player trades by serving accepted inference work, delivering NPC GPU work, filling an NPC model order with a fine-tune trained on the lab's own data, or selling to players. Starter grants and prepaid starter-data runs can't fund pass-through transfers.
+- A firm booking holds the price for a dated window and reserves a real host slot for the quoted fine-tune. An interruptible bid pays only for slices it wins; a higher bid or a firm window may stop the next slice. If the listing closes, the trainer can move the saved job to an equivalent slot without reserving data again. No finish time is promised for spot work.
+- Prove a contested auction with offline settlement, then use the won equipment to host a spot run. Record an outbid checkpoint, a firm delivery on the same slot, and the resumed job producing one model. Check the live Exchange on desktop and touch, with exact wallet and inventory deltas against Convex.
 
 ## Historical engine port: features
 

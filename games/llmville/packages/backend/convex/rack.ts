@@ -10,6 +10,7 @@ import { runWorldCommand } from "./runtime";
 import { canonicalHardwareId } from "@llmville/game/infrastructure/catalog";
 import { coolingUnitIdValidator } from "./schema";
 import { hostLeases, SLOT_LEASED, withdrawOpenGpuOffers } from "./computeLeaseState";
+import { capacityHostLocked } from "./computeCapacityState";
 import { clearCheckpointServingWindow } from "./checkpointMarket";
 
 const COMMAND_REASONS: Record<string, string> = {
@@ -49,7 +50,9 @@ export const moveHardware = mutation({
   },
   handler: async (ctx, args) => {
     const owned = await getEditorAccess(ctx, args.gameId, args.externalId);
-    if ((await hostLeases(ctx, owned.game.createdBy, "active")).length) return { moved: false, reason: SLOT_LEASED };
+    if (await capacityHostLocked(ctx, owned.game.createdBy) || (await hostLeases(ctx, owned.game.createdBy, "active")).length) {
+      return { moved: false, reason: SLOT_LEASED };
+    }
     const outcome = await runWorldCommand(
       ctx,
       ownerExternalIdForActor(owned.actorExternalId),
@@ -77,7 +80,9 @@ export const cool = mutation({
   },
   handler: async (ctx, args) => {
     const owned = await getEditorAccess(ctx, args.gameId, args.externalId);
-    if ((await hostLeases(ctx, owned.game.createdBy, "active")).length) return { installed: false, reason: SLOT_LEASED };
+    if (await capacityHostLocked(ctx, owned.game.createdBy) || (await hostLeases(ctx, owned.game.createdBy, "active")).length) {
+      return { installed: false, reason: SLOT_LEASED };
+    }
     const outcome = await runWorldCommand(
       ctx,
       ownerExternalIdForActor(owned.actorExternalId),
@@ -101,7 +106,9 @@ export const uncool = mutation({
   },
   handler: async (ctx, args) => {
     const owned = await getEditorAccess(ctx, args.gameId, args.externalId);
-    if ((await hostLeases(ctx, owned.game.createdBy, "active")).length) return { uninstalled: false, reason: SLOT_LEASED };
+    if (await capacityHostLocked(ctx, owned.game.createdBy) || (await hostLeases(ctx, owned.game.createdBy, "active")).length) {
+      return { uninstalled: false, reason: SLOT_LEASED };
+    }
     const outcome = await runWorldCommand(
       ctx,
       ownerExternalIdForActor(owned.actorExternalId),

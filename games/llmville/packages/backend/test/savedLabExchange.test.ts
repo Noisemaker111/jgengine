@@ -3,6 +3,7 @@ import { convexTest } from "convex-test";
 import { api, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { currencyBalanceForOwner } from "../convex/currency";
+import { patchPlayerState } from "../convex/playerProfile";
 import schema from "../convex/schema";
 
 process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
@@ -41,7 +42,8 @@ function fixture() {
       if (!listing.ok) throw new Error(listing.reason);
       return listing.listingId;
     };
-    return { as, gameId, owner, publish };
+    const fundPurchase = () => t.run(ctx => patchPlayerState(ctx, owner, state => ({ ...state, earnedPeerCashCents: PRICE })));
+    return { as, gameId, owner, publish, fundPurchase };
   }
   async function drainScheduledCleanup() {
     for (let round = 0; round < 40; round++) {
@@ -71,6 +73,7 @@ test("the last used lab survives retirement even if its legacy claim and purchas
     modelId: await model(staleGameId), priceCents: PRICE, requestId: "stale-lab-listing",
   });
   if (!staleListing.ok) throw new Error(staleListing.reason);
+  await live.fundPurchase();
   const license = await live.as.mutation(api.checkpointMarket.buyCheckpoint, {
     buyerGameId: staleGameId, listingId, quotedPriceCents: PRICE, requestId: "legacy-purchase",
   });
@@ -126,6 +129,7 @@ test("deleting a seller delists more than one page without changing a purchased 
   const seller = await lab("retiring-seller");
   const liveListing = await buyer.publish("still-listed");
   const purchasedListing = await seller.publish("bought-before-delete");
+  await buyer.fundPurchase();
   const purchase = await buyer.as.mutation(api.checkpointMarket.buyCheckpoint, {
     buyerGameId: buyer.gameId, listingId: purchasedListing, quotedPriceCents: PRICE, requestId: "purchase",
   });
