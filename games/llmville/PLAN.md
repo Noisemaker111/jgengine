@@ -100,7 +100,7 @@ To be written once milestone 2 puts the game on the shell game player. That is t
 | `packages/game/src/builder` (1,515) | Pure builder document core used only by `src/dev` | `core/editor` document ops | covered (M4: delete) |
 | `packages/game/src/world` (1,601) | City grid, map decor, world model catalog, `cityHash` | Editor scene for placed decor; `cityHash` seeds stay game data | partial (M4) |
 | `src/world`, `src/scene` (3,190) | Map app, endless datacenter, diorama props, scene composition | `core/scene/AuthoredScene.draw`, `Minimap`; prop models are game content | partial (M4) |
-| `src/build`, `packages/game/src/build` (1,643) | Build mode and placement preview | `core/worldModel/buildTool`, `core/world` `validatePlacement`, `core/placement/TerritoryOverlay.view` | covered (M4) |
+| `src/build`, `packages/game/src/build` (1,643) | Build mode and placement preview | `core/worldModel/buildTool`, `core/world` `validatePlacement`, `src/runtime/components/PlacementController.tsx` | covered (M4) |
 | `packages/game/src/datacenter` (1,622) | Plot claims, placed objects, cell rent | `core/world/territory`, `createPlotPermissions`, `convex/territory` | partial (M5) |
 | `src/multiplayer`, `packages/backend/convex/multiplayer` (703) | Presence and world chat | `core/multiplayer/presenceContract`, `convex` `createConvexPresenceSync`, `createConvexGameChatSync` | covered (M5) |
 | `packages/backend/convex/jgengine` (266) | Wrappers over the `@jgengine/convex` factories | `convex` `createConvexBackend`, `hostedServer` | covered (M5) |

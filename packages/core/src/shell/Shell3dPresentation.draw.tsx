@@ -1030,7 +1030,7 @@ export function Shell3dPresentation({
               />
               {!poster && !orientationGate && showReticle ? <Reticle /> : null}
               {dockMounted && touchScheme !== null ? (
-                <div className="pointer-events-none absolute inset-0" style={dockThemeVars}>
+                <div style={{ ...dockThemeVars, position: "absolute", inset: 0, pointerEvents: "none" }}>
                   <TouchControlsDock
                     scheme={touchScheme}
                     sink={touchSink}

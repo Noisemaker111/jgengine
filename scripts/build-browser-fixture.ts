@@ -33,4 +33,6 @@ if (!result.success) {
   for (const log of result.logs) console.error(log);
   process.exit(1);
 }
-for (const output of result.outputs) process.stdout.write(await output.text());
+for (const output of result.outputs) {
+  if (output.kind === "entry-point") process.stdout.write(await output.text());
+}

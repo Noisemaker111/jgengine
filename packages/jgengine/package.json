@@ -48,6 +48,7 @@
     "test": "bun test --preload ../../scripts/test-globals-preload.ts src"
   },
   "dependencies": {
+    "@babel/parser": "^7.29.7",
     "@jgengine/assets": "^0.60.0"
   },
   "devDependencies": {

@@ -33,7 +33,7 @@ beforeAll(async()=>{
     createRoot(document.getElementById('root')).render(<Fixture/>);
   `);
   const script=buildBrowserFixture(`${scratch}/fixture.tsx`);
-  const html='<meta name="viewport" content="width=device-width, initial-scale=1"><style>.pointer-events-none{pointer-events:none}.pointer-events-auto{pointer-events:auto}.absolute{position:absolute}.relative{position:relative}.inset-0{inset:0}.touch-none{touch-action:none}.invisible{visibility:hidden}.flex{display:flex}.flex-col{flex-direction:column}.items-center{align-items:center}.justify-center{justify-content:center}.overflow-hidden{overflow:hidden}.z-40{z-index:40}.p-3{padding:12px}.flex-1{flex:1 1 0%}.min-h-0{min-height:0}.shrink-0{flex-shrink:0}</style><div id="root"></div><script src="/fixture.js"></script>';
+  const html='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div><script src="/fixture.js"></script>';
   server=Bun.serve({hostname:'127.0.0.1',port:0,fetch:r=>new URL(r.url).pathname==='/fixture.js'?new Response(script,{headers:{'Content-Type':'text/javascript'}}):new Response(html,{headers:{'Content-Type':'text/html'}})});
   browser=await sharedChromium(['--no-sandbox']);
 }, 60_000);
@@ -59,7 +59,7 @@ test('native HUD touch wins over the invisible joystick area while exposed movem
 },30000);
 
 
-test('shooter dock: one big main button in the corner, icon faces, collapsed slots, multi-touch',async()=>{
+test('shooter dock without host CSS: corner layout, icon faces, collapsed slots, multi-touch',async()=>{
   const page=await browser.newPage({viewport:{width:740,height:360},hasTouch:true,isMobile:true});
   await page.goto(`http://127.0.0.1:${server.port}/#shooter`);await page.locator('[data-touch-main]').waitFor();
   const boxes=await page.evaluate(()=>[...document.querySelectorAll('[data-touch-action]')].map(el=>{const r=el.getBoundingClientRect();return {action:el.getAttribute('data-touch-action'),main:el.hasAttribute('data-touch-main'),chip:el.hasAttribute('data-touch-chip'),text:(el.textContent??'').trim(),x:r.x,y:r.y,w:r.width,h:r.height};}));
@@ -67,6 +67,8 @@ test('shooter dock: one big main button in the corner, icon faces, collapsed slo
   expect(main.action).toBe('fire');
   expect(main.x).toBeGreaterThan(740*0.7);
   expect(main.y+main.h).toBeGreaterThan(360-main.h-40);
+  expect(await page.locator('[data-touch-main]').evaluate(el=>getComputedStyle(el).touchAction)).toBe('none');
+  expect(await page.evaluate(()=>document.elementFromPoint(370,180)?.tagName)).toBe('HTML');
   const secondaries=boxes.filter(b=>!b.main&&!b.chip);
   expect(secondaries).toHaveLength(8);
   for (const b of secondaries) { expect(b.w).toBeLessThan(main.w*0.75); expect(b.x).toBeGreaterThan(740/2); expect(b.y).toBeGreaterThanOrEqual(0); }

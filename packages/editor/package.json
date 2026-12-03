@@ -4,7 +4,9 @@
   "description": "Scene/world/asset editor for JGengine — loaded lazily by the runner; never import from game entrypoints.",
   "license": "Apache-2.0",
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "*.css"
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Noisemaker111/jgengine.git",
@@ -24,8 +26,9 @@
     }
   },
   "scripts": {
-    "build": "tsgo -p tsconfig.build.json && bun ../../scripts/fix-extensions.ts dist",
+    "build": "tsgo -p tsconfig.build.json && bun ../../scripts/fix-extensions.ts dist && bun scripts/styles.ts --dist",
     "check-types": "tsgo --noEmit -p tsconfig.json",
+    "styles": "bun scripts/styles.ts",
     "test": "bun test --preload ../../scripts/test-globals-preload.ts src"
   },
   "dependencies": {
@@ -37,8 +40,10 @@
     "three": ">=0.187.0"
   },
   "devDependencies": {
+    "@tailwindcss/oxide": "^4.3.3",
     "@types/node": "^24",
     "@types/three": "catalog:",
+    "tailwindcss": "catalog:",
     "three": "catalog:"
   },
   "publishConfig": {

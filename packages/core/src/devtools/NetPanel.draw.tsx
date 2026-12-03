@@ -7,13 +7,13 @@ import { ms, PanelStatRow } from "./panelAtoms.view";
 export function NetPanel({ multiplayer }: { multiplayer: ShellMultiplayer | null }) {
   const stats = devtools.latency.stats();
   if (multiplayer === null) {
-    return <div className="text-neutral-400">Offline — no multiplayer backend attached.</div>;
+    return <div style={{ color: "#a3a3a3" }}>Offline — no multiplayer backend attached.</div>;
   }
   return (
-    <div className="space-y-2">
+    <div className="jg-devtools-stack" style={{ "--jg-devtools-gap": "0.5rem" }}>
       <PanelStatRow name="game / user" value={`${multiplayer.gameId} / ${multiplayer.userId}`} />
       {stats === null ? (
-        <div className="text-neutral-400">No round trips observed yet — latency is sampled from real backend calls.</div>
+        <div style={{ color: "#a3a3a3" }}>No round trips observed yet — latency is sampled from real backend calls.</div>
       ) : (
         <>
           <PanelStatRow name="last round trip" value={ms(stats.lastMs)} alert={stats.lastMs > 250} />

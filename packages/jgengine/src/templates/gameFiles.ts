@@ -58,8 +58,7 @@ export const devServerWatch = `  server: { watch: { ignored: ${JSON.stringify(DE
 // provisioning, and an idle exit; the dev runner (apps/dev) serves its F2 saves.
 const viteConfig = (variant: TemplateVariant) =>
   variant === "in-repo"
-    ? `import tailwindcss from "@tailwindcss/vite";
-import { defineConfig } from "vite";
+    ? `import { defineConfig } from "vite";
 
 import { viteIdleExit } from "../shared/viteIdleExit";
 import { viteJgUiWasm } from "../shared/viteJgUiWasm";
@@ -68,7 +67,7 @@ import { engineSource } from "../shared/viteEngineSource";
 
 export default defineConfig({
   resolve: engineSource(new URL(".", import.meta.url)),
-  plugins: [tailwindcss(), viteIdleExit(), viteJgUiWasm(), viteProvisionAssets()],
+  plugins: [viteIdleExit(), viteJgUiWasm(), viteProvisionAssets()],
   clearScreen: false,
   build: { target: "es2022" },
 ${devServerWatch}
@@ -77,13 +76,12 @@ ${devServerWatch}
     : `import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { standaloneSavePlugin } from "@jgengine/node/devSavePlugin";
-import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
 const engineSrc = (pkg: string) => fileURLToPath(new URL(\`../../packages/\${pkg}/src\`, import.meta.url));
 
 export default defineConfig({
-  plugins: [tailwindcss(), standaloneSavePlugin()],
+  plugins: [standaloneSavePlugin()],
   clearScreen: false,
   build: { target: "es2022" },
 ${standaloneOptimizeDeps}
@@ -122,10 +120,8 @@ const standalonePackageJson = (id: string, engineVersion: string, cliVersion: st
     devDependencies: {
       jgengine: cliVersion,
       "@jgengine/node": `^${engineVersion}`,
-      "@tailwindcss/vite": "^4.3.3",
       "@types/three": "^0.187.0",
       "@types/node": "^24",
-      tailwindcss: "^4.3.3",
       typescript: "^5",
       vite: "^8.3.5",
     },
@@ -159,10 +155,8 @@ const inRepoPackageJson = (id: string) => `${JSON.stringify(
     devDependencies: {
       jgengine: "workspace:*",
       "@jgengine/node": "workspace:*",
-      "@tailwindcss/vite": "^4.3.3",
       "@types/three": "^0.187.0",
       "@types/node": "^24",
-      tailwindcss: "^4.3.3",
       typescript: "^5",
       vite: "^8.3.5",
     },
@@ -203,31 +197,6 @@ const tsconfigJson = (variant: TemplateVariant) => `${JSON.stringify(
 )}
 `;
 
-// Tailwind v4 only emits utility classes it finds in @source-scanned files. The F2+E editor summon
-// (GameHost) mounts @jgengine/editor's chrome into THIS page, so its classes must be scanned here too
-// — omit the editor @source and the summoned editor renders unstyled (all-white, no theme) from day one.
-// `source(".")` keeps the automatic scan in src/: from the Vite root it reads every model in public/.
-const indexCss = (variant: TemplateVariant, editor: boolean) => `@import "tailwindcss" source(".");
-@import "${variant === "in-repo" ? "../../../packages/core/src/ui/styles.css" : "@jgengine/core/ui/styles.css"}";
-@import "./style.css";
-${
-  variant === "in-repo"
-    ? `@source "../../../packages/core/src/ui";
-@source "../../../packages/core/src/shell";${editor ? `\n@source "../../../packages/editor/src";` : ""}`
-    : `@source "../node_modules/@jgengine/core/dist/ui";
-@source "../node_modules/@jgengine/core/dist/shell";${editor ? `\n@source "../node_modules/@jgengine/editor/dist";` : ""}`
-}
-`;
-
-const styleCss = `html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
-  background: #0a0a0a;
-}
-`;
-
 const gitignore = `node_modules/
 dist/
 shots/
@@ -249,7 +218,6 @@ const mainTsx = (editor: boolean, variant: TemplateVariant, id: string) => {
   return `import { createRoot } from "@jgengine/core/ui/jsx/client.view";
 import { GameHost } from "@jgengine/core/shell/GameHost.draw";
 import { game } from "./game.config";
-import "./index.css";
 
 const root = document.getElementById("root");
 if (root === null) throw new Error("missing #root");
@@ -648,7 +616,7 @@ const gameUiTsx = (name: string, editor: boolean, loop = false) =>
     ? runeFlowGameUiTsx({ name, pitch: "Gather three caches and light the beacon.", controls: STARTER_CONTROLS, hudImports: starterHudImports, hud: starterHud })
     : runeFlowGameUiTsx({ name, controls: WALK_CONTROLS, ...(editor ? { hudImports: editorHudImports, hud: editorHud } : { hud: plainHud }) });
 
-const engineBriefingMd = (variant: TemplateVariant) => `# JGengine — engine briefing
+const engineBriefingMd = () => `# JGengine — engine briefing
 
 This file is engine-owned and rewritten by \`npx jgengine sync\`; do not edit it. Game-specific rules go in the \`AGENTS.md\` above this folder.
 
@@ -711,13 +679,10 @@ Title it \`[BUG] …\` for wrong behavior or \`[FEATURE] …\` for a missing cap
 
 ## Project rules
 
-- Shape: \`src/\` holds only \`game.config.ts\`, \`index.tsx\`, \`main.tsx\`, \`index.css\`, \`style.css\` plus optional \`loop.ts\`, \`world.ts\`, \`editorLayers.ts\`, \`editorLayers.test.ts\`, \`editor.scene.json\`; everything else under \`src/game/\`.
+- Shape: \`src/\` holds only \`game.config.ts\`, \`index.tsx\`, \`main.tsx\` plus optional \`loop.ts\`, \`world.ts\`, \`editorLayers.ts\`, \`editorLayers.test.ts\`, \`editor.scene.json\`; everything else under \`src/game/\`.
 - Plan: \`PLAN.md\` is the build plan. Milestone 1 (the starter loop) plays from a new game; \`proofs/flows/from-zero.flow.ts\` proves it through real keys and \`src/game/probe.ts\` is what it reads. Write the plan's design brief once milestone 1 plays, and tick each milestone in the commit that makes it play.
 - Entry: \`defineGame({...})\` in \`game.config.ts\`; \`editorLayers\` passed to defineGame auto-mounts the authored scene, and the player spawns at the authored \`player_spawn\` marker.
 - Spawn player with \`id === ctx.player.userId\` in \`onNewPlayer\`; systems (\`defineSystem\`) own the rules tick.
-- Tailwind v4: \`@source\` in \`src/index.css\` must cover the engine's UI and shell (\`@jgengine/core\`'s \`dist/ui\` and \`dist/shell\`), and \`@jgengine/editor\`${
-  variant === "in-repo" ? " (engine source under packages/)" : " (dist under node_modules)"
-}, or the HUD — and the F2+E editor chrome mounted into this same page — is silently unstyled.
 - Visual claims are screenshot-judged, by you, harshly — flat untextured ground and an empty horizon fail. Prove content with \`bun test\`, prove looks with your eyes (\`jgengine-verify\` skill).
 - Models live in \`public/models\`, pulled — not shipped inside the package. \`jgengine create\` pulls them for you; if that was skipped (offline, \`--no-assets\`, \`--no-install\`) run \`${ASSETS_PULL_HINT}\` in this folder, or every \`asset:\` id falls back to an untextured placeholder primitive and fails the bar above.
 - Screenshots: \`bun run shoot\` (\`npx jgengine shoot\`) captures the running game to \`shots/shot.png\` with the jgengine CLI's own harness — it starts the dev server if needed, forces a real viewport so the WebGL canvas is not stuck at 300x150, waits for an honest frame, and works headless. Add \`--device mobile\`, \`--out shots/hud.png\`, \`--settle <ms>\`, or \`--url <page>\`; \`--help\` for all flags. Do **not** rely on a browser tool's "screenshot" button for the 3D canvas — it captures before the GPU draws.
@@ -740,7 +705,7 @@ Add this game's own rules below.
  */
 const jgengineAgentsMd = (variant: TemplateVariant) =>
   variant === "standalone"
-    ? engineBriefingMd(variant)
+    ? engineBriefingMd()
     : `# JGengine — pointer
 
 This game is built on **JGengine**, a TypeScript game framework. This file is engine-owned and rewritten by \`jgengine sync\`; do not edit it.
@@ -791,14 +756,12 @@ export {
   gameModelsTs,
   gameUiTsx,
   gitignore,
-  indexCss,
   indexHtml,
   indexTsx,
   inRepoPackageJson,
   loopTs,
   mainTsx,
   standalonePackageJson,
-  styleCss,
   tsconfigJson,
   viteConfig,
   worldTs,

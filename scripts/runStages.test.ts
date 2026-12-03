@@ -25,6 +25,7 @@ describe("generated files a rebase regenerates", () => {
       "scripts/skill-routing.json",
       "scripts/export-manifest.json",
       "games/capabilities.json",
+      "packages/editor/src/editor.css",
       ".claude/skills/jgengine-world/api.md",
       ".claude/skills/jgengine-ui/capabilities.md",
     ]) {
@@ -201,12 +202,13 @@ describe("generated-artifact drift", () => {
   test("gen regenerates every committed artifact, routing before barrels before their readers", () => {
     const stages = genPlan(GEN_TARGETS);
     expect(stages.map((stage) => stage.name)).toEqual([
-      "ensure-ready", "source-paths", "library-index", "skill-routing", "barrels", "capabilities", "skill-api", "export-manifest", "games-ledger",
+      "ensure-ready", "source-paths", "editor-styles", "library-index", "skill-routing", "barrels", "capabilities", "skill-api", "export-manifest", "games-ledger",
       "part-stats", "recipes", "game-suite",
     ]);
-    expect(stages[2]?.needs).toEqual(["ensure-ready"]);
-    expect(stages[4]?.needs).toEqual(["ensure-ready", "skill-routing"]);
-    for (const stage of stages.slice(5)) expect(stage.needs).toEqual(["ensure-ready", "barrels"]);
+    expect(stages.find((stage) => stage.name === "editor-styles")?.needs).toEqual(["ensure-ready"]);
+    expect(stages.find((stage) => stage.name === "library-index")?.needs).toEqual(["ensure-ready"]);
+    expect(stages.find((stage) => stage.name === "barrels")?.needs).toEqual(["ensure-ready", "skill-routing"]);
+    for (const stage of stages.slice(6)) expect(stage.needs).toEqual(["ensure-ready", "barrels"]);
     expect(rerunHint(stages, "barrels")).toBe("bun run gen barrels");
   });
 });

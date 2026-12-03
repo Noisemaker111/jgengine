@@ -41,8 +41,6 @@ const IN_REPO_THIN_FILES = [
   "package.json",
   "tsconfig.json",
   "src/art-direction.md",
-  "src/index.css",
-  "src/style.css",
   "src/main.tsx",
   "src/index.tsx",
   "src/editor.scene.json",
@@ -254,19 +252,14 @@ describe("gameTemplate canonical shape (mirrors gameShape.ts)", () => {
     expect(fileOf(render("standalone"), "src/main.tsx")).not.toContain("gameId");
   });
 
-  test("in-repo: engine deps use workspace protocol and css @source points at engine source", () => {
+  test("in-repo: engine deps use workspace protocol", () => {
     const files = render("in-repo");
     const pkg = JSON.parse(fileOf(files, "package.json")) as { name: string; dependencies: Record<string, string> };
     expect(pkg.name).toBe("@games/probe-game");
     expect(pkg.dependencies["@jgengine/core"]).toBe("workspace:*");
-    const css = fileOf(files, "src/index.css");
-    expect(css).toContain('@import "../../../packages/core/src/ui/styles.css"');
-    expect(css).toContain('@source "../../../packages/core/src/ui"');
-    // The F2+E editor summon mounts into this page — its classes must be scanned or it renders unstyled.
-    expect(css).toContain('@source "../../../packages/editor/src"');
   });
 
-  test("standalone: no workspace protocol, no monorepo paths, css @source points at node_modules", () => {
+  test("standalone: no workspace protocol and no monorepo paths", () => {
     const files = render("standalone");
     const raw = fileOf(files, "package.json");
     const pkg = JSON.parse(raw) as { name: string; dependencies: Record<string, string> };
@@ -274,13 +267,23 @@ describe("gameTemplate canonical shape (mirrors gameShape.ts)", () => {
     expect(raw).not.toContain("workspace:*");
     expect(pkg.dependencies["@jgengine/core"]).toBe("^0.8.0");
     expect(fileOf(files, "tsconfig.json")).not.toContain("../../packages");
-    const css = fileOf(files, "src/index.css");
-    expect(css).toContain('@import "@jgengine/core/ui/styles.css"');
-    expect(css).toContain('@source "../node_modules/@jgengine/core/dist/ui"');
-    expect(css).toContain('@source "../node_modules/@jgengine/core/dist/shell"');
-    // The F2+E editor summon mounts into this page — its classes must be scanned or it renders unstyled.
-    expect(css).toContain('@source "../node_modules/@jgengine/editor/dist"');
   });
+
+  for (const variant of ["standalone", "in-repo"] as const) {
+    test(`${variant}: scaffold ships no Tailwind, index.css or style.css`, () => {
+      for (const options of [{}, { dimension: "2d" as const }, { editor: false }]) {
+        const files = render(variant, options);
+        const paths = files.map((file) => file.path);
+        expect(paths).not.toContain("src/index.css");
+        expect(paths).not.toContain("src/style.css");
+        for (const file of files) {
+          expect(file.contents.toLowerCase()).not.toContain("tailwind");
+          expect(file.contents).not.toContain("index.css");
+          expect(file.contents).not.toContain("style.css");
+        }
+      }
+    });
+  }
 
   for (const dimension of ["2d", "3d"] as const) {
     test(`${dimension} standalone pins the exact CLI separately from SDK ranges`, () => {
@@ -309,7 +312,6 @@ describe("gameTemplate canonical shape (mirrors gameShape.ts)", () => {
       expect(fileOf(files, "src/game.config.ts")).toContain("editorLayers,");
       expect(fileOf(files, "src/index.tsx")).toContain("editorLayers");
       expect(fileOf(files, "src/loop.ts")).toContain("authoredSpawnPosition(editorLayers)");
-      expect(fileOf(files, "src/index.css")).toContain('@import "./style.css"');
     });
 
     test(`${variant}: --scene empty ships only the player spawn`, () => {
@@ -374,8 +376,6 @@ describe("gameTemplate canonical shape (mirrors gameShape.ts)", () => {
     expect(fileOf(files, "src/game.config.ts")).not.toContain("editorLayers");
     expect(fileOf(files, "src/loop.ts")).not.toContain("editorLayers");
     expect(fileOf(files, "src/game/ui/GameUI.tsx")).not.toContain("outcome");
-    // No editor summon → no editor dep → drop its @source so Tailwind isn't pointed at a missing package.
-    expect(fileOf(files, "src/index.css")).not.toContain("@jgengine/editor");
     expect(JSON.parse(fileOf(files, "package.json")).dependencies["@jgengine/editor"]).toBeUndefined();
   });
 

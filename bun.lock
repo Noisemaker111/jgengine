@@ -420,8 +420,10 @@
         "@jgengine/navbake": "^0.60.0",
       },
       "devDependencies": {
+        "@tailwindcss/oxide": "^4.3.3",
         "@types/node": "^24",
         "@types/three": "catalog:",
+        "tailwindcss": "catalog:",
         "three": "catalog:",
       },
       "peerDependencies": {
@@ -435,6 +437,7 @@
         "jgengine": "dist/cli/index.js",
       },
       "dependencies": {
+        "@babel/parser": "^7.29.7",
         "@jgengine/assets": "^0.60.0",
       },
       "devDependencies": {

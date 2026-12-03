@@ -79,6 +79,8 @@ const GAME_SUITE_READS: readonly string[] = (() => {
   return ["packages/core/src/suite/", "games/shared/suiteReport.ts", "scripts/gen-game-suite.ts", ...perGame];
 })();
 
+const EDITOR_STYLE_READS = ["packages/editor/", "packages/core/src/", "bun.lock"];
+
 export const CHECKS: readonly CheckDef[] = [
   { name: "artifacts", script: "scripts/check-no-src-artifacts.ts", jobs: ["types", "quick"], generated: true, reads: ["packages/"] },
   { name: "release-set", script: "scripts/check-release-set.ts", jobs: ["types"], reads: ["packages/"] },
@@ -91,6 +93,7 @@ export const CHECKS: readonly CheckDef[] = [
   { name: "doc-symbols", script: "scripts/check-doc-symbols.ts", jobs: ["types"], reads: [".claude/", "apps/", "packages/"], skipsTests: true },
   { name: "hud-tokens", script: "scripts/check-hud-tokens.ts", jobs: ["types"], reads: ["packages/core/src/ui/", "registry/"] },
   { name: "source-paths", script: "scripts/sourcePaths.ts", args: ["--check"], jobs: ["types"], generated: true, reads: ["packages/", "apps/", "examples/", "registry/", "games/llmville/packages/"] },
+  { name: "editor-styles", script: "packages/editor/scripts/styles.ts", args: ["--check"], jobs: ["types"], generated: true, reads: EDITOR_STYLE_READS, skipsTests: true },
   // Reads the whole tree: a file named `nul` anywhere breaks every Windows checkout.
   { name: "path-portability", script: "scripts/check-path-portability.ts", jobs: ["types", "quick"] },
   // Reads the whole tree: every clone pays for every big blob ever committed.
@@ -240,6 +243,7 @@ export interface GeneratedBlock {
 
 export const GEN_TARGETS: readonly GenTarget[] = [
   { name: "source-paths", script: "scripts/sourcePaths.ts", reads: ["packages/", "apps/", "examples/", "registry/", "games/llmville/packages/"] },
+  { name: "editor-styles", script: "packages/editor/scripts/styles.ts", outputs: [/^packages\/editor\/src\/editor\.css$/], reads: EDITOR_STYLE_READS, skipsTests: true },
   {
     name: "library-index",
     script: "packages/assets/scripts/gen-library-index.ts",

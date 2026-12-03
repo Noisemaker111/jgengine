@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import { parse } from "@babel/parser";
 
 import { cliVersion, findWorkspaceRoot, isEngineMonorepo, readPackageJson, sdkVersion } from "./pkg";
 import { PROJECT_CONFIG_FILE, type ProjectConfig, readProjectConfig } from "./projectConfig";
@@ -15,7 +16,6 @@ export const TEMPLATE_SHARED_FILES = [
   ".gitignore",
   "index.html",
   "jgengine/AGENTS.md",
-  "src/index.css",
   "src/index.tsx",
   "src/main.tsx",
   "tsconfig.json",
@@ -96,6 +96,15 @@ function sameText(a: string, b: string): boolean {
   return a.replace(/\r\n/g, "\n") === b.replace(/\r\n/g, "\n");
 }
 
+function stylesheetImports(source: string): string[] {
+  if (!source.includes(".css")) return [];
+  const { program } = parse(source, { sourceType: "module", plugins: ["typescript", "jsx"] });
+  return program.body.flatMap((node) =>
+    node.type === "ImportDeclaration" && node.specifiers.length === 0 && node.source.value.endsWith(".css")
+      ? [`import ${JSON.stringify(node.source.value)};`]
+      : []);
+}
+
 /** Every write that would make the game at `dir` match its `jgengine.json` and the running engine. */
 export function planSync(dir: string, context: SyncContext): SyncWrite[] {
   const config = readProjectConfig(dir);
@@ -121,7 +130,12 @@ export function planSync(dir: string, context: SyncContext): SyncWrite[] {
     for (const file of files) {
       if (!(TEMPLATE_SHARED_FILES as readonly string[]).includes(file.path) || owned.has(file.path)) continue;
       const current = read(file.path);
-      if (current === null || !sameText(current, file.contents)) writes.push(file);
+      if (file.path === "vite.config.ts" && current?.includes("@tailwindcss/vite")) continue;
+      const styleImports = file.path === "src/main.tsx" ? stylesheetImports(current ?? "") : [];
+      const contents = styleImports.length > 0
+        ? `${file.contents.trimEnd()}\n\n${styleImports.join("\n")}\n`
+        : file.contents;
+      if (current === null || !sameText(current, contents)) writes.push({ path: file.path, contents });
     }
     for (const path of RETIRED_TEMPLATE_FILES) {
       if (!owned.has(path) && existsSync(join(dir, path))) writes.push({ path, contents: null });
@@ -177,6 +191,7 @@ const SYNC_USAGE = `usage: jgengine sync [dir...] [--check]
   @jgengine packages in package.json, its template's shared files and scripts (wiring, page,
   jgengine/AGENTS.md, shoot/drive). Run at a workspace
   root it also moves the @jgengine pins in the root's Bun catalogs, then syncs every workspace game.
+  Existing stylesheet imports and Tailwind Vite configs are preserved.
   When versions move it prints the release notes in between: Migrate steps first, oldest release
   first. Run a newer CLI (npx jgengine@latest sync) to move to a newer engine.
   With no dir: the game or workspace root here.

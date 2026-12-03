@@ -46,11 +46,11 @@ function ControlInput({ control, onWrite }: { control: DevtoolsControl; onWrite:
         ? convertAngle(control.step, unit, displayUnit)
         : control.step;
     return (
-      <div className="flex items-center gap-2">
+      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
         <input
           type="range"
           aria-label={tuneControlLabels(control.name).range}
-          className="h-1 w-28 accent-cyan-400"
+          style={{ height: "0.25rem", width: "7rem", accentColor: "#22d3ee" }}
           min={displayMin}
           max={displayMax}
           step={displayStep}
@@ -63,7 +63,7 @@ function ControlInput({ control, onWrite }: { control: DevtoolsControl; onWrite:
         <input
           type="number"
           aria-label={tuneControlLabels(control.name).number}
-          className="w-16 rounded-md border border-white/10 bg-black/40 px-1 py-0.5 font-mono text-neutral-100"
+          className="jg-devtools-field" style={{ width: "4rem", fontFamily: "ui-monospace, SFMono-Regular, Consolas, monospace" }}
           step={displayStep}
           value={Number(displayValue.toFixed(4))}
           onChange={(event) => {
@@ -74,7 +74,7 @@ function ControlInput({ control, onWrite }: { control: DevtoolsControl; onWrite:
           }}
         />
         {control.kind === "angle" ? (
-          <span className="text-[10px] text-neutral-500">{displayUnit}</span>
+          <span style={{ fontSize: "10px", color: "#737373" }}>{displayUnit}</span>
         ) : null}
       </div>
     );
@@ -83,7 +83,7 @@ function ControlInput({ control, onWrite }: { control: DevtoolsControl; onWrite:
     return (
       <input
         type="checkbox"
-        className="h-4 w-4 accent-cyan-400"
+        style={{ height: "1rem", width: "1rem", accentColor: "#22d3ee" }}
         checked={Boolean(value)}
         onChange={(event) => write(event.target.checked)}
       />
@@ -95,10 +95,10 @@ function ControlInput({ control, onWrite }: { control: DevtoolsControl; onWrite:
     const alpha = parsed?.alpha ?? 1;
     const showAlpha = control.hasAlpha === true || parsed?.hasAlpha === true;
     return (
-      <div className="flex items-center gap-2">
+      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
         <input
           type="color"
-          className="h-6 w-10 cursor-pointer rounded border border-neutral-600 bg-transparent"
+          style={{ height: "1.5rem", width: "2.5rem", cursor: "pointer", borderRadius: "0.25rem", border: "1px solid", borderColor: "#525252", background: "transparent" }}
           value={rgb}
           onChange={(event) => {
             if (showAlpha) {
@@ -114,7 +114,7 @@ function ControlInput({ control, onWrite }: { control: DevtoolsControl; onWrite:
         {showAlpha ? (
           <input
             type="range"
-            className="h-1 w-16 accent-cyan-400"
+            style={{ height: "0.25rem", width: "4rem", accentColor: "#22d3ee" }}
             min={0}
             max={1}
             step={0.01}
@@ -138,7 +138,7 @@ function ControlInput({ control, onWrite }: { control: DevtoolsControl; onWrite:
       [];
     return (
       <select
-        className="rounded-md border border-white/10 bg-black/40 px-1 py-0.5 text-neutral-100"
+        className="jg-devtools-field"
         value={String(value)}
         onChange={(event) => {
           const match = choices.find((choice) => String(choice.value) === event.target.value);
@@ -157,13 +157,13 @@ function ControlInput({ control, onWrite }: { control: DevtoolsControl; onWrite:
     const axes = Array.isArray(value) ? (value as number[]) : [];
     const labels = control.axisLabels ?? ["x", "y", "z", "w"];
     return (
-      <div className="flex flex-wrap items-center gap-1">
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.25rem" }}>
         {axes.map((axis, index) => (
-          <label key={labels[index] ?? index} className="flex items-center gap-0.5 text-[10px] text-neutral-400">
+          <label key={labels[index] ?? index} style={{ display: "flex", alignItems: "center", gap: "0.125rem", fontSize: "10px", color: "#a3a3a3" }}>
             <span>{labels[index]}</span>
             <input
               type="number"
-              className="w-14 rounded-md border border-white/10 bg-black/40 px-1 py-0.5 font-mono text-neutral-100"
+              className="jg-devtools-field" style={{ width: "3.5rem", fontFamily: "ui-monospace, SFMono-Regular, Consolas, monospace" }}
               min={control.axisMin?.[index]}
               max={control.axisMax?.[index]}
               step={control.axisStep?.[index] ?? control.step}
@@ -188,10 +188,10 @@ function ControlInput({ control, onWrite }: { control: DevtoolsControl; onWrite:
         : { min: 0, max: 0 };
     const writeInterval = (min: number, max: number) => write({ min, max });
     return (
-      <div className="flex items-center gap-1">
+      <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
         <input
           type="number"
-          className="w-14 rounded-md border border-white/10 bg-black/40 px-1 py-0.5 font-mono text-neutral-100"
+          className="jg-devtools-field" style={{ width: "3.5rem", fontFamily: "ui-monospace, SFMono-Regular, Consolas, monospace" }}
           min={control.min}
           max={control.max}
           step={control.step}
@@ -201,10 +201,10 @@ function ControlInput({ control, onWrite }: { control: DevtoolsControl; onWrite:
             if (!Number.isNaN(next)) writeInterval(next, interval.max);
           }}
         />
-        <span className="text-neutral-500">…</span>
+        <span style={{ color: "#737373" }}>…</span>
         <input
           type="number"
-          className="w-14 rounded-md border border-white/10 bg-black/40 px-1 py-0.5 font-mono text-neutral-100"
+          className="jg-devtools-field" style={{ width: "3.5rem", fontFamily: "ui-monospace, SFMono-Regular, Consolas, monospace" }}
           min={control.min}
           max={control.max}
           step={control.step}
@@ -220,7 +220,7 @@ function ControlInput({ control, onWrite }: { control: DevtoolsControl; onWrite:
   return (
     <input
       type="text"
-      className="w-32 rounded-md border border-white/10 bg-black/40 px-1 py-0.5 font-mono text-neutral-100"
+      className="jg-devtools-field" style={{ width: "8rem", fontFamily: "ui-monospace, SFMono-Regular, Consolas, monospace" }}
       value={String(value)}
       onChange={(event) => write(event.target.value)}
     />
@@ -378,7 +378,7 @@ function SaveToSourceButton({ discovered }: { discovered: readonly DiscoveredEnt
     <button
       type="button"
       disabled={deltas.length === 0}
-      className="rounded-md bg-cyan-500/15 px-2 py-0.5 text-cyan-200 ring-1 ring-inset ring-cyan-400/25 transition-colors hover:bg-cyan-500/25 disabled:opacity-40 disabled:hover:bg-cyan-500/15"
+      className="jg-devtools-save"
       onClick={save}
       title={detail ?? "Write changed values back into the game's source files"}
     >
@@ -421,9 +421,9 @@ export function TunePanel({ gameName }: { gameName: string }) {
   };
   if (controls.length === 0 && allDiscovered.length === 0) {
     return (
-      <div className="space-y-2 text-neutral-400">
+      <div className="jg-devtools-stack" style={{ "--jg-devtools-gap": "0.5rem", color: "#a3a3a3" }}>
         <div>Nothing discovered.</div>
-        <div className="font-mono text-[10px] text-neutral-500">
+        <div style={{ fontFamily: "ui-monospace, SFMono-Regular, Consolas, monospace", fontSize: "10px", color: "#737373" }}>
           {"export const TUNING = { gravity: -22, skyColor: \"#87ceeb\" };"}
           <br />
           {"Nested numbers/booleans/colors auto-discover. Schema kinds:"}
@@ -444,11 +444,11 @@ export function TunePanel({ gameName }: { gameName: string }) {
     }
   }
   return (
-    <div className="jg-devtools-scroll max-h-72 space-y-3 overflow-auto">
-      <div className="flex gap-1.5">
+    <div className="jg-devtools-scroll jg-devtools-stack" style={{ maxHeight: "18rem", "--jg-devtools-gap": "0.75rem", overflow: "auto" }}>
+      <div style={{ display: "flex", gap: "0.375rem" }}>
         <button
           type="button"
-          className="rounded-md bg-white/[0.04] px-2 py-0.5 text-neutral-300 ring-1 ring-inset ring-white/[0.08] transition-colors hover:bg-white/10"
+          className="jg-devtools-button"
           onClick={() => {
             devtools.controls.resetAll();
             persist();
@@ -459,7 +459,7 @@ export function TunePanel({ gameName }: { gameName: string }) {
         <button
           type="button"
           disabled={snippet === null}
-          className="rounded-md bg-white/[0.04] px-2 py-0.5 text-neutral-300 ring-1 ring-inset ring-white/[0.08] transition-colors hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent"
+          className="jg-devtools-button"
           onClick={copyDeltas}
           title="Copy changed values as source snippets to paste upstream"
         >
@@ -471,18 +471,18 @@ export function TunePanel({ gameName }: { gameName: string }) {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="filter…"
-          className="min-w-0 flex-1 rounded-md border border-white/10 bg-black/30 px-2 py-0.5 text-neutral-200 transition-colors placeholder:text-neutral-600 focus:border-cyan-400/60 focus:outline-none"
+          className="jg-devtools-filter"
         />
       </div>
       {explicit.length === 0 && discovered.length === 0 ? (
-        <div className="text-neutral-500">No tunables match “{query}”.</div>
+        <div style={{ color: "#737373" }}>No tunables match “{query}”.</div>
       ) : null}
       {explicit.length > 0 ? (
-        <div className="space-y-1.5">
-          <div className="text-[9px] uppercase tracking-wide text-neutral-500">registered</div>
+        <div className="jg-devtools-stack" style={{ "--jg-devtools-gap": "0.375rem" }}>
+          <div style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.025em", color: "#737373" }}>registered</div>
           {explicit.map((control) => (
-            <div key={control.name} className="flex items-center justify-between gap-3">
-              <span className="text-neutral-300" title={control.name}>
+            <div key={control.name} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem" }}>
+              <span style={{ color: "#d4d4d4" }} title={control.name}>
                 {control.label.includes(".") ? tunableRowLabel(control.label) : control.label}
               </span>
               <ControlInput control={control} onWrite={persist} />
@@ -491,16 +491,16 @@ export function TunePanel({ gameName }: { gameName: string }) {
         </div>
       ) : null}
       {[...groups.entries()].map(([groupKey, group]) => (
-        <div key={groupKey} className="space-y-1.5">
-          <div className="text-[9px] uppercase tracking-wide text-neutral-500">{group.title}</div>
+        <div key={groupKey} className="jg-devtools-stack" style={{ "--jg-devtools-gap": "0.375rem" }}>
+          <div style={{ fontSize: "9px", textTransform: "uppercase", letterSpacing: "0.025em", color: "#737373" }}>{group.title}</div>
           {group.entries.map((entry) => {
             const control = entry.enabled ? controlByName.get(entry.id) : undefined;
             return (
-              <div key={entry.id} className="flex items-center justify-between gap-3">
-                <label className="flex min-w-0 items-center gap-1.5 text-neutral-300" title={entry.id}>
+              <div key={entry.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem" }}>
+                <label style={{ display: "flex", minWidth: "0", alignItems: "center", gap: "0.375rem", color: "#d4d4d4" }} title={entry.id}>
                   <input
                     type="checkbox"
-                    className="h-3 w-3 shrink-0 accent-cyan-400"
+                    style={{ height: "0.75rem", width: "0.75rem", flexShrink: 0, accentColor: "#22d3ee" }}
                     checked={entry.enabled}
                     onChange={(event) => {
                       if (event.target.checked) devtools.discover.enable(entry.id);
@@ -508,12 +508,12 @@ export function TunePanel({ gameName }: { gameName: string }) {
                       persist();
                     }}
                   />
-                  <span className="truncate">{tunableRowLabel(entry.key)}</span>
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{tunableRowLabel(entry.key)}</span>
                 </label>
                 {control !== undefined ? (
                   <ControlInput control={control} onWrite={persist} />
                 ) : (
-                  <span className="font-mono text-neutral-500">{formatPreview(entry.read())}</span>
+                  <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Consolas, monospace", color: "#737373" }}>{formatPreview(entry.read())}</span>
                 )}
               </div>
             );

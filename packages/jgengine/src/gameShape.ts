@@ -10,8 +10,6 @@ export const GAME_SKELETON_REQUIRED_FILES = [
   "game.config.ts",
   "index.tsx",
   "main.tsx",
-  "index.css",
-  "style.css",
 ] as const;
 
 /**
@@ -31,6 +29,8 @@ export const GAME_SKELETON_OPTIONAL_FILES = [
   "editorKinds.ts",
   "editorKinds.test.ts",
   "editor.scene.json",
+  "index.css",
+  "style.css",
 ] as const;
 
 /**

@@ -150,7 +150,7 @@ export function RuntimePlayInspectorChrome({
   };
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-50 flex flex-col">
+    <div data-jg-editor-chrome="" className="pointer-events-none absolute inset-0 z-50 flex flex-col">
       <PlayModeBar gameId={gameId} api={api} onExit={onExit} />
       <aside className="pointer-events-auto ml-auto mt-2 mr-2 flex w-72 max-h-[70vh] flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0d0f13]/95 text-[11px] text-neutral-200 shadow-2xl shadow-black/50 backdrop-blur-md">
         <div className="flex items-center border-b border-white/[0.06] px-3 py-2">

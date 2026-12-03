@@ -242,6 +242,24 @@ describe.if(built)("clean-consumer resolution of the real tarball (zero-dep pack
     }
   }, 120_000);
 
+  test("the editor root exposes headless helpers to native Node ESM without loading CSS", () => {
+    const { consumer } = installTarballs(["core", "assets", "ws", "navbake", "editor"]);
+    try {
+      for (const [pkg, dependency] of [["core", "three"], ["core", "three-stdlib"], ["navbake", "recast-navigation"]] as const) {
+        symlinkSync(join(packageDir(pkg), "node_modules", dependency), join(consumer, "node_modules", dependency), "junction");
+      }
+      const script = [
+        "import { createEditorHost } from '@jgengine/editor';",
+        "if (typeof createEditorHost !== 'function') throw new Error('editor root helper not exported');",
+        "console.log('ok');",
+      ].join("\n");
+      const out = execFileSync("node", ["--input-type=module", "-e", script], { cwd: consumer, encoding: "utf8", timeout: 60_000 });
+      expect(out.trim()).toBe("ok");
+    } finally {
+      rmSync(join(consumer, ".."), { recursive: true, force: true });
+    }
+  }, 120_000);
+
   test("material assets, native inventory, slot rendering and authoring resolve from coordinated tarballs", () => {
     const { consumer } = installTarballs(["core", "assets", "ws", "editor"]);
     try {

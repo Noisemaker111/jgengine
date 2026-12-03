@@ -33,15 +33,15 @@ function keybindRows(input: ActionCodesMap | undefined): KeybindRow[] {
 
 export function KeysPanel({ input }: { input: ActionCodesMap | undefined }) {
   const rows = keybindRows(input);
-  if (rows.length === 0) return <div className="text-neutral-400">This game declares no keybinds.</div>;
+  if (rows.length === 0) return <div style={{ color: "#a3a3a3" }}>This game declares no keybinds.</div>;
   return (
-    <div className="jg-devtools-scroll max-h-64 space-y-0.5 overflow-auto">
+    <div className="jg-devtools-scroll jg-devtools-stack" style={{ maxHeight: "16rem", "--jg-devtools-gap": "0.125rem", overflow: "auto" }}>
       {rows.map((row, index) => (
-        <div key={index} className="flex items-baseline justify-between gap-3">
-          <span className="text-neutral-300">{row.action}</span>
-          <span className="font-mono text-neutral-100">
+        <div key={index} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "0.75rem" }}>
+          <span style={{ color: "#d4d4d4" }}>{row.action}</span>
+          <span style={{ fontFamily: "ui-monospace, SFMono-Regular, Consolas, monospace", color: "#f5f5f5" }}>
             {row.codes}
-            {row.mode !== "press" ? <span className="ml-1 text-[9px] uppercase text-neutral-500">{row.mode}</span> : null}
+            {row.mode !== "press" ? <span style={{ marginLeft: "0.25rem", fontSize: "9px", textTransform: "uppercase", color: "#737373" }}>{row.mode}</span> : null}
           </span>
         </div>
       ))}
