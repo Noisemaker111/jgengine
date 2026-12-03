@@ -162,6 +162,7 @@ function isRegistered(value: unknown): value is AnyRegisteredFunction {
 
 function isModuleLike(value: unknown): value is Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  if (Object.prototype.toString.call(value) === "[object Module]") return true;
   const proto = Object.getPrototypeOf(value);
   return proto === null || proto === Object.prototype;
 }
