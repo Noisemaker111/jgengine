@@ -7,7 +7,7 @@ import type { MultiplayerSession } from "@jgengine/core/runtime/transport";
 import { CrewDoor, CrewDoorContext, type CrewConnection } from "./CrewDoor";
 import { game, makePizzaGame } from "./game.config";
 import { dialPizzaRoom } from "./network/dialPizzaRoom";
-import { goalFor, offeredOrder, screenStore } from "./runtime";
+import { goalFor, offeredOrder, receiptFor, screenStore } from "./runtime";
 
 const editor = () => import("@jgengine/editor");
 
@@ -73,9 +73,12 @@ export function HarborApp({ playable = game, onContextReady, embedded = false }:
           const ctx = replica.current;
           const given = args.input !== null && typeof args.input === "object" ? args.input : {};
           if (ctx === null || "orderId" in given) return backend.transport.runCommand(args);
-          if (args.command === "pizza.use" && !screenStore.read(ctx).receipt) {
+          if (args.command === "pizza.use") {
+            const receipt = screenStore.read(ctx).receipt ? receiptFor(ctx) : null;
+            if (receipt !== null) return backend.transport.runCommand({ ...args, command: "pizza.receipt.fold", input: { orderId: receipt.orderId } });
             const goal = goalFor(ctx);
             if (goal !== null) return backend.transport.runCommand({ ...args, input: { ...given, orderId: goal.action.orderId, step: goal.label } });
+            return Promise.resolve({ ok: false, reason: "no-ticket" });
           }
           if (args.command === "pizza.accept") {
             const offer = offeredOrder(ctx);

@@ -23,7 +23,7 @@ type LoopMode = "offline" | "host" | "client";
 const CREW_MODELS = new Map([["seat1", "street_runner"], ["seat2", "ped_beach"], ["seat3", "contact_marco"], ["seat4", "ped_city"]]);
 
 export const PIZZA_ROOM_INTENTS = [
-  "pizza.use", "pizza.stock", "pizza.bike", "pizza.scooter", "pizza.dismount", "pizza.ticket", "pizza.accept", "pizza.focus", "pizza.pause",
+  "pizza.use", "pizza.receipt.fold", "pizza.stock", "pizza.bike", "pizza.scooter", "pizza.dismount", "pizza.ticket", "pizza.accept", "pizza.focus", "pizza.pause",
 ] as const;
 
 export const RIDE: Record<Ride, { label: string; speed: number; capacity: number }> = {
@@ -441,6 +441,10 @@ function onInit(ctx: GameContext, mode: LoopMode) {
     apply: (c, input) => { if (mode !== "client") apply(c, input); },
   });
   intent("pizza.use", (c, input) => announce(c, interact(c, input)));
+  intent("pizza.receipt.fold", (c, input) => {
+    const receipt = receiptFor(c);
+    if (receipt !== null && receipt.orderId === ticketId(input)) updateScreen(c, { receipt: false });
+  });
   intent("pizza.stock", (c) => announce(c, perform(c, { type: "restock" })));
   intent("pizza.bike", (c) => announce(c, switchRide(c, "pizza-bike")));
   intent("pizza.scooter", (c) => announce(c, switchRide(c, "pizza-scooter")));

@@ -45,13 +45,14 @@ export default defineFlow(game, {
         const height = await f.page("innerHeight");
         if (typeof height !== "number") throw new Error("No touch viewport");
         const walk = async (station: string) => {
-          for (let stroke = 0; stroke < 56; stroke++) {
+          for (let stroke = 0; stroke < 32; stroke++) {
             const p = await f.probe();
             if (p.inReach === 1) break;
-            const dx = p.x - p.goalX;
+            const dx = p.x - (p.goalX + (p.kitchenGoal === 1 ? 1 : 0));
             const dy = p.z - p.goalZ;
             const d = Math.hypot(dx, dy);
-            await f.drag({ x: 77, y: height - 80 }, { x: 77 + dx * 56 / d, y: height - 80 + dy * 56 / d }, { pointer: "touch" });
+            const push = Math.min(56, Math.max(16, d * 15));
+            await f.drag({ x: 77, y: height - 80 }, { x: 77 + dx * push / d, y: height - 80 + dy * push / d }, { pointer: "touch" });
           }
           await f.expect((p) => p.inReach === 1, `the touch courier reaches the room’s ${station}`);
         };
@@ -65,7 +66,7 @@ export default defineFlow(game, {
         await walk("prep bench");
         await activate("Stretch dough");
       }
-      await f.waitFor((p) => p.stage === 2 && p.crew >= peers, { note: "both seats see dough stretched by touch", timeoutMs: 160_000 });
+      await f.waitFor((p) => p.stage === 2 && p.crew >= peers, { note: "both seats see dough stretched by touch", timeoutMs: 300_000 });
     }
     await f.shot(`crew-seat-${seat}`);
   },

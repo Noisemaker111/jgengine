@@ -9,7 +9,7 @@ import type { WorldSyncFrame } from "@jgengine/core/runtime/transport";
 import { createWorldMirror } from "@jgengine/core/runtime/worldMirror";
 import { fileWorldStore } from "@jgengine/node/fileWorldStore";
 import { makePizzaGame } from "../game.config";
-import { location, PIZZA_ROOM_INTENTS, receiptFor, shopStore } from "../runtime";
+import { location, PIZZA_ROOM_INTENTS, receiptFor, screenStore, shopStore } from "../runtime";
 import { dialPizzaRoom } from "./dialPizzaRoom";
 import { PIZZA_GAME_ID } from "./room";
 import { startPizzaRoom, type PizzaRoomOptions } from "../../../server/startPizzaRoom";
@@ -55,6 +55,7 @@ test("a dropped courier reclaims a real handoff and one paid pie survives a host
         return joined;
       },
       use: (input: object = {}) => run("pizza.use", input),
+      fold: (orderId: string) => run("pizza.receipt.fold", { orderId }),
       move: (analog: Record<string, number>) => run(INPUT_COMMAND, { held: Object.keys(analog), pointer: null, analog, seq: ++seq }),
       position: () => synced ? ctx.scene.entity.get(userId)?.position : undefined,
       close() {
@@ -66,6 +67,8 @@ test("a dropped courier reclaims a real handoff and one paid pie survives a host
   };
   const cook = connect("seat1");
   let courier = connect("seat2");
+  const assistants = [connect("seat3"), connect("seat4")];
+  const fifth = connect("seat5");
   let reopened: ReturnType<typeof connect> | undefined;
   const until = async (condition: () => boolean, note: string) => {
     const end = performance.now() + 2_000;
@@ -143,9 +146,24 @@ test("a dropped courier reclaims a real handoff and one paid pie survives a host
     expect(payment.total).toBe(payment.base + payment.tip);
     expect(receiptFor(cook.ctx)).toBeNull();
     expect(shared()).toMatchObject({ cash: 3000 + payment.total, delivered: 1, failed: 0, rating: 5 });
-    await courier.use();
-    await courier.use();
+    await courier.fold("outdated-slip");
+    expect(screenStore.read(courier.ctx).receipt).toBe(true);
+    await courier.fold(ticketId);
+    await until(() => !screenStore.read(courier.ctx).receipt, "the courier folds this receipt");
+    await courier.fold(ticketId);
     expect(shared().cash).toBe(3000 + payment.total);
+    for (const seat of assistants) expect(await seat.join()).toMatchObject({ ok: true, isNew: true });
+    expect(await fifth.join()).toEqual({ ok: false, reason: "full" });
+    await until(() => ["seat1", "seat2", "seat3", "seat4"].every(id => cook.ctx.scene.entity.get(id) !== null), "all four avatars replicate");
+    const frames = ["seat1", "seat2", "seat3", "seat4"].map(id => cook.ctx.scene.entity.get(id)!);
+    expect(new Set(frames.map(entity => entity.name)).size).toBe(4);
+    expect(new Set(frames.map(entity => entity.position.join(","))).size).toBe(4);
+    for (const frame of frames.slice(2)) {
+      const [x, , z] = location(`pizza-crew-${frame.id}`)!;
+      expect([frame.position[0], frame.position[2]]).toEqual([x, z]);
+    }
+    for (const seat of assistants) seat.close();
+    fifth.close();
     cook.close();
     courier.close();
     await host.close();
@@ -159,6 +177,8 @@ test("a dropped courier reclaims a real handoff and one paid pie survives a host
     expect(restored.orders.find((order) => order.id === ticketId)?.stage).toBe("delivered");
     expect(restored.receipt).toMatchObject({ orderId: ticketId, total: payment.total });
   } finally {
+    for (const seat of assistants) seat.close();
+    fifth.close();
     cook.close();
     courier.close();
     reopened?.close();

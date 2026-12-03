@@ -261,7 +261,7 @@ function Slip() {
     {amount("Bake / heat / recipe", `${receipt.bake}/${receipt.heat}/${receipt.match}`)}
     {amount("Time left", time(receipt.remaining))}
     <RuneLabel value={receipt.reason} family={BODY} color={INK} size={15} />
-    <Stamp command={{ name: "pizza.use" }}>Fold receipt</Stamp>
+    <Stamp command={{ name: "pizza.receipt.fold", input: { orderId: receipt.orderId } }}>Fold receipt</Stamp>
   </RuneView>;
 }
 

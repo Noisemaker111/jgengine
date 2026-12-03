@@ -340,3 +340,36 @@ test("a live tab with an expired resume ticket returns to its entrance after a c
     await host.close();
   }
 });
+
+test.each([true, false])("an interrupted resume releases the seat (old socket already closed: %s)", async (dropped) => {
+  const graceMs = 150;
+  const host = await startPizzaRoom({
+    roomId: ROOM, world, intentCommands: [], autoTick: false, graceMs,
+    authorizeSeat: ({ userId, token }) => token === `fixture-seat-${userId}`,
+  });
+  const first = connect(host, "alice", { onRoomLost: () => {} });
+  let resume: Client | undefined;
+  let replacement: Client | undefined;
+  try {
+    const admitted = await join(first);
+    if (!admitted.ok || admitted.resumeTicket === undefined) throw new Error("Fixture did not get a resume ticket");
+    host.tick(0.05);
+    if (dropped) first.close();
+    resume = connect(host, "alice", { token: admitted.resumeTicket.token });
+    await resume.session.backend.browse({ gameId: PIZZA_GAME_ID });
+    resume.close();
+    await Bun.sleep(2 * graceMs);
+    host.tick(1);
+    replacement = connect(host, "alice");
+    expect(await join(replacement)).toMatchObject({ ok: true, isNew: false });
+    const view = observe(replacement);
+    await until(() => view.state().baselines === 1);
+    expect(valueAt(view.state().snapshot, "ticks")).toBe(1);
+    view.stop();
+  } finally {
+    first.close();
+    resume?.close();
+    replacement?.close();
+    await host.close();
+  }
+});
