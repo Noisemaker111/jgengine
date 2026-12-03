@@ -550,7 +550,7 @@ export function createRunSession(
 
   /** The live run as the pit would restore it: parts, route, clocks, haul-side details. */
   function checkpointNow(): ParkedRun {
-    return { version: 1, track: track.id, position: pose.position, heading: pose.heading, runTime, partIds: installed.map(entry => entry.id), collectedIds: [...collected], gateIds: [...gateAnnounced], raceMarks: standings.checkpoint(), rivals: opponents.checkpoint(), armorSaveArmed, armorSavesUsed, nearMissCount, closestGap: Number.isFinite(closestGap) ? closestGap : 0, wasNear, announcedSurge };
+    return { version: 1, track: track.id, position: pose.position, heading: pose.heading, runTime, partIds: installed.map(entry => entry.id), collectedIds: [...collected], gateIds: [...gateAnnounced], race: { marks: standings.checkpoint(), rivals: opponents.checkpoint() }, armorSaveArmed, armorSavesUsed, nearMissCount, closestGap: Number.isFinite(closestGap) ? closestGap : 0, wasNear, announcedSurge };
   }
 
   function parkRun(): void {
@@ -765,8 +765,8 @@ export function createRunSession(
           collected = new Set(checkpoint.collectedIds);
           gateAnnounced = new Set(checkpoint.gateIds);
           runTime = checkpoint.runTime;
-          if (checkpoint.rivals !== undefined) opponents.restore(checkpoint.rivals);
-          standings.restore(checkpoint.raceMarks ?? [], runTime);
+          if (checkpoint.race !== undefined) opponents.restore(checkpoint.race.rivals);
+          standings.restore(checkpoint.race?.marks ?? [], runTime);
           armorSaveArmed = checkpoint.armorSaveArmed;
           armorSavesUsed = checkpoint.armorSavesUsed;
           nearMissCount = checkpoint.nearMissCount;
@@ -775,7 +775,7 @@ export function createRunSession(
           announcedSurge = checkpoint.announcedSurge;
           vehicle.resetTo(checkpoint.position, checkpoint.heading);
           pose = restPose(checkpoint.position, checkpoint.heading);
-          if (checkpoint.rivals !== undefined) standings.update(runTime, placedRacers());
+          if (checkpoint.race !== undefined) standings.update(runTime, placedRacers());
           announcedPlace = standings.placeOf(PLAYER_RACER_ID);
           // A parked build is restored undamaged: the checkpoint stores parts, not dents.
           damage.reset();

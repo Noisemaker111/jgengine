@@ -73,9 +73,12 @@ test("parked runs accept old saves and reject invalid race marks", () => {
   } satisfies ParkedRun;
   const split = { time: 10, positions: { player: [0, 0, 110] } };
   expect(readParkedRun(legacy)).toEqual(legacy);
-  expect(readParkedRun({ ...legacy, raceMarks: [split] })?.raceMarks).toEqual([split]);
+  expect(readParkedRun({ ...legacy, race: { marks: [], rivals: [] } })?.race?.marks).toEqual([]);
+  expect(readParkedRun({ ...legacy, race: { marks: [split], rivals: [] } })?.race?.marks).toEqual([split]);
+  expect(readParkedRun({ ...legacy, race: { rivals: [] } })).toBeNull();
+  expect(readParkedRun({ ...legacy, race: { marks: [split] } })).toBeNull();
   for (const raceMarks of [[{ ...split, time: 13 }], [split, { ...split, time: 9 }], [{ ...split, positions: { player: [0, null, 110] } }],
     [{ ...split, positions: { player: [0, 0, 150] } }], Array(10).fill(split)]) {
-    expect(readParkedRun({ ...legacy, raceMarks })).toBeNull();
+    expect(readParkedRun({ ...legacy, race: { marks: raceMarks, rivals: [] } })).toBeNull();
   }
 });
