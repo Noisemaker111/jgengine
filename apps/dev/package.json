@@ -12,6 +12,7 @@
   "dependencies": {
     "@jgengine-examples/studios": "workspace:*",
     "@jgengine/rapier": "workspace:*",
+    "@jgengine/cloudflare": "workspace:*",
     "@jgengine/convex": "workspace:*",
     "convex": "catalog:",
     "three": "catalog:"

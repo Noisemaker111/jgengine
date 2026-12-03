@@ -78,6 +78,8 @@ export const resolvedRun = (): readonly string[] => viewOverrides.run ?? RUN;
 export const resolvedSettleMs = (): number | undefined => viewOverrides.settleMs;
 const repoPreview = import.meta.env["VITE_JG_REPO_PREVIEW"] === "1";
 export const WS_URL = repoPreview ? undefined : (import.meta.env["VITE_JG_WS_URL"] as string | undefined)?.trim() || undefined;
+/** The game's Cloudflare backend Worker; `jgengine dev` and preview builds set it. */
+export const BACKEND_URL = (import.meta.env["VITE_JG_BACKEND_URL"] as string | undefined)?.trim() || undefined;
 export const CONVEX_URL = repoPreview ? undefined : (import.meta.env["VITE_CONVEX_URL"] as string | undefined)?.trim() || undefined;
 export const P2P_ROLE = urlParams.get("p2p");
 

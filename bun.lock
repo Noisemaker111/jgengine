@@ -41,6 +41,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@jgengine-examples/studios": "workspace:*",
+        "@jgengine/cloudflare": "workspace:*",
         "@jgengine/convex": "workspace:*",
         "@jgengine/rapier": "workspace:*",
         "convex": "catalog:",

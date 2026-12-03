@@ -5,6 +5,7 @@ import { parseEffectsPreview, PREVIEW_EFFECTS, withEffectsPreview } from "./effe
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import { GamePlayerShell } from "@jgengine/core/shell/GamePlayerShell.draw";
 import { GameUiPreview, type UiPreviewScenario } from "@jgengine/core/shell/GameUiPreview.draw";
+import { resolveCloudflareMultiplayer } from "@jgengine/cloudflare/engine/resolveCloudflareMultiplayer";
 import { resolveConvexMultiplayer } from "@jgengine/convex/resolveConvexMultiplayer";
 import {
   resolvePeerShellMultiplayer,
@@ -16,6 +17,7 @@ import { LOOK_PRESETS, type LookPreset } from "@jgengine/core/render/lookPreset"
 import { BootLoading } from "@jgengine/core/boot/bootScreen.view";
 
 import {
+  BACKEND_URL,
   CONVEX_URL,
   LOOK,
   LOOK_FROM,
@@ -103,6 +105,7 @@ export function DevApp({ gameId }: { gameId: string }) {
           void resolvePeerShellMultiplayer({ gameId, role: P2P_ROLE }).then(setMultiplayer);
         } else {
           setMultiplayer(
+            resolveCloudflareMultiplayer({ game: loaded.game, gameId, url: BACKEND_URL }) ??
             resolveConvexMultiplayer({
               game: loaded.game,
               gameId,

@@ -34,5 +34,8 @@ export default defineBackend({ schema, functions: { notes } });
 | `@jgengine/cloudflare/accounts` | `createAccounts(url)`: guest, email and password, refresh, sign-out |
 | `@jgengine/cloudflare/test` | `createTestBackend(definition)`: the whole backend in memory for `bun test` |
 | `@jgengine/cloudflare/worker` | `createBackendWorker(definition)`: what the generated Worker entry calls |
+| `@jgengine/cloudflare/engine/server` | The engine's multiplayer host: `jgengineTables()`, `createGameServerFunctions`, `createPresenceFunctions`, `createChatFunctions`, `createLeaderboardFunctions`, `createClientErrorFunctions`, `jgengineCronSpecs`, and the helpers they share |
+| `@jgengine/cloudflare/engine/worldPresence`, `.../engine/territory` | Indexed world presence and territory hydration for hosts that own their own auth |
+| `@jgengine/cloudflare/engine/createCloudflareGameBackend` | The client half: a `LiveGameBackend` (transport, feeds, presence, chat) over a `BackendClient`; `multiplayer: cloudflare()` resolves to it |
 
 Part of [JGengine](https://github.com/Noisemaker111/jgengine). Apache-2.0.
