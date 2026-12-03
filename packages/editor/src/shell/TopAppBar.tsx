@@ -1,10 +1,14 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { useEffect, useRef, useState } from "@jgengine/core/ui/jsx";
+import type { RuneElement } from "@jgengine/core/ui/rune/element";
+import { useRuneViewport } from "@jgengine/core/ui/rune/elements.view";
+import { RuneLabel, RuneView } from "@jgengine/core/ui/rune/primitives.view";
 
 import { formatSavedRelative } from "./formatSavedRelative";
-import { Icon } from "./icons";
-import { BORDER, FOCUS_RING } from "./theme";
-import { IconButton, Kbd, ToolbarDivider } from "./ui";
+import type { IconName } from "./icons";
+import { EditorRuneButton, editorRuneTheme } from "./runeChrome";
+
+const C = editorRuneTheme.colors;
 
 /** @internal Re-export for historical TopAppBar importers. */
 export { formatSavedRelative } from "./formatSavedRelative";
@@ -30,40 +34,17 @@ function SaveStatus({
     return () => window.clearInterval(id);
   }, [dirty, lastSavedAt]);
 
-  if (saveState === "saving") {
-    return (
-      <span className="flex items-center gap-1.5 text-[11px] text-neutral-400">
-        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-400" />
-        Saving…
-      </span>
-    );
-  }
-  if (saveState === "error") {
-    return (
-      <span className="flex items-center gap-1.5 text-[11px] text-rose-300">
-        <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
-        Save failed
-      </span>
-    );
-  }
-  if (dirty) {
-    return (
-      <span className="flex items-center gap-1.5 text-[11px] text-amber-300/90" title="Unsaved edits">
-        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-        Unsaved changes
-      </span>
-    );
-  }
   const relative = lastSavedAt === null ? null : formatSavedRelative(lastSavedAt);
-  const label = relative === null ? "Saved" : relative === "just now" ? "Saved just now" : `Saved ${relative}`;
+  const savedLabel = relative === null ? "Saved" : relative === "just now" ? "Saved just now" : `Saved ${relative}`;
+  const [label, color, tooltip] = saveState === "saving" ? ["Saving…", C.cyan, "Saving…"]
+    : saveState === "error" ? ["Save failed", C.rose, "Save failed"]
+    : dirty ? ["Unsaved changes", C.amber, "Unsaved edits"]
+    : [savedLabel, C.green, lastSavedAt === null ? "All edits saved" : `Last saved ${new Date(lastSavedAt).toLocaleString()}`];
   return (
-    <span
-      className="flex items-center gap-1.5 text-[11px] text-neutral-500"
-      title={lastSavedAt === null ? "All edits saved" : `Last saved ${new Date(lastSavedAt).toLocaleString()}`}
-    >
-      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/80" />
-      {label}
-    </span>
+    <RuneView layout="row" items="center" gap={5} shrink={false} tooltip={tooltip}>
+      <RuneView width={6} height={6} radius={3} fill={color} />
+      <RuneLabel value={label} size={11} color={C.muted} />
+    </RuneView>
   );
 }
 
@@ -123,152 +104,102 @@ export function TopAppBar({
   onResetLayout: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (menuRef.current !== null && !menuRef.current.contains(event.target as Node)) setMenuOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
-    };
-    window.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [menuOpen]);
-
-  const menuItem =
-    `flex w-full items-center gap-2 rounded-[5px] px-2.5 py-1.5 text-left text-[12px] text-neutral-300 transition-colors hover:bg-cyan-500/15 hover:text-cyan-100 ${FOCUS_RING}`;
+  const menuTrigger = useRef<RuneElement>(null);
+  const { width } = useRuneViewport();
+  const compact = width < 760;
+  const iconWidth = compact ? 23 : 30;
+  const button = { width: iconWidth, minWidth: iconWidth, iconSize: compact ? 13 : 15 };
+  const action = compact ? button : { padding: [0, 10, 0, 10] as const };
+  const menuItems = [
+    { label: "Import scene JSON…", icon: "import", run: onImport },
+    { label: "Export scene JSON", icon: "export", run: onExport },
+    { label: "Copy JSON to clipboard", icon: "copy", run: onCopyJson },
+    { label: "Reset panel layout", icon: "panel", run: onResetLayout },
+    { label: "Keyboard shortcuts", icon: "help", run: onToggleHelp },
+  ] satisfies readonly { label: string; icon: IconName; run: () => void }[];
+  const closeMenu = () => {
+    setMenuOpen(false);
+    menuTrigger.current?.focus();
+  };
 
   return (
-    <header
-      className={`pointer-events-auto relative z-[60] flex h-12 shrink-0 items-center gap-2 border-b ${BORDER} bg-[#111318] px-2.5`}
-    >
-      <div className="flex min-w-0 items-center gap-2.5">
-        {onExitToGame !== undefined ? (
-          <button
-            type="button"
-            onClick={onExitToGame}
-            title={`${exitLabel} (F2+Q)`}
-            className={`flex h-8 shrink-0 items-center gap-1.5 rounded-[6px] border border-white/[0.08] bg-black/30 pl-2 pr-2.5 text-[12px] text-neutral-300 transition-colors hover:border-white/[0.16] hover:bg-white/[0.06] hover:text-neutral-100 ${FOCUS_RING}`}
-          >
-            <Icon name="chevronRight" size={14} className="rotate-180" />
-            {exitLabel}
-          </button>
-        ) : null}
-        <div
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-gradient-to-br from-cyan-500/30 to-indigo-500/25 text-[11px] font-bold tracking-wide text-cyan-200 ring-1 ring-inset ring-cyan-400/30"
-          aria-hidden="true"
-        >
-          JG
-        </div>
-        <div className="min-w-0 leading-tight">
-          <div className="truncate text-[13px] font-semibold text-neutral-100">{gameId}</div>
-          <div className="text-[10px] text-neutral-500">Scene Editor</div>
-        </div>
-        <div className="ml-1 hidden md:block">
-          <SaveStatus dirty={dirty} saveState={saveState} lastSavedAt={lastSavedAt} />
-        </div>
-      </div>
-
-      <div className="flex flex-1 justify-center px-2">
-        <button
-          type="button"
-          onClick={onOpenPalette}
-          aria-label="Open command palette"
-          className={`flex h-8 w-full max-w-[420px] items-center gap-2 rounded-[6px] border border-white/[0.08] bg-black/30 px-3 text-[12px] text-neutral-500 transition-colors hover:border-white/[0.14] hover:text-neutral-400 ${FOCUS_RING}`}
-        >
-          <Icon name="search" size={13} />
-          <span className="min-w-0 flex-1 truncate text-left">Search or run a command…</span>
-          <span className="hidden items-center gap-0.5 sm:flex">
-            <Kbd>Ctrl</Kbd>
-            <Kbd>K</Kbd>
-          </span>
-        </button>
-      </div>
-
-      <div className="flex shrink-0 items-center gap-1">
-        <IconButton icon="undo" label="Undo (Ctrl+Z)" onClick={onUndo} disabled={!canUndo} tone="ghost" />
-        <IconButton icon="redo" label="Redo (Ctrl+Y)" onClick={onRedo} disabled={!canRedo} tone="ghost" />
-        <ToolbarDivider />
-        <button
-          type="button"
-          onClick={onPlay}
-          className={`flex h-8 items-center gap-1.5 rounded-[6px] bg-emerald-600 px-3.5 text-[12px] font-semibold text-white shadow-sm shadow-emerald-950/40 transition-colors hover:bg-emerald-500 ${FOCUS_RING}`}
-          title="Enter Play mode (F2+E toggles back)"
-        >
-          <Icon name="play" size={12} />
-          Play
-        </button>
-        <IconButton icon="pause" label="Pause — available in Play mode" disabled />
-        <IconButton icon="step" label="Step one frame — available in Play mode" disabled />
-        <ToolbarDivider />
-        <IconButton icon="walk" label="Walk the world" onClick={onWalk} tone="ghost" />
-        <IconButton icon="panel" label="Lay out HUD panels" onClick={onHud} tone="ghost" />
-        <ToolbarDivider />
-        {saveAvailable ? (
-          <button
-            type="button"
-            onClick={onSave}
-            disabled={saveState === "saving"}
-            title={saveError ?? "Write the scene to the game's editor.scene.json (Ctrl+S)"}
-            className={`flex h-8 items-center gap-1.5 rounded-[6px] px-3 text-[12px] font-medium transition-colors ${FOCUS_RING} ${
-              saveState === "error"
-                ? "bg-rose-600/90 text-white hover:bg-rose-500"
-                : dirty
-                  ? "bg-cyan-600 text-white shadow-sm shadow-cyan-950/40 hover:bg-cyan-500"
-                  : "border border-white/[0.07] bg-[#191d24] text-neutral-400 hover:bg-[#1f242d]"
-            }`}
-          >
-            <Icon name="save" size={12} />
-            {saveState === "saving" ? "Saving…" : saveState === "error" ? "Retry save" : "Save"}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onExport}
-            title="Download the scene document JSON"
-            className={`flex h-8 items-center gap-1.5 rounded-[6px] border border-cyan-400/30 bg-cyan-500/15 px-3 text-[12px] font-medium text-cyan-200 transition-colors hover:bg-cyan-500/25 ${FOCUS_RING}`}
-          >
-            <Icon name="export" size={12} />
-            Export
-          </button>
+    <>
+      <RuneView pin={[0, 0, 0, null]} variant="appBar" layout="row" items="center" drag
+        gap={compact ? 4 : 8} padding={compact ? [0, 5, 0, 5] : [0, 9, 0, 9]}
+      >
+        {onExitToGame === undefined ? null : (
+          <EditorRuneButton {...action} variant="button" icon="close" {...(compact ? {} : { label: exitLabel })}
+            tooltip={`${exitLabel} (F2+Q)`} run={onExitToGame} />
         )}
-        <div className="relative" ref={menuRef}>
-          <IconButton
-            icon="settings"
-            label="Editor menu"
-            onClick={() => setMenuOpen((value) => !value)}
-            active={menuOpen}
-            tone="ghost"
-          />
-          {menuOpen ? (
-            <div className="absolute right-0 top-9 z-[70] w-56 rounded-[8px] border border-white/10 bg-[#14171d] p-1.5 shadow-2xl shadow-black/60">
-              <button type="button" className={menuItem} onClick={() => { setMenuOpen(false); onImport(); }}>
-                <Icon name="import" size={13} /> Import scene JSON…
-              </button>
-              <button type="button" className={menuItem} onClick={() => { setMenuOpen(false); onExport(); }}>
-                <Icon name="export" size={13} /> Export scene JSON
-              </button>
-              <button type="button" className={menuItem} onClick={() => { setMenuOpen(false); onCopyJson(); }}>
-                <Icon name="copy" size={13} /> Copy JSON to clipboard
-              </button>
-              <div className="my-1 h-px bg-white/[0.07]" />
-              <button type="button" className={menuItem} onClick={() => { setMenuOpen(false); onResetLayout(); }}>
-                <Icon name="panel" size={13} /> Reset panel layout
-              </button>
-              <button type="button" className={menuItem} onClick={() => { setMenuOpen(false); onToggleHelp(); }}>
-                <Icon name="help" size={13} /> Keyboard shortcuts
-              </button>
-            </div>
-          ) : null}
-        </div>
-        <IconButton icon="help" label="Keyboard shortcuts (?)" onClick={onToggleHelp} tone="ghost" />
-      </div>
-    </header>
+        <RuneView layout="row" items="center" gap={compact ? 4 : 8} shrink={false}>
+          <RuneView width={compact ? 20 : 28} height={compact ? 22 : 28} radius={6}
+            fill="#173745" border={{ width: 1, color: "#22d3ee4d" }} items="center" justify="center">
+            <RuneLabel value="JG" color={C.cyan} size={compact ? 9 : 11} weight={700} />
+          </RuneView>
+          <RuneView maxWidth={compact ? 39 : width < 1000 ? 88 : 180}>
+            <RuneLabel value={gameId} height={15} clip size={compact ? 10 : 13} weight={650} />
+            {compact ? null : <RuneLabel value="Scene Editor" size={10} color={C.muted} />}
+          </RuneView>
+        </RuneView>
+        {width >= 1000 ? <SaveStatus dirty={dirty} saveState={saveState} lastSavedAt={lastSavedAt} /> : null}
+        <RuneView grow={1} shrink minWidth={iconWidth} items="center" justify="center">
+          <EditorRuneButton {...(compact ? button : { width: { fraction: 1 }, maxWidth: 420, padding: [0, 8, 0, 8] })}
+            icon="search" variant="button" color={C.subtle} tooltip="Open command palette (Ctrl+K)"
+            accessibleLabel="Open command palette" run={onOpenPalette}>
+            {compact ? null : (
+              <>
+                <RuneLabel value="Search or run a command…" grow={1} height={14} clip />
+                {width >= 900 ? <RuneLabel value="Ctrl+K" size={10} mono shrink={false} /> : null}
+              </>
+            )}
+          </EditorRuneButton>
+        </RuneView>
+        <RuneView layout="row" items="center" gap={compact ? 2 : 4} shrink={false}>
+          <EditorRuneButton {...button} icon="undo" tooltip="Undo (Ctrl+Z)" run={onUndo} disabled={!canUndo} />
+          <EditorRuneButton {...button} icon="redo" tooltip="Redo (Ctrl+Y)" run={onRedo} disabled={!canRedo} />
+          {compact ? null : <RuneView width={1} height={16} fill={C.line} />}
+          <EditorRuneButton {...action} icon="play" {...(compact ? {} : { label: "Play" })}
+            tooltip="Enter Play mode (F2+E toggles back)" run={onPlay} fill="#047857" hover="#059669" />
+          <EditorRuneButton {...button} icon="pause" tooltip="Pause — available in Play mode" disabled />
+          <EditorRuneButton {...button} icon="step" tooltip="Step one frame — available in Play mode" disabled />
+          {compact ? null : <RuneView width={1} height={16} fill={C.line} />}
+          <EditorRuneButton {...button} icon="walk" tooltip="Walk the world" run={onWalk} />
+          <EditorRuneButton {...button} icon="panel" tooltip="Lay out HUD panels" run={onHud} />
+          {compact ? null : <RuneView width={1} height={16} fill={C.line} />}
+          {saveAvailable ? (
+            <EditorRuneButton {...action} variant="button" icon="save"
+              {...(compact ? {} : { label: saveState === "saving" ? "Saving…" : saveState === "error" ? "Retry save" : "Save" })}
+              tooltip={saveError ?? "Write the scene to the game's editor.scene.json (Ctrl+S)"}
+              run={onSave} disabled={saveState === "saving"}
+              {...(saveState === "error" ? { fill: "#be123c", hover: "#e11d48" }
+                : dirty ? { fill: "#0e7490", hover: "#0891b2" } : {})} />
+          ) : (
+            <EditorRuneButton {...action} icon="export" active {...(compact ? {} : { label: "Export" })}
+              tooltip="Download the scene document JSON" run={onExport} />
+          )}
+          <EditorRuneButton {...button} ref={menuTrigger} icon="settings" tooltip="Editor menu" active={menuOpen}
+            run={() => setMenuOpen(true)} />
+          <EditorRuneButton {...button} icon="help" tooltip="Keyboard shortcuts (?)" run={onToggleHelp} />
+        </RuneView>
+      </RuneView>
+      {menuOpen ? (
+        <RuneView pin={[0, 0, 0, 0]} modal role="dialog" label="Editor menu" onBack={closeMenu}>
+          <RuneView pin={[0, 0, 0, 0]} onDrag={({ phase, cancelled }) => {
+            if (phase === "up" && !cancelled) closeMenu();
+          }} />
+          <RuneView pin={[null, 43, compact ? 30 : 47, null]} drag
+            width={224} gap={2} padding={6} radius={8} fill="#14171d"
+            border={{ width: 1, color: C.line }} shadow={{ y: 8, blur: 18, color: "#00000099" }}>
+            {menuItems.map(({ label, icon, run }, index) => (
+              <RuneView key={label} gap={3}>
+                {index === 3 ? <RuneView height={1} fill={C.line} /> : null}
+                <EditorRuneButton label={label} icon={icon} justify="start" height={29} padding={[0, 7, 0, 7]}
+                  run={() => { closeMenu(); run(); }} />
+              </RuneView>
+            ))}
+          </RuneView>
+        </RuneView>
+      ) : null}
+    </>
   );
 }

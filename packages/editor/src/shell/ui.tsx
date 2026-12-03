@@ -132,7 +132,7 @@ export function PanelTabs<T extends string>({
   ariaLabel: string;
 }) {
   return (
-    <div role="tablist" aria-label={ariaLabel} className="flex h-8 shrink-0 items-center gap-0.5 border-b border-white/[0.07] px-1.5">
+    <div role="tablist" aria-label={ariaLabel} className="flex h-8 shrink-0 items-center gap-0.5 overflow-x-auto border-b border-white/[0.07] px-1.5">
       {tabs.map((tab) => {
         const selected = tab.id === active;
         return (
@@ -142,7 +142,7 @@ export function PanelTabs<T extends string>({
             role="tab"
             aria-selected={selected}
             onClick={() => onSelect(tab.id)}
-            className={`flex h-6.5 items-center gap-1.5 rounded-[5px] px-2.5 text-[11px] transition-colors ${FOCUS_RING} ${
+            className={`flex h-6.5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[5px] px-2.5 text-[11px] transition-colors ${FOCUS_RING} ${
               selected ? "bg-white/[0.08] text-neutral-100" : "text-neutral-500 hover:bg-white/[0.04] hover:text-neutral-300"
             }`}
           >
@@ -156,7 +156,7 @@ export function PanelTabs<T extends string>({
           </button>
         );
       })}
-      {trailing !== undefined ? <div className="ml-auto flex items-center gap-1">{trailing}</div> : null}
+      {trailing !== undefined ? <div className="ml-auto flex shrink-0 items-center gap-1">{trailing}</div> : null}
     </div>
   );
 }

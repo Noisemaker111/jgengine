@@ -2,9 +2,11 @@ import { RuneUi, addRuneFonts, type RuneUiEvent } from "../runeUi.view";
 import { RuneNode, nativeEnabled, nativeLabel, nativeSpec, visibleNativeNodes, type RuneTreeSink } from "./nativeTree";
 import { menuIntentForKey, menuIntentForPadButton, menuIntentForPadAxis, menuNavMove, shouldRepeatMenuNav, type MenuIntent } from "../../menu/menuNav";
 import { RuneActivation, runeNextFocus } from "./activation";
+import { NativeAccessibility } from "./nativeAccessibility.view";
 import { publishOnPage } from "../../runtime/pageHandle";
 
 const surfaces = new Map<RuneNode, NativeSurface>();
+const tabStops = new WeakMap<HTMLCanvasElement, { count: number; previous: string | null }>();
 
 /** The stacking order of a surface that names none: a game's UI. */
 const GAME_UI_LAYER = 40;
@@ -104,12 +106,14 @@ class NativeSurface {
   private dead = false;
   private readonly abort = new AbortController();
   private readonly bound = new Set<string>();
-  private readonly texts = new Map<string, () => string>();
+  private readonly texts = new Map<string, { read: () => string; last: string }>();
   private readonly props = new Map<string, { id: string; field: string; read: () => unknown; last: string | undefined }>();
   private raf = 0;
   private readonly cleanups: (() => void)[] = [];
   private specs = 0;
   private modal = false;
+  private focusBeforeModal: RuneNode | HTMLElement | null = null;
+  private accessibility: NativeAccessibility | null = null;
   private padFrame = 0;
   private padIntent: MenuIntent | null = null;
   private padPressedAt = 0;
@@ -140,13 +144,32 @@ class NativeSurface {
         this.sync();
       };
       root.onScroll = node => ui.scrollNativeIntoView(node.id);
+      if (root.props.tabNavigation === true) {
+        const canvas = ui.surfaceCanvas;
+        this.accessibility = new NativeAccessibility(canvas, ui.layerId, ui.zIndex);
+        const stop = tabStops.get(canvas) ?? { count: 0, previous: canvas.getAttribute("tabindex") };
+        stop.count += 1;
+        tabStops.set(canvas, stop);
+        canvas.tabIndex = 0;
+        const focus = () => { if (this.editing === null) this.controls(this.visibleNodes())[0]?.focus(); };
+        canvas.addEventListener("focus", focus);
+        this.cleanups.push(() => {
+          canvas.removeEventListener("focus", focus);
+          if (--stop.count !== 0) return;
+          tabStops.delete(canvas);
+          if (stop.previous === null) canvas.removeAttribute("tabindex");
+          else canvas.setAttribute("tabindex", stop.previous);
+        });
+      }
       this.sync();
     }).catch((error: unknown) => {
       if (this.dead) return;
       console.error("degraded: native Rune UI could not start", error);
       window.dispatchEvent(new ErrorEvent("error", { message: `Native Rune UI: ${String(error)}`, error }));
     });
-    const key = (event: KeyboardEvent) => this.key(event);
+    const key = (event: KeyboardEvent) => {
+      if (this.ui === null || !NativeAccessibility.contains(this.ui.surfaceCanvas, event.target)) this.key(event);
+    };
     window.addEventListener("keydown", key, true);
     this.cleanups.push(() => window.removeEventListener("keydown", key, true));
     const release = (event: KeyboardEvent) => { if (menuIntentForKey(event.code) === "confirm") this.releaseKey(); };
@@ -160,7 +183,13 @@ class NativeSurface {
     const tick = () => {
       if (this.dead) return;
       let grew = false;
-      for (const [name, read] of this.texts) if (this.ui?.writeText(name, read()).grew) grew = true;
+      let textChanged = false;
+      for (const [name, binding] of this.texts) {
+        const value = binding.read();
+        if (value !== binding.last) textChanged = true;
+        binding.last = value;
+        if (this.ui?.writeText(name, value).grew) grew = true;
+      }
       if (grew) { this.root.dirty = true; this.sync(); }
       const patches: { id: string; field: string; value: unknown }[] = [];
       for (const bound of this.props.values()) {
@@ -168,6 +197,7 @@ class NativeSurface {
         if (bound.last !== next) { patches.push({ id: bound.id, field: bound.field, value }); bound.last = next; }
       }
       this.ui?.patchNative(patches);
+      if (textChanged || patches.some(({ field }) => field === "hidden" || field === "disabled")) this.accessibility?.sync(this.visibleNodes());
       if (this.texts.size > 0 || this.props.size > 0) this.raf = requestAnimationFrame(tick);
       else this.raf = 0;
     };
@@ -178,8 +208,12 @@ class NativeSurface {
       text: () => this.visibleNodes().filter(node => node.tag === "rune-text").map(nativeLabel).join("\n"),
       point: (label: string) => {
         const wanted = label.toLowerCase();
-        const node = this.visibleNodes().filter(node => nativeEnabled(node) && (node.props.onPress !== undefined || node.tag === "rune-field") && nativeLabel(node).toLowerCase().includes(wanted))
-          .sort((a,b) => nativeLabel(a).length - nativeLabel(b).length)[0];
+        const node = this.visibleNodes().flatMap(node => {
+          if (!nativeEnabled(node) || (node.props.onPress === undefined && node.tag !== "rune-field")) return [];
+          const match = [nativeLabel(node), node.props.tooltip ?? ""].sort((a, b) => a.length - b.length)
+            .find(text => text.toLowerCase().includes(wanted));
+          return match === undefined ? [] : [{ node, score: match.length === wanted.length ? 0 : match.length }];
+        }).sort((a, b) => a.score - b.score)[0]?.node;
         if (node === undefined || this.ui === null) return null;
         const rect = this.ui.nativeRects.get(node.id);
         if (rect === undefined) return null;
@@ -213,15 +247,16 @@ class NativeSurface {
     const ui = this.ui;
     if (ui === null || !this.root.dirty) return;
     const nextBound = new Set<string>();
-    const nextTexts = new Map<string, () => string>();
+    const nextTexts = new Map<string, { read: () => string; last: string }>();
     const nextProps = new Map<string, { id: string; field: string; read: () => unknown; last: string | undefined }>();
     const sink: RuneTreeSink = {
       setSpec: () => {},
       bindNumber: (name, read) => { nextBound.add(name); return ui.bind(name, read); },
       writeNumber: (name, value) => { nextBound.add(name); ui.write(name, value); return ui.slot(name); },
       bindText: (name, read) => {
-        nextTexts.set(name, read);
-        return ui.writeText(name, read()).slots;
+        const value = read();
+        nextTexts.set(name, { read, last: value });
+        return ui.writeText(name, value).slots;
       },
       bindProp: (id, field, read) => {
         const value = read();
@@ -231,7 +266,17 @@ class NativeSurface {
     };
     const spec = nativeSpec(this.root, sink);
     const released = this.modal && !spec.modal;
+    if (!this.modal && spec.modal && this.root.props.tabNavigation === true) {
+      const active = document.activeElement;
+      if (active === ui.surfaceCanvas) this.focusBeforeModal = this.root.focused;
+      else if (active instanceof HTMLElement && active !== document.body && !NativeAccessibility.contains(ui.surfaceCanvas, active)) {
+        this.focusBeforeModal = active;
+      }
+    }
+    const restore = released ? this.focusBeforeModal : null;
+    if (released) this.focusBeforeModal = null;
     this.modal = spec.modal;
+    if (this.editing !== null && !this.visibleNodes().includes(this.editing)) this.leaveField(false, restore === null);
     for (const name of this.bound) if (!nextBound.has(name)) ui.releaseSlot(name);
     for (const name of this.texts.keys()) if (!nextTexts.has(name)) ui.releaseText(name);
     this.bound.clear();
@@ -243,16 +288,25 @@ class NativeSurface {
     ui.setSpec(spec.children.map(node => ({ ...node })), spec.modal);
     this.specs += 1;
     this.root.dirty = false;
+    this.accessibility?.sync(this.visibleNodes());
     this.startTexts();
     this.pollPad();
-    if (released) this.restorePlayFocus();
+    if (released) {
+      const active = document.activeElement;
+      if (restore instanceof HTMLElement && restore.isConnected && !restore.matches(":disabled") && restore.closest("[inert]") === null &&
+          (active === ui.surfaceCanvas || active === document.body)) {
+        restore.focus({ preventScroll: true });
+      } else if (restore instanceof RuneNode && this.visibleNodes().includes(restore) && nativeEnabled(restore) && active === ui.surfaceCanvas) {
+        restore.focus();
+      } else this.restorePlayFocus();
+    }
     this.autoFocusFields();
   }
 
   /** A field marked `autoFocus` takes the keyboard the first time it appears (chat opened by Enter). */
   private autoFocusFields(): void {
     const field = nextAutoFocusField(this.visibleNodes(), this.autoFocused);
-    if (field !== null && this.editing !== field) this.enterField(field, true);
+    if (field !== null && this.editing !== field && !this.accessibility?.isFocused(field)) this.enterField(field, true);
   }
 
   private restorePlayFocus(): void {
@@ -287,6 +341,10 @@ class NativeSurface {
 
   private visibleNodes(): RuneNode[] {
     return visibleNativeNodes(this.root);
+  }
+
+  private controls(nodes: RuneNode[]): RuneNode[] {
+    return nodes.filter(node => nativeEnabled(node) && (node.props.onPress !== undefined || node.props.onValue !== undefined || node.props.onCommit !== undefined || node.tag === "rune-field"));
   }
 
   private event(event: RuneUiEvent): void {
@@ -362,14 +420,14 @@ class NativeSurface {
   }
 
   /** Leave the edited field. `tell`: Rune still thinks it has focus (Escape, Tab, the proxy closing). */
-  private leaveField(tell = true): void {
+  private leaveField(tell = true, restore = true): void {
     if (this.editing === null) return;
     this.editing = null;
     const proxy = this.proxy;
     this.proxy = null;
     proxy?.remove();
     if (tell) this.ui?.focusNative(null);
-    this.restorePlayFocus();
+    if (restore) this.restorePlayFocus();
   }
 
   /**
@@ -402,6 +460,7 @@ class NativeSurface {
   }
 
   private key(event: KeyboardEvent): void {
+    if (event.defaultPrevented) return;
     const route = nativeFieldKey(event.code, this.editing !== null);
     if (route === "field") return;
     if (route !== null) {
@@ -416,15 +475,24 @@ class NativeSurface {
       if (close === undefined) { if (this.modal) { event.preventDefault(); event.stopImmediatePropagation(); } return; }
       event.preventDefault(); event.stopImmediatePropagation(); close.props.onBack?.(); return;
     }
-    if (!this.modal) return;
-    const controls = nodes.filter(node => nativeEnabled(node) && (node.props.onPress !== undefined || node.props.onValue !== undefined || node.props.onCommit !== undefined || node.tag === "rune-field"));
+    const tabNavigation = this.root.props.tabNavigation === true && this.ui !== null && !this.ui.modal && event.target === this.ui.surfaceCanvas &&
+      !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (!this.modal && !tabNavigation) return;
+    const controls = this.controls(nodes);
     if (controls.length === 0) return;
     let index = controls.findIndex(node => node === this.root.focused);
-    const intent = menuIntentForKey(event.code);
+    const intent = this.modal || event.code === "Enter" || event.code === "NumpadEnter" || event.code === "Space" ? menuIntentForKey(event.code) : null;
     if ((intent === "left" || intent === "right") && controls[Math.max(0,index)]?.props.onAdjust !== undefined) {
       event.preventDefault(); event.stopImmediatePropagation();
       controls[Math.max(0,index)]?.props.onAdjust?.(intent === "left" ? -1 : 1);
     } else if (event.code === "Tab" || intent === "down" || intent === "up" || intent === "left" || intent === "right" || intent === "first" || intent === "last") {
+      if (!this.modal && event.code === "Tab" && (event.shiftKey ? index <= 0 : index === controls.length - 1)) {
+        this.root.focused = null;
+        this.root.dirty = true;
+        this.sync();
+        event.stopImmediatePropagation();
+        return;
+      }
       event.preventDefault(); event.stopImmediatePropagation();
       const direction = event.code === "Tab" ? event.shiftKey ? "up" : "down" : intent === "first" || intent === "last" || intent === "up" ? intent : "down";
       const nextIndex = index < 0 && direction === "down" ? 0 : menuNavMove(index, direction, { count: controls.length });
@@ -441,7 +509,7 @@ class NativeSurface {
         else if ((node.props.holdMs ?? 0) > 0) { this.keyHeld = node; this.activation.begin(node.id,node.props.holdMs); }
         else node.props.onPress?.();
       }
-    } else {
+    } else if (this.modal) {
       event.stopImmediatePropagation();
     }
   }
@@ -452,6 +520,8 @@ class NativeSurface {
     this.abort.abort();
     this.proxy?.remove();
     this.proxy = null;
+    this.accessibility?.destroy();
+    this.accessibility = null;
     cancelAnimationFrame(this.raf);
     cancelAnimationFrame(this.padFrame);
     for (const cleanup of this.cleanups.splice(0)) cleanup();
