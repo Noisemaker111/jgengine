@@ -41,11 +41,20 @@ describe("bakeNavMesh", () => {
     expect(bakeNavMesh({ ...floorWithWall(), ...agent })).toEqual(first);
   });
 
-  test("rejects down-facing and too-steep triangles", () => {
+  test("rejects down-facing triangles", () => {
     const flipped = bakeNavMesh({ positions: [0, 0, 0, 4, 0, 0, 4, 0, 4, 0, 0, 4], indices: [0, 1, 2, 0, 2, 3], ...agent });
     expect(flipped.polys).toEqual([]);
-    const ramp = bakeNavMesh({ positions: [0, 0, 0, 4, 0, 0, 4, 8, 4, 0, 8, 4], indices: [0, 2, 1, 0, 3, 2], ...agent });
-    expect(ramp.polys).toEqual([]);
+  });
+
+  test("only bakes walkable polygons on a ramp below the configured slope limit", () => {
+    const ramp = {
+      ...agent,
+      agentRadius: 0.1,
+      positions: [0, 0, 0, 4, 0, 0, 4, 4, 4, 0, 4, 4],
+      indices: [0, 2, 1, 0, 3, 2],
+    };
+    expect(bakeNavMesh({ ...ramp, maxSlope: 20 }).polys).toEqual([]);
+    expect(bakeNavMesh({ ...ramp, maxSlope: 60 }).polys.length).toBeGreaterThan(0);
   });
 
   test("validates input", () => {
