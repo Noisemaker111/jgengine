@@ -5,7 +5,7 @@
 // runs only those.
 //
 //   bun run verify:fast              # the loop while iterating, and what lane:close runs
-//   bun run verify:fast --full       # everything CI runs; reproduce CI failures
+//   bun run verify:fast --full       # all local package/app/tool test shards, not a landing receipt
 //   bun run verify:fast --plan       # the steps and their commands, nothing run
 //   bun run verify:fast --json       # one { ok, ms, checks } document on stdout
 //   bun run verify:fast --cheap      # only the type-checks and gates: what `bun run preflight` runs
@@ -47,7 +47,7 @@ const VERIFY_FAST_USAGE = {
   summary: "run only the tests and static gates this branch's diff reaches, in seconds",
   usage: "bun run verify:fast [--full] [--cheap] [--landing] [--plan] [--json] [--base <ref>] [--jobs <n>] [--skill-api] [--no-cache] [--verbose]",
   flags: [
-    { flag: "--full", detail: "what CI runs; use to reproduce a CI failure" },
+    { flag: "--full", detail: "rerun all local package, app and tooling test shards plus build and gates; not a landing receipt" },
     { flag: "--cheap", detail: "only the type-checks and gates, no tests or boots; `bun run preflight` runs this" },
     { flag: "--landing", detail: "also build the site and check its bundle budgets when the change reaches them; `bun run lane:close` runs this, and reuses a passing --landing run of the same tree" },
     { flag: "--plan", detail: "print the steps and their commands, run nothing" },
@@ -337,20 +337,11 @@ export function ownTests(file: string, testFiles: readonly string[]): string[] {
 }
 
 /**
- * The `quick` job's cheap static gates that can cover this change. Each of these
- * already runs in CI, so running it here never invents a rule.
- *
- * Both generated-file checks belong here because they are cheap against what a missed
- * one costs: `check export-manifest` reads package.json and the build tsconfig (0.1 s),
- * and `check skill-api` parses every package source through ts-morph (21.5 s on this PC,
- * measured 2026-10-24, and it needs no build - it fails the same without `dist`). The
- * manifest check runs on every package change; `api.md` drift is far more expensive to
- * find, so it waits for `--skill-api`; `preflight` (the first half of `lane:close`) runs
- * `bun run gen`, which regenerates it. The inner loop stays under 5 s and a push still cannot
- * ship a stale generated file.
+ * Local gates for an in-progress change. CI checks generated files; landing preflight
+ * regenerates them. The slower API-doc check runs during iteration only with `--skill-api`.
  */
 export function gatesFor(changed: readonly string[]): string[] {
-  const gates = new Set(["artifacts", "path-portability", "large-files", "layers", "games-save-states", "games-sync"]);
+  const gates = new Set(["artifacts", "path-portability", "large-files", "games-save-states", "games-sync"]);
   if (changed.some((path) => path.startsWith("packages/"))) gates.add("skill-api");
   return [...gates].filter((gate) => gate === "skill-api" || keepGate(gate, changed));
 }
@@ -953,7 +944,7 @@ function splitByCost(files: readonly string[], cost: Readonly<Record<string, num
 export async function fullSteps(root: string, changed: readonly string[]): Promise<Step[]> {
   // Costs are the seconds each step took here at `--jobs 8` (2026-10-23); only start order
   // depends on them. Trivial gates have none.
-  const build = { name: "build", command: ["bun", "run", "build"], cost: 10 };
+  const build = { name: "build", command: ["bun", "run", "build"], cost: 10, needs: ["artifacts"] };
   const steps: Step[] = [build];
   for (const check of jobChecks("quick")) {
     steps.push({
@@ -965,7 +956,7 @@ export async function fullSteps(root: string, changed: readonly string[]): Promi
     });
   }
 
-  steps.push({ name: "types (type-shard)", command: ["bun", "scripts/type-shard.ts"], cost: 40 });
+  steps.push({ name: "types (type-shard)", command: ["bun", "scripts/type-shard.ts"], cost: 40, needs: [build.name] });
 
   const shards = /shard: \[([^\]]+)\]/.exec(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"))?.[1] ?? "";
   for (const shard of shards.split(",").map((entry) => entry.trim()).filter(Boolean)) {
@@ -1139,6 +1130,7 @@ export function rerunFailing(step: Pick<Step, "name" | "command">, output: strin
 
 function printPlan(plan: Plan, steps: readonly Step[]): void {
   for (const path of plan.changed) console.log(`  changed  ${path}`);
+  for (const path of plan.deleted) console.log(`  deleted  ${path}`);
   for (const step of steps) console.log(`  step     ${step.name}  (${step.command.join(" ")})`);
   if (plan.fallback.length > 0) {
     console.log(`  no test can be attributed to ${plan.fallback.length} changed file(s), so every test file and type-check runs:`);
@@ -1217,10 +1209,9 @@ export function parseVerifyArgs(argv: readonly string[]) {
   return { base, jobs, full, planOnly, json, cheap, landing, skillApi: parsed.values["skill-api"] === true };
 }
 
-async function main(argv: readonly string[]): Promise<number> {
-  const root = fileURLToPath(new URL("..", import.meta.url));
+export async function runVerifyFast(argv: readonly string[], root = fileURLToPath(new URL("..", import.meta.url))): Promise<number> {
   const { base, jobs, full, planOnly, json, cheap, landing, skillApi } = parseVerifyArgs(argv);
-  if (!planOnly) assertCheckoutReady("verify:fast");
+  if (!planOnly) assertCheckoutReady("verify:fast", root);
   const started = Date.now();
   const runDir = `.scratch/verify-fast/runs/${crypto.randomUUID()}`;
   const receipt = planOnly ? null : createVerifyReceipt(root, { argv, jobs, runtime: `bun ${Bun.version}` }, [], join(root, runDir));
@@ -1274,8 +1265,10 @@ async function main(argv: readonly string[]): Promise<number> {
 
   try {
   let changed: string[];
+  let deleted: string[];
   try {
     changed = changedFiles(root, base);
+    deleted = deletedFiles(root, base);
   } catch (error) {
     const message = (error as Error).message;
     finish(false);
@@ -1288,7 +1281,7 @@ async function main(argv: readonly string[]): Promise<number> {
     return EXIT_FAILED;
   }
 
-  if (changed.length === 0) {
+  if (changed.length === 0 && deleted.length === 0 && !full) {
     receipt?.plan(receiptPlan(root, base, argv, changed, [], [], jobs, started), []);
     finish(true);
     if (json) {
@@ -1300,8 +1293,9 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   if (full) {
-    const steps = await fullSteps(root, changed);
-    note(`verify:fast --full: ${steps.length} step(s), what CI runs for ${changed.length} changed file(s)`);
+    const paths = [...changed, ...deleted];
+    const steps = await fullSteps(root, paths);
+    note(`verify:fast --full: ${steps.length} step(s) for ${paths.length} changed file(s)`);
     note(`  ${Math.min(jobs, steps.length)} at a time in this checkout, the same work CI runs as parallel jobs.`);
     if (planOnly) {
       for (const step of steps) {
@@ -1311,7 +1305,7 @@ async function main(argv: readonly string[]): Promise<number> {
       return EXIT_VERIFIED;
     }
     if (receipt === null) throw new Error("missing run receipt");
-    receipt.plan(receiptPlan(root, base, argv, changed, steps, [], jobs, started), steps);
+    receipt.plan(receiptPlan(root, base, argv, paths, steps, [], jobs, started), steps);
     if (json) {
       const runs = await withHeavyServer(root, steps, () => execute(steps, false, false));
       for (const result of runs) if (!result.ok && result.output.length > 0) console.error(result.output);
@@ -1331,9 +1325,11 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 
   const allWorkspaces = workspaces(root);
-  const tree = repoFiles(root);
+  const missingTargets = new Set(deleted.filter((path) => !existsSync(join(root, path))));
+  const tree = repoFiles(root).filter((path) => !missingTargets.has(path));
   const graph = buildImportGraph(root, tree, {
     packages: allWorkspaces.flatMap((workspace) => (workspace.name === undefined ? [] : [{ name: workspace.name, dir: workspace.dir }])),
+    ...(missingTargets.size > 0 ? { missingTargets } : {}),
   });
   const testFiles = walkTestFiles(root, [...TEST_ROOTS, "games"]);
   // Unstaged and untracked files are hashed; everything else is the index's own blob id.
@@ -1341,7 +1337,6 @@ async function main(argv: readonly string[]): Promise<number> {
   // Shared by every worktree of this clone: a unit another lane proved on the same bytes is proven.
   const shared = sharedVerifyDir(root);
   const loadsFile = join(shared, "test-loads.json");
-  const deleted = deletedFiles(root, base);
   const planned = verifyPlan({
     changed,
     deleted,
@@ -1351,11 +1346,11 @@ async function main(argv: readonly string[]): Promise<number> {
     graph,
     exempt: pureRenames(root, base),
     landing,
-    docReaders: docReaderTests(changed, testFiles, (path) => readFileSync(join(root, path), "utf8")),
+    docReaders: docReaderTests([...changed, ...deleted], testFiles, (path) => readFileSync(join(root, path), "utf8")),
   });
   // Every CI gate the change reaches, not the iteration subset: a passing hand run is then all a landing
   // needs, and lane:close reuses it instead of running it again.
-  const plan = { ...planned, gates: landingGates(planned.changed) };
+  const plan = { ...planned, gates: landingGates([...planned.changed, ...planned.deleted]) };
   const cache = argv.includes("--no-cache") ? null : openPassCache({ file: join(shared, "passed.json"), digest, tree: () => tree });
   const skipped: string[] = [];
   // The plan uses a placeholder and never creates or clears evidence.
@@ -1413,7 +1408,7 @@ async function main(argv: readonly string[]): Promise<number> {
   }
   mkdirSync(join(root, reportDir), { recursive: true });
   if (receipt === null) throw new Error("missing run receipt");
-  receipt.plan(receiptPlan(root, base, argv, changed, steps, skipped, jobs, started, reportDir), steps);
+  receipt.plan(receiptPlan(root, base, argv, [...changed, ...deleted], steps, skipped, jobs, started, reportDir), steps);
   if (json) {
     const results = await execute(steps, !cheap, false);
     remember(results);
@@ -1450,10 +1445,10 @@ async function main(argv: readonly string[]): Promise<number> {
       const named = notRun.slice(0, 4).join(", ");
       console.log(`not run, because the run stops at the first failure: ${named}${notRun.length > 4 ? ` and ${notRun.length - 4} more` : ""}`);
     }
-    console.log(`verify:fast: partial: only what this change reaches (${covered}). \`bun run verify:fast --full\` runs what CI runs.`);
+    console.log(`verify:fast: partial: only what this change reaches (${covered}). \`bun run verify:fast --full\` runs all local package, app and tooling shards.`);
     return EXIT_FAILED;
   }
-  console.log(`verify:fast: ${cheap ? "cheap checks passed" : "verified"} — partial: only what this change reaches (${covered}). \`bun run verify:fast --full\` runs what CI runs.`);
+  console.log(`verify:fast: ${cheap ? "cheap checks passed" : "verified"} — partial: only what this change reaches (${covered}). \`bun run verify:fast --full\` runs all local package, app and tooling shards.`);
   return EXIT_VERIFIED;
   } catch (error) {
     receipt?.abort(error);
@@ -1466,7 +1461,7 @@ if (import.meta.main) {
   try {
     parseVerifyArgs(argv);
     if (printHelpIfAsked("verify-fast", VERIFY_FAST_USAGE, argv)) process.exit(EXIT_VERIFIED);
-    const code = await main(argv);
+    const code = await runVerifyFast(argv);
     process.exit(code);
   } catch (error) {
     console.error(`verify:fast: ${(error as Error).message}`);

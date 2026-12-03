@@ -1,9 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 
 import {
   bootsFor,
@@ -28,6 +29,7 @@ import {
   pureRenames,
   rerunCommand,
   rerunFailing,
+  runVerifyFast,
   runtimeReach,
   timedOutFiles,
   timedOutNote,
@@ -71,6 +73,60 @@ const emptyGraph = fixtureGraph({});
 const emptyPlan: Plan = { changed: [], deleted: [], typechecks: [], tests: [], gates: [], unattributed: [], fallback: [], suites: [], boots: [], webBuild: false, inputs: {} };
 
 describe("what changed", () => {
+  test("full mode plans on a clean checkout and a deletion reaches consumers in fast mode", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "verify-fast-clean-"));
+    const log = spyOn(console, "log").mockImplementation(() => {});
+    const git = (...args: string[]): void => {
+      const result = spawnSync("git", args, { cwd: dir, encoding: "utf8", timeout: 10_000 });
+      if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
+    };
+    try {
+      for (const path of [".github/workflows", "packages/a/src/old", "packages/b/src", "apps/dev", "apps/web", "apps/desktop", "scripts", "games"]) {
+        mkdirSync(join(dir, path), { recursive: true });
+      }
+      writeFileSync(join(dir, ".github", "workflows", "ci.yml"), "shard: [a]\n");
+      writeFileSync(join(dir, "package.json"), '{"workspaces":["packages/*"]}\n');
+      for (const name of ["a", "b"]) {
+        writeFileSync(join(dir, "packages", name, "package.json"), '{"scripts":{"check-types":"tsgo"}}\n');
+      }
+      writeFileSync(join(dir, "packages", "a", "src", "old.ts"), "export const value = 1;\n");
+      writeFileSync(join(dir, "packages", "a", "src", "old", "index.ts"), "export const value = 2;\n");
+      writeFileSync(join(dir, "packages", "a", "src", "gone.ts"), "export const value = 1;\n");
+      writeFileSync(join(dir, "packages", "b", "src", "consumer.ts"), 'export { value } from "../../a/src/old";\n');
+      writeFileSync(join(dir, "packages", "b", "src", "consumer.test.ts"), 'import { value } from "./consumer";\n');
+      writeFileSync(join(dir, "packages", "b", "src", "missing.test.ts"), 'import { value } from "../../a/src/gone.js";\n');
+      git("init", "-q");
+      git("config", "user.email", "lane@example.test");
+      git("config", "user.name", "lane");
+      git("add", ".");
+      git("commit", "-qm", "base");
+      git("branch", "verify-base");
+      expect(changedFiles(dir, "HEAD")).toEqual([]);
+
+      expect(await runVerifyFast(["--plan", "--base", "HEAD"], dir)).toBe(0);
+      expect(log.mock.calls.flat().join("\n")).toContain("nothing to verify");
+      log.mockClear();
+      expect(await runVerifyFast(["--full", "--plan", "--base", "HEAD"], dir)).toBe(0);
+      expect(log.mock.calls.flat().join("\n")).toContain("step  test shard a");
+
+      rmSync(join(dir, "packages", "a", "src", "old.ts"));
+      rmSync(join(dir, "packages", "a", "src", "gone.ts"));
+      for (const stage of [[], ["add", "-u"], ["commit", "-qm", "delete provider"]]) {
+        if (stage.length > 0) git(...stage);
+        log.mockClear();
+        expect(await runVerifyFast(["--plan", "--base", "verify-base"], dir)).toBe(0);
+        const output = log.mock.calls.flat().join("\n");
+        expect(output).toContain("deleted  packages/a/src/old.ts");
+        expect(output).toContain("typecheck packages/b");
+        expect(output).toContain("packages/b/src/consumer.test.ts");
+        expect(output).toContain("packages/b/src/missing.test.ts");
+      }
+    } finally {
+      log.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test("counts committed, staged, unstaged and untracked paths", () => {
     const dir = join(root, ".scratch", `verify-fast-git-${process.pid}-${Date.now()}`);
     mkdirSync(dir, { recursive: true });
@@ -860,10 +916,12 @@ describe("commands", () => {
     }
   });
 
-  test("one build writes dist: the build waits for nothing, and every dist reader waits for the build", async () => {
+  test("full verification scans source artifacts before build and runs types and dist readers after build", async () => {
     const steps = await fullSteps(root, ["README.md"]);
     const byName = new Map(steps.map((step) => [step.name, step]));
-    expect(byName.get("build")?.needs).toBeUndefined();
+    expect(byName.get("artifacts")?.needs).toBeUndefined();
+    expect(byName.get("build")?.needs).toEqual(["artifacts"]);
+    expect(byName.get("types (type-shard)")?.needs).toEqual(["build"]);
     expect(byName.get("skill-api")?.needs).toEqual(["build"]);
     expect(byName.get("export-manifest")?.needs).toEqual(["build"]);
     const shardHalves = steps.filter((step) => step.name.startsWith("test shard i"));
@@ -1127,4 +1185,3 @@ describe("local boots", () => {
     expect(fastSteps(plan, { fresh: (id) => id === "boot:scrap-signal" || id === "reopen:scrap-signal" })).toEqual([]);
   });
 });
-

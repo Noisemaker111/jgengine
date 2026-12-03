@@ -63,7 +63,7 @@ export function createVerifyReceipt(root: string, data: Record<string, unknown>,
 
 /**
  * How much a run proves: `--cheap` the type-checks and gates, a plain run those and the tests and
- * boots, `--landing` also the site build, `--full` what CI runs.
+ * boots, `--landing` also the site build. `--full` runs a different plan, not a landing superset.
  */
 type VerifyScope = "cheap" | "fast" | "landing" | "full";
 const SCOPE_RANK: Readonly<Record<VerifyScope, number>> = { cheap: 0, fast: 1, landing: 2, full: 3 };
@@ -112,8 +112,9 @@ export function passingReceipt(root: string, key: ReuseKey): { path: string; end
     const scope = receipt["scope"];
     if (receipt["status"] !== "passed" || typeof scope !== "string" || !(scope in SCOPE_RANK)) continue;
     if (receipt["tree"] !== key.tree || receipt["mergeBase"] !== key.mergeBase || receipt["runtime"] !== key.runtime) continue;
+    if (scope === "full") continue;
     if (SCOPE_RANK[scope as VerifyScope] < SCOPE_RANK[key.scope]) continue;
-    if (key.skillApi && receipt["skillApi"] !== true && scope !== "full") continue;
+    if (key.skillApi && receipt["skillApi"] !== true) continue;
     return { path, endedAt: typeof receipt["endedAt"] === "string" ? receipt["endedAt"] : "" };
   }
   return null;
