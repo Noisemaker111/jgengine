@@ -44,6 +44,7 @@ function attribute(element: HTMLElement, name: string, value: string | undefined
 export class NativeAccessibility {
   private readonly group = document.createElement("div");
   private readonly controls = new WeakMap<RuneNode, Control>();
+  private readonly text = new WeakMap<RuneNode, HTMLElement>();
   private modal: RuneNode | undefined;
   private returnFocus: HTMLElement | undefined;
 
@@ -82,10 +83,25 @@ export class NativeAccessibility {
     attribute(this.group, "aria-modal", modal === undefined ? undefined : "true");
     attribute(this.group, "aria-label", title);
 
-    const desired: Control[] = [];
+    const desired: HTMLElement[] = [];
     for (const node of nodes) {
       const field = node.tag === "rune-field";
-      if (!field && node.props.onPress === undefined) continue;
+      if (!field && node.props.onPress === undefined) {
+        if (modal === undefined || node.tag !== "rune-text") continue;
+        let controlCaption = false;
+        for (let parent = node.parent; parent !== null && parent !== modal; parent = parent.parent) {
+          if (parent.props.onPress === undefined && parent.tag !== "rune-field") continue;
+          controlCaption = true;
+          break;
+        }
+        const label = nativeLabel(node).trim();
+        if (controlCaption || label.length === 0 || label === title) continue;
+        const text = this.text.get(node) ?? document.createElement("span");
+        if (text.textContent !== label) text.textContent = label;
+        this.text.set(node, text);
+        desired.push(text);
+        continue;
+      }
       const tag = field ? node.props.multiline && !node.props.secret ? "TEXTAREA" : "INPUT" : "BUTTON";
       let element = this.controls.get(node);
       if (element?.tagName !== tag) {
@@ -122,7 +138,7 @@ export class NativeAccessibility {
       }
     } else if (hadFocus && (!this.group.contains(active) || active.matches(":disabled"))) {
       const preferred = nodes.find(node => node.tag === "rune-field" && node.props.autoFocus && nativeEnabled(node));
-      const first = (preferred === undefined ? undefined : this.controls.get(preferred)) ?? desired.find(control => !control.disabled);
+      const first = (preferred === undefined ? undefined : this.controls.get(preferred)) ?? this.group.querySelector<Control>("button:enabled, input:enabled, textarea:enabled");
       (modal === undefined ? this.canvas : first)?.focus({ preventScroll: true });
     } else if (hadFocus && document.activeElement !== active) {
       active.focus({ preventScroll: true });

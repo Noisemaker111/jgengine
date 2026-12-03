@@ -98,6 +98,12 @@ test("production menu mounts the actual editor and repeats save/play/return/reop
   await page.waitForFunction(() => JSON.parse(localStorage.getItem("creator-fixture:v1")!).documents[0].document.markers[0].label === "Saved start 1!");
   await page.keyboard.press("Escape");
   await runeText(page, "Save");
+  await objectName.focus();
+  await page.keyboard.press("Control+k");
+  await page.waitForFunction(() => window.__jg?.nativeUi?.point("Search commands and objects"));
+  await page.keyboard.press("Escape");
+  await runeText(page, "Save");
+  expect(await objectName.evaluate((element) => document.activeElement === element)).toBe(true);
   expect(await page.evaluate(() => window.__jg?.editorHost !== undefined)).toBe(false);
   await page.locator(VIEW).waitFor({ state: "visible" });
   expect(await page.locator(VIEW).count()).toBe(1);

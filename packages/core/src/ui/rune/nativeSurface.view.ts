@@ -112,7 +112,7 @@ class NativeSurface {
   private readonly cleanups: (() => void)[] = [];
   private specs = 0;
   private modal = false;
-  private focusBeforeModal: RuneNode | null = null;
+  private focusBeforeModal: RuneNode | HTMLElement | null = null;
   private accessibility: NativeAccessibility | null = null;
   private padFrame = 0;
   private padIntent: MenuIntent | null = null;
@@ -266,8 +266,12 @@ class NativeSurface {
     };
     const spec = nativeSpec(this.root, sink);
     const released = this.modal && !spec.modal;
-    if (!this.modal && spec.modal && this.root.props.tabNavigation === true && document.activeElement === ui.surfaceCanvas) {
-      this.focusBeforeModal = this.root.focused;
+    if (!this.modal && spec.modal && this.root.props.tabNavigation === true) {
+      const active = document.activeElement;
+      if (active === ui.surfaceCanvas) this.focusBeforeModal = this.root.focused;
+      else if (active instanceof HTMLElement && active !== document.body && !NativeAccessibility.contains(ui.surfaceCanvas, active)) {
+        this.focusBeforeModal = active;
+      }
     }
     const restore = released ? this.focusBeforeModal : null;
     if (released) this.focusBeforeModal = null;
@@ -288,7 +292,11 @@ class NativeSurface {
     this.startTexts();
     this.pollPad();
     if (released) {
-      if (restore !== null && this.visibleNodes().includes(restore) && nativeEnabled(restore) && document.activeElement === ui.surfaceCanvas) {
+      const active = document.activeElement;
+      if (restore instanceof HTMLElement && restore.isConnected && !restore.matches(":disabled") && restore.closest("[inert]") === null &&
+          (active === ui.surfaceCanvas || active === document.body)) {
+        restore.focus({ preventScroll: true });
+      } else if (restore instanceof RuneNode && this.visibleNodes().includes(restore) && nativeEnabled(restore) && active === ui.surfaceCanvas) {
         restore.focus();
       } else this.restorePlayFocus();
     }

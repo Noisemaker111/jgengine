@@ -32,6 +32,7 @@ function Shell() {
       <RuneView disabled><RuneAction run={() => {}}>Unavailable action</RuneAction></RuneView>
       <RuneView hidden={bind(() => pressed)}><RuneAction run={() => {}}><RuneLabel value={bind(() => liveLabel)} /></RuneAction></RuneView>
       {open ? <RuneView modal role="dialog" label="Command palette" onBack={close}>
+        <RuneLabel value="Type to search commands." />
         <RuneField value={query} onChange={setQuery} onSubmit={value => { fixture.submitted = value; }}
           label="Search commands" autoFocus width={200} height={40} />
         <RuneAction run={close}>Close palette</RuneAction>

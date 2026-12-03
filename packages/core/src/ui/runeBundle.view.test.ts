@@ -185,6 +185,7 @@ test("Rune shell semantics reach Chromium's AX tree and operate the native surfa
     const input = ax("textbox", "Search commands");
     expect(dialog?.properties).toContainEqual({ name: "modal", value: { type: "boolean", value: true } });
     expect(dialog?.childIds).toContain(input?.nodeId);
+    expect(ax("StaticText", "Type to search commands.")).toBeDefined();
     expect(input?.properties).toContainEqual({ name: "focused", value: { type: "booleanOrUndefined", value: true } });
     expect(ax("button", "Close palette")).toBeDefined();
     expect(ax("button", "Open palette")).toBeUndefined();

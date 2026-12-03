@@ -833,8 +833,11 @@ export function EditorChrome({
   const baselineDirty = baselineDocument !== undefined && state.document !== baselineDocument;
   const dirty = docSave.available ? docSave.dirty : baselineDirty;
 
+  const { shell, viewport, bounds } = useChromeBounds();
+
   const startPlacement = (tool: PlacementTool) => {
     ui.startPlacement(tool);
+    viewport.current?.closest<HTMLElement>("[data-jg-play-surface]")?.focus({ preventScroll: true });
   };
 
   const selectWorkspace = (workspace: EditorWorkspace) => {
@@ -857,7 +860,6 @@ export function EditorChrome({
     return objects;
   }, [state.document]);
 
-  const { shell, viewport, bounds } = useChromeBounds();
   const compact = bounds !== null && bounds.width < 768;
   const paletteCommands = useMemo(
     () =>
