@@ -63,6 +63,7 @@ jobs:
     if: needs.identify.outputs.branch != '' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: jgengine-preview
     permissions:
       actions: read
       contents: read

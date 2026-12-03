@@ -18,9 +18,12 @@ open PRs only; old preview deployments are subject to
    shell authenticated to that account, use Wrangler already installed by `bun install --frozen-lockfile`:
    `node apps/web/node_modules/wrangler/bin/wrangler.js pages project create jgengine-preview --production-branch no-production --force`.
    Don't connect Git, attach a custom domain, set runtime secrets or add database/service bindings.
-2. Add the account ID as the repository Actions **variable** `JGENGINE_PREVIEW_CF_ACCOUNT_ID`.
-   Add a token scoped to that account with **Account → Cloudflare Pages → Edit** as the repository
-   Actions **secret** `JGENGINE_PREVIEW_CF_API_TOKEN`. Do not use the production Worker token.
+2. In GitHub **Settings → Environments**, create `jgengine-preview`. Under deployment branches and
+   tags, choose **Selected branches and tags** and add only the `main` branch (no tag or PR rules).
+   In that environment set **variable** `JGENGINE_PREVIEW_CF_ACCOUNT_ID` and **secret**
+   `JGENGINE_PREVIEW_CF_API_TOKEN`. The token needs **Account → Cloudflare Pages → Edit** restricted
+   to the preview account. Do not add the token at repository or organization scope, and do not
+   reuse the production Worker token.
 3. Push to main or run **Build playable preview** on main. A successful build stages the site and
    games even before credentials exist. **Publish playable preview** uploads only after checking the
    separate project's identity, reserved production branch and domains, then checks the stable
@@ -38,7 +41,8 @@ done
 ```
 
 The first workflow builds and provisions assets using read-only GitHub access. The separate
-publisher runs from the default branch and receives only static files from the build. Its own
+publisher runs from the default branch, is the only workflow that uses the restricted preview
+environment, and receives only static files from the build. Its own
 Worker serves the site's public GitHub and agent-guide routes; it receives no production secrets.
 Neither workflow runs the release, npm publish, jgengine.com or llmville.com deploy workflows.
 
