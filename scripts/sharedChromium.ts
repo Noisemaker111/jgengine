@@ -10,11 +10,32 @@ import { findChromeExecutable } from "./browser-lib";
 
 const launched = new Map<string, Promise<Browser>>();
 
+const DEFAULT_START_MS = 90_000;
+
+/**
+ * How long Chromium gets to start, apart from any test's own timeout: `JG_CHROME_START_MS`, else 90s.
+ * A cold Windows start can take most of a minute, and it used to be counted against the 30s a test hook allowed.
+ */
+function resolveChromiumStartMs(env: NodeJS.ProcessEnv = process.env): number {
+  const configured = Number(env["JG_CHROME_START_MS"]);
+  return Number.isFinite(configured) && configured > 0 ? Math.floor(configured) : DEFAULT_START_MS;
+}
+
 function launch(args: readonly string[]): Promise<Browser> {
   const key = JSON.stringify(args);
   let browser = launched.get(key);
   if (browser === undefined) {
-    browser = chromium.launch({ executablePath: findChromeExecutable(), headless: true, args: [...args] });
+    const startMs = resolveChromiumStartMs();
+    const startedAt = Date.now();
+    browser = Promise.resolve()
+      .then(() => chromium.launch({ executablePath: findChromeExecutable(), headless: true, args: [...args], timeout: startMs }))
+      .catch((error: unknown) => {
+        const reason = error instanceof Error ? error.message.split("\n")[0] : String(error);
+        throw new Error(
+          `Chromium did not start (flags ${key}) after ${Date.now() - startedAt}ms of its own ${startMs}ms start-up wait, which no test timeout counts against: ${reason}. Raise JG_CHROME_START_MS or set CHROME_PATH.`,
+          { cause: error },
+        );
+      });
     // A launch that failed is not kept, so the next file launches afresh.
     browser.catch(() => launched.delete(key));
     launched.set(key, browser);
@@ -26,6 +47,11 @@ process.once("beforeExit", () => {
   for (const browser of launched.values()) void browser.then((b) => b.close()).catch(() => {});
   launched.clear();
 });
+
+// Importing this module starts the default browser and waits for it, before any test hook runs, so the
+// start-up time is spent at file load rather than inside a hook's timeout. A failed start fails the import
+// with the start-up error instead of a bare hook timeout.
+await launch(["--no-sandbox"]);
 
 /**
  * The process's Chromium for `args`, as this file's own: everything it opens through the returned
