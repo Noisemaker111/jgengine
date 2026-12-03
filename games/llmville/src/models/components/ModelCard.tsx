@@ -125,10 +125,11 @@ export function RevealedModelCard({ model, onServe, onViewBaseModel, onViewUserM
     stats={<>
       <ModelStatRow color="green" value={benchmarkToBarValue(model.benchmarkScore)} label={`${formatModelStat(model.benchmarkScore)} quality`} title="Benchmark score" />
       <ModelStatRow color="yellow" value={tpsToBarValue(tps)} label={`${formatModelStat(tps)} tok/s`} fillOpacity={tpsFillOpacity} title="Serving speed" />
-      <ModelStatRow color="blue" value={dataTokenRateToBarValue(model.tokensPerToken)} label={`${formatModelStat(model.tokensPerToken)} data/token`} title="Data yield per inference token" />
+      {model.isCheckpointDeployment ? null : <ModelStatRow color="blue" value={dataTokenRateToBarValue(model.tokensPerToken)} label={`${formatModelStat(model.tokensPerToken)} data/token`} title="Data yield per inference token" />}
     </>}
     action={<>
       {isServing ? <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.serving} /> : <ModelCardAction model={model.name} variant={MODEL_CARD_ACTION_VARIANT.serve} onServe={onServe} />}
-      <Row gap={0}><Text family={DISPLAY} size={20} weight={800} color={C.teal}>{incomeValue ?? ""}</Text><Text family={DISPLAY} size={20} weight={800} color={C.amber}>{`/${incomeUnit ?? ""}`}</Text></Row>
+      {model.isCheckpointDeployment ? <Label color={C.teal}>SERVE-ONLY LICENSE</Label>
+        : <Row gap={0}><Text family={DISPLAY} size={20} weight={800} color={C.teal}>{incomeValue ?? ""}</Text><Text family={DISPLAY} size={20} weight={800} color={C.amber}>{`/${incomeUnit ?? ""}`}</Text></Row>}
     </>} />;
 }

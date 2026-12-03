@@ -10,6 +10,11 @@ import { mutation } from "./_generated/server";
 import { getEditorAccess, ownerExternalIdForActor } from "./permissions";
 import { runWorldCommand } from "./runtime";
 import { computeLaneValidator, scrapeTierValidator } from "./schema";
+import { slotLease, SLOT_LEASED, withdrawOpenGpuOffers } from "./computeLeaseState";
+import { clearCheckpointServingWindow, licensedCheckpointManifest } from "./checkpointMarket";
+import { getHardwareDefinition } from "@llmville/game/infrastructure/catalog";
+import { placedObjectChunkKeys } from "@llmville/game/datacenter/placedObjects";
+import { placedObjectsInChunks, selectRacks } from "./worldObjects";
 
 export const assignCard = mutation({
   args: {
@@ -22,7 +27,20 @@ export const assignCard = mutation({
   },
   handler: async (ctx, args) => {
     const owned = await getEditorAccess(ctx, args.gameId, args.externalId);
+    const slotIndex = Math.floor(args.slotIndex);
+    if (Number.isSafeInteger(slotIndex) && await slotLease(ctx, owned.game.createdBy, args.rackId, slotIndex, "active")) {
+      return { ok: false, reason: SLOT_LEASED };
+    }
     const targetModel = args.targetModelId ? await ctx.db.get(args.targetModelId) : null;
+    if (args.lane === "serving" && targetModel?.checkpointLicenseId) {
+      const manifest = await licensedCheckpointManifest(ctx, owned.game, targetModel);
+      if (!manifest) return { ok: false, reason: "License is not available in this lab" };
+      const racks = selectRacks(await placedObjectsInChunks(ctx, placedObjectChunkKeys(args.rackId)));
+      const card = racks.find(rack => rack.instanceId === args.rackId)?.installedHardwareModuleIds[slotIndex];
+      if (!card || !getHardwareDefinition(card).supportedPrecisions.includes(manifest.precision)) {
+        return { ok: false, reason: `This GPU does not support ${manifest.precision.toUpperCase()}` };
+      }
+    }
     const outcome = await runWorldCommand(
       ctx,
       ownerExternalIdForActor(owned.actorExternalId),
@@ -36,8 +54,10 @@ export const assignCard = mutation({
       },
     );
     if (!outcome.ok) return { ok: false, reason: outcome.reason };
+    await withdrawOpenGpuOffers(ctx, owned.game.createdBy, { rackId: args.rackId, slotIndex });
 
     const now = Date.now();
+    if (owned.game.checkpointServing) await clearCheckpointServingWindow(ctx, args.gameId, now);
     await ctx.db.patch(args.gameId, {
       updatedAt: now,
       ...(shouldResetScrapingAnchor(args.lane, owned.game.lastScrapingTickAt !== undefined)
@@ -57,6 +77,10 @@ export const unassignCard = mutation({
   },
   handler: async (ctx, args) => {
     const owned = await getEditorAccess(ctx, args.gameId, args.externalId);
+    const slotIndex = Math.floor(args.slotIndex);
+    if (Number.isSafeInteger(slotIndex) && await slotLease(ctx, owned.game.createdBy, args.rackId, slotIndex, "active")) {
+      return { ok: false, reason: SLOT_LEASED };
+    }
     const outcome = await runWorldCommand(
       ctx,
       ownerExternalIdForActor(owned.actorExternalId),
@@ -64,6 +88,7 @@ export const unassignCard = mutation({
       { rackInstanceId: args.rackId, slotIndex: args.slotIndex },
     );
     if (!outcome.ok) return { ok: false, reason: outcome.reason };
+    if (owned.game.checkpointServing) await clearCheckpointServingWindow(ctx, args.gameId);
     await ctx.db.patch(owned.game._id, { updatedAt: Date.now() });
     return { ok: true };
   },

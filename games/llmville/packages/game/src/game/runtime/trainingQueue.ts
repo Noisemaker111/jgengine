@@ -53,6 +53,7 @@ export function trainingTokensRemaining(job: TrainingJob): number {
 }
 
 export function trainingEndTime(job: TrainingJob, now: number): number {
+  if (job.spec.leaseOfferId !== undefined) return job.spec.startedAt + job.duration * 1000;
   return now + Math.max(0, job.duration - job.elapsed) * 1000;
 }
 

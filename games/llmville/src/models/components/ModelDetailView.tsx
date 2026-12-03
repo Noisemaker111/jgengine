@@ -99,13 +99,14 @@ function UserModelSection({ model, baseModel, baseModelId, onViewBaseModel, onQu
       </RuneAction> : null}
       <Row justify="between" items="end" width={FULL} gap={16}>
         <RuneView grow={1} shrink gap={4}>
-          <ModelStatRow color="green" value={priceToBarValue(pmt)} label={`$${formatModelStat(pmt)}/M`} />
+          {model.isCheckpointDeployment ? null : <ModelStatRow color="green" value={priceToBarValue(pmt)} label={`$${formatModelStat(pmt)}/M`} />}
           <ModelStatRow color="yellow" value={tpsToBarValue(tps)} label={`${formatModelStat(tps)} TPS`} fillOpacity={tpsFillOpacity} title="Per 1 TFLOP of inference" />
-          <ModelStatRow color="blue" value={dataTokenRateToBarValue(model.tokensPerToken)} label={`${formatModelStat(model.tokensPerToken)} data/token`} />
+          {model.isCheckpointDeployment ? null : <ModelStatRow color="blue" value={dataTokenRateToBarValue(model.tokensPerToken)} label={`${formatModelStat(model.tokensPerToken)} data/token`} />}
         </RuneView>
         <RuneView items="center" gap={4}>
           <Label color={serving ? C.teal : C.amber}>{serving ? "SERVING" : "OWNED"}</Label>
-          <Row gap={0}><Text family={DISPLAY} size={20} weight={800} color={C.teal}>{incomeValue ?? ""}</Text><Text family={DISPLAY} size={20} weight={800} color={C.amber}>{`/${incomeUnit ?? ""}`}</Text></Row>
+          {model.isCheckpointDeployment ? <Label color={C.teal}>SERVE-ONLY LICENSE</Label>
+            : <Row gap={0}><Text family={DISPLAY} size={20} weight={800} color={C.teal}>{incomeValue ?? ""}</Text><Text family={DISPLAY} size={20} weight={800} color={C.amber}>{`/${incomeUnit ?? ""}`}</Text></Row>}
         </RuneView>
       </Row>
     </Panel>
@@ -121,7 +122,9 @@ function UserModelSection({ model, baseModel, baseModelId, onViewBaseModel, onQu
       <InfoRow label="Precision" value={model.precisionLabel} />
       <InfoRow label="VRAM footprint" value={`${formatModelStat(model.footprintGb)} GB`} />
     </Panel>
-    {onQuantizeModel ? <Panel shell="inset">
+    {model.isCheckpointDeployment ? <Panel shell="inset">
+      <Muted size={12}>This licensed checkpoint keeps its published precision and pays per accepted output token. See the Exchange for current terms and receipts.</Muted>
+    </Panel> : onQuantizeModel ? <Panel shell="inset">
       <Label>QUANTIZE</Label>
       <Row gap={4} width={FULL}>{COMPUTE_PRECISION_VALUES.map((precision) => {
         const active = model.precision === precision;

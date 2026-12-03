@@ -61,4 +61,5 @@ test("a held Shift reads as Shift: its real key name and code, and keys under it
     { type: "keyUp", code: "KeyW", key: "w", modifiers: 0 },
   ]);
   expect(driveChordEvents("KeyW+KeyD", "keyDown").map((event) => event.modifiers)).toEqual([0, 0]);
+  expect(driveChordEvents("Digit3", "keyDown")).toEqual([{ type: "keyDown", code: "Digit3", key: "3", modifiers: 0 }]);
 });

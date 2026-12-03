@@ -99,6 +99,7 @@ async function labAccess(
   game: Doc<"games">,
   actorExternalId: string,
 ): Promise<{ canView: boolean; canEdit: boolean }> {
+  if (game.closingAt !== undefined) return { canView: false, canEdit: false };
   const owner = isOwner(game, actorExternalId);
   const bot = !owner && (await botHasAccess(ctx, game, actorExternalId));
   const blocked =

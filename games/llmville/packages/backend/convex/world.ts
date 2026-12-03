@@ -1,5 +1,5 @@
 import { forEachOnlinePlayer } from "@jgengine/convex/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { normalizeBuildInventory } from "@llmville/game/build/catalog";
 import { modelDisplayName, modelMoneyPerToken } from "@llmville/game/models/baseModels";
 import { DEFAULT_TIME_SCALE } from "@jgengine/core/time/gameClock";
@@ -13,10 +13,10 @@ import { normalizeRackCoolingInventory } from "@llmville/game/infrastructure/cat
 import { createDefaultResearchUnlocks } from "@llmville/game/research/researchUnlocks";
 import { canEdit, isOwner, getEditorAccess, getReadAccess, ownerExternalIdForActor, resolveActor } from "./permissions";
 import { ensureUserRecord } from "./user";
-import { adjustCurrencyByDelta, currencyBalance, currencyBalances, seedOwnerEconomy } from "./currency";
+import { adjustCurrencyByDelta, currencyBalance, currencyBalances } from "./currency";
 import { seedOwnerStock, STOCK_ID } from "./inventory";
 import { readModelCatalog, seedOwnerUnlocks } from "./unlocks";
-import { readPlayerState, slotsToCounts } from "./playerProfile";
+import { patchPlayerState, readPlayerState, slotsToCounts } from "./playerProfile";
 import {
   DEFAULT_STARTING_DATA_TOKENS,
   DEFAULT_STARTING_MONEY,
@@ -46,7 +46,9 @@ import {
   worldChunkKeyAt,
 } from "@llmville/game/datacenter/worldChunks";
 import { placedObjectsNear } from "./worldObjects";
-import { activeTrainingSessionsForGame } from "./training";
+import { activeTrainingSessionsForGame, readTrainingStateForOwner, writeTrainingStateForOwner } from "./training";
+import { currentLab, labsByLastUse, leasesBlockingClose, withdrawOpenGpuOffers } from "./computeLeaseState";
+import { isBotActorExternalId } from "./botActor";
 
 
 export const requireGameId = (val?: Id<"games">): Id<"games"> => {
@@ -63,12 +65,6 @@ export const requireGameId = (val?: Id<"games">): Id<"games"> => {
 const ERRORS = { unauthorized: "Unauthorized" } as const;
 const STARTER_CLAIM_MAX_RINGS = 4;
 const STARTER_CLAIM_MARGIN_CELLS = 8;
-type WorldCtx = MutationCtx | QueryCtx;
-
-async function getUserGamesNewestFirst(ctx: WorldCtx, externalId: string) {
-  const worlds = await ctx.db.query("games").withIndex("by_created_by", (q) => q.eq("createdBy", externalId)).collect();
-  return [...worlds].sort((a, b) => b.updatedAt - a.updatedAt || b.createdAt - a.createdAt);
-}
 
 async function clearBankruptcyForUser(ctx: MutationCtx, externalId: string) {
   const user = await ctx.db
@@ -97,10 +93,15 @@ async function chooseStartingPosition(ctx: MutationCtx, gameId: Id<"games">, now
 }
 
 async function seedStarterInventory(ctx: MutationCtx, externalId: string) {
-  await seedOwnerEconomy(ctx, externalId, {
-    money: DEFAULT_STARTING_MONEY,
-    data: DEFAULT_STARTING_DATA_TOKENS,
-  });
+  await patchPlayerState(ctx, externalId, (state) => ({
+    ...state,
+    starterWalletInitialized: true,
+    economy: {
+      ...state.economy,
+      money: state.economy["money"] ?? (state.starterWalletInitialized ? 0 : DEFAULT_STARTING_MONEY),
+      data: state.economy["data"] ?? DEFAULT_STARTING_DATA_TOKENS,
+    },
+  }));
   await seedOwnerUnlocks(ctx, externalId, createDefaultResearchUnlocks());
   await seedOwnerStock(ctx, externalId, {
     build: normalizeBuildInventory(),
@@ -140,14 +141,46 @@ const WORLD_GRAPH_TABLES = [
   "hostedModels",
 ] as const;
 
-/** Pre-release: clear all gameplay rows (dev/prod resets). */
+export async function closeLabForReset(ctx: MutationCtx, game: Doc<"games">) {
+  if (game.closingAt === undefined) {
+    await ctx.db.patch(game._id, { closingAt: Date.now() });
+    await withdrawOpenGpuOffers(ctx, game.createdBy, { gameId: game._id });
+  }
+  await ctx.scheduler.runAfter(0, internal.world.delistClosingLabCheckpoints, { gameId: game._id });
+}
+
+async function clearResetRuntimeJobs(ctx: MutationCtx, ownerId: string, gameIds: readonly Id<"games">[], fullReset: boolean) {
+  if (gameIds.length === 0) return;
+  const state = await readTrainingStateForOwner(ctx, ownerId, Date.now());
+  const jobs = state.queue.jobs.filter(job => job.spec.gameId === undefined
+    ? !fullReset
+    : !gameIds.some(gameId => gameId === job.spec.gameId));
+  if (jobs.length !== state.queue.jobs.length) {
+    await writeTrainingStateForOwner(ctx, ownerId, { ...state, queue: { ...state.queue, jobs } });
+  }
+  if (fullReset) {
+    await patchPlayerState(ctx, ownerId, state => ({
+      ...state, starterWalletInitialized: true, economy: { ...state.economy, money: state.economy["money"] ?? 0 },
+    }));
+  }
+}
+
+/** Clears lab gameplay, preserving owner balances and exchange history. */
 export const wipeAllGameplayData = internalMutation({
   args: {},
   returns: v.object({ gamesDeleted: v.number() }),
   handler: async (ctx) => {
     const games = await ctx.db.query("games").collect();
+    const ownerIds = new Set(games.map(game => game.createdBy));
+    for (const owner of ownerIds) {
+      if (await leasesBlockingClose(ctx, owner) !== null) throw new Error("Cannot wipe labs with active GPU leases");
+      await clearResetRuntimeJobs(ctx, owner, games.filter(game => game.createdBy === owner).map(game => game._id), true);
+    }
     for (const game of games) {
+      await closeLabForReset(ctx, game);
       await deleteGameObjects(ctx, game._id, game.createdBy);
+    }
+    for (const game of games) {
       await releaseClaimsForGame(ctx, game._id);
       const poses = await ctx.db.query("jgPoses").withIndex("by_home_game", q => q.eq("homeGameId", game._id)).collect();
       for (const pose of poses) await ctx.db.delete(pose._id);
@@ -167,6 +200,22 @@ export const wipeAllGameplayData = internalMutation({
 });
 
 const DELETE_WORLD_BATCH = 350;
+const DELIST_CHECKPOINT_BATCH = 64;
+
+export const delistClosingLabCheckpoints = internalMutation({
+  args: { gameId: v.id("games") },
+  handler: async (ctx, { gameId }) => {
+    const game = await ctx.db.get(gameId);
+    if (game && game.closingAt === undefined) return;
+    const listings = await ctx.db.query("checkpointListings")
+      .withIndex("by_source_game_status", q => q.eq("sourceGameId", gameId).eq("status", "open"))
+      .take(DELIST_CHECKPOINT_BATCH);
+    for (const listing of listings) await ctx.db.patch(listing._id, { status: "delisted" });
+    if (listings.length === DELIST_CHECKPOINT_BATCH) {
+      await ctx.scheduler.runAfter(0, internal.world.delistClosingLabCheckpoints, { gameId });
+    }
+  },
+});
 
 const bootstrapContinuationValidator = v.object({
   kind: v.literal("bootstrap"),
@@ -186,6 +235,7 @@ export const deleteWorldGraphChunk = internalMutation({
     tableIndex: v.number(),
     queuedGameIds: v.array(v.id("games")),
     continuation: v.optional(bootstrapContinuationValidator),
+    clearOwnerWorld: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const continuationArg = args.continuation === undefined ? {} : { continuation: args.continuation };
@@ -198,6 +248,7 @@ export const deleteWorldGraphChunk = internalMutation({
         externalId: args.externalId,
         tableIndex: 0,
         queuedGameIds: nextArgs.queuedGameIds,
+        ...(args.clearOwnerWorld === undefined ? {} : { clearOwnerWorld: false }),
         ...continuationArg,
       });
     };
@@ -209,6 +260,7 @@ export const deleteWorldGraphChunk = internalMutation({
         return;
       }
       if (args.continuation?.kind === "bootstrap") {
+        if ((await labsByLastUse(ctx, args.externalId)).length > 0) return;
         await ensureUserRecord(ctx, args.externalId, args.continuation.displayName);
         await createWorld(ctx, args.externalId);
       }
@@ -219,17 +271,28 @@ export const deleteWorldGraphChunk = internalMutation({
     // the (now orphaned) child rows. Only enforce ownership when the row exists.
     const game = await ctx.db.get(args.gameId);
     if (game && game.createdBy !== args.externalId) throw new Error(ERRORS.unauthorized);
+    if (game && game.closingAt === undefined) {
+      if (await leasesBlockingClose(ctx, args.externalId, new Set([args.gameId])) !== null) return;
+      await closeLabForReset(ctx, game);
+    }
 
     const tableName = WORLD_GRAPH_TABLES[args.tableIndex];
     if (tableName === undefined) {
       if (game) await ctx.db.delete(args.gameId);
+      const openCheckpoint = await ctx.db.query("checkpointListings")
+        .withIndex("by_source_game_status", q => q.eq("sourceGameId", args.gameId).eq("status", "open")).first();
+      if (openCheckpoint) await ctx.scheduler.runAfter(0, internal.world.delistClosingLabCheckpoints, { gameId: args.gameId });
       await finishQueueOrBootstrap();
       return;
     }
 
+    const survivingLab = args.tableIndex === 0 && game ? await currentLab(ctx, args.externalId) : null;
     if (args.tableIndex === 0) {
-      await deleteGameObjects(ctx, args.gameId, args.externalId);
-      if (game) await releaseClaimsForGame(ctx, args.gameId);
+      if (game && args.clearOwnerWorld !== false && !survivingLab) {
+        const closingIds = [args.gameId, ...args.queuedGameIds];
+        for (const gameId of closingIds) await deleteGameObjects(ctx, gameId, args.externalId);
+        for (const gameId of closingIds) await releaseClaimsForGame(ctx, gameId);
+      }
       const poses = await ctx.db.query("jgPoses").withIndex("by_home_game", q => q.eq("homeGameId", args.gameId)).take(DELETE_WORLD_BATCH);
       for (const pose of poses) await ctx.db.delete(pose._id);
     }
@@ -245,19 +308,25 @@ export const deleteWorldGraphChunk = internalMutation({
         externalId: args.externalId,
         tableIndex: args.tableIndex + 1,
         queuedGameIds: args.queuedGameIds,
+        ...(args.clearOwnerWorld === undefined ? {} : { clearOwnerWorld: args.clearOwnerWorld }),
         ...continuationArg,
       });
       return;
     }
 
     for (const doc of docs) {
-      await ctx.db.delete(doc._id);
+      if (survivingLab && "ownerExternalId" in doc && doc.ownerExternalId === args.externalId) {
+        await ctx.db.patch(doc._id, { gameId: survivingLab._id });
+      } else {
+        await ctx.db.delete(doc._id);
+      }
     }
 
     const chunkArgs = {
       gameId: args.gameId,
       externalId: args.externalId,
       queuedGameIds: args.queuedGameIds,
+      ...(args.clearOwnerWorld === undefined ? {} : { clearOwnerWorld: args.clearOwnerWorld }),
       ...continuationArg,
     };
 
@@ -276,19 +345,21 @@ export const deleteWorldGraphChunk = internalMutation({
   },
 });
 
-function enqueueWorldGraphDelete(
+async function enqueueWorldGraphDelete(
   ctx: MutationCtx,
   externalId: string,
   gameIds: Id<"games">[],
+  clearOwnerWorld: boolean,
   continuation?: { displayName: string },
 ) {
   const [first, ...rest] = gameIds;
   if (first === undefined) return;
-  void ctx.scheduler.runAfter(0, internal.world.deleteWorldGraphChunk, {
+  await ctx.scheduler.runAfter(0, internal.world.deleteWorldGraphChunk, {
     gameId: first,
     externalId,
     tableIndex: 0,
     queuedGameIds: rest,
+    clearOwnerWorld,
     ...(continuation ? { continuation: { kind: "bootstrap" as const, ...continuation } } : {}),
   });
 }
@@ -299,19 +370,35 @@ async function bootstrapUserWorld(
   forceNew: boolean,
   profile: { displayName: string } | null,
 ) {
-  const worlds = await getUserGamesNewestFirst(ctx, externalId);
-  const decision = decideWorldBootstrap({ forceNew, worlds });
+  const worlds = await labsByLastUse(ctx, externalId);
+  const liveWorlds = worlds.filter(world => world.closingAt === undefined);
+  const closingWorlds = liveWorlds.length !== worlds.length;
+  if (closingWorlds && (forceNew || liveWorlds.length === 0)) {
+    return { gameId: null, created: true as const, pending: true as const };
+  }
+  const decision = decideWorldBootstrap({ forceNew, worlds: liveWorlds });
   switch (decision.action) {
     case "create":
       return { gameId: await createWorld(ctx, externalId), created: true as const };
-    case "delete_all_and_pending":
-      enqueueWorldGraphDelete(ctx, externalId, decision.gameIds, profile ?? undefined);
+    case "delete_all_and_pending": {
+      const endsAt = await leasesBlockingClose(ctx, externalId);
+      if (endsAt !== null) throw new ConvexError(`GPU leases are active until ${new Date(endsAt).toISOString()}`);
+      for (const world of liveWorlds) await closeLabForReset(ctx, world);
+      await clearResetRuntimeJobs(ctx, externalId, decision.gameIds, true);
+      await enqueueWorldGraphDelete(ctx, externalId, decision.gameIds, true, profile ?? undefined);
       return { gameId: null, created: true as const, pending: true as const };
-    case "use_existing":
-      if (decision.staleGameIds.length > 0) {
-        enqueueWorldGraphDelete(ctx, externalId, decision.staleGameIds);
+    }
+    case "use_existing": {
+      const stale: Id<"games">[] = [];
+      for (const world of liveWorlds) {
+        if (world._id === decision.gameId || await leasesBlockingClose(ctx, externalId, new Set([world._id])) !== null) continue;
+        await closeLabForReset(ctx, world);
+        stale.push(world._id);
       }
+      await clearResetRuntimeJobs(ctx, externalId, stale, false);
+      await enqueueWorldGraphDelete(ctx, externalId, stale, false);
       return { gameId: decision.gameId, created: false as const };
+    }
   }
 }
 
@@ -319,7 +406,7 @@ export const bootstrapWorld = mutation({
   args: { displayName: v.string(), avatarId: v.optional(v.string()), forceNew: v.optional(v.boolean()) },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error(ERRORS.unauthorized);
+    if (!identity || isBotActorExternalId(identity.subject)) throw new Error(ERRORS.unauthorized);
     await ensureUserRecord(ctx, identity.subject, args.displayName);
     const forceNew = args.forceNew === true;
     return await bootstrapUserWorld(
@@ -335,7 +422,7 @@ export const startOverWorld = mutation({
   args: { displayName: v.string(), avatarId: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error(ERRORS.unauthorized);
+    if (!identity || isBotActorExternalId(identity.subject)) throw new Error(ERRORS.unauthorized);
     await ensureUserRecord(ctx, identity.subject, args.displayName);
     return await bootstrapUserWorld(ctx, identity.subject, true, { displayName: args.displayName });
   },
@@ -345,19 +432,24 @@ export const deleteWorld = mutation({
   args: {},
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new Error(ERRORS.unauthorized);
-    const worlds = await getUserGamesNewestFirst(ctx, identity.subject);
+    if (!identity || isBotActorExternalId(identity.subject)) throw new Error(ERRORS.unauthorized);
+    const worlds = await labsByLastUse(ctx, identity.subject);
     if (worlds.length === 0) return { deletedCount: 0 };
+    if (worlds.some(world => world.closingAt !== undefined)) return { deletedCount: 0, pending: true as const };
+    const endsAt = await leasesBlockingClose(ctx, identity.subject);
+    if (endsAt !== null) throw new ConvexError(`GPU leases are active until ${new Date(endsAt).toISOString()}`);
     const gameIds = worlds.map((world) => world._id);
     // Remove the game rows up front so getUserWorld reports the deletion right
     // away (and a reload can't resurrect a half-deleted world); the heavier
     // child-graph cleanup then runs asynchronously in bounded batches.
+    for (const world of worlds) await closeLabForReset(ctx, world);
+    await clearResetRuntimeJobs(ctx, identity.subject, gameIds, true);
+    for (const gameId of gameIds) await deleteGameObjects(ctx, gameId, identity.subject);
     for (const gameId of gameIds) {
-      await deleteGameObjects(ctx, gameId, identity.subject);
       await releaseClaimsForGame(ctx, gameId);
       await ctx.db.delete(gameId);
     }
-    enqueueWorldGraphDelete(ctx, identity.subject, gameIds);
+    await enqueueWorldGraphDelete(ctx, identity.subject, gameIds, false);
     return { deletedCount: worlds.length };
   },
 });
@@ -367,7 +459,7 @@ export const getUserWorld = query({
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
-    const world = (await getUserGamesNewestFirst(ctx, identity.subject))[0];
+    const world = await currentLab(ctx, identity.subject);
     if (!world) return null;
     return { _id: world._id, name: world.name, money: await currencyBalance(ctx, world, "money"), createdAt: world.createdAt, updatedAt: world.updatedAt };
   },
@@ -393,7 +485,7 @@ export const setTutorialProgress = mutation({
 // --- Events (mirroring real AI/LLM discourse) ---
 async function trySpawnCozyEventForWorld(ctx: MutationCtx, gameId: Id<"games">) {
   const game = await ctx.db.get(gameId);
-  if (!game) return null;
+  if (!game || game.closingAt !== undefined) return null;
   const now = Date.now();
   const hasUnresolvedEvent = await ctx.db
     .query("events")
@@ -585,10 +677,6 @@ function normalizeUsername(raw: string): string {
   return raw.toLowerCase().trim().replace(/^@/, "");
 }
 
-async function callerOwnGame(ctx: MutationCtx | QueryCtx, externalId: string): Promise<Doc<"games"> | null> {
-  return (await getUserGamesNewestFirst(ctx, externalId))[0] ?? null;
-}
-
 export const banVisitor = mutation({
   args: { username: v.optional(v.string()), externalId: v.optional(v.string()) },
   returns: v.object({ banned: v.boolean(), reason: v.optional(v.string()) }),
@@ -596,7 +684,7 @@ export const banVisitor = mutation({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return { banned: false, reason: "Not authenticated" };
     const ownerExternalId = identity.subject;
-    const game = await callerOwnGame(ctx, ownerExternalId);
+    const game = await currentLab(ctx, ownerExternalId);
     if (!game) return { banned: false, reason: "No world to manage" };
 
     let targetExternalId: string | null = null;
@@ -630,7 +718,7 @@ export const unbanVisitor = mutation({
   handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return { unbanned: false };
-    const game = await callerOwnGame(ctx, identity.subject);
+    const game = await currentLab(ctx, identity.subject);
     if (!game) return { unbanned: false };
     const target = ownerExternalIdForActor(args.externalId.trim());
     const bannedExternalIds = game.bannedExternalIds ?? [];
@@ -655,7 +743,7 @@ export const listPlotBans = query({
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return [];
-    const game = await callerOwnGame(ctx, identity.subject);
+    const game = await currentLab(ctx, identity.subject);
     if (!game) return [];
     return await Promise.all(
       (game.bannedExternalIds ?? []).map(async (externalId) => {

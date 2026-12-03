@@ -103,7 +103,10 @@ export function driveChordEvents(chord: string, type: "keyDown" | "keyUp"): Reco
   let modifiers = type === "keyDown" ? 0 : codes.reduce((bits, code) => bits | (MODIFIERS[code]?.bit ?? 0), 0);
   return codes.map((code) => {
     const modifier = MODIFIERS[code];
-    if (modifier === undefined) return { type, code, key: code.startsWith("Key") ? code.slice(3).toLowerCase() : code, modifiers };
+    if (modifier === undefined) {
+      const key = code.startsWith("Key") ? code.slice(3).toLowerCase() : /^Digit[0-9]$/.test(code) ? code.slice(5) : code;
+      return { type, code, key, modifiers };
+    }
     modifiers = type === "keyDown" ? modifiers | modifier.bit : modifiers & ~modifier.bit;
     return { type, code, key: modifier.key, windowsVirtualKeyCode: modifier.vk, location: modifier.location, modifiers };
   });

@@ -17,6 +17,7 @@ export interface GameUserModel {
   qualityTier: ModelQualityTierId;
   isRevealed: boolean;
   isLicensedBaseServe?: boolean | undefined;
+  isCheckpointDeployment?: boolean;
   launchState: ModelLaunchState;
   moneyPerToken: number;
   tokensPerSecond: number;
@@ -61,6 +62,7 @@ export interface GameModelState {
   qualityTier: ModelQualityTierId;
   isRevealed?: boolean;
   isLicensedBaseServe?: boolean;
+  checkpointLicenseId?: Id<"checkpointLicenses">;
   launchState: ModelLaunchState;
   moneyPerToken: number;
   tokensPerSecond: number;
@@ -83,6 +85,7 @@ function estimatedIncomePerSecondFor(
   model: GameModelState,
   context: ModelIncomeEstimateContext | undefined,
 ): number {
+  if (model.checkpointLicenseId) return 0;
   return estimateModelIncomePerSecond(
     {
       tokensPerSecond: model.tokensPerSecond,
@@ -107,6 +110,7 @@ export function mapUserModels(
     qualityTier: model.qualityTier,
     isRevealed: model.isRevealed ?? true,
     isLicensedBaseServe: model.isLicensedBaseServe,
+    isCheckpointDeployment: model.checkpointLicenseId !== undefined,
     launchState: model.launchState,
     moneyPerToken: model.moneyPerToken,
     tokensPerSecond: model.tokensPerSecond,

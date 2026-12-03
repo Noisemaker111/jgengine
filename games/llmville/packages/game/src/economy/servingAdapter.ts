@@ -31,6 +31,35 @@ export function servingTickTimingFromGame(game: Pick<ServingGameRow, "lastServin
   return computeServingTickTiming(game.lastServingTickAt ?? game.lastIncomeTickAt, now);
 }
 
+export interface CheckpointServingWindow {
+  fingerprint: string;
+  startedAt: number;
+  observedAt: number;
+}
+
+const MAX_CHECKPOINT_SAMPLE_GAP_MS = 10_000;
+
+export function observeCheckpointGoodput(
+  previous: CheckpointServingWindow | undefined,
+  fingerprint: string,
+  now: number,
+  goodputTps: Readonly<Record<string, number>>,
+) {
+  if (previous && now <= previous.observedAt) return null;
+  const continuous = previous?.fingerprint === fingerprint && now - previous.observedAt <= MAX_CHECKPOINT_SAMPLE_GAP_MS;
+  const startedAt = continuous ? previous.startedAt : now;
+  const delivered = new Map<string, number>();
+  if (continuous) {
+    for (const [modelId, tps] of Object.entries(goodputTps)) {
+      if (!Number.isFinite(tps) || tps <= 0) continue;
+      const units = Math.floor((now - startedAt) * tps / 1000) -
+        Math.floor((previous.observedAt - startedAt) * tps / 1000);
+      if (Number.isSafeInteger(units) && units > 0) delivered.set(modelId, units);
+    }
+  }
+  return { window: { fingerprint, startedAt, observedAt: now }, delivered };
+}
+
 export function buildServingSnapshotFromRows(input: {
   game: ServingGameRow;
   racks: readonly RackSnapshot[];

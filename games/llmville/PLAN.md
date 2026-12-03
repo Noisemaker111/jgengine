@@ -68,7 +68,7 @@ Genres: tycoon, online. 0/20 proven · 20 missing.
 
 ## Economy milestones
 
-- [ ] **1. Foundations.** Make training authoritative, record actual job inputs, clarify bills and preserve labs through insolvency. Remove old garage copy and replace the forced two-card tutorial with a choice of Train or Serve.
+- [x] **1. Foundations.** Make training authoritative, record actual job inputs, clarify bills and preserve labs through insolvency. Remove old garage copy and replace the forced two-card tutorial with a choice of Train or Serve. Shipped in [#3298](https://github.com/noisemaker111/jgengine/pull/3298).
 - [ ] **2. The first trade.** One trainer sells a pinned checkpoint license, one server buys it and earns from inference, and one host rents out compute. Bounded simulated counterparties sustain a quiet world. Prove that rights, cash and reservations settle once across reconnects.
 - [ ] **3. Scarce equipment and capacity.** Bid on used GPUs, racks and rigs with stated fit and power constraints. Choose interruptible GPU time with checkpoint recovery or a firm reservation. Prevent double-booking, duplicate ownership and self-trade profit.
 - [ ] **4. More professions.** Run RL with an inspectable verifier and independent evaluation. Sell eval work; add data, refurbishment, cooling and colocation when preceding activities create demand. Test small, sparse and mature markets before expanding the catalog.

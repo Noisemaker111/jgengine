@@ -267,9 +267,10 @@ async function sellBuildItem(ctx: MutationCtx, game: Doc<"games">, itemId: Build
   if ((inventory[itemId] ?? 0) < 1) return { sold: false, reason: ERRORS.outOfStock } as const;
 
   const refund = getBuildItemResaleValue(itemId);
+  const credit = await addCurrency(ctx, game._id, "money", refund);
+  if (!credit.success) return { sold: false, reason: credit.reason } as const;
   await writeStock(ctx, game.createdBy, STOCK_ID.build, adjustBuildInventoryCount(inventory, itemId, -1));
   await ctx.db.patch(game._id, { updatedAt: Date.now() });
-  await addCurrency(ctx, game._id, "money", refund);
   return { sold: true, refund } as const;
 }
 
@@ -279,6 +280,8 @@ async function sellHardware(ctx: MutationCtx, game: Doc<"games">, hardwareModelI
   if (owned < 1) return { sold: false, reason: ERRORS.outOfStock } as const;
 
   const refund = hardwareResaleValue(getHardwareDefinition(hardwareModelId).buyPrice);
+  const credit = await addCurrency(ctx, game._id, "money", refund);
+  if (!credit.success) return { sold: false, reason: credit.reason } as const;
   await writeStock(
     ctx,
     game.createdBy,
@@ -286,7 +289,6 @@ async function sellHardware(ctx: MutationCtx, game: Doc<"games">, hardwareModelI
     setHardwareInventoryCount(inventory, hardwareModelId, owned - 1),
   );
   await ctx.db.patch(game._id, { updatedAt: Date.now() });
-  await addCurrency(ctx, game._id, "money", refund);
   return { sold: true, refund } as const;
 }
 
@@ -295,6 +297,8 @@ async function sellCooling(ctx: MutationCtx, game: Doc<"games">, coolingUnitId: 
   if ((inventory[coolingUnitId] ?? 0) < 1) return { sold: false, reason: ERRORS.outOfStock } as const;
 
   const refund = hardwareResaleValue(getRackCoolingUnitDefinition(coolingUnitId).buyPrice);
+  const credit = await addCurrency(ctx, game._id, "money", refund);
+  if (!credit.success) return { sold: false, reason: credit.reason } as const;
   await writeStock(
     ctx,
     game.createdBy,
@@ -302,7 +306,6 @@ async function sellCooling(ctx: MutationCtx, game: Doc<"games">, coolingUnitId: 
     normalizeRackCoolingInventory({ ...inventory, [coolingUnitId]: (inventory[coolingUnitId] ?? 0) - 1 }),
   );
   await ctx.db.patch(game._id, { updatedAt: Date.now() });
-  await addCurrency(ctx, game._id, "money", refund);
   return { sold: true, refund } as const;
 }
 

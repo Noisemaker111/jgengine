@@ -108,6 +108,7 @@ function parseMoveHardwareInput(input: unknown): MoveRackHardwareCommandInput | 
 }
 
 export const moveRackHardwareCommand: CommandDef = {
+  access: "server",
   scope: rackScope,
   validate(snapshot, input, actorUserId) {
     if (snapshot.players[actorUserId] === undefined) return { reason: UNKNOWN_PLAYER };
@@ -175,6 +176,7 @@ function coolingStock(snapshot: GameRuntimeSnapshot, actorUserId: string): RackC
 }
 
 export const installRackCoolerCommand: CommandDef = {
+  access: "server",
   scope: rackScope,
   validate(snapshot, input, actorUserId) {
     if (snapshot.players[actorUserId] === undefined) return { reason: UNKNOWN_PLAYER };
@@ -225,6 +227,7 @@ function parseRackOnlyInput(input: unknown): UninstallRackCoolerCommandInput | n
 }
 
 export const uninstallRackCoolerCommand: CommandDef = {
+  access: "server",
   scope: rackScope,
   validate(snapshot, input, actorUserId) {
     if (snapshot.players[actorUserId] === undefined) return { reason: UNKNOWN_PLAYER };
@@ -293,6 +296,7 @@ function assignmentArgs(input: AssignRackCardCommandInput, rack: PlacedRackObjec
 }
 
 export const assignRackCardCommand: CommandDef = {
+  access: "server",
   scope: rackScope,
   validate(snapshot, input, actorUserId) {
     if (snapshot.players[actorUserId] === undefined) return { reason: UNKNOWN_PLAYER };
@@ -330,6 +334,7 @@ function parseUnassignInput(input: unknown): UnassignRackCardCommandInput | null
 }
 
 export const unassignRackCardCommand: CommandDef = {
+  access: "server",
   scope: rackScope,
   validate(snapshot, input, actorUserId) {
     if (snapshot.players[actorUserId] === undefined) return { reason: UNKNOWN_PLAYER };

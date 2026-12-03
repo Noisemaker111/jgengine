@@ -197,6 +197,7 @@ export const placeBuildItemCommand: CommandDef = {
 };
 
 export const pickupBuildItemCommand: CommandDef = {
+  access: "server",
   scope: () => ({ players: "actor" }),
   validate(snapshot, input, actorUserId) {
     if (snapshot.players[actorUserId] === undefined) return { reason: UNKNOWN_PLAYER };

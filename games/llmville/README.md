@@ -40,16 +40,23 @@ and is enforced by the Convex mutations in `packages/backend/convex/`.
   already-unlocked Lanternwick Mini in the model library, then assign your GPU to its serving
   lane for token income. No fine-tune is required. Switch or skip the guide at any point;
   your lab stays as it is. Later you can research faster cards and run jobs in parallel.
+- **First trade.** In the tablet's Exchange, rent a spare GPU for a fixed two-minute fine-tune
+  or list an installed idle slot. Rent is held at booking and settles after delivery; a
+  failed booking returns the held cash and reserved data. A trainer can sell serve-only
+  licenses for a revealed checkpoint. Buyers keep access to that exact version after the
+  listing closes and can deploy it to earn per accepted app output token on compatible GPUs.
+  When no other lab is trading, limited NPC offers serve each role.
 - **Design pillars.**
   - Feel: a cosy plot that grows one placed piece at a time.
   - Density: every machine is busy on a job you assigned and its output is visible.
   - Progression: numbers that compound into the next unlock tier.
-- **Gap to target.** No sound at all; tok/s readouts in the model deck print unrounded
-  floats; bots need the agent REST API and a key.
+- **Gap to target.** No sound yet, and bots need the agent REST API and a key.
 
 Loop proof: `packages/backend/test/firstLoop.test.ts` exercises the original full production
 chain, including a trained model that earns, against the backend's own functions in memory
 (`convex-test`). The client and game-logic tests exercise the one-GPU openings separately.
+`packages/backend/test/firstTrade.test.ts` exercises the three-lab lease, license and serving
+chain, with retries and reconnects, against the same authoritative functions.
 
 ## Develop
 
@@ -74,6 +81,11 @@ From `games/llmville`, run the browser opening proof against that local pair:
 bun ../../scripts/drive-dev.ts --url http://localhost:3001 --flow from-zero
 bun ../../scripts/drive-dev.ts --url http://localhost:3001 --flow from-zero --device mobile --width 377
 ```
+
+Against the same local backend, run `--flow first-trade` with `?proofRole=host` and then
+`?proofRole=trainer` on the desktop URL. The host lists a real idle slot, and the trainer
+rents it and publishes a checkpoint. Run the base URL with `--device mobile --width 377`
+to buy and serve that checkpoint from a third guest account.
 
 Sign up with any test email on the local backend, or play as a guest. `bun run test games/llmville`
 covers the web client and `@llmville/game`; `bun --cwd=games/llmville run check-types` and

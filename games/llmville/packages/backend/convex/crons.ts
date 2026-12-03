@@ -9,6 +9,7 @@ const crons = cronJobs();
 
 // Game simulation: one heartbeat runs the pipeline defined in tick.ts.
 crons.interval("server tick", { seconds: SERVER_TICK_HEARTBEAT_SECONDS }, internal.tick.runServerTick);
+crons.interval("reconcile due GPU leases", { seconds: 30 }, internal.computeExchange.reconcileDueLeases);
 
 crons.interval("prune old client errors", { hours: 1 }, internal.clientErrors.pruneOldClientErrors, {});
 

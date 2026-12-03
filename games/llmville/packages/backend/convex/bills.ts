@@ -15,6 +15,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { internalMutation, mutation, query } from "./_generated/server";
+import { hostLeases } from "./computeLeaseState";
 import { loadGlobalFrontierOffset } from "./dailyMarket";
 import { ownedClaimCount } from "./datacenter";
 import { getEditorAccess, getReadAccess } from "./permissions";
@@ -39,25 +40,28 @@ function billCalendar(game: Doc<"games">, now: number) {
 
 async function dailyBillInputs(ctx: QueryCtx, game: Doc<"games">, now: number) {
   const gameId = game._id;
-  const [racks, trainingJobs, models, hostedModels, datacenterClaims] = await Promise.all([
+  const [racks, trainingJobs, models, hostedModels, datacenterClaims, reservations] = await Promise.all([
     gameRacks(ctx, game),
     trainingJobsForGame(ctx, game, now),
     ctx.db.query("models").withIndex("by_game_id", (q) => q.eq("gameId", gameId)).collect(),
     ctx.db.query("hostedModels").withIndex("by_game_id_and_active", (q) => q.eq("gameId", gameId).eq("active", true)).collect(),
     ownedClaimCount(ctx, gameId),
+    hostLeases(ctx, game.createdBy, "active"),
   ]);
+  const hasActiveReservation = reservations.some(lease => lease.hostGameId === gameId &&
+    lease.startsAt !== undefined && lease.startsAt <= now && lease.endsAt !== undefined && now < lease.endsAt);
   return {
     ...billCalendar(game, now),
     racks: rackSnapshots(racks),
     hasActiveCompute:
-      trainingJobs.length > 0 || models.some((m) => m.launchState === "serving") || hostedModels.length > 0,
+      hasActiveReservation || trainingJobs.length > 0 || models.some((m) => m.launchState === "serving") || hostedModels.length > 0,
     claimedCellCount: datacenterClaims,
   };
 }
 
 export async function trySpawnDailyBills(ctx: MutationCtx, gameId: Id<"games">, now = Date.now()): Promise<number> {
   const game = await ctx.db.get(gameId);
-  if (!game || !shouldSpawnDailyBills(billCalendar(game, now))) return 0;
+  if (!game || game.closingAt !== undefined || !shouldSpawnDailyBills(billCalendar(game, now))) return 0;
 
   const decision = computeDailyBills(await dailyBillInputs(ctx, game, now));
   if (decision.kind === "skip") return 0;
@@ -93,7 +97,7 @@ export async function autoPayBillsForGame(
   now = Date.now(),
 ): Promise<{ paid: number; unpaid: number; overdue: number }> {
   const game = await ctx.db.get(gameId);
-  if (!game) return { paid: 0, unpaid: 0, overdue: 0 };
+  if (!game || game.closingAt !== undefined) return { paid: 0, unpaid: 0, overdue: 0 };
 
   const after = game.billCollectionAfterCreationTime;
   const page = await openBills(ctx, gameId, after).take(BILL_COLLECTION_LIMIT + 1);
