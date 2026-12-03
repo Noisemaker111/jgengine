@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { createElement } from "@jgengine/core/ui/jsx";
+import { act, createElement } from "@jgengine/core/ui/jsx";
 import { renderToStaticMarkup } from "@jgengine/core/ui/jsx/markup";
+import { Root } from "@jgengine/core/ui/jsx/reconciler";
+import { nativeLabel, nativeTreeHost, RuneNode, visibleNativeNodes } from "@jgengine/core/ui/rune/nativeTree";
+import { RuneRoot } from "@jgengine/core/ui/rune/primitives.view";
 import { GameProvider } from "@jgengine/core/ui/provider.view";
-import { createGameContext } from "@jgengine/core/runtime/gameContext";
+import { createGameContext, type GameContext } from "@jgengine/core/runtime/gameContext";
 import { defineGameDefinition } from "@jgengine/core/game/defineGame";
 import { createAssetCatalog } from "@jgengine/core/scene/assetCatalog";
 import { readFileSync } from "node:fs";
@@ -19,6 +22,7 @@ import { createEditorHost } from "./session";
 import { createEditorUiStore } from "./uiStore";
 import { InspectorPanel } from "./InspectorPanel";
 import { AnimationGraphPanel } from "./shell/AnimationGraphPanel";
+import { editorRuneTheme } from "./shell/runeChrome";
 
 import {
   animationMetaPatch,
@@ -43,6 +47,23 @@ import {
 } from "./modelAnimationAuthoring";
 
 const CLIPS = ["Idle", "Walking_A", "Running_A", "1H_Melee_Attack_Slice", "Hit_A", "Death_A", "Jump"];
+
+function renderInspector(context: GameContext, props: Parameters<typeof InspectorPanel>[0]) {
+  const container = new RuneNode("container");
+  const root = new Root(nativeTreeHost(() => {}), container);
+  root.render(createElement(GameProvider, { context }, createElement(RuneRoot, { theme: editorRuneTheme },
+    createElement(InspectorPanel, { ...props, width: 320, height: 600 }))));
+  const surface = container.children[0]!;
+  expect(surface.tag).toBe("rune-surface");
+  const nodes = () => visibleNativeNodes(surface);
+  expect(nodes().every(node => node.tag.startsWith("rune-"))).toBe(true);
+  const press = async (label: string) => {
+    const action = nodes().find(node => nativeLabel(node) === label && node.props.onPress !== undefined);
+    expect(action).toBeDefined();
+    await act(() => action!.props.onPress!());
+  };
+  return { nodes, press, unmount: () => root.unmount() };
+}
 
 describe("readAnimationSetting / animationMode", () => {
   test("reads the string modes and a config object; ignores garbage", () => {
@@ -372,7 +393,7 @@ describe("saved animation integrity", () => {
 });
 
 
-test("both real editor panels expose a located saved error and retain it until an undoable replacement", () => {
+test("both real editor panels expose a located saved error and retain it until an undoable replacement", async () => {
   const document = createEmptyEditorDocument();
   const graph = structuredClone(effectiveAnimGraph("auto", CLIPS)!.graph);
   const index = graph.layers[0]!.transitions.findIndex((transition) => transition.to === "death");
@@ -383,30 +404,38 @@ test("both real editor panels expose a located saved error and retain it until a
   const ui = createEditorUiStore();
   const ctx = createGameContext({ definition: defineGameDefinition({ name: "editor-animation-diagnostics", assets: createAssetCatalog(), multiplayer: "off" }), content: {}, player: { userId: "player", isNew: true } });
   const asset = { id: "knight", label: "Knight", url: "/Knight.glb", clips: CLIPS };
-  const inspector = () => renderToStaticMarkup(createElement(GameProvider, { context: ctx }, createElement(InspectorPanel, { session, ui, assets: [asset] })));
+  const inspector = renderInspector(ctx, { session, ui, assets: [asset] });
   const panel = () => renderToStaticMarkup(createElement(AnimationGraphPanel, { session, ui, rigged: [asset] }));
   const result = readAnimationSettingResult(session.getState().document, "hero");
   expect(result.setting).toBeUndefined();
   expect(result.diagnostics).toEqual([{ path: `markers[0].meta.animation.graph.layers[0].transitions[${index}].to`, message: "Transition references an unknown state.", repair: "Choose a state declared in this layer; only from may use *." }]);
-  for (const html of [inspector(), panel()]) {
-    expect(html).toContain(result.diagnostics[0]!.path);
-    expect(html).toContain(result.diagnostics[0]!.repair);
-    expect(html).toContain('aria-label="Animation diagnostics"');
-    expect(html).not.toContain('aria-label="Hold animation pose"');
-    expect(html).not.toContain('aria-label="Graph preview time"');
-    expect(html).not.toContain('aria-label="Crossfade seconds');
-  }
-  expect(inspector()).toContain('aria-label="Replace invalid animation override"');
+  const html = panel();
+  expect(html).toContain(result.diagnostics[0]!.path);
+  expect(html).toContain(result.diagnostics[0]!.repair);
+  expect(html).toContain('aria-label="Animation diagnostics"');
+  expect(html).not.toContain('aria-label="Hold animation pose"');
+  expect(html).not.toContain('aria-label="Graph preview time"');
+  expect(html).not.toContain('aria-label="Crossfade seconds');
+  const labels = inspector.nodes().map(nativeLabel).join("\n");
+  expect(labels).toContain(result.diagnostics[0]!.path);
+  expect(labels).toContain(result.diagnostics[0]!.repair);
+  expect(labels).toContain("Animation diagnostics");
+  expect(labels).not.toContain("Hold pose");
+  expect(labels).not.toContain("Graph preview time");
+  expect(labels).not.toContain("Crossfade seconds");
   expect(panel()).toContain("Remove invalid animation override");
-  const missingAssetInspector = renderToStaticMarkup(createElement(GameProvider, { context: ctx }, createElement(InspectorPanel, { session, ui })));
+  const missingAssetInspector = renderInspector(ctx, { session, ui });
   const missingAssetGraph = renderToStaticMarkup(createElement(AnimationGraphPanel, { session, ui, rigged: [] }));
-  expect(missingAssetInspector).toContain(result.diagnostics[0]!.path);
-  expect(missingAssetInspector).toContain('<option value="custom" disabled=""');
+  expect(missingAssetInspector.nodes().map(nativeLabel).join("\n")).toContain(result.diagnostics[0]!.path);
+  await missingAssetInspector.press("Replace");
+  expect(missingAssetInspector.nodes().some(node => nativeLabel(node) === "Replace with Custom")).toBe(false);
+  missingAssetInspector.unmount();
   expect(missingAssetGraph).toContain(result.diagnostics[0]!.path);
   expect(missingAssetGraph).toContain("Remove invalid animation override");
   expect(session.getState().document).toEqual(document);
-  const marker = session.getState().document.markers[0]!;
-  session.dispatch({ type: "setMarker", id: marker.id, patch: { meta: { ...marker.meta, ...animationMetaPatch(setAnimationMode(undefined, "auto")) } } });
+  await inspector.press("Replace");
+  expect(inspector.nodes().some(node => nativeLabel(node) === "Replace with Custom" && node.props.onPress !== undefined)).toBe(true);
+  await inspector.press("Replace with Auto");
   expect(readAnimationSettingResult(session.getState().document, "hero")).toEqual({ setting: "auto", diagnostics: [] });
   session.dispatch({ type: "undo" });
   expect(readAnimationSettingResult(session.getState().document, "hero")).toEqual(result);
@@ -420,6 +449,7 @@ test("both real editor panels expose a located saved error and retain it until a
   expect(reopened.api.handle({ method: "import_document", json: (exported.result as { json: string }).json }).ok).toBe(true);
   expect(readAnimationSettingResult(reopened.api.getSession().getState().document, "hero")).toEqual({ setting: "auto", diagnostics: [] });
   expect(reopened.api.getSession().getState().document.markers[0]!.meta?.routeId).toBe("keep-me");
+  inspector.unmount();
   host.dispose();reopened.dispose();
 });
 
@@ -469,15 +499,16 @@ test("clock and automatic-role edits preserve deeper authored intent through nor
   host.dispose();reopened.dispose();
 });
 
-test("valid custom config exposes its persisted clock without requiring catalog clip metadata", () => {
+test("valid custom config exposes its persisted clock without requiring catalog clip metadata", async () => {
   const document = createEmptyEditorDocument();
   document.markers = [{ id: "player", kind: "player_spawn", position: { x: 0, y: 0, z: 0 }, meta: { animation: { graph: effectiveAnimGraph("auto", CLIPS)!.graph, clock: "game" } } }];
   const session = createEditorSession(document);
   session.dispatch({ type: "select", ids: ["player"] });
   const ctx = createGameContext({ definition: defineGameDefinition({ name: "clock-authoring-ui", assets: createAssetCatalog(), multiplayer: "off" }), content: {}, player: { userId: "player", isNew: true } });
-  const html = renderToStaticMarkup(createElement(GameProvider, { context: ctx }, createElement(InspectorPanel, { session, ui: createEditorUiStore() })));
-  expect(html).toContain('aria-label="Animation clock"');
-  expect(html).toContain('<option value="game" selected="">Game time</option>');
-  expect(html).toContain('aria-label="Derive loaded clip roles"');
+  const inspector = renderInspector(ctx, { session, ui: createEditorUiStore() });
+  await inspector.press("Clock");
+  expect(inspector.nodes().find(node => nativeLabel(node) === "Game time" && node.props.onPress !== undefined)?.props.pressed).toBe(true);
+  expect(inspector.nodes().some(node => nativeLabel(node) === "Derive roles" && node.props.onPress !== undefined)).toBe(true);
   expect(document.markers[0]!.meta?.animation).toEqual(session.getState().document.markers[0]!.meta?.animation);
+  inspector.unmount();
 });

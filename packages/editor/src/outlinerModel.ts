@@ -88,7 +88,7 @@ function objectLabels(document: EditorDocument): Map<string, { label: string; ki
 /**
  * Flattens either outliner view into a single uniform row list (headers + rows / nested tree nodes),
  * honoring the query and collapse state — the input a fixed-height virtual list windows over, so the
- * DOM never holds more than the visible slice regardless of scene size.
+ * native tree only holds the visible slice and active interactions regardless of scene size.
  * @internal — outliner rendering helper.
  */
 export function flattenOutliner(document: EditorDocument, state: OutlinerViewState): OutlinerFlatRow[] {

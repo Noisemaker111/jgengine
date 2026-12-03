@@ -13,8 +13,9 @@ import {
 import { defaultParamMeta, parseParams } from "@jgengine/core/generator/paramSchema";
 
 import { SchemaInspector, type MetaPatch } from "./SchemaInspector";
-import { INPUT, MICRO } from "./chromeStyles";
-import { NumberField } from "./chromeFields";
+import { RuneLabel, RuneView } from "@jgengine/core/ui/rune/primitives.view";
+import { EditorRuneButton } from "./shell/runeChrome";
+import { RuneNumberField, RuneSelectField } from "./shell/runeFields";
 
 const EVENTS: readonly { value: TriggerEvent | ""; label: string }[] = [
   { value: "", label: "— none —" },
@@ -74,62 +75,26 @@ export function TriggerInspector({
   };
 
   return (
-    <div className="space-y-2 rounded-lg border border-amber-400/15 bg-amber-500/[0.06] p-2.5">
-      <div className="text-[9px] font-semibold uppercase tracking-[0.14em] text-amber-300">Behavior trigger</div>
+    <RuneView gap={6} padding={8} radius={7} fill="#53401835" border={{ width: 1, color: "#fbbf2426" }}>
+      <RuneLabel value="Behavior trigger" size={11} weight={650} color="#fcd34d" />
       {multi ? (
-        <div className="text-[10px] text-neutral-400">
-          Multi-trigger list on this object — edit via document JSON / RPC. Clear list to use the simple editor.
-          <button
-            type="button"
-            className="mt-1 block rounded-md bg-white/[0.07] px-2 py-1 text-[10px] ring-1 ring-inset ring-white/[0.06] hover:bg-white/15"
-            onClick={() => onMeta({ [TRIGGER_LIST_KEY]: [] }, "trigger:unlist")}
-          >
-            Clear multi-list
-          </button>
-        </div>
+        <>
+          <RuneLabel value="Multi-trigger list on this object — edit via document JSON or RPC. Clear the list to use the simple editor." size={10} color="#a3a3a3" />
+          <EditorRuneButton label="Clear multi-list" variant="button" run={() => onMeta({ [TRIGGER_LIST_KEY]: [] }, "trigger:unlist")} />
+        </>
       ) : (
         <>
-          <label className="flex items-center justify-between gap-2">
-            <span className={MICRO}>on</span>
-            <select
-              className={`w-36 ${INPUT}`}
-              value={flat.on}
-              onChange={(event) => {
-                const on = event.target.value as TriggerEvent | "";
-                if (on === "") writeTrigger("", "");
-                else writeTrigger(on, flat.action.length > 0 ? flat.action : (actions[0]?.id ?? ""));
-              }}
-            >
-              {eventOptions.map((entry) => (
-                <option key={entry.value || "none"} value={entry.value}>
-                  {entry.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex items-center justify-between gap-2">
-            <span className={MICRO}>action</span>
-            <select
-              className={`w-36 ${INPUT}`}
-              value={flat.action}
-              disabled={flat.on === ""}
-              onChange={(event) => writeTrigger(flat.on === "" ? "enter" : flat.on, event.target.value)}
-            >
-              <option value="">— choose —</option>
-              {actions.map((action) => (
-                <option key={action.id} value={action.id}>
-                  {action.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <RuneSelectField label="On" value={flat.on} options={eventOptions} onChange={(next) => {
+            const on = next as TriggerEvent | "";
+            writeTrigger(on, on === "" ? "" : flat.action || actions[0]?.id || "");
+          }} />
+          <RuneSelectField label="Action" value={flat.action} disabled={flat.on === ""}
+            options={[{ value: "", label: "— choose —" }, ...actions.map(action => ({ value: action.id, label: action.label }))]}
+            onChange={(action) => writeTrigger(flat.on === "" ? "enter" : flat.on, action)} />
           {target === "marker" && flat.on !== "" ? (
-            <NumberField
-              label="trigger r"
-              step={0.5}
-              value={typeof meta?.[TRIGGER_RADIUS_KEY] === "number" ? (meta[TRIGGER_RADIUS_KEY] as number) : typeof meta?.["radius"] === "number" ? (meta["radius"] as number) : 2.5}
-              onCommit={(value) => onParamMeta({ [TRIGGER_RADIUS_KEY]: Math.max(0, value) }, "trigger:radius")}
-            />
+            <RuneNumberField label="Trigger radius" step={0.5} min={0}
+              value={typeof meta?.[TRIGGER_RADIUS_KEY] === "number" ? meta[TRIGGER_RADIUS_KEY] as number : typeof meta?.["radius"] === "number" ? meta["radius"] : 2.5}
+              onCommit={value => onParamMeta({ [TRIGGER_RADIUS_KEY]: Math.max(0, value) }, "trigger:radius")} />
           ) : null}
           {actionDef !== undefined && actionDef.schema.fields.some((field) => field.type !== "action") ? (
             <SchemaInspector
@@ -138,15 +103,11 @@ export function TriggerInspector({
               accent="#fbbf24"
               meta={meta}
               onMeta={onParamMeta}
-              note={
-                flat.on === ""
-                  ? undefined
-                  : `${flat.on} → ${actionDef.id} (${Object.keys(parseParams(actionDef.schema, meta)).length} params)`
-              }
+              note={flat.on === "" ? undefined : `${flat.on} → ${actionDef.id} (${Object.keys(parseParams(actionDef.schema, meta)).length} params)`}
             />
           ) : null}
         </>
       )}
-    </div>
+    </RuneView>
   );
 }

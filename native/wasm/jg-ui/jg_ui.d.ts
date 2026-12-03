@@ -44,6 +44,11 @@ export function remove_layer(layer_id: number): void;
 export function scroll_native_into_view(id: string): void;
 
 /**
+ * Seek a keyed native viewport without mounting the destination row first.
+ */
+export function scroll_native_to(id: string, x: number, y: number): void;
+
+/**
  * Replace one z-ordered layer's widget tree. Lower `z` draws first, higher `z` composites on top.
  */
 export function set_layer_spec(layer_id: number, z: number, json: string, revision: number): void;
@@ -72,30 +77,31 @@ export interface InitOutput {
     readonly patch_layer_native: (a: number, b: number, c: number) => void;
     readonly remove_layer: (a: number) => void;
     readonly scroll_native_into_view: (a: number, b: number) => void;
+    readonly scroll_native_to: (a: number, b: number, c: number, d: number) => void;
     readonly set_layer_spec: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly unmount: () => void;
     readonly values_changed: () => void;
     readonly values_len: () => number;
     readonly values_ptr: () => number;
-    readonly __wasm_bindgen_func_elem_1969: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
-    readonly __wasm_bindgen_func_elem_14269: (a: number, b: number, c: any, d: any) => void;
-    readonly __wasm_bindgen_func_elem_14877: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_14877_26: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_14877_27: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_1967: (a: number, b: number, c: number, d: number) => void;
-    readonly __wasm_bindgen_func_elem_22483: (a: number, b: number, c: number, d: any) => void;
-    readonly __wasm_bindgen_func_elem_14266: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_14267: (a: number, b: number, c: any) => void;
-    readonly __wasm_bindgen_func_elem_14267_16: (a: number, b: number, c: any) => void;
-    readonly __wasm_bindgen_func_elem_14267_17: (a: number, b: number, c: any) => void;
-    readonly __wasm_bindgen_func_elem_14267_18: (a: number, b: number, c: any) => void;
-    readonly __wasm_bindgen_func_elem_14267_22: (a: number, b: number, c: any) => void;
-    readonly __wasm_bindgen_func_elem_14267_23: (a: number, b: number, c: any) => void;
-    readonly __wasm_bindgen_func_elem_14267_24: (a: number, b: number, c: any) => void;
-    readonly __wasm_bindgen_func_elem_14267_25: (a: number, b: number, c: any) => void;
-    readonly __wasm_bindgen_func_elem_14879: (a: number, b: number, c: any) => void;
-    readonly __wasm_bindgen_func_elem_14879_21: (a: number, b: number, c: any) => void;
-    readonly __wasm_bindgen_func_elem_14265: (a: number, b: number) => void;
+    readonly __wasm_bindgen_func_elem_1976: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+    readonly __wasm_bindgen_func_elem_14295: (a: number, b: number, c: any, d: any) => void;
+    readonly __wasm_bindgen_func_elem_14903: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_14903_27: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_14903_28: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_1974: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_22519: (a: number, b: number, c: number, d: any) => void;
+    readonly __wasm_bindgen_func_elem_14292: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_14293: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_14293_17: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_14293_18: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_14293_19: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_14293_23: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_14293_24: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_14293_25: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_14293_26: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_14905: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_14905_22: (a: number, b: number, c: any) => void;
+    readonly __wasm_bindgen_func_elem_14291: (a: number, b: number) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number, b: number, c: number) => void;

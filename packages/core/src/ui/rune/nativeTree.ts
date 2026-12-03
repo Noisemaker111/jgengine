@@ -17,6 +17,8 @@ export class RuneNode implements RuneElement {
   focused: RuneNode | null = null;
   onFocus: ((node: RuneNode) => void) | null = null;
   onScroll: ((node: RuneNode) => void) | null = null;
+  onScrollTo: ((node: RuneNode, x: number, y: number) => void) | null = null;
+  onHitTest: ((node: RuneNode, x: number, y: number) => boolean) | null = null;
 
   constructor(readonly tag: string) {}
 
@@ -34,6 +36,11 @@ export class RuneNode implements RuneElement {
   }
 
   scrollIntoView(): void { this.surface().onScroll?.(this); }
+  scrollTo(x: number, y: number): void { this.surface().onScrollTo?.(this, x, y); }
+
+  containsPoint(clientX: number, clientY: number): boolean {
+    return this.surface().onHitTest?.(this, clientX, clientY) ?? false;
+  }
 }
 
 /** The small protocol a native host needs; a recorder can implement it without a browser. */
@@ -54,7 +61,7 @@ export interface NativeWireNode {
   children: NativeWireNode[];
 }
 
-const EVENT_PROPS = new Set(["children", "ref", "onPress", "onFocus", "onValue", "onCommit", "onAdjust", "onKey", "onEdit", "onSubmit", "onReplace", "onBack", "onDrag", "onHover", "onDrop", "holdMs", "dragValue", "modal", "autoFocus", "tabNavigation", "pressed"]);
+const HOST_PROPS = new Set(["children", "ref", "onPress", "onFocus", "onValue", "onCommit", "onAdjust", "onKey", "onEdit", "onSubmit", "onReplace", "onBack", "onDrag", "onHover", "onDrop", "holdMs", "dragValue", "modal", "autoFocus", "tabNavigation", "pressed", "selected", "expanded", "activeItem", "range", "orientation", "onPointerActivate", "onContextMenu", "onFocusedKey", "tabStop", "onFieldLeave", "onScrollMetrics"]);
 const SLOT_PROPS = new Set(["opacity", "width", "height", "x", "y", "scale"]);
 const FONT_PROPS = ["size", "weight", "family", "mono", "color", "tracking", "align"] as const;
 
@@ -68,10 +75,11 @@ export function nativeSpec(root: RuneNode, sink: RuneTreeSink, sampleLive = fals
     for (const field of FONT_PROPS) if (node.props[field] !== undefined) Object.assign(font, { [field]: node.props[field] });
     const props: Record<string, unknown> = { ...font };
     for (const [field, value] of Object.entries(node.props)) {
-      if (EVENT_PROPS.has(field) || value === undefined) continue;
+      if (HOST_PROPS.has(field) || value === undefined) continue;
       props[field] = value;
     }
-    props["interactive"] = node.props.onPress !== undefined || node.props.onValue !== undefined || node.props.onCommit !== undefined || node.props.onDrop !== undefined || node.props.onHover !== undefined;
+    props["interactive"] = nativeInteractive(node);
+    if (node.props.scroll && node.props.onScrollMetrics !== undefined) props["watchScroll"] = true;
     props["focused"] = root.focused === node;
     if (node.props.onDrag !== undefined || node.props.holdMs !== undefined || node.props.dragValue !== undefined) props["drag"] = true;
     for (const [field, value] of Object.entries(props)) {
@@ -146,6 +154,34 @@ export function nativeEnabled(node: RuneNode): boolean {
     if (readLive(parent.props.disabled ?? false) || readLive(parent.props.hidden ?? false)) return false;
   }
   return true;
+}
+
+/** Whether to register a box as interactive with Rune. @internal */
+export function nativeInteractive({ props }: RuneNode): boolean {
+  return props.onPress !== undefined || props.onValue !== undefined || props.onCommit !== undefined ||
+    props.onDrop !== undefined || props.onHover !== undefined || props.onPointerActivate !== undefined || props.onContextMenu !== undefined;
+}
+
+type NativeRect = readonly [number, number, number, number];
+
+/** Layout is already scroll-translated by Rune; intersect its clipping ancestors. @internal */
+export function nativeClippedRect(
+  node: RuneNode, rects: ReadonlyMap<string, NativeRect>, width: number, height: number,
+): NativeRect | null {
+  const rect = rects.get(node.id);
+  if (rect === undefined || !nativeEnabled(node)) return null;
+  let left = Math.max(0, rect[0]), top = Math.max(0, rect[1]);
+  let right = Math.min(width, rect[0] + rect[2]), bottom = Math.min(height, rect[1] + rect[3]);
+  for (let parent = node.parent; parent !== null; parent = parent.parent) {
+    if (!parent.props.scroll && !parent.props.clip) continue;
+    const clip = rects.get(parent.id);
+    if (clip === undefined) return null;
+    left = Math.max(left, clip[0]);
+    top = Math.max(top, clip[1]);
+    right = Math.min(right, clip[0] + clip[2]);
+    bottom = Math.min(bottom, clip[1] + clip[3]);
+  }
+  return right > left && bottom > top ? [left, top, right - left, bottom - top] : null;
 }
 
 /** Visible input scope: the last modal owns input, and hidden subtrees never participate. @internal */

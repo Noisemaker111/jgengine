@@ -2785,9 +2785,13 @@
 - `RuneBoundStyle` (type): type RuneBoundStyle = { [K in keyof RuneStyle]: Live<RuneStyle[K]> } — Props shared by native elements and their optional DOM tooling host.
 - `RuneColor` (type): type RuneColor = string — Rune colours use hex RGB/RGBA values, never a CSS declaration.
 - `RuneElement` (interface): interface RuneElement — Host handle for native focus and scrolling; no DOM element is allocated.
-- `RuneElementProps` (interface): interface RuneElementProps extends RuneBoundStyle, RuneBoundFont { children?: UiNode; layer?: number; tabNavigation?: boolean; ref?: Ref<RuneElement>; id?: string; label?: string; role?: string; pressed?: boolean; disabled?: Live<boolean>; hidden?: Live<boolean>; modal?: boolean; text?: Live<string>; dir… — ⚠ undocumented · used by `RuneBox` (@jgengine/core/ui/rune/elements.view): Native Rune column.
+- `RuneElementProps` (interface): interface RuneElementProps extends RuneBoundStyle, RuneBoundFont { children?: UiNode; layer?: number; tabNavigation?: boolean; ref?: Ref<RuneElement>; id?: string; label?: string; role?: string; pressed?: boolean; selected?: boolean; expanded?: boolean; activeItem?: boolean; range?: {min: number; max: nu… — ⚠ undocumented · used by `RuneBox` (@jgengine/core/ui/rune/elements.view): Native Rune column.
+- `RuneFieldLeaveReason` (type): type RuneFieldLeaveReason = "blur" | "tab" | "escape" — Why native text entry ended without a submit.
+- `RuneFocusedKey` (interface): interface RuneFocusedKey — An input key dispatched within the focused native subtree.
 - `RuneFont` (interface): interface RuneFont — Text styling maps to Rune's TextStyle; it never inherits a browser font.
 - `RuneGesture` (interface): interface RuneGesture — Native pointer/touch gesture in element-local layout points.
+- `RunePointerActivation` (interface): interface RunePointerActivation — Pointer metadata from the browser, with click count scoped to the Rune control.
+- `RuneScrollMetrics` (interface): interface RuneScrollMetrics — Rune's committed scroll viewport geometry in layout points.
 - `RuneSize` (type): type RuneSize = number | { fraction: number } — Native layout sizes are points or a fraction of the parent.
 - `RuneSpan` (interface): interface RuneSpan — Rich text ranges use UTF-8 byte offsets, like Rune's native Span API.
 - `RuneStyle` (interface): interface RuneStyle — Direct Rune element methods. Numbers are points; angles are radians.
@@ -2837,11 +2841,11 @@
 
 ## @jgengine/core/ui/rune/primitives.view
 
-- `RuneAction` (function): function RuneAction({ command, run, acceptDrop, children, ...props }: RuneActionProps): JSX.Element — Command interaction with native focus, pointer/touch, keyboard, pad, hold and drag/drop.
+- `RuneAction` (function): function RuneAction({ command, run, acceptDrop, children, role = "button", ...props }: RuneActionProps): JSX.Element — Command interaction with native focus, pointer/touch, keyboard, pad, hold and drag/drop.
 - `RuneActionProps` (interface): interface RuneActionProps extends RuneViewProps { command?: {name: string; input?: unknown}; run?: () => void; acceptDrop?: (value: string) => void } — ⚠ undocumented · used by `RuneAction`: Command interaction with native focus, pointer/touch, keyboard, pad, hold and drag/drop.
 - `RuneAnchor` (type): type RuneAnchor = "fill" | "center" | "top" | "bottom" | "left" | "right" | "top-left" | "top-right" | "bottom-left" | "bottom-right" — ⚠ undocumented
-- `RuneField` (function): function RuneField({ value, onChange, onSubmit, maxLength, variant, textStyle, ...props }: RuneFieldProps): JSX.Element — Native text entry: Rune owns caret, selection and IME; the game owns the text. While it has focus, keys go to the field rather than menu navigation, captures or game hotkeys; Escape leaves it. Keyboard and pad users reach it with navigation and Enter. On touch devices the surface raises the phone keyboard through one offscreen proxy at the loader boundary.
-- `RuneFieldProps` (interface): interface RuneFieldProps extends Omit<RuneElementProps, "text" | "value" | "rev" | "onEdit" | "onSubmit" | "onReplace" | "children"> — Props for {@link RuneField}: the controlled text, its callbacks and native field options.
+- `RuneField` (function): function RuneField({ value, onChange, onSubmit, onFieldLeave, maxLength, variant, textStyle, ...props }: RuneFieldProps): JSX.Element — Native text entry: Rune owns caret, selection and IME; the game owns the text. While it has focus, keys go to the field rather than menu navigation, captures or game hotkeys; Escape leaves it. Keyboard and pad users reach it with navigation and Enter. On touch devices the surface raises the phone keyboard through one offscreen proxy at the loader boundary.
+- `RuneFieldProps` (interface): interface RuneFieldProps extends Omit<RuneElementProps, "text" | "value" | "rev" | "onEdit" | "onSubmit" | "onReplace" | "onFieldLeave" | "children"> — Props for {@link RuneField}: the controlled text, its callbacks and native field options.
 - `RuneFor` (function): function RuneFor<T>({ source, keyBy, children }: { source: RuneSource<T>; keyBy: (item: T) => string | number; children: (item: T) => ReactNode }): JSX.Element — Subscribed keyed composition. Per-frame fields belong in the item's bound leaves.
 - `RuneGlyph` (function): function RuneGlyph({ artwork, ...props }: Omit<RuneElementProps, "svg"> & { artwork: string }): JSX.Element — SVG artwork as a native icon. Tokens remain game-owned.
 - `RuneLabel` (function): function RuneLabel<T = string>({ value, format, textStyle, message, params, rich, children, ...props }: RuneLabelProps<T>): JSX.Element — Text, formatting, rich spans and translated messages bound directly to a native leaf.
@@ -2866,7 +2870,7 @@
 
 ## @jgengine/core/ui/runeUi.view
 
-- `RuneScrollValues` (type): type RuneScrollValues = readonly [number, number, number, number, number, number] — Scroll offset, viewport and content size in layout pixels.
+- `RuneScrollValues` (type): type RuneScrollValues = readonly [x: number, y: number, viewportWidth: number, viewportHeight: number, contentWidth: number, contentHeight: number] — Scroll offset, viewport and content size in layout pixels.
 - `RuneUi` (class): class RuneUi — One z-ordered Rune UI layer hosted on the shared single-canvas Rune runtime. Games describe their trees with {@link RuneUi.setSpec} and bind live values with {@link RuneUi.bind}.
 - `RuneUiEvent` (interface): interface RuneUiEvent { id: string; kind: string; value?: number; text?: string; scroll?: RuneScrollValues } — ⚠ undocumented
 - `RuneUiFrame` (interface): interface RuneUiFrame { revisions: [number, number][]; events: RuneUiEvent[]; regions: [number, number, number, number][]; modal: boolean; nativeRects?: [string, [number, number, number, number]][] } — ⚠ undocumented

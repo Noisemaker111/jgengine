@@ -554,7 +554,8 @@
 
 ## @jgengine/editor/SchemaInspector
 
-- `MetaPatch` (type): type MetaPatch = (patch: Record<string, unknown>, coalesce: string) => void — A patch to a single meta key, coalesced under a stable undo key.
+- `MetaPatch` (type): type MetaPatch = (patch: Record<string, unknown>, coalesce: string) => void — ⚠ undocumented
+- `SchemaInspector` (function): function SchemaInspector({ schema, label, accent = "#34d399", note, meta, onMeta, hideKeys }: { schema: ParamSchema; label: string; accent?: string; note?: string | undefined; meta: Record<string, unknown> | undefined; onMeta: MetaPatch; hideKeys?: readonly string[]; }): JSX.Element — ⚠ undocumented
 
 ## @jgengine/editor/SelectionGizmo
 
@@ -579,7 +580,7 @@
 
 ## @jgengine/editor/TerrainPanel
 
-- `TerrainPanel` (function): function TerrainPanel({ session, ui, api }: { session: EditorSession; ui: EditorUiStore; api: EditorHostApi }): JSX.Element — The terrain-tool panel: create/clear the heightfield and drive the sculpt/paint controls.
+- `TerrainPanel` (function): function TerrainPanel({ session, ui, api, width, height }: { session: EditorSession; ui: EditorUiStore; api: EditorHostApi; width: number; height: number; }): JSX.Element — The terrain-tool panel: create/clear the heightfield and drive the sculpt/paint controls.
 
 ## @jgengine/editor/TerrainReadout
 
@@ -880,12 +881,21 @@
 
 ## @jgengine/editor/shell/HierarchyPanel
 
-- `HierarchyPanel` (const): const HierarchyPanel: FunctionComponent<{ session: EditorSession; api: EditorHostApi; onAdd: () => void; onRowContextMenu?: ((event: { clientX: number; clientY: number; }, id: string) => void) | undefined; }> — Redesigned world outliner: searchable, virtualized, kind-iconed rows generated from the live document. Group headers carry real per-kind visibility toggles (the editor's layer system); rows expose per-object eye/lock toggles (`setObjectFlags` → document `hidden`/`locked`) and show a lock affordance when a locked collection also owns the id. Tree view supports drag-and-drop reparenting through the existing `set_parent` RPC. Keyboard navigation uses a single tab stop on the list (roving active row via `aria-activedescendant`; arrows / Home / End / Enter / F2), double-click rename, and row context menus (frame / duplicate / delete / prefab / parent to… / unparent) are supported. Selector-subscribed and memoized, so UI-only churn never rerenders it.
-- `OBJECT_DRAG_MIME` (const): const OBJECT_DRAG_MIME: "application/x-jgengine-editor-object" — HTML5 drag payload for hierarchy reparenting via `set_parent`.
+- `HierarchyPanel` (const): const HierarchyPanel: FunctionComponent<{ session: EditorSession; api: EditorHostApi; onAdd: () => void; onRowContextMenu?: ((event: { clientX: number; clientY: number; }, id: string) => void) | undefined; width?: number | undefined; height?: number | undefined; }> — The selector-subscribed Rune outliner: grouped and nested rows, native navigation, and scene actions.
 
 ## @jgengine/editor/shell/ProfilerPanel
 
 - `ProfilerPanel` (function): function ProfilerPanel({ history }: { history: PerfHistoryStore }): JSX.Element — Profiler dock tab over the real {@link PerfProbe} sample history: frame-time graph, current and average values, authoring-cost series when the probe reports one, sim/outside budget when `devtools.frame` has recorded frames, and JS heap memory when the browser exposes `performance.memory`. Series the host cannot measure are omitted entirely rather than fabricated.
+
+## @jgengine/editor/shell/RuneColorInput
+
+- `RuneColorInput` (function): function RuneColorInput({ label, value, fallback, onChange, flush }: { label: string; value: string | undefined; fallback?: string; onChange: (value: string) => void; flush?: () => void; }): JSX.Element — ⚠ undocumented
+- `editorHexColor` (function): function editorHexColor(value: string, fallback = "#000000"): string — ⚠ undocumented
+
+## @jgengine/editor/shell/RuneDockResizer
+
+- `DOCK_RESIZER_WIDTH` (const): const DOCK_RESIZER_WIDTH: 6 — ⚠ undocumented
+- `RuneDockResizer` (function): function RuneDockResizer({ label, left, top, height, sign, onResize }: { label: string; left: number; top: number; height: number; sign: 1 | -1; onResize: (delta: number) => void; }): JSX.Element — ⚠ undocumented
 
 ## @jgengine/editor/shell/SceneToolbar
 
@@ -905,8 +915,8 @@
 
 ## @jgengine/editor/shell/ViewportOverlays
 
-- `OrientationWidget` (const): const OrientationWidget: FunctionComponent<{ insets?: ViewportOverlayInsets | undefined; }> — Bottom-left camera basis; slot bindings keep updates off the editor's render path.
-- `PerformanceOverlay` (const): const PerformanceOverlay: FunctionComponent<{ api: EditorHostApi; insets?: ViewportOverlayInsets | undefined; }> — Top-left readout of the in-canvas performance probe, with no rows until it reports.
+- `OrientationWidget` (const): const OrientationWidget: FunctionComponent<{ insets?: ViewportOverlayInsets | undefined; availableWidth?: number | undefined; }> — Bottom-left camera basis; slot bindings keep updates off the editor's render path.
+- `PerformanceOverlay` (const): const PerformanceOverlay: FunctionComponent<{ api: EditorHostApi; insets?: ViewportOverlayInsets | undefined; availableWidth?: number | undefined; }> — Top-left readout of the in-canvas performance probe, with no rows until it reports.
 - `ViewportOverlayInsets` (type): type ViewportOverlayInsets = { left?: number; top?: number; right?: number; bottom?: number } — ⚠ undocumented · used by `OrientationWidget`: Bottom-left camera basis; slot bindings keep updates off the editor's render path.
 - `ViewportUtilityPanel` (function): function ViewportUtilityPanel({ document, api, selectionCount, insets }: { document: EditorDocument; api: EditorHostApi; selectionCount: number; insets?: ViewportOverlayInsets; }): JSX.Element — Top-right scene overview with authored counts, minimap bake, and camera actions.
 
@@ -986,6 +996,10 @@
 - `IconName` (type): type IconName = | "cursor" | "move" | "rotate" | "scale" | "terrain" | "brush" | "grid" | "magnet" | "frame" | "camera" | "eye" | "eyeOff" | "lock" | "unlock" | "search" | "filter" | "plus" | "folder" | "folderOpen" | "cube" | "pin" | "sphere" | "spline" | "note" | "play" | "pause" | "step" | "stop"… — Internal editor icon set: compact 16px stroke glyphs drawn in-repo so the shell has one consistent icon language without adding a dependency. Every glyph is original geometry.
 - `kindIcon` (function): function kindIcon(kind: string): IconName — Icon assigned to a scene-object kind for hierarchy rows and inspector headers.
 
+## @jgengine/editor/shell/inspectorRange
+
+- `InspectorRange` (function): function InspectorRange({ label, value, min, max, step, unit = "", showValue = true, onChange, onCommit }: { label: string; value: number; min: number; max: number; step: number; unit?: string; showValue?: boolean; onChange: (value: number) => void; onCommit: () => void; }): JSX.Element — ⚠ undocumented
+
 ## @jgengine/editor/shell/layoutStore
 
 - `BottomDockTab` (type): type BottomDockTab = "content" | "console" | "profiler" | "animation" | "assistant" — Bottom dock tool tabs.
@@ -1025,6 +1039,23 @@
 - `WORKSPACE_RAIL_WIDTH` (const): const WORKSPACE_RAIL_WIDTH: 48 — ⚠ undocumented
 - `editorRuneTheme` (const): const editorRuneTheme: { colors: { bar: string; strip: string; line: string; ink: string; subtle: string; muted: string; cyan: string; green: string; amber: string; rose: string; }; text: { body: { size: number; color: string; }; }; variants: { appBar: { height: number; fill: string; border: { width… — ⚠ undocumented
 
+## @jgengine/editor/shell/runeFields
+
+- `RuneBooleanField` (function): function RuneBooleanField({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }): JSX.Element — ⚠ undocumented
+- `RuneFieldRow` (function): function RuneFieldRow({ label, children }: { label: string; children: ReactNode }): JSX.Element — ⚠ undocumented
+- `RuneNumberField` (function): function RuneNumberField({ label, value, onCommit, step = 0.1, min, max, precision = 3, axis, mixed = false, disabled = false }: { label: string; value: number; onCommit: (value: number) => void; step?: number; min?: number; max?: number; precision?: number; axis?: "x" | "y" | "z"; mixed?: boolean; … — ⚠ undocumented
+- `RuneSelectField` (function): function RuneSelectField({ label, value, options, onChange, disabled = false }: { label: string; value: string; options: readonly { value: string; label?: string }[]; onChange: (value: string) => void; disabled?: boolean; }): JSX.Element — ⚠ undocumented
+- `RuneTextField` (function): function RuneTextField({ label, value, placeholder, onChange, onSubmit }: { label: string; value: string; placeholder?: string; onChange: (value: string) => void; onSubmit?: (value: string) => void; }): JSX.Element — ⚠ undocumented
+
+## @jgengine/editor/shell/runeWorkspaceFields
+
+- `RuneWorkspacePanel` (function): function RuneWorkspacePanel({ label, width, height, actions, children }: { label: string; width: number; height: number; actions?: ReactNode; children: ReactNode; }): JSX.Element | null — ⚠ undocumented
+- `WorkspaceLabel` (function): function WorkspaceLabel({ children }: { children: string }): JSX.Element — ⚠ undocumented
+- `WorkspaceNote` (function): function WorkspaceNote({ children, color = muted }: { children: string; color?: string }): JSX.Element — ⚠ undocumented
+- `WorkspaceRange` (function): function WorkspaceRange({ label, value, min, max, step, onChange, format = v => v.toFixed(2) }: { label: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void; format?: (value: number) => string; }): JSX.Element — ⚠ undocumented
+- `WorkspaceSelect` (function): function WorkspaceSelect({ label, value, options, onChange }: { label: string; value: string; options: readonly { value: string; label: string }[]; onChange: (value: string) => void; }): JSX.Element — ⚠ undocumented
+- `WorkspaceToggle` (function): function WorkspaceToggle({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void; }): JSX.Element — ⚠ undocumented
+
 ## @jgengine/editor/shell/theme
 
 - `APP_BG` (const): const APP_BG: "bg-[#0b0d10]" — Editor shell design tokens as Tailwind class constants. One place owns the layered dark theme (app < panel < control elevation), text scale, and interaction states so every shell component reads identically. Class strings are complete literals so the host app's Tailwind scan keeps them.
@@ -1054,6 +1085,10 @@
 - `Segmented` (function): function Segmented<T extends string>({ options, value, onChange, ariaLabel, disabled = false, }: { options: readonly SegmentedOption<T>[]; value: T; onChange: (value: T) => void; ariaLabel: string; disabled?: boolean; }): JSX.Element — Compact segmented control on the elevated-control surface with a cyan active segment.
 - `SegmentedOption` (interface): interface SegmentedOption<T extends string> — One choice within a {@link Segmented} control.
 - `ToolbarDivider` (function): function ToolbarDivider(): JSX.Element — Thin vertical divider between toolbar clusters.
+
+## @jgengine/editor/shell/variantThumbnails.draw
+
+- `VariantThumbnails` (function): function VariantThumbnails({ definition, variants, preview, onReady }: { definition: GeneratorDefinition; variants: readonly GeneratorVariant[]; preview: GeneratorPreview; onReady: (images: readonly string[] | null) => void; }): JSX.Element | null — ⚠ undocumented
 
 ## @jgengine/editor/terrainReadoutStore
 

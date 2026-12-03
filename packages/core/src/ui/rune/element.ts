@@ -67,6 +67,16 @@ export interface RuneElementProps extends RuneBoundStyle, RuneBoundFont {
   role?: string;
   /** Pressed state for a toggle action, announced on surfaces with tabNavigation. */
   pressed?: boolean;
+  /** Selection state for a tree item or tab, announced on surfaces with tabNavigation. */
+  selected?: boolean;
+  /** Expansion state for a control or tree item, announced on surfaces with tabNavigation. */
+  expanded?: boolean;
+  /** The tree item currently navigated by its parent tree. */
+  activeItem?: boolean;
+  /** Value and limits for a slider, announced on surfaces with tabNavigation. */
+  range?: { min: number; max: number; value: number };
+  /** Separator orientation, announced on surfaces with tabNavigation. */
+  orientation?: "vertical" | "horizontal";
   disabled?: Live<boolean>;
   hidden?: Live<boolean>;
   modal?: boolean;
@@ -103,6 +113,54 @@ export interface RuneElementProps extends RuneBoundStyle, RuneBoundFont {
   dragValue?: string;
   onDrop?: (value: string) => void;
   spans?: Live<readonly RuneSpan[]>;
+  /** Browser primary activation with pointer metadata, in place of the pointer's onPress. Keyboard still uses onPress. */
+  onPointerActivate?: (event: RunePointerActivation) => void;
+  /** Browser context menu request targeting this native element. */
+  onContextMenu?: (event: RunePointerActivation) => void;
+  /** Handle a key when this element or a descendant has keyboard focus. Return true to consume it. */
+  onFocusedKey?: (event: RuneFocusedKey) => boolean;
+  /** Opt an action out of keyboard navigation (it can still be focused by pointer). */
+  tabStop?: boolean;
+  /** A field lost focus, navigated away, or was cancelled with Escape. */
+  onFieldLeave?: (reason: RuneFieldLeaveReason) => void;
+  /** Native scroll viewport offset and extent, reported only when they change. */
+  onScrollMetrics?: (metrics: RuneScrollMetrics) => void;
+}
+
+/** Rune's committed scroll viewport geometry in layout points. */
+export interface RuneScrollMetrics {
+  offsetX: number;
+  offsetY: number;
+  viewportWidth: number;
+  viewportHeight: number;
+  contentWidth: number;
+  contentHeight: number;
+}
+
+/** An input key dispatched within the focused native subtree. */
+export interface RuneFocusedKey {
+  key: string;
+  code: string;
+  repeat: boolean;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+}
+
+/** Why native text entry ended without a submit. */
+export type RuneFieldLeaveReason = "blur" | "tab" | "escape";
+
+/** Pointer metadata from the browser, with click count scoped to the Rune control. */
+export interface RunePointerActivation {
+  clientX: number;
+  clientY: number;
+  button: number;
+  clickCount: number;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
 }
 
 /** Rich text ranges use UTF-8 byte offsets, like Rune's native Span API. */
@@ -116,10 +174,17 @@ export interface RuneGesture {
   width: number;
   height: number;
   cancelled: boolean;
+  /** Viewport coordinates when the element has committed layout. */
+  clientX?: number;
+  clientY?: number;
 }
 
 /** Host handle for native focus and scrolling; no DOM element is allocated. */
 export interface RuneElement {
   focus(): void;
   scrollIntoView(): void;
+  /** Seek this scroll viewport even if the destination children are not mounted. */
+  scrollTo(x: number, y: number): void;
+  /** Whether the point lies in this element's enabled, scroll-clipped native layout. */
+  containsPoint(clientX: number, clientY: number): boolean;
 }

@@ -1,726 +1,355 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { memo, useEffect, useMemo, useRef, useState } from "@jgengine/core/ui/jsx";
-import type { DragEvent, KeyboardEvent, MouseEvent } from "@jgengine/core/ui/jsx/dom.view";
-
 import {
+  collectDescendants,
   isEditorObjectCollectionLocked,
   isEditorObjectHidden,
   isEditorObjectLocked,
   isEditorObjectSelfLocked,
+  wouldCreateCycle,
   type EditorSession,
 } from "@jgengine/core/editor/index";
+import type { RuneElement, RuneFocusedKey, RuneGesture } from "@jgengine/core/ui/rune/element";
+import { RuneField, RuneLabel, RuneView } from "@jgengine/core/ui/rune/primitives.view";
 
 import { MATERIAL_DRAG_MIME } from "../AssetBrowser";
 import { flattenOutliner } from "../outlinerModel";
 import type { EditorHostApi } from "../session";
-import { shallowArrayEqual, useStoreSelector, virtualWindow } from "../useStoreSelector";
-import {
-  hierarchyActiveDescendantId,
-  hierarchyRowDomId,
-  selectableIds,
-} from "./hierarchyA11y";
-import { Icon, kindIcon } from "./icons";
+import { shallowArrayEqual, useStoreSelector } from "../useStoreSelector";
+import { selectableIds } from "./hierarchyA11y";
+import { hierarchyWindow } from "./hierarchyWindow";
+import { kindIcon } from "./icons";
 import { renameEditorObject } from "./renameObject";
-import { FOCUS_RING, INPUT_CLS, NUMERIC } from "./theme";
-import { IconButton, Segmented } from "./ui";
+import { EditorRuneButton, editorRuneTheme } from "./runeChrome";
 
-export {
-  hierarchyActiveDescendantId,
-  hierarchyRowDomId,
-  selectableIds,
-} from "./hierarchyA11y";
+export { hierarchyActiveDescendantId, hierarchyRowDomId, selectableIds } from "./hierarchyA11y";
 
 const ROW_HEIGHT = 26;
+const ROOT_DROP = Symbol("root drop");
+const { colors } = editorRuneTheme;
+const CONTROL = { height: 24, width: 22, minWidth: 22, tabStop: false } as const;
 
-/** HTML5 drag payload for hierarchy reparenting via `set_parent`. */
-export const OBJECT_DRAG_MIME = "application/x-jgengine-editor-object";
-
-function dataTransferHas(types: readonly string[], mime: string): boolean {
-  return types.includes(mime);
-}
-
-/**
- * Mouse activation of row chrome must not steal focus from the tree container — focus stays on
- * the list for roving tabindex / `aria-activedescendant`. Rename inputs still take focus.
- */
-function preventFocusSteal(event: MouseEvent): void {
-  const target = event.target;
-  if (target instanceof HTMLElement && target.closest("input") !== null) return;
-  event.preventDefault();
-}
-
-/**
- * Redesigned world outliner: searchable, virtualized, kind-iconed rows generated from the live
- * document. Group headers carry real per-kind visibility toggles (the editor's layer system);
- * rows expose per-object eye/lock toggles (`setObjectFlags` → document `hidden`/`locked`) and show
- * a lock affordance when a locked collection also owns the id. Tree view supports drag-and-drop
- * reparenting through the existing `set_parent` RPC. Keyboard navigation uses a single tab stop
- * on the list (roving active row via `aria-activedescendant`; arrows / Home / End / Enter / F2),
- * double-click rename, and row context menus (frame / duplicate / delete / prefab / parent to… /
- * unparent) are supported. Selector-subscribed and memoized, so UI-only churn never rerenders it.
- */
+/** The selector-subscribed Rune outliner: grouped and nested rows, native navigation, and scene actions. */
 export const HierarchyPanel = memo(function HierarchyPanel({
-  session,
-  api,
-  onAdd,
-  onRowContextMenu,
+  session, api, onAdd, onRowContextMenu, width, height,
 }: {
   session: EditorSession;
   api: EditorHostApi;
-  /** Opens the add flow (command palette pre-filtered to Add commands). */
   onAdd: () => void;
-  /** Right-click a row — host opens the shared editor context menu at the pointer. */
   onRowContextMenu?: (event: { clientX: number; clientY: number }, id: string) => void;
+  width?: number;
+  height?: number;
 }) {
-  const document = useStoreSelector(session, (state) => state.document);
-  const selection = useStoreSelector(session, (state) => state.selection, shallowArrayEqual);
+  const document = useStoreSelector(session, state => state.document);
+  const selection = useStoreSelector(session, state => state.selection, shallowArrayEqual);
   const selectedId = selection[0];
-
+  const visibilityStore = useMemo(() => ({ getState: api.getVisibility, subscribe: api.subscribeVisibility }), [api]);
+  const visibility = useStoreSelector(visibilityStore, value => value);
   const [view, setView] = useState<"kind" | "tree">("kind");
   const [query, setQuery] = useState("");
   const [collapsedKinds, setCollapsedKinds] = useState<Record<string, boolean>>({});
   const [collapsedNodes, setCollapsedNodes] = useState<Record<string, boolean>>({});
-  const visibilityStore = useMemo(
-    () => ({ getState: api.getVisibility, subscribe: api.subscribeVisibility }),
-    [api],
-  );
-  const visibility = useStoreSelector(visibilityStore, (v) => v);
-
-  const rows = useMemo(
-    () => flattenOutliner(document, { view, query, collapsedKinds, collapsedNodes }),
-    [document, view, query, collapsedKinds, collapsedNodes],
-  );
-
+  const [collapsedSearch, setCollapsedSearch] = useState<Record<string, boolean>>({});
+  const searchingTree = view === "tree" && query.trim().length > 0;
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const flattened = flattenOutliner(document, { view, query, collapsedKinds, collapsedNodes: searchingTree ? {} : collapsedNodes });
+    if (!searchingTree) return flattened;
+    const lineage: string[] = [];
+    const matches = new Set<string>();
+    for (const row of flattened) {
+      if (row.type !== "treeItem") continue;
+      lineage.length = row.depth;
+      lineage.push(row.id);
+      if ([row.label, row.id, row.kind].some(value => value.toLowerCase().includes(q))) {
+        for (const id of lineage) matches.add(id);
+      }
+    }
+    let foldedDepth = Infinity;
+    return flattened.flatMap(row => {
+      if (row.type !== "treeItem" || !matches.has(row.id) || row.depth > foldedDepth) return [];
+      foldedDepth = collapsedSearch[row.id] === true ? row.depth : Infinity;
+      return row;
+    });
+  }, [document, view, query, collapsedKinds, collapsedNodes, collapsedSearch, searchingTree]);
   const total = document.markers.length + document.volumes.length + document.paths.length + document.annotations.length;
+  const navigableIds = useMemo(() => selectableIds(rows), [rows]);
+  const rowIndex = useMemo(() => {
+    const index = new Map<string, number>();
+    rows.forEach((row, position) => {
+      if (row.type !== "group") index.set(row.type === "treeItem" ? row.id : row.ids[0]!, position);
+    });
+    return index;
+  }, [rows]);
+  const [activeId, setActive] = useState<string | null>(null);
+  const immediateActive = useRef<string | null>(null);
+  const setActiveId = (id: string) => {
+    immediateActive.current = id;
+    setActive(id);
+  };
+  const active = activeId === null || !navigableIds.includes(activeId)
+    ? (selectedId !== undefined && navigableIds.includes(selectedId) ? selectedId : navigableIds[0])
+    : activeId;
+  const list = useRef<RuneElement>(null);
+  const scroll = useRef({ offsetY: 0, viewportHeight: height ?? 320 });
+  const [windowTop, setWindowTop] = useState(0);
+  const [windowHeight, setWindowHeight] = useState(height ?? 320);
+  const rowNodes = useRef(new Map<string, RuneElement>());
+  const [rename, setRename] = useState<{ id: string; value: string } | null>(null);
+  const renameCurrent = useRef(rename);
 
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [scrollTop, setScrollTop] = useState(0);
-  const [viewportHeight, setViewportHeight] = useState(320);
-  useEffect(() => {
-    const element = scrollRef.current;
-    if (element === null) return;
-    const measure = () => setViewportHeight(element.clientHeight);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  const win = virtualWindow(scrollTop, viewportHeight, ROW_HEIGHT, rows.length);
-  const visible = rows.slice(win.start, win.end);
+  const revealRow = (id: string) => {
+    const index = rowIndex.get(id);
+    if (index === undefined) return;
+    const { offsetY, viewportHeight } = scroll.current;
+    const y = index * ROW_HEIGHT;
+    if (y < offsetY) list.current?.scrollTo(0, y);
+    else if (y + ROW_HEIGHT > offsetY + viewportHeight) list.current?.scrollTo(0, y + ROW_HEIGHT - viewportHeight);
+  };
 
   const selectRow = (id: string, additive: boolean) => {
+    setActiveId(id);
     if (additive) {
       const current = session.getState().selection;
-      const next = current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id];
-      session.dispatch({ type: "select", ids: next });
+      session.dispatch({ type: "select", ids: current.includes(id) ? current.filter(entry => entry !== id) : [...current, id] });
       return;
     }
     session.dispatch({ type: "select", ids: [id] });
     api.handle({ method: "camera_goto", id });
   };
 
-  const navigableIds = useMemo(() => selectableIds(rows), [rows]);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameDraft, setRenameDraft] = useState("");
-
-  // Raw intent clamped at read time: a filtered-away active row falls back to the first row.
-  const effectiveActiveId =
-    activeId === null ? null : navigableIds.includes(activeId) ? activeId : (navigableIds[0] ?? null);
-
-  const focusTree = () => {
-    scrollRef.current?.focus({ preventScroll: true });
-  };
-
-  const scrollRowIntoView = (id: string) => {
-    const rowIndex = rows.findIndex(
-      (row) =>
-        (row.type === "kindItem" && row.ids[0] === id) || (row.type === "treeItem" && row.id === id),
-    );
-    if (rowIndex < 0 || scrollRef.current === null) return;
-    const top = rowIndex * ROW_HEIGHT;
-    const bottom = top + ROW_HEIGHT;
-    const viewTop = scrollRef.current.scrollTop;
-    const viewBottom = viewTop + scrollRef.current.clientHeight;
-    if (top < viewTop) scrollRef.current.scrollTop = top;
-    else if (bottom > viewBottom) scrollRef.current.scrollTop = bottom - scrollRef.current.clientHeight;
-  };
-
-  const activateId = (id: string, additive: boolean) => {
-    setActiveId(id);
-    selectRow(id, additive);
-    scrollRowIntoView(id);
-  };
-
   const beginRename = (id: string, label: string) => {
-    setRenamingId(id);
-    setRenameDraft(label);
     setActiveId(id);
+    revealRow(id);
+    renameCurrent.current = { id, value: label };
+    setRename(renameCurrent.current);
   };
-
-  const endRename = () => {
-    setRenamingId(null);
-    // Restore the single tree tab stop after the rename input unmounts.
-    queueMicrotask(focusTree);
+  const finishRename = (id: string, commit: boolean, restore: boolean, value?: string) => {
+    const current = renameCurrent.current;
+    if (current?.id !== id) return;
+    renameCurrent.current = null;
+    setRename(null);
+    if (commit) renameEditorObject(session, id, value ?? current.value);
+    if (restore) list.current?.focus();
   };
-
-  const commitRename = () => {
-    if (renamingId === null) return;
-    renameEditorObject(session, renamingId, renameDraft);
-    endRename();
-  };
-
-  const cancelRename = () => endRename();
-
-  const onListFocus = () => {
-    if (renamingId !== null) return;
-    if (effectiveActiveId !== null) return;
-    const seed =
-      selectedId !== undefined && navigableIds.includes(selectedId)
-        ? selectedId
-        : (navigableIds[0] ?? null);
-    if (seed !== null) setActiveId(seed);
-  };
-
-  const onListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (renamingId !== null) return;
-    if (navigableIds.length === 0) return;
-    const currentIndex = effectiveActiveId === null ? -1 : navigableIds.indexOf(effectiveActiveId);
-
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      const delta = event.key === "ArrowDown" ? 1 : -1;
-      const nextIndex =
-        currentIndex < 0
-          ? event.key === "ArrowDown"
-            ? 0
-            : navigableIds.length - 1
-          : Math.max(0, Math.min(navigableIds.length - 1, currentIndex + delta));
-      activateId(navigableIds[nextIndex]!, event.shiftKey);
-      return;
+  const navigate = (event: RuneFocusedKey, keyTarget: string | undefined) => {
+    if (keyTarget === undefined || event.altKey || event.ctrlKey || event.metaKey) return false;
+    const at = navigableIds.indexOf(keyTarget);
+    const next = event.key === "Home" ? navigableIds[0] : event.key === "End" ? navigableIds.at(-1)
+      : event.key === "ArrowDown" ? navigableIds[Math.min(navigableIds.length - 1, at + 1)]
+      : event.key === "ArrowUp" ? navigableIds[Math.max(0, at - 1)] : undefined;
+    if (next !== undefined) {
+      selectRow(next, event.shiftKey);
+      revealRow(next);
+      return true;
     }
-
-    if (event.key === "Home") {
-      event.preventDefault();
-      activateId(navigableIds[0]!, event.shiftKey);
-      return;
+    if (event.key === "Enter") {
+      if (!event.repeat) api.handle({ method: "camera_goto", id: keyTarget });
+      return true;
     }
-
-    if (event.key === "End") {
-      event.preventDefault();
-      activateId(navigableIds[navigableIds.length - 1]!, event.shiftKey);
-      return;
-    }
-
-    if (event.key === "Enter" && effectiveActiveId !== null) {
-      event.preventDefault();
-      api.handle({ method: "camera_goto", id: effectiveActiveId });
-      return;
-    }
-
-    if (event.key === "F2" && effectiveActiveId !== null) {
-      event.preventDefault();
-      const row = rows.find(
-        (entry) =>
-          (entry.type === "kindItem" && entry.ids[0] === effectiveActiveId) ||
-          (entry.type === "treeItem" && entry.id === effectiveActiveId),
-      );
-      if (row !== undefined && (row.type === "kindItem" || row.type === "treeItem")) {
-        beginRename(effectiveActiveId, row.label);
-      }
-    }
-  };
-
-  const [materialDropTarget, setMaterialDropTarget] = useState<string | null>(null);
-  const [reparentDropTarget, setReparentDropTarget] = useState<string | null>(null);
-  const [draggingObjectId, setDraggingObjectId] = useState<string | null>(null);
-
-  const acceptMaterialDrop = (event: DragEvent, _ids: readonly string[], key: string) => {
-    if (!dataTransferHas(event.dataTransfer.types, MATERIAL_DRAG_MIME)) return false;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
-    if (materialDropTarget !== key) setMaterialDropTarget(key);
+    if (event.key !== "F2") return false;
+    const row = rows[rowIndex.get(keyTarget) ?? -1];
+    if (row !== undefined && (row.type === "treeItem" || row.type === "kindItem" && row.ids.length === 1)) beginRename(keyTarget, row.label);
     return true;
   };
 
-  const commitMaterialDrop = (event: DragEvent, ids: readonly string[]) => {
-    const materialId = event.dataTransfer.getData(MATERIAL_DRAG_MIME);
-    if (materialId.length === 0) return false;
-    event.preventDefault();
-    setMaterialDropTarget(null);
-    api.handle({ method: "assign_material", ids: [...ids], materialId });
-    return true;
+  const [materialTarget, setMaterialTarget] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | typeof ROOT_DROP | null>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const drag = useRef<{ id: string; x: number; y: number; banned?: Set<string> } | null>(null);
+  const slots = hierarchyWindow(windowTop, windowHeight, ROW_HEIGHT, rows.length, [activeId, rename?.id, drag.current?.id]
+    .map(id => id == null ? -1 : rowIndex.get(id) ?? -1));
+  const rowAt = (x: number, y: number) => {
+    if (list.current?.containsPoint(x, y) !== true) return undefined;
+    for (const [id, node] of rowNodes.current) if (node.containsPoint(x, y)) return id;
+    return undefined;
   };
-
-  const acceptReparentDrop = (event: DragEvent, key: string) => {
-    if (!dataTransferHas(event.dataTransfer.types, OBJECT_DRAG_MIME)) return false;
-    if (dataTransferHas(event.dataTransfer.types, MATERIAL_DRAG_MIME)) return false;
-    event.preventDefault();
-    event.stopPropagation();
-    event.dataTransfer.dropEffect = "move";
-    if (reparentDropTarget !== key) setReparentDropTarget(key);
-    return true;
+  const dropParent = (id: string, parentId: string | null) => {
+    if (wouldCreateCycle(session.getState().document, id, parentId)) return;
+    api.handle({ method: "set_parent", ids: [id], parentId });
   };
-
-  const commitReparentDrop = (event: DragEvent, parentId: string | null) => {
-    const objectId = event.dataTransfer.getData(OBJECT_DRAG_MIME);
-    if (objectId.length === 0) return false;
-    event.preventDefault();
-    event.stopPropagation();
-    setReparentDropTarget(null);
-    setDraggingObjectId(null);
-    if (parentId === objectId) return true;
-    api.handle({ method: "set_parent", ids: [objectId], parentId });
-    return true;
-  };
-
-  const rowLocked = (ids: readonly string[]) => ids.some((id) => isEditorObjectLocked(document, id));
-  const rowHidden = (ids: readonly string[]) => ids.some((id) => isEditorObjectHidden(document, id));
-
-  const toggleHidden = (ids: readonly string[]) => {
-    const nextHidden = !rowHidden(ids);
-    session.dispatch({ type: "setObjectFlags", ids: [...ids], patch: { hidden: nextHidden } });
-  };
-
-  /**
-   * Toggle object-level lock. When the object is only locked via a collection, do not silently
-   * invent an object lock — leave collection locks to the Collections panel.
-   */
-  const toggleLocked = (ids: readonly string[]) => {
-    const anySelfLocked = ids.some((id) => isEditorObjectSelfLocked(document, id));
-    if (anySelfLocked) {
-      session.dispatch({ type: "setObjectFlags", ids: [...ids], patch: { locked: false } });
+  const trackDrag = (id: string, { phase, clientX: x, clientY: y }: RuneGesture) => {
+    if (phase === "up") {
+      drag.current = null;
+      setDragId(null);
+      setDropTarget(null);
       return;
     }
-    const onlyCollection = ids.every(
-      (id) => isEditorObjectCollectionLocked(document, id) && !isEditorObjectSelfLocked(document, id),
-    );
-    if (onlyCollection) return;
-    session.dispatch({ type: "setObjectFlags", ids: [...ids], patch: { locked: true } });
+    if (x === undefined || y === undefined) return;
+    if (phase === "down") {
+      drag.current = { id, x, y };
+      return;
+    }
+    const start = drag.current;
+    if (start?.id !== id) return;
+    if (start.banned === undefined) {
+      if (Math.abs(x - start.x) <= 4 && Math.abs(y - start.y) <= 4) return;
+      start.banned = collectDescendants(session.getState().document, [id]);
+      start.banned.add(id);
+      setDragId(id);
+    }
+    if (list.current?.containsPoint(x, y) !== true) {
+      setDropTarget(null);
+      return;
+    }
+    const target = rowAt(x, y);
+    setDropTarget(target === undefined ? ROOT_DROP : start.banned.has(target) ? null : target);
   };
 
-  const activeDescendant = hierarchyActiveDescendantId(effectiveActiveId, navigableIds);
+  useEffect(() => {
+    const over = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes(MATERIAL_DRAG_MIME) !== true) return;
+      const target = rowAt(event.clientX, event.clientY);
+      setMaterialTarget(target ?? null);
+      if (target === undefined) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+    };
+    const drop = (event: DragEvent) => {
+      const materialId = event.dataTransfer?.getData(MATERIAL_DRAG_MIME);
+      setMaterialTarget(null);
+      if (!materialId) return;
+      const target = rowAt(event.clientX, event.clientY);
+      if (target === undefined) return;
+      const row = rows[rowIndex.get(target) ?? -1];
+      if (row === undefined || row.type === "group") return;
+      event.preventDefault();
+      api.handle({ method: "assign_material", ids: row.type === "treeItem" ? [row.id] : [...row.ids], materialId });
+    };
+    const leave = (event: DragEvent) => {
+      if (event.relatedTarget === null) setMaterialTarget(null);
+    };
+    window.addEventListener("dragover", over, true);
+    window.addEventListener("dragleave", leave, true);
+    window.addEventListener("drop", drop, true);
+    return () => {
+      window.removeEventListener("dragover", over, true);
+      window.removeEventListener("dragleave", leave, true);
+      window.removeEventListener("drop", drop, true);
+    };
+  }, [api, rows, rowIndex]);
 
   return (
-    <>
-      <div className="space-y-1.5 border-b border-white/[0.06] p-2">
-        <div className="flex items-center gap-1.5">
-          <div className="relative min-w-0 flex-1">
-            <Icon name="search" size={12} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-neutral-600" />
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search…"
-              aria-label="Search scene objects"
-              className={`h-7 w-full pl-7 pr-2 ${INPUT_CLS}`}
-            />
-          </div>
-          <IconButton icon="plus" label="Add object…" onClick={onAdd} />
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Segmented
-            ariaLabel="Outliner grouping"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: "kind", label: "By kind", icon: "layers" },
-              { value: "tree", label: "Tree", icon: "folder" },
-            ]}
-          />
-          <span className={`ml-auto text-[10px] text-neutral-600 ${NUMERIC}`}>{total} objects</span>
-        </div>
-        {view === "tree" ? (
-          <p className="px-0.5 text-[10px] text-neutral-600">Drag rows to reparent · drop on empty list to unparent · F2 rename</p>
-        ) : null}
-      </div>
-      <div
-        ref={scrollRef}
-        className={`min-h-0 flex-1 overflow-auto px-1.5 py-1 outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-cyan-400/40 ${
-          reparentDropTarget === "__root__" ? "bg-cyan-500/10 ring-1 ring-inset ring-cyan-400/30" : ""
-        }`}
-        tabIndex={0}
-        role="tree"
-        aria-label="Scene hierarchy"
-        aria-multiselectable="true"
-        aria-activedescendant={activeDescendant}
-        onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
-        onFocus={onListFocus}
-        onKeyDown={onListKeyDown}
-        onDragOver={
-          view === "tree"
-            ? (event) => {
-                acceptReparentDrop(event, "__root__");
-              }
-            : undefined
-        }
-        onDragLeave={
-          view === "tree"
-            ? () => setReparentDropTarget((current) => (current === "__root__" ? null : current))
-            : undefined
-        }
-        onDrop={
-          view === "tree"
-            ? (event) => {
-                commitReparentDrop(event, null);
-              }
-            : undefined
-        }
-      >
-        {rows.length === 0 ? (
-          <div className="p-4 text-center text-[11px] text-neutral-600">
-            {query.length > 0 ? "No matching objects." : "No objects yet — use Add or place assets from the Content Browser."}
-          </div>
-        ) : (
-          <div style={{ height: win.totalHeight, position: "relative" }} role="none">
-            <div style={{ transform: `translateY(${win.offsetTop}px)` }} role="none">
-              {visible.map((row) => {
-                if (row.type === "group") {
-                  const kindVisible = visibility[row.kind] !== false;
-                  return (
-                    <div
-                      key={row.key}
-                      role="presentation"
-                      style={{ height: ROW_HEIGHT }}
-                      className="group flex items-center gap-0.5 pr-0.5"
-                    >
-                      <button
-                        type="button"
-                        tabIndex={-1}
-                        className={`flex h-full min-w-0 flex-1 items-center gap-1 rounded-[5px] px-1 text-left text-[11px] font-semibold text-neutral-300 transition-colors hover:bg-white/[0.05] ${FOCUS_RING}`}
-                        onMouseDown={preventFocusSteal}
-                        onClick={() => setCollapsedKinds((previous) => ({ ...previous, [row.kind]: !(previous[row.kind] === true) }))}
-                        aria-expanded={!row.collapsed}
-                      >
-                        <Icon name={row.collapsed ? "chevronRight" : "chevronDown"} size={10} className="shrink-0 text-neutral-600" />
-                        <Icon name={row.collapsed ? "folder" : "folderOpen"} size={13} className="shrink-0 text-neutral-500" />
-                        <span className="truncate">{row.kind}</span>
-                        <span className={`ml-auto pr-1 text-[10px] font-normal text-neutral-600 ${NUMERIC}`}>{row.total}</span>
-                      </button>
-                      <button
-                        type="button"
-                        tabIndex={-1}
-                        aria-label={kindVisible ? `Hide ${row.kind} layer` : `Show ${row.kind} layer`}
-                        aria-pressed={kindVisible}
-                        title={kindVisible ? `Hide ${row.kind} layer` : `Show ${row.kind} layer`}
-                        onMouseDown={preventFocusSteal}
-                        onClick={() => api.setVisibility({ ...api.getVisibility(), [row.kind]: !kindVisible })}
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] transition-colors hover:bg-white/[0.08] ${FOCUS_RING} ${
-                          kindVisible ? "text-neutral-500 opacity-0 group-hover:opacity-100 focus-visible:opacity-100" : "text-neutral-600"
-                        }`}
-                      >
-                        <Icon name={kindVisible ? "eye" : "eyeOff"} size={12} />
-                      </button>
-                    </div>
-                  );
-                }
-                if (row.type === "kindItem") {
-                  const primaryId = row.ids[0]!;
-                  const rowSelected = selectedId !== undefined && row.ids.includes(selectedId);
-                  const cycleIndex = rowSelected ? row.ids.indexOf(selectedId) + 1 : 0;
-                  const dropActive = materialDropTarget === row.key;
-                  const locked = rowLocked(row.ids);
-                  const hidden = rowHidden(row.ids);
-                  const collectionOnlyLock =
-                    locked &&
-                    row.ids.every(
-                      (id) =>
-                        isEditorObjectCollectionLocked(document, id) && !isEditorObjectSelfLocked(document, id),
-                    );
-                  const active = effectiveActiveId === primaryId;
-                  const renaming = renamingId === primaryId && row.ids.length === 1;
-                  return (
-                    <div
-                      key={row.key}
-                      id={hierarchyRowDomId(primaryId)}
-                      role="treeitem"
-                      aria-selected={rowSelected}
-                      aria-level={2}
-                      style={{ height: ROW_HEIGHT }}
-                      className={`group flex w-full items-center gap-0.5 rounded-[5px] pl-6 pr-0.5 text-[11px] transition-colors ${
-                        dropActive
-                          ? "bg-cyan-500/25 ring-1 ring-inset ring-cyan-300/50"
-                          : rowSelected || active
-                            ? "bg-cyan-500/15 text-cyan-100 ring-1 ring-inset ring-cyan-400/25"
-                            : "text-neutral-300 hover:bg-white/[0.05]"
-                      } ${hidden ? "opacity-55" : ""}`}
-                      onDragOver={(event) => {
-                        acceptMaterialDrop(event, row.ids, row.key);
-                      }}
-                      onDragLeave={() => setMaterialDropTarget((current) => (current === row.key ? null : current))}
-                      onDrop={(event) => {
-                        commitMaterialDrop(event, row.ids);
-                      }}
-                    >
-                      <button
-                        type="button"
-                        tabIndex={-1}
-                        className={`flex h-full min-w-0 flex-1 items-center gap-1.5 truncate rounded-[5px] pr-1 text-left ${FOCUS_RING}`}
-                        onMouseDown={preventFocusSteal}
-                        onClick={(event) => {
-                          setActiveId(primaryId);
-                          selectRow(primaryId, event.ctrlKey || event.metaKey || event.shiftKey);
-                          focusTree();
-                        }}
-                        onDoubleClick={() => {
-                          if (row.ids.length === 1) beginRename(primaryId, row.label);
-                        }}
-                        onContextMenu={(event) => {
-                          event.preventDefault();
-                          setActiveId(primaryId);
-                          onRowContextMenu?.(
-                            { clientX: event.clientX, clientY: event.clientY },
-                            primaryId,
-                          );
-                        }}
-                      >
-                        <Icon name={kindIcon(row.kind)} size={13} className={`shrink-0 ${rowSelected || active ? "text-cyan-300" : "text-neutral-500"}`} />
-                        {renaming ? (
-                          <input
-                            autoFocus
-                            value={renameDraft}
-                            onChange={(event) => setRenameDraft(event.target.value)}
-                            onBlur={commitRename}
-                            onKeyDown={(event) => {
-                              event.stopPropagation();
-                              if (event.key === "Enter") {
-                                event.preventDefault();
-                                commitRename();
-                              } else if (event.key === "Escape") {
-                                event.preventDefault();
-                                cancelRename();
-                              }
-                            }}
-                            onClick={(event) => event.stopPropagation()}
-                            className={`min-w-0 flex-1 rounded-[3px] border border-cyan-400/40 bg-black/40 px-1 py-0 text-[11px] text-neutral-100 outline-none ${FOCUS_RING}`}
-                            aria-label="Rename object"
-                          />
-                        ) : (
-                          <span className="min-w-0 flex-1 truncate">
-                            {row.label}
-                            {row.ids.length > 1 ? (
-                              <span className={`text-neutral-500 ${NUMERIC}`}>
-                                {" "}×{row.ids.length}
-                                {rowSelected ? ` · ${cycleIndex}/${row.ids.length} · N next` : ""}
-                              </span>
-                            ) : null}
-                          </span>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        tabIndex={-1}
-                        aria-label={hidden ? "Show object in viewport" : "Hide object in viewport"}
-                        aria-pressed={!hidden}
-                        title={hidden ? "Show in viewport" : "Hide in viewport"}
-                        onMouseDown={preventFocusSteal}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          toggleHidden(row.ids);
-                        }}
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] transition-colors hover:bg-white/[0.08] ${FOCUS_RING} ${
-                          hidden
-                            ? "text-neutral-500"
-                            : "text-neutral-500 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                        }`}
-                      >
-                        <Icon name={hidden ? "eyeOff" : "eye"} size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        tabIndex={-1}
-                        aria-label={
-                          collectionOnlyLock
-                            ? "Locked by collection"
-                            : locked
-                              ? "Unlock object"
-                              : "Lock object"
-                        }
-                        aria-pressed={locked}
-                        title={
-                          collectionOnlyLock
-                            ? "Locked by collection — unlock in Collections panel"
-                            : locked
-                              ? "Unlock object"
-                              : "Lock object"
-                        }
-                        disabled={collectionOnlyLock}
-                        onMouseDown={preventFocusSteal}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          toggleLocked(row.ids);
-                        }}
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] transition-colors hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING} ${
-                          locked
-                            ? "text-amber-400/80"
-                            : "text-neutral-500 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                        }`}
-                      >
-                        <Icon name={locked ? "lock" : "unlock"} size={11} />
-                      </button>
-                    </div>
-                  );
-                }
-                const rowSelected = selection.includes(row.id);
-                const materialDrop = materialDropTarget === row.key;
-                const reparentDrop = reparentDropTarget === row.key && draggingObjectId !== row.id;
-                const locked = isEditorObjectLocked(document, row.id);
-                const hidden = isEditorObjectHidden(document, row.id);
-                const collectionOnlyLock =
-                  isEditorObjectCollectionLocked(document, row.id) && !isEditorObjectSelfLocked(document, row.id);
-                const dragging = draggingObjectId === row.id;
-                const active = effectiveActiveId === row.id;
-                const renaming = renamingId === row.id;
-                const expanded = row.hasChildren ? collapsedNodes[row.id] !== true : undefined;
-                return (
-                  <div
-                    key={row.key}
-                    id={hierarchyRowDomId(row.id)}
-                    role="treeitem"
-                    aria-selected={rowSelected}
-                    aria-level={row.depth + 1}
-                    aria-expanded={expanded}
-                    style={{ height: ROW_HEIGHT, paddingLeft: `${row.depth * 12}px` }}
-                    className={`group flex items-center ${hidden ? "opacity-55" : ""}`}
-                  >
-                    {row.hasChildren ? (
-                      <button
-                        type="button"
-                        tabIndex={-1}
-                        aria-label={collapsedNodes[row.id] === true ? "Expand children" : "Collapse children"}
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center text-neutral-500 transition-colors hover:text-neutral-200 ${FOCUS_RING}`}
-                        onMouseDown={preventFocusSteal}
-                        onClick={() => setCollapsedNodes((previous) => ({ ...previous, [row.id]: !(previous[row.id] === true) }))}
-                      >
-                        <Icon name={collapsedNodes[row.id] === true ? "chevronRight" : "chevronDown"} size={10} />
-                      </button>
-                    ) : (
-                      <span className="w-4 shrink-0" aria-hidden="true" />
-                    )}
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      draggable
-                      className={`flex h-full min-w-0 flex-1 items-center gap-1.5 truncate rounded-[5px] px-1.5 text-left text-[11px] transition-colors ${FOCUS_RING} ${
-                        materialDrop || reparentDrop
-                          ? "bg-cyan-500/25 ring-1 ring-inset ring-cyan-300/50"
-                          : rowSelected || active
-                            ? "bg-cyan-500/15 text-cyan-100 ring-1 ring-inset ring-cyan-400/25"
-                            : "text-neutral-300 hover:bg-white/[0.05]"
-                      } ${dragging ? "opacity-50" : ""}`}
-                      onMouseDown={preventFocusSteal}
-                      onClick={(event) => {
-                        setActiveId(row.id);
-                        selectRow(row.id, event.ctrlKey || event.metaKey || event.shiftKey);
-                        focusTree();
-                      }}
-                      onDoubleClick={() => beginRename(row.id, row.label)}
-                      onContextMenu={(event) => {
-                        event.preventDefault();
-                        setActiveId(row.id);
-                        onRowContextMenu?.(
-                          { clientX: event.clientX, clientY: event.clientY },
-                          row.id,
-                        );
-                      }}
-                      title={`${row.id} — drag to reparent · F2 rename · Enter frame · right-click menu`}
-                      onDragStart={(event) => {
-                        event.dataTransfer.setData(OBJECT_DRAG_MIME, row.id);
-                        event.dataTransfer.effectAllowed = "move";
-                        setDraggingObjectId(row.id);
-                      }}
-                      onDragEnd={() => {
-                        setDraggingObjectId(null);
-                        setReparentDropTarget(null);
-                      }}
-                      onDragOver={(event) => {
-                        if (acceptMaterialDrop(event, [row.id], row.key)) return;
-                        acceptReparentDrop(event, row.key);
-                      }}
-                      onDragLeave={() => {
-                        setMaterialDropTarget((current) => (current === row.key ? null : current));
-                        setReparentDropTarget((current) => (current === row.key ? null : current));
-                      }}
-                      onDrop={(event) => {
-                        if (commitMaterialDrop(event, [row.id])) return;
-                        commitReparentDrop(event, row.id);
-                      }}
-                    >
-                      <Icon name={kindIcon(row.kind)} size={13} className={`shrink-0 ${rowSelected || active ? "text-cyan-300" : "text-neutral-500"}`} />
-                      {renaming ? (
-                        <input
-                          autoFocus
-                          value={renameDraft}
-                          onChange={(event) => setRenameDraft(event.target.value)}
-                          onBlur={commitRename}
-                          onKeyDown={(event) => {
-                            event.stopPropagation();
-                            if (event.key === "Enter") {
-                              event.preventDefault();
-                              commitRename();
-                            } else if (event.key === "Escape") {
-                              event.preventDefault();
-                              cancelRename();
-                            }
-                          }}
-                          onClick={(event) => event.stopPropagation()}
-                          className={`min-w-0 flex-1 rounded-[3px] border border-cyan-400/40 bg-black/40 px-1 py-0 text-[11px] text-neutral-100 outline-none ${FOCUS_RING}`}
-                          aria-label="Rename object"
-                        />
-                      ) : (
-                        <span className="min-w-0 flex-1 truncate">{row.label}</span>
-                      )}
-                      <span className="text-[9px] text-neutral-600">{row.kind}</span>
-                    </button>
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      aria-label={hidden ? "Show object in viewport" : "Hide object in viewport"}
-                      aria-pressed={!hidden}
-                      title={hidden ? "Show in viewport" : "Hide in viewport"}
-                      onMouseDown={preventFocusSteal}
-                      onClick={() => toggleHidden([row.id])}
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] transition-colors hover:bg-white/[0.08] ${FOCUS_RING} ${
-                        hidden
-                          ? "text-neutral-500"
-                          : "text-neutral-500 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                      }`}
-                    >
-                      <Icon name={hidden ? "eyeOff" : "eye"} size={12} />
-                    </button>
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      aria-label={
-                        collectionOnlyLock ? "Locked by collection" : locked ? "Unlock object" : "Lock object"
-                      }
-                      aria-pressed={locked}
-                      title={
-                        collectionOnlyLock
-                          ? "Locked by collection — unlock in Collections panel"
-                          : locked
-                            ? "Unlock object"
-                            : "Lock object"
-                      }
-                      disabled={collectionOnlyLock}
-                      onMouseDown={preventFocusSteal}
-                      onClick={() => toggleLocked([row.id])}
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] transition-colors hover:bg-white/[0.08] disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS_RING} ${
-                        locked
-                          ? "text-amber-400/80"
-                          : "text-neutral-500 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-                      }`}
-                    >
-                      <Icon name={locked ? "lock" : "unlock"} size={11} />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </div>
-    </>
+    <RuneView width={width ?? { fraction: 1 }} height={height ?? { fraction: 1 }} fill={colors.strip} clip>
+      <RuneView padding={6} gap={4} fill={colors.bar} shrink={false}>
+        <RuneView layout="row" items="center" gap={5}>
+          <RuneField value={query} onChange={value => { setQuery(value); setCollapsedSearch({}); }} label="Search scene objects" placeholder="Search…" height={28} grow={1} minWidth={0}
+            radius={5} fill="#191d24" border={{ width: 1, color: colors.line }} padding={[0, 7, 0, 7]} size={12} />
+          <EditorRuneButton icon="plus" tooltip="Add object…" variant="button" height={28} run={onAdd} />
+        </RuneView>
+        <RuneView layout="row" items="center" gap={4}>
+          <EditorRuneButton icon="layers" label="By kind" active={view === "kind"} height={24} padding={[0, 5, 0, 5]} run={() => setView("kind")} />
+          <EditorRuneButton icon="folder" label="Tree" active={view === "tree"} height={24} padding={[0, 5, 0, 5]} run={() => setView("tree")} />
+          <RuneLabel value={`${total} objects`} size={10} mono color={colors.muted} grow={1} shrink minWidth={0} align="right" />
+        </RuneView>
+        {view === "tree" ? <RuneLabel value="Drag to reparent · drop on empty list to unparent · F2 rename" size={10} color={colors.muted} /> : null}
+      </RuneView>
+      <RuneView ref={list} scroll grow={1} minHeight={0} width={{ fraction: 1 }} padding={[0, 5, 0, 5]} role="tree" label="Scene hierarchy"
+        fill={dropTarget === ROOT_DROP ? "#173f4a" : colors.strip}
+        onScrollMetrics={({ offsetY, viewportHeight }) => {
+          if (viewportHeight <= 0) return;
+          scroll.current = { offsetY, viewportHeight };
+          setWindowTop(Math.floor(offsetY / ROW_HEIGHT) * ROW_HEIGHT);
+          setWindowHeight(viewportHeight);
+        }}
+        onFocus={() => { if (immediateActive.current === null && active !== undefined) setActiveId(active); }}
+        onPress={() => { if (active !== undefined) api.handle({ method: "camera_goto", id: active }); }}
+        onPointerActivate={() => list.current?.focus()}
+        {...(view === "tree" ? { onDrop: (id: string) => dropParent(id, null) } : {})}
+        onFocusedKey={event => {
+          const focused = immediateActive.current;
+          return navigate(event, focused !== null && rowIndex.has(focused) ? focused : active);
+        }}>
+        {rows.length === 0 ? <RuneLabel value={query.length > 0 ? "No matching objects." : "No objects yet — use Add or place assets from the Content Browser."}
+          size={11} color={colors.muted} align="center" padding={12} /> : slots.map(slot => {
+          if ("gap" in slot) return <RuneView key={`gap:${slot.gap}`} height={slot.height} shrink={false} />;
+          const row = rows[slot.row]!;
+          if (row.type === "group") {
+            const shown = visibility[row.kind] !== false;
+            const fold = () => setCollapsedKinds(previous => ({ ...previous, [row.kind]: !row.collapsed }));
+            const toggle = () => api.setVisibility({ ...api.getVisibility(), [row.kind]: !shown });
+            return (
+              <RuneView key={row.key} layout="row" height={ROW_HEIGHT} shrink={false} items="center">
+                <EditorRuneButton icon={row.collapsed ? "chevronRight" : "chevronDown"} accessibleLabel={`${row.collapsed ? "Expand" : "Collapse"} ${row.kind}`}
+                  justify="start" grow={1} minWidth={0} shrink height={ROW_HEIGHT} padding={[0, 4, 0, 4]} tabStop={false} run={fold}
+                  onPointerActivate={() => { fold(); list.current?.focus(); }}>
+                  <RuneLabel value={row.kind} size={11} weight={600} grow={1} minWidth={0} shrink height={15} clip />
+                  <RuneLabel value={row.total} format={String} mono size={10} color={colors.muted} shrink={false} />
+                </EditorRuneButton>
+                <EditorRuneButton {...CONTROL} icon={shown ? "eye" : "eyeOff"} tooltip={`${shown ? "Hide" : "Show"} ${row.kind} layer`}
+                  color={colors.muted} run={toggle} onPointerActivate={() => { toggle(); list.current?.focus(); }} />
+              </RuneView>
+            );
+          }
+
+          const tree = row.type === "treeItem";
+          const ids = tree ? [row.id] : row.ids;
+          const id = ids[0]!;
+          const selected = tree ? selection.includes(id) : selectedId !== undefined && ids.includes(selectedId);
+          const primary = activeId !== null && active === id;
+          const drop = materialTarget === id || dropTarget === id;
+          const hidden = ids.some(item => isEditorObjectHidden(document, item));
+          const locked = ids.some(item => isEditorObjectLocked(document, item));
+          const collectionOnly = locked && ids.every(item => isEditorObjectCollectionLocked(document, item) && !isEditorObjectSelfLocked(document, item));
+          const eye = () => session.dispatch({ type: "setObjectFlags", ids, patch: { hidden: !hidden } });
+          const lock = () => {
+            if (collectionOnly) return;
+            session.dispatch({ type: "setObjectFlags", ids, patch: { locked: !ids.some(item => isEditorObjectSelfLocked(document, item)) } });
+          };
+          const lockLabel = collectionOnly ? "Locked by collection — unlock in Collections panel" : locked ? "Unlock object" : "Lock object";
+          const expanded = tree && (searchingTree ? collapsedSearch : collapsedNodes)[id] !== true;
+          const fold = () => (searchingTree ? setCollapsedSearch : setCollapsedNodes)(previous => ({ ...previous, [id]: expanded }));
+          const label = ids.length === 1 ? row.label : `${row.label} ×${ids.length}${selected ? ` · ${ids.indexOf(selectedId!) + 1}/${ids.length} · N next` : ""}`;
+          return (
+            <RuneView key={row.key} ref={node => { if (node === null) rowNodes.current.delete(id); else rowNodes.current.set(id, node); }}
+              role="treeitem" label={row.label} selected={selected} activeItem={active === id} {...(tree && row.hasChildren ? { expanded } : {})}
+              layout="row" items="center" height={ROW_HEIGHT} shrink={false}
+              padding={[0, 0, 0, tree ? Math.min(row.depth * 12, Math.max(0, (width ?? 220) - 140)) : 20]}
+              opacity={hidden || dragId === id ? 0.55 : 1} radius={4}
+              fill={drop ? "#246273" : selected || primary ? "#173643" : colors.strip}
+              {...(tree ? { onDrop: (child: string) => dropParent(child, id) } : {})}>
+              {tree ? row.hasChildren ? (
+                <EditorRuneButton {...CONTROL} width={18} minWidth={18} iconSize={10} icon={expanded ? "chevronDown" : "chevronRight"}
+                  tooltip={expanded ? "Collapse children" : "Expand children"} run={fold}
+                  onPointerActivate={() => { fold(); list.current?.focus(); }} />
+              ) : <RuneView width={18} shrink={false} /> : null}
+              {rename?.id === id ? (
+                <RuneField value={rename.value} onChange={value => {
+                  if (renameCurrent.current?.id !== id) return;
+                  renameCurrent.current = { id, value };
+                  setRename(renameCurrent.current);
+                }} onSubmit={value => finishRename(id, true, true, value)}
+                  onFieldLeave={(reason, value) => finishRename(id, reason !== "escape", reason === "escape", value)}
+                  label="Rename object" autoFocus grow={1} minWidth={0} height={23} padding={[0, 4, 0, 4]} radius={4} fill="#122733"
+                  border={{ width: 1, color: colors.cyan }} size={11} />
+              ) : (
+                <EditorRuneButton icon={kindIcon(row.kind)} iconSize={13} accessibleLabel={row.label} color={selected || primary ? colors.cyan : colors.ink}
+                  {...(tree ? { tooltip: `${id} — drag to reparent · F2 rename · Enter frame · right-click menu`, dragValue: id, onDrag: (gesture: RuneGesture) => trackDrag(id, gesture) } : {})}
+                  tabStop={false} height={ROW_HEIGHT} padding={[0, 4, 0, 4]} justify="start" grow={1} shrink minWidth={0}
+                  run={() => selectRow(id, false)}
+                  onFocus={() => setActiveId(id)}
+                  onFocusedKey={event => navigate(event, id)}
+                  onPointerActivate={event => {
+                    list.current?.focus();
+                    selectRow(id, event.ctrlKey || event.metaKey || event.shiftKey);
+                    if (event.clickCount === 2 && ids.length === 1) beginRename(id, row.label);
+                  }}
+                  onContextMenu={event => {
+                    setActiveId(id);
+                    onRowContextMenu?.(event, id);
+                  }}>
+                  <RuneLabel value={label} size={11} grow={1} shrink minWidth={0} height={15} clip />
+                  {tree ? <RuneLabel value={row.kind} color={colors.muted} size={9} maxWidth={54} height={13} clip /> : null}
+                </EditorRuneButton>
+              )}
+              <EditorRuneButton {...CONTROL} iconSize={12} icon={hidden ? "eyeOff" : "eye"} tooltip={hidden ? "Show in viewport" : "Hide in viewport"}
+                color={colors.muted} run={eye} onPointerActivate={() => { eye(); list.current?.focus(); }} />
+              <EditorRuneButton {...CONTROL} iconSize={11} icon={locked ? "lock" : "unlock"} tooltip={lockLabel} disabled={collectionOnly}
+                color={locked ? colors.amber : colors.muted} run={lock} onPointerActivate={() => { lock(); list.current?.focus(); }} />
+            </RuneView>
+          );
+        })}
+      </RuneView>
+    </RuneView>
   );
 });
