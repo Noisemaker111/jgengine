@@ -23,6 +23,7 @@ jobs:
       branch: ${{ steps.ref.outputs.branch }}
       pr: ${{ steps.ref.outputs.pr }}
       sha: ${{ steps.ref.outputs.sha }}
+      same_repo: ${{ steps.ref.outputs.same_repo }}
     steps:
       - name: Resolve the current preview from GitHub’s run metadata
         id: ref
@@ -57,6 +58,7 @@ jobs:
               ;;
           esac
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [[ $source == "$GITHUB_REPOSITORY" ]]; then echo "same_repo=true" >> "$GITHUB_OUTPUT"; fi
 
   deploy:
     needs: identify
@@ -77,6 +79,7 @@ jobs:
       BRANCH: ${{ needs.identify.outputs.branch }}
       PR: ${{ needs.identify.outputs.pr }}
       SHA: ${{ needs.identify.outputs.sha }}
+      SAME_REPO: ${{ needs.identify.outputs.same_repo }}
     steps:
       - name: Check out trusted publisher code
         uses: actions/checkout@v4
@@ -123,6 +126,30 @@ jobs:
             head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq 'select(.state == "open" and .base.ref == "main") | .head.sha')
           fi
           if [[ $head == "$SHA" ]]; then echo 'yes=true' >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/download-artifact@v4
+        if: steps.current.outputs.yes == 'true'
+        with:
+          name: preview-backends
+          path: ${{ runner.temp }}/preview-backends
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - name: Deploy game backends as jgengine-preview- Workers
+        if: steps.current.outputs.yes == 'true'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.JGENGINE_PREVIEW_CF_ACCOUNT_ID }}
+          JGENGINE_PREVIEW_CF_WORKERS_TOKEN: ${{ secrets.JGENGINE_PREVIEW_CF_WORKERS_TOKEN }}
+          JGENGINE_PREVIEW_CF_WORKERS_SUBDOMAIN: ${{ vars.JGENGINE_PREVIEW_CF_WORKERS_SUBDOMAIN }}
+        run: |
+          if [[ $SAME_REPO != true ]]; then
+            echo '::notice::Fork previews get no backend Workers; their games show the no-backend message.'
+            exit 0
+          fi
+          if [[ -z $JGENGINE_PREVIEW_CF_WORKERS_TOKEN || -z $JGENGINE_PREVIEW_CF_WORKERS_SUBDOMAIN ]]; then
+            echo '::notice::Preview Workers credentials are not configured; games with a backend show the no-backend message.'
+            exit 0
+          fi
+          bun scripts/preview-backends.ts deploy "$RUNNER_TEMP/preview-backends" "$BRANCH" "$RUNNER_TEMP/preview-assets"
+          jq -r '.backends // {} | to_entries[] | "Backend for `\(.key)`: \(.value)"' "$RUNNER_TEMP/preview-assets/__preview.json" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload to the dedicated Cloudflare Pages preview project
         id: upload
         if: steps.current.outputs.yes == 'true'

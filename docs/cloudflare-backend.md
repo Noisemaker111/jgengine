@@ -107,8 +107,8 @@ Accounts are engine-owned and live in the world object's `_accounts` and `_sessi
 
 ## Tooling
 
-- `jgengine dev` sees `backend` in `jgengine.json`, generates `.jgengine/backend/` (Worker entry and
-  `wrangler.jsonc`), starts `wrangler dev` on a free loopback port with a local secret, and passes the
+- `jgengine dev` sees `backend` in `jgengine.json`, generates `.jgengine/backend/` (Worker entry,
+  `wrangler.json` and a `tsconfig.json` mapping engine packages to source), starts `wrangler dev` on a free loopback port with a local secret, and passes the
   URL to Vite as `VITE_JG_BACKEND_URL`. Local data persists in `.jgengine/backend/state/`.
 - Tests use `createTestBackend(definition)` from `@jgengine/cloudflare/test`: the same store, scheduler
   and auth on `bun:sqlite`, in memory, with `withIdentity`, `run(ctx => ...)`, `finishInProgressScheduledFunctions()`
@@ -121,9 +121,14 @@ Accounts are engine-owned and live in the world object's `_accounts` and `_sessi
 
 The repository preview workflow (`docs/previews.md`) publishes one backend Worker per game with a backend,
 per branch: `jgengine-preview-llmville-main` and `jgengine-preview-llmville-pr-<N>`. Each has its own
-Durable Objects, so its data starts empty and never touches another branch or production. A closed PR's
-Worker is deleted. The workflow needs secret `JGENGINE_PREVIEW_CF_WORKERS_TOKEN` (Account: Workers Scripts
-Edit, Workers Tail Read) in the `jgengine-preview` environment; without it, previews stay static as today.
+Durable Objects, so its data starts empty and never touches another branch or production. The build job
+bundles each backend without credentials (`scripts/preview-backends.ts bundle`); the publish job deploys
+that bundle from main's code, writes the Worker URLs into `__preview.json` as `backends`, and opens the
+preview's CSP to exactly those origins. Fork PRs get no Worker. A closed PR's Workers are deleted
+(`preview-cleanup.yml`). The workflows need secret `JGENGINE_PREVIEW_CF_WORKERS_TOKEN` (Account: Workers
+Scripts Edit) and variable `JGENGINE_PREVIEW_CF_WORKERS_SUBDOMAIN` (the account's workers.dev subdomain) in
+the `jgengine-preview` environment; without them, previews stay static and games show their no-backend
+message.
 
 ## Limits
 
