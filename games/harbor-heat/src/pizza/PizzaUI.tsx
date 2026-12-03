@@ -14,8 +14,9 @@ import { BODY, DISPLAY, harborTheme, registerHarborFonts } from "../game/ui/them
 import { PhoneSettings } from "../game/ui/PhoneSettings";
 import { useCrewDoor } from "./CrewDoor";
 import { PIZZA_ROOM_SEATS } from "./network/room";
+import { StaffBook } from "./StaffBook";
 import { bakeWindow, packPrice, recipes, recoveryDeduction, scooterRental, type PizzaOrder } from "./rules";
-import { atRail, canSwapTicket, crewCount, goalFor, inReach, location, locationName, offeredOrder, receiptFor, rideInReach, RIDE, screenStore, selectedOrder, shopStore, transport } from "./runtime";
+import { atRail, atStaffBook, canManageStaff, canSwapTicket, crewCount, goalFor, inReach, location, locationName, offeredOrder, receiptFor, rideInReach, RIDE, screenStore, selectedOrder, shopStore, staffView, transport } from "./runtime";
 
 registerHarborFonts();
 
@@ -283,12 +284,13 @@ function Street() {
       goal: goal?.id, cursor: goal === null || !inReach(goal) ? "" : goal.ready ? goal.label : "Watch the oven",
       orderId: goal?.action.orderId,
       atCounter: atRail(c), offered: offeredOrder(c), many: shop.orders.filter((o) => o.stage === "offered").length > 1,
+      staffBook: shop.delivered > 0 && atStaffBook(c),
       needAdvance: shop.cash < packPrice,
       bike: rideInReach(c, "pizza-bike"), scooter: rideInReach(c, "pizza-scooter"),
       ride: transport(c),
     };
   }, (a, b) => a.goal === b.goal && a.orderId === b.orderId && a.cursor === b.cursor && a.atCounter === b.atCounter && a.offered?.id === b.offered?.id &&
-    a.many === b.many && a.needAdvance === b.needAdvance && a.bike === b.bike && a.scooter === b.scooter && a.ride === b.ride);
+    a.many === b.many && a.staffBook === b.staffBook && a.needAdvance === b.needAdvance && a.bike === b.bike && a.scooter === b.scooter && a.ride === b.ride);
   const target = current.goal === undefined ? null : location(current.goal);
   const ground: readonly [number, number, number] | undefined = target === null ? undefined
     : [target[0], ctx.world.groundHeightAt(target[0], target[2]) + target[1] + 2.1, target[2]];
@@ -335,9 +337,10 @@ function Street() {
           family={BODY} size={12} weight={800} color={INK} />
         <Stamp command={{ name: "pizza.accept", input: { orderId: secondSlip.id } }} fill={PAPER}>{`Take ${recipes[secondSlip.recipeId].label}`}</Stamp>
       </RuneView>}
-      {current.atCounter ? <RuneView layout="row" gap={6}>
-        {current.many ? <Stamp command={{ name: "pizza.ticket" }} fill={PAPER}>Next slip</Stamp> : null}
-        <Stamp command={{ name: "pizza.stock" }} fill={PAPER}>{current.needAdvance ? "Vendor advance" : `Stock ${money(packPrice)}`}</Stamp>
+      {current.atCounter || current.staffBook ? <RuneView layout="row" gap={6}>
+        {current.atCounter && current.many ? <Stamp command={{ name: "pizza.ticket" }} fill={PAPER}>Next slip</Stamp> : null}
+        {current.atCounter ? <Stamp command={{ name: "pizza.stock" }} fill={PAPER}>{current.needAdvance ? "Vendor advance" : `Stock ${money(packPrice)}`}</Stamp> : null}
+        {current.staffBook ? <Stamp command={{ name: "pizza.staff.open" }} fill={PAPER}>Staff rota</Stamp> : null}
       </RuneView> : null}
       {current.atCounter && current.needAdvance ? <RuneLabel value={`Borrowed stock costs ${money(recoveryDeduction)} from the sale`} family={BODY}
         size={12} color={CREAM} weight={800} fill={INK} padding={[3, 6, 3, 6]} /> : null}
@@ -349,6 +352,21 @@ function Street() {
       </RuneView>
     </RuneView> : <Slip />}
   </>;
+}
+
+function CrewTimecards() {
+  const ctx = useGameContext();
+  const { commands } = useGame();
+  const door = useCrewDoor();
+  const staff = useGameStore(staffView);
+  const message = useGameStore((c) => screenStore.read(c).message);
+  const close = () => { void commands.run("pizza.staff.close", {}); };
+  return <RuneView anchor="fill" items="center" justify="center" modal onBack={close} gap={6} fill="#172d27a0">
+    <StaffBook staff={staff} canManage={canManageStaff(ctx)} message={message || null} close={close}
+      hire={(candidateId, blocks) => { void commands.run("pizza.staff.change", { kind: "hire", candidateId, blocks }); }}
+      schedule={(candidateId, blocks) => { void commands.run("pizza.staff.change", { kind: "schedule", candidateId, blocks }); }} />
+    {door?.joined ? <Stamp run={door.leave} fill={PAPER}>Leave crew</Stamp> : null}
+  </RuneView>;
 }
 
 export function PizzaUI() {
@@ -367,6 +385,6 @@ export function PizzaUI() {
         <PhoneSettings maxHeight={Math.max(100, height - 180)} />
         <Stamp run={settings.close} fill={PAPER}>Close settings</Stamp>
       </RuneView>
-    </RuneView> : screen === "play" ? <Street /> : <Menu />}
+    </RuneView> : screen === "play" ? <Street /> : screen === "staff" ? <CrewTimecards /> : <Menu />}
   </RuneRoot>;
 }

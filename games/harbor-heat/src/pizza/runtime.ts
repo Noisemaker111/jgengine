@@ -2,6 +2,7 @@ import { editorMarkerPosition, findEditorMarker } from "@jgengine/core/editor/in
 import { setGamePhase } from "@jgengine/core/game/gamePhase";
 import type { GameLoop, LoopPlayer } from "@jgengine/core/game/defineGame";
 import { forgetPlayerMovement, playerMovementHeading } from "@jgengine/core/movement/playerMovement";
+import { followPathLength, pathFollowSeek, type PathFollowConfig } from "@jgengine/core/nav/pathFollow";
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import { perContext } from "@jgengine/core/runtime/perContext";
 import type { SnapshotModule } from "@jgengine/core/runtime/worldSnapshot";
@@ -12,18 +13,20 @@ import { editorLayers } from "../editorLayers";
 import { disposeWorld, setupWorld } from "../game/world/setup";
 import { disposeStreaming, setupStreaming, tickStreaming } from "../game/world/streaming";
 import { actShop, bakeWindow, createShop, recipes, setShopCrewSize, tickShop, type PizzaOrder, type Receipt, type ShopAction, type ShopState } from "./rules";
+import { createStaff, hireStaff, readStaff, scheduleStaff, staffBlocks, tickStaff, type StaffBlock, type StaffRoster } from "./staff";
 
 type Point = readonly [number, number, number];
 type Pose = { position: Point; rotationY: number };
 type Ride = "pizza-bike" | "pizza-scooter";
 type Mode = "foot" | Ride;
-type Screen = "title" | "play" | "pause" | "credits";
-type ShopCheckpoint = { shop: ShopState; pose: Pose; mounted?: Mode; fleet?: Partial<Record<Ride, Pose>> };
+type Screen = "title" | "play" | "pause" | "credits" | "staff";
+type ShopCheckpoint = { shop: ShopState; pose: Pose; mounted?: Mode; fleet?: Partial<Record<Ride, Pose>>; staff?: StaffRoster };
 type LoopMode = "offline" | "host" | "client";
 const CREW_MODELS = new Map([["seat1", "street_runner"], ["seat2", "ped_beach"], ["seat3", "contact_marco"], ["seat4", "ped_city"]]);
 
 export const PIZZA_ROOM_INTENTS = [
   "pizza.use", "pizza.receipt.fold", "pizza.stock", "pizza.bike", "pizza.scooter", "pizza.dismount", "pizza.ticket", "pizza.accept", "pizza.focus", "pizza.pause",
+  "pizza.staff.open", "pizza.staff.close", "pizza.staff.change",
 ] as const;
 
 export const RIDE: Record<Ride, { label: string; speed: number; capacity: number }> = {
@@ -60,6 +63,15 @@ export function locationName(id: string): string {
 }
 
 export const shopStore = defineStore<ShopState>("harbor.pizza.shop", createShop);
+const staffStore = defineStore<StaffRoster>("harbor.pizza.staff", createStaff);
+
+export function staffView(ctx: GameContext) {
+  return readStaff(shopStore.read(ctx), staffStore.read(ctx));
+}
+
+export function canManageStaff(ctx: GameContext): boolean {
+  return local(ctx).mode === "offline" || ctx.player.userId === "seat1";
+}
 type ScreenState = {
   screen: Screen;
   loaded: boolean;
@@ -128,6 +140,11 @@ function actor(ctx: GameContext) {
 function range(ctx: GameContext, at: Point): number {
   const body = actor(ctx);
   return body === null ? Infinity : Math.hypot(at[0] - body.position[0], at[2] - body.position[2]);
+}
+
+export function atStaffBook(ctx: GameContext): boolean {
+  const at = location("pizza-staff-book");
+  return at !== null && range(ctx, at) <= REACH && transport(ctx) === "foot";
 }
 
 export function transport(ctx: GameContext): Mode {
@@ -253,7 +270,7 @@ function save(ctx: GameContext) {
     const entity = ctx.scene.entity.get(ride);
     if (entity !== null) fleet[ride] = { position: entity.position, rotationY: entity.rotationY };
   }
-  checkpoint.set({ shop: shopStore.read(ctx), pose: { position: body.position, rotationY: body.rotationY }, mounted: transport(ctx), fleet });
+  checkpoint.set({ shop: shopStore.read(ctx), staff: staffStore.read(ctx), pose: { position: body.position, rotationY: body.rotationY }, mounted: transport(ctx), fleet });
   void checkpoint.save().then((result) => {
     if (local(ctx).disposed) return;
     if (result.kind === "failed") updateScreen(ctx, { message: "Couldn’t save this shift on this device." });
@@ -367,7 +384,11 @@ function start(ctx: GameContext, keep: boolean) {
   const id = ctx.player.userId;
   leaveRide(ctx);
   const shop = keep ? saved.shop : createShop();
+  for (const worker of staffView(ctx).workers) ctx.scene.entity.despawn(worker.actorId);
+  const staff = (keep ? saved.staff : undefined) ?? createStaff();
   shopStore.write(ctx, shop);
+  staffStore.write(ctx, staff);
+  syncStaffActors(ctx, shop, staff);
   ctx.scene.entity.setPose(id, keep ? saved.pose : startPose(ctx));
   ctx.scene.entity.setVelocity(id, [0, 0, 0]);
   for (const ride of ["pizza-bike", "pizza-scooter"] as const) {
@@ -439,6 +460,46 @@ function onInit(ctx: GameContext, mode: LoopMode) {
   const intent = (name: (typeof PIZZA_ROOM_INTENTS)[number], apply: (c: GameContext, input: unknown) => void) => define(name, {
     validate: (c) => mode === "host" && !session.joined.has(c.player.userId) ? { reason: "join-the-shop-first" } : null,
     apply: (c, input) => { if (mode !== "client") apply(c, input); },
+  });
+  const staffScreen = (c: GameContext, next: "play" | "staff") => {
+    screen(c, next);
+    updateScreen(c, { message: "" });
+    if (mode !== "host") return;
+    const body = actor(c);
+    if (body === null) return;
+    c.scene.entity.update(body.id, { movement: { ...body.movement, frozen: next === "staff" } });
+    c.scene.entity.setVelocity(body.id, [0, 0, 0]);
+    forgetPlayerMovement(c, c.player.userId);
+  };
+  intent("pizza.staff.open", (c) => {
+    if (screenStore.read(c).screen === "play" && atStaffBook(c)) staffScreen(c, "staff");
+  });
+  intent("pizza.staff.close", (c) => {
+    if (screenStore.read(c).screen === "staff") staffScreen(c, "play");
+  });
+  define("pizza.staff.change", {
+    decode(input) {
+      if (input !== null && typeof input === "object" && "kind" in input && (input.kind === "hire" || input.kind === "schedule")
+        && "candidateId" in input && typeof input.candidateId === "string" && input.candidateId.length <= 32
+        && "blocks" in input && Array.isArray(input.blocks) && input.blocks.length <= staffBlocks.length
+        && input.blocks.every((block) => staffBlocks.includes(block))) {
+        return { ok: true, value: { kind: input.kind, candidateId: input.candidateId, blocks: input.blocks as StaffBlock[] } };
+      }
+      return { ok: false, reason: "invalid-staff-change" };
+    },
+    apply(c, { kind, candidateId, blocks }) {
+      if (mode === "client" || screenStore.read(c).screen !== "staff" || !atStaffBook(c)) return;
+      if (!canManageStaff(c)) return announce(c, "The owner punches the crew’s timecards.");
+      const shop = structuredClone(shopStore.read(c));
+      const staff = structuredClone(staffStore.read(c));
+      const reason = kind === "hire" ? hireStaff(shop, staff, candidateId, blocks) : scheduleStaff(staff, candidateId, blocks);
+      if (reason !== null) return announce(c, reason);
+      staffStore.write(c, staff);
+      if (kind === "hire") shopStore.write(c, shop);
+      syncStaffActors(c, shop, staff);
+      updateScreen(c, { message: kind === "hire" ? "Signed onto the crew." : "The rota is pinned." });
+      save(c);
+    },
   });
   intent("pizza.use", (c, input) => announce(c, interact(c, input)));
   intent("pizza.receipt.fold", (c, input) => {
@@ -534,6 +595,46 @@ function onPlayerLeave(ctx: GameContext, { userId }: LoopPlayer) {
   shopStore.write(ctx, next);
 }
 
+function staffRoute(destination: PizzaOrder["destinationId"]): PathFollowConfig | null {
+  const rack = location("pizza-rack");
+  const door = location(destination);
+  if (rack === null || door === null) return null;
+  const promenade = destination === "pizza-drop-market" ? location("pizza-boardwalk-cut") : null;
+  return { speed: FOOT_SPEED, waypoints: promenade === null ? [rack, door] : [rack, promenade, door] };
+}
+
+function staffRouteSeconds(destination: PizzaOrder["destinationId"]): number | null {
+  const route = staffRoute(destination);
+  return route === null ? null : followPathLength(route) / route.speed + 4;
+}
+
+function syncStaffActors(ctx: GameContext, shop: ShopState, staff: StaffRoster) {
+  if (staff.workers.length === 0) return;
+  for (const worker of readStaff(shop, staff).workers) {
+    if (worker.status === "off-shift") {
+      ctx.scene.entity.despawn(worker.actorId);
+      continue;
+    }
+    const job = worker.job;
+    const task = job?.action;
+    const station = task === "box" ? "pizza-pass"
+      : task === "load" || task === "pull" || task === "remake" ? "pizza-oven"
+        : worker.role === "cashier" ? "pizza-counter" : worker.role === "cook" ? "pizza-prep" : "pizza-rack";
+    const at = location(station);
+    if (at === null) continue;
+    const route = job?.action === "deliver" ? staffRoute(job.destinationId) : null;
+    const moving = job !== null && route !== null
+      ? pathFollowSeek(route, { kind: "normalized", value: (shop.now - job.startedAt) / (job.readyAt - job.startedAt) })
+      : null;
+    const [x, , z] = moving?.position ?? [at[0] - 0.9, at[1], at[2]];
+    const pose = { position: [x, ctx.world.groundHeightAt(x, z), z] as const, rotationY: moving?.heading ?? Math.PI / 2 };
+    if (ctx.scene.entity.get(worker.actorId) === null) {
+      const model = worker.role === "cashier" ? "contact_inez" : worker.role === "cook" ? "ped_city" : "riptide_soldier";
+      ctx.scene.entity.spawn(model, { ...pose, id: worker.actorId, role: "npc" });
+    } else ctx.scene.entity.setPose(worker.actorId, pose);
+  }
+}
+
 function onTick(ctx: GameContext, dt: number) {
   const session = local(ctx);
   if (!(dt > 0) || session.mode === "client") return;
@@ -545,14 +646,21 @@ function onTick(ctx: GameContext, dt: number) {
   if (session.dt < 0.1) return;
   const prior = shopStore.read(ctx);
   const next = structuredClone(prior);
-  tickShop(next, session.dt);
+  const roster = staffStore.read(ctx);
+  if (roster.workers.length === 0) tickShop(next, session.dt);
+  else {
+    const staff = structuredClone(roster);
+    tickStaff(next, staff, session.dt, staffRouteSeconds);
+    staffStore.write(ctx, staff);
+    syncStaffActors(ctx, next, staff);
+  }
   session.dt = 0;
   shopStore.write(ctx, next);
   if (next.receipt !== null && next.receipt.orderId !== prior.receipt?.orderId) {
-    const recipient = session.mode === "offline" ? ctx.player.userId
-      : prior.orders.find((order) => order.id === next.receipt?.orderId)?.carrierId;
+    const carrier = prior.orders.find((order) => order.id === next.receipt?.orderId)?.carrierId;
+    const recipient = carrier?.startsWith("staff:") ? null : session.mode === "offline" ? ctx.player.userId : carrier;
     if (recipient != null) showReceipt(ctx, next.receipt, recipient);
-    ctx.game.audio.play("delivery_fail");
+    ctx.game.audio.play(next.receipt.total > 0 ? "delivery_chime" : "delivery_fail");
     save(ctx);
   }
   if (session.mode === "offline" && next.now - session.lastSave >= 5) { session.lastSave = next.now; save(ctx); }
@@ -587,6 +695,7 @@ export function pizzaProbe(ctx: GameContext) {
   const goal = goalFor(ctx, order);
   const bike = ctx.scene.entity.get(rideEntityId(ctx, "pizza-bike"));
   const scooter = ctx.scene.entity.get(rideEntityId(ctx, "pizza-scooter"));
+  const staff = staffStore.read(ctx);
   return {
     atTitle: screenStore.read(ctx).screen === "title" ? 1 : 0,
     playing: screenStore.read(ctx).screen === "play" ? 1 : 0,
@@ -611,6 +720,12 @@ export function pizzaProbe(ctx: GameContext) {
     tip: state.receipt?.tip ?? 0,
     receipt: screenStore.read(ctx).receipt ? 1 : 0,
     crew: crewCount(ctx),
+    staff: staff.workers.length,
+    staffOnDuty: staffView(ctx).workers.filter((worker) => worker.scheduled).length,
+    staffBookReach: atStaffBook(ctx) ? 1 : 0,
+    staffBoxes: state.orders.filter((candidate) => candidate.stage === "carried" && candidate.carrierId?.startsWith("staff:")).length,
+    wages: staff.workers.reduce((total, worker) => total + worker.wagesPaid, 0),
+    staffWorked: staff.workers.reduce((total, worker) => total + worker.completed, 0),
     remaining: order?.deadline == null ? 0 : Math.max(0, order.deadline - state.now),
     riding: transport(ctx) === "foot" ? 0 : transport(ctx) === "pizza-bike" ? 1 : 2,
     bikeX: bike?.position[0] ?? 0,

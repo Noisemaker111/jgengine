@@ -39,6 +39,7 @@ export type SystemPolicy = "document" | "world-snapshot" | "transient";
 
 export const STORE_POLICY: Readonly<Record<string, { kind: SystemPolicy; reason: string }>> = {
   "harbor.pizza.shop": { kind: "document", reason: "The independent pizza shop checkpoint stores cash, stock, orders and their clock." },
+  "harbor.pizza.staff": { kind: "document", reason: "The pizza shop checkpoint stores signed workers, their rota, payroll and current jobs beside the shop." },
   "harbor.pizza.screen": { kind: "transient", reason: "Title, focus and receipt presentation reset on a fresh boot." },
   "harbor.wanted": {
     kind: "document",

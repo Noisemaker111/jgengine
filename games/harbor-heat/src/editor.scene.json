@@ -5119,6 +5119,26 @@
         "z": 34.5
       },
       "label": "Crew • seat 4"
+    },
+    {
+      "id": "pizza-staff-book",
+      "kind": "poi",
+      "position": {
+        "x": -197.6,
+        "y": 0,
+        "z": 36.3
+      },
+      "label": "Vell’s crew timecards"
+    },
+    {
+      "id": "pizza-boardwalk-cut",
+      "kind": "poi",
+      "position": {
+        "x": -193.2,
+        "y": 0,
+        "z": 49.5
+      },
+      "label": "Mainsail open promenade"
     }
   ],
   "volumes": [
