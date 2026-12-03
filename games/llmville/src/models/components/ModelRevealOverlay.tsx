@@ -1,5 +1,5 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import type { Id } from "@llmville/backend/src/dataModel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "@jgengine/core/ui/jsx";
 
 import { RuneView } from "@jgengine/core/ui/rune/primitives.view";

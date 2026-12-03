@@ -1,7 +1,7 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { navigate } from "./screenRouter";
 import type { ScreenProps } from "./screens";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import type { Id } from "@llmville/backend/src/dataModel";
 import { Suspense, lazy, useEffect } from "@jgengine/core/ui/jsx";
 
 import { useAuth, usePlayerIdentity } from "../auth";
@@ -19,11 +19,11 @@ const GameSession = lazy(async () =>
 );
 
 export function GameScreen({ params }: ScreenProps) {
-  // type-escape: a path segment becomes a Convex id only here; the world query rejects one that is not a game.
+  // type-escape: a path segment becomes a document id only here; the world query rejects one that is not a game.
   const gameId = (params["gameId"] ?? "") as Id<"games">;
-  // Identity comes from Convex auth (the optimistic token), so a hard refresh
-  // into the game boots without waiting on the better-auth session round-trip.
-  const { isConvexAuthenticated, isConvexAuthLoading } = useAuth();
+  // Identity comes from the stored session the backend checks on connect, so a
+  // hard refresh into the game boots with no separate sign-in round-trip.
+  const { isBackendAuthenticated, isBackendAuthLoading } = useAuth();
   const { playerId, playerName } = usePlayerIdentity();
   const routeAccessPhase = useGameRouteAccess(gameId);
 
@@ -34,16 +34,16 @@ export function GameScreen({ params }: ScreenProps) {
   }, [gameId]);
 
   useEffect(() => {
-    // Only bounce to login once Convex auth has settled to genuinely signed-out.
-    if (isConvexAuthLoading || isConvexAuthenticated) return;
+    // Only bounce to login once backend auth has settled to genuinely signed-out.
+    if (isBackendAuthLoading || isBackendAuthenticated) return;
     void navigate({ to: "/login" });
-  }, [isConvexAuthenticated, isConvexAuthLoading]);
+  }, [isBackendAuthenticated, isBackendAuthLoading]);
 
-  if (isConvexAuthLoading || routeAccessPhase !== GAME_ROUTE_ACCESS_PHASE.ready || !isConvexAuthenticated) {
+  if (isBackendAuthLoading || routeAccessPhase !== GAME_ROUTE_ACCESS_PHASE.ready || !isBackendAuthenticated) {
     const detail =
       routeAccessPhase === GAME_ROUTE_ACCESS_PHASE.redirecting
         ? "Redirecting to your world…"
-        : isConvexAuthLoading
+        : isBackendAuthLoading
           ? "Checking session…"
           : "Connecting to your lab…";
     return <LlmRoot><RouteLoadingScreen label="Loading world" detail={detail} /></LlmRoot>;

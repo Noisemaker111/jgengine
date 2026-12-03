@@ -1,7 +1,7 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 /**
  * LLMville's native screens, headless, as native specs (no browser). Each state renders the real view component the
- * screen draws, handed deterministic stand-ins for the account, backend and world (no Convex, no page).
+ * screen draws, handed deterministic stand-ins for the account, backend and world (no backend, no page).
  * usage: bun games/llmville/proofs/runeUiFixture.tsx <state> <out.json> [width height]
  */
 import { writeFile } from "node:fs/promises";
@@ -48,12 +48,12 @@ const signedIn: MainMenuAccountChipVm = { kind: MAIN_MENU_ACCOUNT_CHIP_KIND.prof
 function menu(phase: MainMenuPhase, confirmDeleteWorld = false): MainMenuState {
   return { phase, confirmDeleteWorld, setConfirmDeleteWorld: noop, isDeleting: false, isEnteringGame: false, startGame: noop, continueGame: noop, warmCreateRoute: noop, warmContinueRoute: noop, deleteCurrentWorld: async () => undefined };
 }
-const continuing = menu({ kind: MAIN_MENU_KIND.continue, gameId: "game-1" } as MainMenuPhase); // type-escape: the fixture's game id is not a Convex id
+const continuing = menu({ kind: MAIN_MENU_KIND.continue, gameId: "game-1" } as MainMenuPhase); // type-escape: the fixture's game id is not a document id
 
 function authForm(mode: AuthScreenMode): AuthFormVm {
   return {
     email: mode === "sign-in" ? "ada@example.com" : "new@example", setEmail: noop, password: mode === "sign-in" ? "hunter2hunter2" : "short", setPassword: noop,
-    error: mode === "sign-in" ? "Invalid email or password" : null, isLoading: false, isGoogleLoading: false, isGuestLoading: false, submit: noop, google: noop, guest: noop,
+    error: mode === "sign-in" ? "Invalid email or password" : null, isLoading: false, isGuestLoading: false, submit: noop, guest: noop,
   };
 }
 
@@ -63,7 +63,7 @@ function profile(editing: boolean): ProfileVm {
     saving: false, error: null, setUsernameCheck: noop, usernameTaken: editing, checkingUsername: false, handleSave: async () => undefined,
     handleCancel: noop, logout: async () => undefined, disableSave: editing, usernameCheck: "",
     publicProfile: { username: "ada", lab: { name: "Ada's Garage Lab", cash: 128400, dataTokens: 2_450_000, modelsServing: 2, modelsTrained: 5, topBenchmark: 71.4 } },
-  } as unknown as ProfileVm; // type-escape: a stand-in for the Convex profile query's result
+  } as unknown as ProfileVm; // type-escape: a stand-in for the profile query's result
 }
 
 /** The play HUD over the tablet fixtures' world, with a tweet, a diagnostic and a prompt in view. */

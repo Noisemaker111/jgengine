@@ -7,7 +7,7 @@ import { RuneNode, nativeLabel, nativeTreeHost, visibleNativeNodes } from "@jgen
 import { RuneRoot } from "@jgengine/core/ui/rune/primitives.view";
 import { STARTER_RACK_CATALOG_ID } from "@llmville/game/infrastructure/catalog";
 import { assignmentKey } from "@llmville/game/infrastructure/infrastructure";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import type { Id } from "@llmville/backend/src/dataModel";
 
 import { InferenceApp } from "../../inference/components/InferenceApp";
 import { llmvilleTheme } from "../../ui/theme";

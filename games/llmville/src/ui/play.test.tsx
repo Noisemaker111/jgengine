@@ -1,13 +1,13 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 /**
  * LLMville played headless, end to end, on its one native surface. The real screens, HUD, chat,
- * tablet and apps mount as `proofs/runeUiFixture.tsx` mounts them; only the backend (Convex) and
- * the account service (better-auth) are stand-ins, a deterministic in-memory lab below. The test
+ * tablet and apps mount as `proofs/runeUiFixture.tsx` mounts them; only the backend and its
+ * account service are stand-ins, a deterministic in-memory lab below. The test
  * presses actions by their label through `onPress`, types through `RuneField`'s edit and submit,
  * and checks the lab's state after each step, at a desktop and a phone viewport.
  */
 import { afterAll, beforeAll, describe, expect, mock, test } from "bun:test";
-import { getFunctionName, type FunctionReference } from "convex/server";
+import { getFunctionName, type FunctionReference } from "@jgengine/cloudflare/server";
 import { act, useMemo, useSyncExternalStore } from "@jgengine/core/ui/jsx";
 import { Root } from "@jgengine/core/ui/jsx/reconciler";
 import { RuneViewport } from "@jgengine/core/ui/rune/elements.view";
@@ -38,7 +38,7 @@ class Lab {
   version = 0;
   private listeners = new Set<Listener>();
   session: { user: { id: string; email: string; name: string; isAnonymous: boolean } } | null = null;
-  convexUser: { externalId: string; displayName: string; username: string } | null = null;
+  profile: { externalId: string; displayName: string; username: string } | null = null;
   userWorld: { _id: string } | null = null;
   money = 1_000_000;
   dataTokens = 5_000;
@@ -65,7 +65,7 @@ class Lab {
   query(name: string, args: unknown): unknown {
     if (args === "skip") return undefined;
     switch (name) {
-      case "user:getCurrentUser": return this.convexUser;
+      case "user:getCurrentUser": return this.profile;
       case "world:getUserWorld": return this.userWorld;
       case "bills:overview": return {
         now: 0,
@@ -89,7 +89,7 @@ class Lab {
   mutate(name: string, args: Record<string, unknown>): unknown {
     switch (name) {
       case "user:createOrUpdate":
-        this.convexUser = { externalId: this.session?.user.id ?? "", displayName: "Ada", username: "ada" };
+        this.profile = { externalId: this.session?.user.id ?? "", displayName: "Ada", username: "ada" };
         break;
       case "world:bootstrapWorld":
         this.userWorld = { _id: "lab-ada" };
@@ -105,7 +105,7 @@ class Lab {
         return { paid: bill !== undefined };
       }
       case "multiplayer/worldChat:sendMessage":
-        this.chat = [...this.chat, { id: `m-${this.chat.length + 1}`, channelId: String(args["channelId"]), fromUserId: this.convexUser?.externalId ?? "", fromLabel: "Ada", body: String(args["body"]), at: this.chat.length + 1 }];
+        this.chat = [...this.chat, { id: `m-${this.chat.length + 1}`, channelId: String(args["channelId"]), fromUserId: this.profile?.externalId ?? "", fromLabel: "Ada", body: String(args["body"]), at: this.chat.length + 1 }];
         break;
       default: throw new Error(`play test: no stand-in for mutation ${name}`);
     }
@@ -185,10 +185,10 @@ const labClient = {
   mutation: async (reference: unknown, args: Record<string, unknown> = {}) => lab.mutate(nameOf(reference), args),
 };
 
-mock.module("convex/react", () => ({
-  ConvexReactClient: class {},
-  useConvex: () => labClient,
-  useConvexAuth: () => { useLabVersion(); return { isAuthenticated: lab.session !== null, isLoading: false }; },
+mock.module("@jgengine/cloudflare/react", () => ({
+  BackendProvider: ({ children }: { children?: unknown }) => children,
+  useBackend: () => labClient,
+  useBackendAuth: () => { useLabVersion(); return { isAuthenticated: lab.session !== null, isLoading: false }; },
   useQuery: (reference: unknown, args: unknown) => { useLabVersion(); return lab.query(nameOf(reference), args); },
   usePaginatedQuery: (reference: unknown, args: Record<string, unknown>, { initialNumItems }: { initialNumItems: number }) => {
     useLabVersion();
@@ -199,26 +199,30 @@ mock.module("convex/react", () => ({
   useAction: (reference: unknown) => async (args: Record<string, unknown> = {}) => lab.mutate(nameOf(reference), args),
 }));
 
-const authClient = {
-  useSession: () => { useLabVersion(); return { data: lab.session, isPending: false }; },
-  getSession: async () => ({ data: lab.session }),
-  signIn: {
-    email: async ({ email, password }: { email: string; password: string }) => {
-      if (email !== ACCOUNT.email || password !== ACCOUNT.password) return { error: { message: "Invalid email or password" } };
-      lab.session = { user: { id: "user-ada", email, name: "ada", isAnonymous: false } };
-      lab.publish();
-      return {};
-    },
-    anonymous: async () => ({ error: { message: "Guests are not part of this walk" } }),
-    social: async () => ({ error: { message: "No Google here" } }),
-  },
-  signUp: { email: async () => ({ error: { message: "Sign-up is not part of this walk" } }) },
-  signOut: async () => { lab.session = null; lab.publish(); },
-  convex: { token: async () => ({ data: { token: null } }) },
+const sessionOf = () => lab.session && {
+  token: "lab-token", accountId: lab.session.user.id, isAnonymous: lab.session.user.isAnonymous,
+  email: lab.session.user.email, name: lab.session.user.name, expiresAt: Number.MAX_SAFE_INTEGER,
 };
-mock.module("../auth/authClient", () => ({ authClient }));
-mock.module("../auth/convexClient", () => ({ createConvexClient: () => ({ close: async () => {} }), initialConvexToken: null }));
-mock.module("../webEnv", () => ({ env: { VITE_CONVEX_URL: "http://convex.test", VITE_CONVEX_SITE_URL: "http://convex.site.test" } }));
+const labAccounts = {
+  session: sessionOf,
+  onChange: (listener: (session: ReturnType<typeof sessionOf>) => void) => lab.subscribe(() => listener(sessionOf())),
+  getToken: async () => sessionOf()?.token ?? null,
+  signIn: async ({ email, password }: { email: string; password: string }) => {
+    if (email !== ACCOUNT.email || password !== ACCOUNT.password) throw new Error("Invalid email or password");
+    lab.session = { user: { id: "user-ada", email, name: "ada", isAnonymous: false } };
+    lab.publish();
+    return sessionOf();
+  },
+  signInAsGuest: async () => { throw new Error("Guests are not part of this walk"); },
+  signUp: async () => { throw new Error("Sign-up is not part of this walk"); },
+  signOut: async () => { lab.session = null; lab.publish(); },
+};
+mock.module("../auth/backendClient", () => ({
+  accounts: () => labAccounts,
+  createGameBackendClient: () => ({ close: () => {} }),
+  readSessionSubject: () => lab.session?.user.id ?? null,
+}));
+mock.module("../webEnv", () => ({ backendUrl: () => "http://backend.test", resolveBackend: async () => "http://backend.test" }));
 // The world route's 3D session chunk is never loaded headless; the harness draws the world's UI itself.
 mock.module("../runtime/gameRoutePreload", () => ({ loadGameSessionModule: async () => ({}), preloadGameRoute: () => undefined }));
 

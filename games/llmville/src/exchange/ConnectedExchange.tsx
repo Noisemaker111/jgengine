@@ -1,9 +1,9 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { useEffect, useRef, useState } from "@jgengine/core/ui/jsx";
-import { useMutation, usePaginatedQuery, useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
-import { api } from "@llmville/backend/convex/_generated/api";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import { useMutation, usePaginatedQuery, useQuery } from "@jgengine/cloudflare/react";
+import type { FunctionReturnType } from "@jgengine/cloudflare/server";
+import { api } from "@llmville/backend/src/api";
+import type { Id } from "@llmville/backend/src/dataModel";
 import { getHardwareDefinition } from "@llmville/game/infrastructure/catalog";
 import { getBaseModelDefinition } from "@llmville/game/models/baseModels";
 import { TUTORIAL_TRAIN_BASE_MODEL_ID } from "@llmville/game/tutorial/tutorialProgress";

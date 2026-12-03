@@ -4,7 +4,7 @@
  */
 import { useMemo } from "@jgengine/core/ui/jsx";
 
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import type { Id } from "@llmville/backend/src/dataModel";
 import type { ComputeLane } from "@llmville/game/infrastructure/infrastructure";
 import type { ScrapeTierId } from "@llmville/game/models/scrapingTiers";
 import type { ServingModeId } from "@llmville/game/models/servingMode";

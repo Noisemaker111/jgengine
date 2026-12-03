@@ -22,7 +22,7 @@ import {
   type TabletNavState,
   type TabletStoreTabId,
 } from "./tablet";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import type { Id } from "@llmville/backend/src/dataModel";
 
 const noop = () => undefined;
 

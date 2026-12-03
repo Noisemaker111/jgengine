@@ -1,5 +1,5 @@
-import type { FunctionReturnType } from "convex/server";
-import type { api } from "@llmville/backend/convex/_generated/api";
+import type { FunctionReturnType } from "@jgengine/cloudflare/server";
+import type { api } from "@llmville/backend/src/api";
 import { getHardwareDefinition } from "@llmville/game/infrastructure/catalog";
 import { getBaseModelDefinition } from "@llmville/game/models/baseModels";
 import type { ExchangeAvailability, FirmComputeView, SpotComputeView } from "./exchange";

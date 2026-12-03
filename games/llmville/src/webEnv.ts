@@ -1,25 +1,26 @@
-import { createEnv } from "@t3-oss/env-core";
-import { z } from "zod";
+import { resolveBackendUrl } from "@jgengine/cloudflare/client";
 
-const viteEnv = (import.meta as any).env;
+const viteEnv = (import.meta as { env?: Record<string, string | undefined> }).env;
 
-/** The local Convex deployment the README's "Develop" steps start; where a page with no backend set looks. */
-const LOCAL_CONVEX_URL = "http://127.0.0.1:3210";
-const LOCAL_CONVEX_SITE_URL = "http://127.0.0.1:3211";
+/** Where `jgengine dev` serves the backend when nothing else is configured. */
+const LOCAL_BACKEND_URL = "http://127.0.0.1:8787";
 
-if (viteEnv?.MODE !== undefined && !viteEnv.VITE_CONVEX_URL) {
-  console.warn(`degraded: VITE_CONVEX_URL is not set, so LLMville looks for its backend at ${LOCAL_CONVEX_URL}`);
+const configured = viteEnv?.["VITE_JG_BACKEND_URL"]?.trim() || undefined;
+const repoPreview = viteEnv?.["VITE_JG_REPO_PREVIEW"] === "1";
+
+if (viteEnv?.["MODE"] !== undefined && !configured && !repoPreview) {
+  console.warn(`degraded: VITE_JG_BACKEND_URL is not set, so LLMville looks for its backend at ${LOCAL_BACKEND_URL}`);
 }
 
-export const env = createEnv({
-  clientPrefix: "VITE_",
-  client: {
-    VITE_CONVEX_URL: z.url().default(LOCAL_CONVEX_URL),
-    VITE_CONVEX_SITE_URL: z.url().default(LOCAL_CONVEX_SITE_URL),
-  },
-  runtimeEnv: viteEnv?.VITE_JG_REPO_PREVIEW === "1" ? {} : viteEnv ?? {},
-  emptyStringAsUndefined: true,
-  // Vite always injects `import.meta.env.MODE`; its absence means we're outside
-  // the bundler (e.g. node:test unit runs), so skip rather than hard-crash on load.
-  skipValidation: viteEnv?.MODE === undefined,
-});
+let resolved: string | null | undefined = repoPreview ? undefined : (configured ?? LOCAL_BACKEND_URL);
+
+/** The backend's URL: undefined while a repository preview is still reading it, null when the preview has none. */
+export function backendUrl(): string | null | undefined {
+  return resolved;
+}
+
+/** Reads a repository preview's backend from its published manifest; other builds know it already. */
+export async function resolveBackend(): Promise<string | null> {
+  if (resolved === undefined) resolved = await resolveBackendUrl("llmville", configured);
+  return resolved;
+}

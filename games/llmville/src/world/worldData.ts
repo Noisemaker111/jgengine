@@ -1,6 +1,6 @@
-import { api } from "@llmville/backend/convex/_generated/api";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
-import { useMutation, useQuery } from "convex/react";
+import { api } from "@llmville/backend/src/api";
+import type { Id } from "@llmville/backend/src/dataModel";
+import { useMutation, useQuery } from "@jgengine/cloudflare/react";
 import { useState } from "@jgengine/core/ui/jsx";
 import { MAX_WORLD_CHUNK_QUERY_RADIUS } from "@llmville/game/datacenter/worldChunks";
 
@@ -23,7 +23,7 @@ export interface WorldDataQueriesResult {
 }
 
 /**
- * Crossing a chunk boundary changes the query args, so Convex hands back `undefined` until the new
+ * Crossing a chunk boundary changes the query args, so the backend hands back `undefined` until the new
  * chunk set lands. Keeping the last loaded value means walking re-renders the world one step stale
  * instead of collapsing it back to the boot screen.
  */
@@ -39,7 +39,7 @@ export function useWorldDataQueries({
 }: UseWorldDataQueriesOptions): WorldDataQueriesResult {
   // These queries depend only on the route's gameId / playerId, never on each
   // other, so they all subscribe at once. The game route only mounts this hook
-  // after it has confirmed the Convex identity and view access, so there is no
+  // after it has confirmed the backend identity and view access, so there is no
   // need to chain them behind one another — chaining just stacks round-trips and
   // makes "Loading world…" drag.
   const gameState = useQuery(api.world.state, { gameId });

@@ -1,8 +1,8 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
-import { useConvex } from "convex/react";
+import { useBackend } from "@jgengine/cloudflare/react";
 import { useEffect, useMemo } from "@jgengine/core/ui/jsx";
 
-import { createConvexBackend } from "@jgengine/convex/createConvexBackend";
+import { createCloudflareGameBackend } from "@jgengine/cloudflare/engine/createCloudflareGameBackend";
 import type { ShellMultiplayer } from "@jgengine/core/multiplayer/multiplayer.draw";
 import { GameHost } from "@jgengine/core/shell/GameHost.draw";
 import { LLMVILLE_GAME_ID } from "@llmville/game/game/runtime/definition";
@@ -14,12 +14,12 @@ import { useTabletNav } from "../../tablet/tablet";
 
 /** The shell joins the shared world (`runtime:*`) and carries poses on its presence lane (`presence:*`). */
 function useWorldMultiplayer(userId: string): ShellMultiplayer {
-  const client = useConvex();
+  const client = useBackend();
   return useMemo(
     () => ({
       gameId: LLMVILLE_GAME_ID,
       userId,
-      backend: createConvexBackend({ client, gameId: LLMVILLE_GAME_ID, userId }),
+      backend: createCloudflareGameBackend({ client, gameId: LLMVILLE_GAME_ID, userId }),
       feedActions: [],
     }),
     [client, userId],

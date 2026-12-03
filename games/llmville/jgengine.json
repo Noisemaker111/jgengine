@@ -2,7 +2,7 @@
   "name": "LLMville",
   "id": "llmville",
   "engine": [
-    "convex",
+    "cloudflare",
     "core"
   ],
   "backend": {

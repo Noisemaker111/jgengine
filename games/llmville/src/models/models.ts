@@ -1,4 +1,4 @@
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import type { Id } from "@llmville/backend/src/dataModel";
 import { formatBaseModelTrainingVolumeLabel, getBaseModelDefinition } from "@llmville/game/models/baseModels";
 import { DEFAULT_MODEL_PARAMS_B, computeModelVramFootprintGb, getQuantizationProfile } from "@llmville/game/models/quantization";
 import { BENCHMARK_DEMAND_REFERENCE } from "@llmville/game/models/servingStats";

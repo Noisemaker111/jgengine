@@ -7,7 +7,7 @@
 import { useMemo, useState, type ReactNode } from "@jgengine/core/ui/jsx";
 import { RuneAction, RuneView } from "@jgengine/core/ui/rune/primitives.view";
 
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import type { Id } from "@llmville/backend/src/dataModel";
 import type { PlacedRack } from "../../infrastructure/infrastructure";
 import { placedRackAssignmentInputs } from "../../infrastructure/infrastructure";
 import {

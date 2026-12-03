@@ -1,4 +1,4 @@
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import type { Id } from "@llmville/backend/src/dataModel";
 import { useCallback } from "@jgengine/core/ui/jsx";
 
 import { isBuildItemId, type BuildItemId } from "@llmville/game/build/catalog";

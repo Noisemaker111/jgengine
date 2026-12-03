@@ -1,6 +1,6 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { useState } from "@jgengine/core/ui/jsx";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import type { Id } from "@llmville/backend/src/dataModel";
 import { FULL, Label, Muted, Stack, Text } from "../ui/kit";
 import { Action, Card, Choice, Choices, PriceForm, ScrollPage, Section, Terms, exactTime, price, ready, type Actions } from "./ExchangeViewParts";
 import type { EvalBoardView, EvalOrderView } from "./exchange";

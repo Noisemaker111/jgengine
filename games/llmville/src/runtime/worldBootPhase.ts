@@ -18,7 +18,7 @@ const BOOT_STEPS: readonly { ready: (input: WorldBootPhaseInput) => boolean; lab
   { ready: (i) => i.shopCatalogLoaded, label: "Loading store catalog…" },
 ];
 
-/** Human-readable boot step while Convex queries and maps resolve. */
+/** Human-readable boot step while backend queries and maps resolve. */
 export function deriveWorldBootLabel(input: WorldBootPhaseInput): string {
   const next = BOOT_STEPS.find((step) => !step.ready(input));
   return next ? next.label : "Entering world…";

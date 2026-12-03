@@ -3,12 +3,12 @@
  *
  * Goal: make the game installable as a PWA and give the app shell a fast,
  * offline-tolerant load — without ever serving stale application code or
- * interfering with the Convex backend / auth traffic.
+ * interfering with the backend and auth traffic.
  *
  * Strategy:
  *  - Navigations + JS/CSS: network-first, fall back to cache (keeps code fresh).
  *  - Static media (images, textures, fonts, icons): cache-first, refresh in bg.
- *  - Everything cross-origin or non-GET (Convex, auth, websockets): passthrough.
+ *  - Everything cross-origin or non-GET (backend, auth, websockets): passthrough.
  */
 
 const VERSION = "v3";
@@ -83,7 +83,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
-  // Only handle our own origin; let Convex / auth / analytics pass through.
+  // Only handle our own origin; let the backend / auth / analytics pass through.
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {

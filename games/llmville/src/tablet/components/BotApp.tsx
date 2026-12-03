@@ -1,17 +1,17 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { useCallback, useState, type ReactNode } from "@jgengine/core/ui/jsx";
 import { RuneView } from "@jgengine/core/ui/rune/primitives.view";
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useAction, useMutation, useQuery } from "@jgengine/cloudflare/react";
 
-import { api } from "@llmville/backend/convex/_generated/api";
+import { api } from "@llmville/backend/src/api";
 import { useAuth } from "../../auth";
-import { env } from "../../webEnv";
+import { backendUrl } from "../../webEnv";
 import { Button, C, ErrorText, Field, FULL, Label, Muted, Panel, Row, Stack, Text } from "../../ui/kit";
 
 const AGENT_API_PATH = "/agent/api/v1";
 
 function agentApiBaseUrl(): string {
-  return `${env.VITE_CONVEX_SITE_URL.replace(/\/$/, "")}${AGENT_API_PATH}`;
+  return `${(backendUrl() ?? "").replace(/\/$/, "")}${AGENT_API_PATH}`;
 }
 
 function Section({ title, children }: { title?: string; children: ReactNode }) {
@@ -88,8 +88,8 @@ function VisitorBans() {
 }
 
 export function BotApp() {
-  const { isConvexAuthenticated, isAnonymous } = useAuth();
-  const bot = useQuery(api.bots.getMyBot, isConvexAuthenticated ? {} : "skip");
+  const { isBackendAuthenticated, isAnonymous } = useAuth();
+  const bot = useQuery(api.bots.getMyBot, isBackendAuthenticated ? {} : "skip");
   const connectBot = useAction(api.bots.connectBot);
   const rotateBotToken = useAction(api.bots.rotateBotToken);
   const disconnectBot = useMutation(api.bots.disconnectBot);
@@ -113,7 +113,7 @@ export function BotApp() {
   const onRotate = useCallback(() => runAction(async () => (await rotateBotToken({})).token), [rotateBotToken, runAction]);
   const onDisconnect = useCallback(() => runAction(async () => { await disconnectBot({}); setToken(null); return null; }), [disconnectBot, runAction]);
 
-  if (!isConvexAuthenticated || isAnonymous) {
+  if (!isBackendAuthenticated || isAnonymous) {
     return <Section title="LLM Bot"><Muted size={13}>Sign in with an account to connect an LLM bot to your lab. Guest sessions can't own a bot.</Muted></Section>;
   }
   return <Stack gap={14} width={FULL}>

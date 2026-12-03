@@ -1,4 +1,4 @@
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import type { Id } from "@llmville/backend/src/dataModel";
 
 /** Minimal shape the main menu needs from `getUserWorld`. */
 export interface MenuWorld {
@@ -23,13 +23,13 @@ export type MainMenuPhase =
   | { kind: typeof MAIN_MENU_KIND.continue; gameId: Id<"games"> };
 
 export interface DeriveMainMenuPhaseInput {
-  /** True only on a genuine cold first-auth (no remembered Convex token yet). */
+  /** True only on a genuine cold first-auth (the backend is still checking the session). */
   authLoading: boolean;
-  /** Convex-auth derived: a remembered login is authenticated on first render. */
+  /** Backend-auth derived: a remembered login is authenticated once the backend accepts it. */
   isAuthenticated: boolean;
   /**
-   * From `useUserWorld`, which is gated on the Convex identity:
-   * `undefined` = still loading (incl. waiting on the Convex token),
+   * From `useUserWorld`, which is gated on the backend identity:
+   * `undefined` = still loading (incl. waiting on backend auth),
    * `null` = signed in with no world, object = the world.
    */
   userWorld: MenuWorld | null | undefined;
@@ -45,7 +45,7 @@ export function deriveMainMenuPhase({
   // Guests start a new lab (the action routes them to sign-in first).
   if (!isAuthenticated) return { kind: MAIN_MENU_KIND.new };
 
-  // `userWorld` stays `undefined` until the Convex identity has propagated and
+  // `userWorld` stays `undefined` until the backend identity has propagated and
   // the query has resolved, so this single check covers both — no flicker.
   if (userWorld === undefined) return { kind: MAIN_MENU_KIND.loading };
   if (userWorld === null) return { kind: MAIN_MENU_KIND.new };

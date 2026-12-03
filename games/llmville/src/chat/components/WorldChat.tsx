@@ -1,6 +1,6 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { useCallback, useEffect, useMemo, useRef, useState } from "@jgengine/core/ui/jsx";
-import { useConvex } from "convex/react";
+import { useBackend } from "@jgengine/cloudflare/react";
 import { RuneField, RuneView } from "@jgengine/core/ui/rune/primitives.view";
 import { useRuneViewport } from "@jgengine/core/ui/rune/elements.view";
 import type { ChatMessage } from "@jgengine/core/chat/chat";
@@ -80,7 +80,7 @@ export function WorldChat({ world, placing, open, setOpen, fixtureMessages }: { 
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
-  const client = useConvex();
+  const client = useBackend();
   const chat = useMemo(() => worldChatSync(client), [client]);
   const [live, setLive] = useState<readonly ChatMessage[] | undefined>(undefined);
   useEffect(() => (fixtureMessages ? undefined : chat.subscribe(WORLD_CHAT_CHANNEL, setLive)), [chat, fixtureMessages]);
