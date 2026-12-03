@@ -16,7 +16,10 @@ describe("formatSavedRelative", () => {
     expect(formatSavedRelative(now - 5 * 60 * 60_000, now)).toBe("5h ago");
   });
 
-  test("reports days after two days", () => {
+  test("switches from hours to days at 48 hours", () => {
+    const cutoff = now - 48 * 60 * 60_000;
+    expect(formatSavedRelative(cutoff + 1, now)).toBe("47h ago");
+    expect(formatSavedRelative(cutoff, now)).toBe("2d ago");
     expect(formatSavedRelative(now - 50 * 60 * 60_000, now)).toBe("2d ago");
   });
 });
