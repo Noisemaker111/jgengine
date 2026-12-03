@@ -2,7 +2,9 @@
 import type { CreatorPolicy } from "@jgengine/core/editor/creatorStorage";
 import type { EditorEnvironment } from "@jgengine/core/editor/types";
 import { SimulationInspector } from "./SimulationInspector";
-import { useState } from "@jgengine/core/ui/jsx";
+import { useState, type ReactNode } from "@jgengine/core/ui/jsx";
+import { renderToStaticMarkup } from "@jgengine/core/ui/jsx/markup";
+import { RuneField, RuneGlyph, RuneLabel, RuneView } from "@jgengine/core/ui/rune/primitives.view";
 
 import {
   editorParentOf,
@@ -29,6 +31,7 @@ import {
   hasMaterialAssignment,
 } from "./authoredComponentMeta";
 import { SchemaInspector, type MetaPatch } from "./SchemaInspector";
+import { RuneColorInput } from "./shell/RuneColorInput";
 import { NestedSchemaSection } from "./NestedSchemaSection";
 import { GeneratorVariants } from "./GeneratorVariants";
 import { generatorForObject, placedGeneratorFor } from "@jgengine/core/scene/assetGenerator";
@@ -57,13 +60,43 @@ import type { EditorHostApi } from "./session";
 import type { EditorUiStore } from "./uiStore";
 import { TERRAIN_PAINT_PRESETS } from "@jgengine/core/terrain/terrainPaint";
 import { shallowArrayEqual, useStoreSelector } from "./useStoreSelector";
-import { AxisNumberField, FieldRow, SectionAction } from "./shell/fields";
-import { Icon, kindIcon } from "./shell/icons";
+import { Icon, kindIcon, type IconName } from "./shell/icons";
 import { CoverageSection } from "./shell/scatterCoverage";
 import type { InspectorTab } from "./shell/layoutStore";
-import { FOCUS_RING, INPUT_CLS, NUMERIC } from "./shell/theme";
-import { CollapsibleSection, EmptyState, IconButton, PanelTabs } from "./shell/ui";
-import type { ReactNode } from "@jgengine/core/ui/jsx";
+import { EditorRuneButton, editorRuneTheme } from "./shell/runeChrome";
+import { RuneBooleanField, RuneNumberField as AxisNumberField, RuneSelectField, RuneTextField } from "./shell/runeFields";
+
+const { ink, muted, cyan, amber, rose, line } = editorRuneTheme.colors;
+const panelStyle = { radius: 6, border: { width: 1, color: line }, fill: "#ffffff05" };
+const fieldStyle = { height: 26, padding: 5, size: 11, color: ink, fill: "#0000004d", border: { width: 1, color: line }, radius: 5 };
+const tabHeight = 34;
+
+function InspectorGlyph({ icon, color = cyan, size = 16 }: { icon: IconName; color?: string; size?: number }) {
+  return <RuneGlyph artwork={renderToStaticMarkup(<Icon name={icon} size={16} transform="scale(1.5)" />)} color={color} size={size} shrink={false} />;
+}
+
+function EmptyState({ icon, title, description }: { icon: IconName; title: string; description: string }) {
+  return <RuneView items="center" gap={8} padding={18}>
+    <InspectorGlyph icon={icon} color={muted} size={20} />
+    <RuneLabel value={title} size={12} weight={600} color={ink} />
+    <RuneLabel value={description} size={11} color={muted} width={{ fraction: 1 }} align="center" />
+  </RuneView>;
+}
+
+function FieldRow({ label, title, children }: { label: string; title?: string; children: ReactNode }) {
+  return <RuneView layout="row" items="center" gap={6}>
+    <RuneLabel value={label} width={58} size={10} color={muted} shrink={false}
+      {...(title === undefined ? {} : { tooltip: title })} />
+    <RuneView layout="row" items="center" grow={1} gap={3} minWidth={0}>{children}</RuneView>
+  </RuneView>;
+}
+
+function SectionAction({ label, onClick, active, children }: {
+  label: string; onClick: () => void; active?: boolean; children: string;
+}) {
+  return <EditorRuneButton label={children} accessibleLabel={label} tooltip={label} run={onClick}
+    height={24} size={10} padding={[0, 5, 0, 5]} {...(active === undefined ? {} : { active })} />;
+}
 
 /** Builds the resolver-facing view of a document object for a registered scene kind's inspector. */
 function markerObject(marker: { id: string; kind: string; position: { x: number; y: number; z: number }; rotationY?: number; meta?: Record<string, unknown> }): SceneKindObject {
@@ -94,7 +127,7 @@ function KindInspector({ object, meta, onMeta, environment }: { object: SceneKin
   const coverage = definition.coverage;
   const accent = definition.accent ?? "#34d399";
   return (
-    <div className="space-y-2">
+    <RuneView gap={7}>
       {coverage !== undefined ? (
         <CoverageSection
           schema={definition.schema}
@@ -130,7 +163,7 @@ function KindInspector({ object, meta, onMeta, environment }: { object: SceneKin
           />
         );
       })}
-    </div>
+    </RuneView>
   );
 }
 
@@ -190,21 +223,9 @@ function ParentField({ session, id }: { session: EditorSession; id: string }) {
   const document = session.getState().document;
   const current = editorParentOf(document, id) ?? "";
   const candidates = listParentCandidates(document, [id]);
-  return (
-    <FieldRow label="Parent">
-      <select
-        className={`h-6.5 w-full min-w-0 px-1.5 ${INPUT_CLS}`}
-        value={current}
-        aria-label="Parent object"
-        onChange={(event) => session.dispatch({ type: "setParent", ids: [id], parentId: event.target.value === "" ? null : event.target.value })}
-      >
-        <option value="">— none (root) —</option>
-        {candidates.map((entry) => (
-          <option key={entry.id} value={entry.id}>{entry.label}</option>
-        ))}
-      </select>
-    </FieldRow>
-  );
+  return <RuneSelectField label="Parent" value={current}
+    options={[{ value: "", label: "— none (root) —" }, ...candidates.map(entry => ({ value: entry.id, label: entry.label }))]}
+    onChange={value => session.dispatch({ type: "setParent", ids: [id], parentId: value === "" ? null : value })} />;
 }
 
 function KindColorFields({
@@ -218,41 +239,16 @@ function KindColorFields({
   onKind: (kind: string) => void;
   onColor: (color: string | undefined) => void;
 }) {
-  return (
-    <div className="space-y-2">
-      <FieldRow label="Kind">
-        <input
-          className={`h-6.5 w-full min-w-0 px-2 ${INPUT_CLS}`}
-          value={kind}
-          aria-label="Object kind"
-          onChange={(event) => {
-            const next = event.target.value.trim();
-            if (next.length > 0) onKind(next);
-          }}
-        />
-      </FieldRow>
-      <FieldRow label="Color">
-        <input
-          type="color"
-          className="h-6.5 w-9 shrink-0 cursor-pointer rounded-[5px] border border-white/10 bg-black/40"
-          title="Display color"
-          aria-label="Display color"
-          value={color ?? "#ffffff"}
-          onChange={(event) => onColor(event.target.value)}
-        />
-        {color !== undefined ? (
-          <SectionAction label="Reset to kind default color" onClick={() => onColor(undefined)}>
-            reset
-          </SectionAction>
-        ) : (
-          <span className="text-[10px] text-neutral-600">kind default</span>
-        )}
-      </FieldRow>
-    </div>
-  );
+  return <RuneView gap={7}>
+    <RuneTextField label="Kind" value={kind} onChange={value => { if (value.trim() !== "") onKind(value.trim()); }} />
+    <FieldRow label="Color">
+      <RuneColorInput label="Display color" value={color} fallback="#ffffff" onChange={onColor} />
+      {color === undefined ? <RuneLabel value="kind default" size={10} color={muted} /> :
+        <SectionAction label="Reset to kind default color" onClick={() => onColor(undefined)}>reset</SectionAction>}
+    </FieldRow>
+  </RuneView>;
 }
 
-/** Header card identifying the selected object: type glyph, editable name, kind, id, lock state. */
 function ObjectHeader({
   kind,
   id,
@@ -268,32 +264,20 @@ function ObjectHeader({
   locked: boolean;
   onLabel?: (value: string) => void;
 }) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[7px] border border-white/[0.08] bg-white/[0.03] text-cyan-300">
-        <Icon name={kindIcon(kind)} size={17} />
-      </div>
-      <div className="min-w-0 flex-1">
-        {onLabel !== undefined ? (
-          <input
-            className={`h-6.5 w-full px-2 font-medium text-cyan-100 ${INPUT_CLS}`}
-            value={label}
-            placeholder={placeholder}
-            aria-label="Object name"
-            onChange={(event) => onLabel(event.target.value)}
-          />
-        ) : (
-          <div className="truncate text-[12px] font-medium text-cyan-100">{label.length > 0 ? label : placeholder}</div>
-        )}
-        <div className="mt-0.5 flex items-center gap-1.5 text-[10px] text-neutral-500">
-          <span>{kind}</span>
-          <span className="text-neutral-700">·</span>
-          <span className="truncate" title={id}>{id}</span>
-          {locked ? <Icon name="lock" size={10} className="shrink-0 text-amber-400/80" aria-label="Locked via collection" /> : null}
-        </div>
-      </div>
-    </div>
-  );
+  return <RuneView layout="row" items="center" gap={8}>
+    <RuneView {...panelStyle} width={34} height={34} items="center" justify="center" shrink={false}>
+      <InspectorGlyph icon={kindIcon(kind)} />
+    </RuneView>
+    <RuneView grow={1} minWidth={0} gap={3}>
+      {onLabel === undefined ? <RuneLabel value={label || placeholder} color={cyan} size={12} weight={600} /> :
+        <RuneField {...fieldStyle} label="Object name" value={label} placeholder={placeholder} onChange={onLabel} />}
+      <RuneView layout="row" items="center" gap={4}>
+        <RuneLabel value={`${kind} · ${id}`} color={muted} size={10} grow={1} />
+        {locked ? <RuneGlyph artwork={renderToStaticMarkup(<Icon name="lock" size={16} transform="scale(1.5)" />)}
+          color={amber} size={10} label="Locked via collection" shrink={false} /> : null}
+      </RuneView>
+    </RuneView>
+  </RuneView>;
 }
 
 interface SectionState {
@@ -321,48 +305,16 @@ function ComponentAddBar({
   const offerTrigger = canAuthorTrigger(target) && !hasAuthoredTrigger(meta);
   const offerMaterial = api !== undefined && selectionIds.length > 0 && !hasMaterialAssignment(meta);
   if (!offerTrigger && !offerMaterial) return null;
-  return (
-    <div className="space-y-1.5 rounded-[6px] border border-dashed border-white/[0.1] bg-white/[0.02] p-2">
-      <div className="text-[10px] font-medium uppercase tracking-wider text-neutral-500">Add component</div>
-      <div className="flex flex-wrap gap-1.5">
-        {offerTrigger ? (
-          <button
-            type="button"
-            className={`rounded-[5px] border border-amber-400/25 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-100 transition-colors hover:bg-amber-500/20 ${FOCUS_RING}`}
-            onClick={() => {
-              const patch = defaultTriggerInstallPatch(target, meta);
-              if (patch !== null) onMeta(patch, "component:add-trigger");
-            }}
-          >
-            + Trigger
-          </button>
-        ) : null}
-        {offerMaterial ? (
-          <label className="flex items-center gap-1.5 text-[11px] text-neutral-400">
-            <span className="sr-only">Add material</span>
-            <select
-              className={`h-7 max-w-[10rem] px-1.5 ${INPUT_CLS}`}
-              defaultValue=""
-              aria-label="Add material component"
-              onChange={(event) => {
-                const materialId = event.target.value;
-                if (materialId.length === 0) return;
-                api.handle({ method: "assign_material", ids: [...selectionIds], materialId });
-                event.currentTarget.value = "";
-              }}
-            >
-              <option value="">+ Material…</option>
-              {TERRAIN_PAINT_PRESETS.map((material) => (
-                <option key={material.id} value={material.id}>
-                  {material.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-      </div>
-    </div>
-  );
+  return <RuneView {...panelStyle} gap={5} padding={8}>
+    <RuneLabel value="Add component" color={muted} size={10} weight={600} />
+    {offerTrigger ? <EditorRuneButton label="+ Trigger" color={amber} run={() => {
+      const patch = defaultTriggerInstallPatch(target, meta);
+      if (patch !== null) onMeta(patch, "component:add-trigger");
+    }} /> : null}
+    {offerMaterial ? <RuneSelectField label="Material" value="+ Material…"
+      options={TERRAIN_PAINT_PRESETS.map(material => ({ value: material.id, label: material.label }))}
+      onChange={materialId => api.handle({ method: "assign_material", ids: [...selectionIds], materialId })} /> : null}
+  </RuneView>;
 }
 
 /** A labeled clip dropdown (never free-text) for a role/event; "— none —" clears the binding. */
@@ -377,24 +329,27 @@ function ClipSelectRow({
   value: string | null;
   onChange: (clip: string | null) => void;
 }) {
-  return (
-    <FieldRow label={label}>
-      <select
-        className={`h-6.5 w-full min-w-0 px-1.5 ${INPUT_CLS}`}
-        value={value ?? ""}
-        aria-label={`${label} clip`}
-        onChange={(event) => onChange(event.target.value === "" ? null : event.target.value)}
-      >
-        <option value="">— none —</option>
-        {value !== null && !clips.includes(value) ? <option value={value}>{value} (missing)</option> : null}
-        {clips.map((clip) => (
-          <option key={clip} value={clip}>
-            {clip}
-          </option>
-        ))}
-      </select>
-    </FieldRow>
-  );
+  const options = [{ value: "", label: "— none —" }, ...clips.map(clip => ({ value: clip, label: clip }))];
+  if (value !== null && !clips.includes(value)) options.push({ value, label: `${value} (missing)` });
+  return <RuneSelectField label={label} value={value ?? ""} options={options}
+    onChange={clip => onChange(clip === "" ? null : clip)} />;
+}
+
+function OneShotClipSelect({ event, clips, selected, onChange }: {
+  event: string; clips: readonly string[]; selected: readonly string[]; onChange: (clips: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const available = [...clips, ...selected.filter(clip => !clips.includes(clip))];
+  return <RuneView gap={3}>
+    <EditorRuneButton label={`${event} · ${selected.length === 0 ? "none" : `${selected.length} selected`} ${open ? "▴" : "▾"}`}
+      accessibleLabel={`${event} clip variants`} run={() => setOpen(!open)} />
+    {open ? <RuneView gap={2}>
+      {available.map(clip => <EditorRuneButton key={clip} label={clips.includes(clip) ? clip : `${clip} (missing)`}
+        active={selected.includes(clip)} run={() => onChange(available.filter(candidate =>
+          candidate === clip ? !selected.includes(clip) : selected.includes(candidate)))} />)}
+      <EditorRuneButton label="Clear selection" disabled={selected.length === 0} run={() => onChange([])} />
+    </RuneView> : null}
+  </RuneView>;
 }
 
 const ANIMATION_MODE_HINT: Record<AnimationMode, string> = {
@@ -422,89 +377,67 @@ function ModelAnimationSection({
 }) {
   const mode = animationMode(setting);
   const config = mode === "custom" && typeof setting === "object" ? setting : null;
-  if (diagnostics.length > 0) return (
-    <div className="space-y-2 text-[10px]">
-      <div role="alert" aria-label="Animation diagnostics" className="space-y-1 text-amber-200">
-        <p>The saved animation override is invalid. Playback edits are unavailable until it is repaired or replaced.</p>
-        {diagnostics.map((entry) => <div key={`${entry.path}:${entry.message}`}><div className="break-all">{entry.path}: {entry.message}</div><div>{entry.repair}</div></div>)}
-      </div>
-      <label className="flex flex-col gap-1">
-        <span>Replace the invalid animation override</span>
-        <select className={`h-6.5 w-full px-1.5 ${INPUT_CLS}`} value="" aria-label="Replace invalid animation override" onChange={(event) => onChange(setAnimationMode(undefined, event.target.value as AnimationMode, clips))}>
-          <option value="" disabled>Choose an explicit replacement</option>
-          <option value="default">Remove override (inherit catalog)</option>
-          <option value="auto">Replace with Auto</option>
-          <option value="none">Replace with None (bind pose)</option>
-          <option value="custom" disabled={clips.length === 0}>Replace with Custom (derive from this rig)</option>
-        </select>
-      </label>
-      <p className="text-neutral-500">Replacement discards the invalid override and can be undone. Raw metadata remains available below.</p>
-    </div>
-  );
+  if (diagnostics.length > 0) return <RuneView gap={6}>
+    <RuneLabel value="The saved animation override is invalid. Playback edits are unavailable until it is repaired or replaced."
+      label="Animation diagnostics" role="alert" color={amber} size={11} />
+    {diagnostics.map(entry => <RuneView key={`${entry.path}:${entry.message}`} gap={2}>
+      <RuneLabel value={`${entry.path}: ${entry.message}`} color={amber} size={10} />
+      <RuneLabel value={entry.repair} color={muted} size={10} />
+    </RuneView>)}
+    <RuneSelectField label="Replace" value="Choose a replacement" options={[
+      { value: "default", label: "Remove override (inherit catalog)" },
+      { value: "auto", label: "Replace with Auto" },
+      { value: "none", label: "Replace with None (bind pose)" },
+      ...(clips.length === 0 ? [] : [{ value: "custom", label: "Replace with Custom" }]),
+    ]} onChange={value => onChange(setAnimationMode(undefined, value as AnimationMode, clips))} />
+    <RuneLabel value="Replacement discards the invalid override and can be undone. Raw metadata remains available below." color={muted} size={10} />
+  </RuneView>;
   return (
-    <div className="space-y-2.5">
-      <div className="text-[10px] text-neutral-500">
-        {clips.length} clips · {describeClipRoles(clips)}
-      </div>
-      <FieldRow label="Mode">
-        <select
-          className={`h-6.5 w-full min-w-0 px-1.5 ${INPUT_CLS}`}
-          value={mode}
-          aria-label="Animation mode"
-          onChange={(event) => onChange(setAnimationMode(setting, event.target.value as AnimationMode, clips))}
-        >
-          <option value="default">Default (catalog)</option>
-          <option value="auto">Auto (derive)</option>
-          <option value="none">None (bind pose)</option>
-          <option value="custom">Custom</option>
-        </select>
-      </FieldRow>
+    <RuneView gap={8}>
+      <RuneLabel value={`${clips.length} clips · ${describeClipRoles(clips)}`} size={10} color={muted} />
+      <RuneSelectField label="Mode" value={mode} options={[
+        { value: "default", label: "Default (catalog)" },
+        { value: "auto", label: "Auto (derive)" },
+        { value: "none", label: "None (bind pose)" },
+        { value: "custom", label: "Custom" },
+      ]} onChange={value => onChange(setAnimationMode(setting, value as AnimationMode, clips))} />
       {config === null ? (
-        <div className="text-[10px] leading-relaxed text-neutral-600">{ANIMATION_MODE_HINT[mode]}</div>
+        <RuneLabel value={ANIMATION_MODE_HINT[mode]} color={muted} size={10} />
       ) : (
         <>
-          <div className="space-y-1.5 rounded-[6px] border border-white/[0.06] bg-white/[0.02] p-2">
-            <div className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">Playback</div>
-            <FieldRow label="Clock" title="Real time preserves playback speed; game time follows this character's simulation speed and time scale. Unbound previews use real time.">
-              <select className={`h-6.5 w-full min-w-0 px-1.5 ${INPUT_CLS}`} aria-label="Animation clock" value={config.clock ?? "real"} onChange={(event) => onChange(setPlaybackClock(setting, event.target.value as "real" | "game"))}>
-                <option value="real">Real time (default)</option>
-                <option value="game">Game time</option>
-              </select>
-            </FieldRow>
-            <FieldRow label="Derive roles" title="Infer roles from the loaded rig. Explicit mappings and graphs replace inferred fields whole.">
-              <input type="checkbox" aria-label="Derive loaded clip roles" checked={config.auto === true} onChange={(event) => onChange(setAutomaticRoles(setting, event.target.checked))} />
-            </FieldRow>
+          <RuneView {...panelStyle} gap={5} padding={7}>
+            <RuneLabel value="Playback" color={muted} size={10} weight={600} />
+            <RuneSelectField label="Clock" value={config.clock ?? "real"} options={[
+              { value: "real", label: "Real time (default)" }, { value: "game", label: "Game time" },
+            ]} onChange={value => onChange(setPlaybackClock(setting, value as "real" | "game"))} />
+            <RuneBooleanField label="Derive roles" value={config.auto === true} onChange={value => onChange(setAutomaticRoles(setting, value))} />
             <ClipSelectRow
               label="Single clip"
               clips={clips}
               value={config.clip ?? null}
               onChange={(clip) => onChange(setPlaybackClip(setting, clip))}
             />
-            <div className="text-[10px] text-neutral-600">Picking a single clip replaces derived roles, locomotion states and a stored graph.</div>
+            <RuneLabel value="Picking a single clip replaces derived roles, locomotion states and a stored graph." size={10} color={muted} />
             <FieldRow label="Rate" title="Playback multiplier; zero holds playback.">
               <AxisNumberField label="rate" step={0.1} value={config.timeScale ?? 1} onCommit={(value) => onChange(setPlaybackNumber(setting, "timeScale", value))} />
             </FieldRow>
-            <FieldRow label="Hold pose" title="Stops playback at the current pose. Single clips also support an authored seek time.">
-              <input type="checkbox" aria-label="Hold animation pose" checked={config.paused === true} onChange={(event) => onChange(setPlaybackBoolean(setting, "paused", event.target.checked))} />
-            </FieldRow>
+            <RuneBooleanField label="Hold pose" value={config.paused === true} onChange={value => onChange(setPlaybackBoolean(setting, "paused", value))} />
             {config.states === undefined && config.graph === undefined ? (
               <>
                 <FieldRow label="Time" title="Start or hold the selected clip at this time in seconds.">
                   <AxisNumberField label="time" step={0.05} value={config.time ?? 0} onCommit={(value) => onChange(setPlaybackNumber(setting, "time", value))} />
                 </FieldRow>
-                <FieldRow label="Loop">
-                  <input type="checkbox" aria-label="Loop animation clip" checked={config.loop !== false} onChange={(event) => onChange(setPlaybackBoolean(setting, "loop", event.target.checked))} />
-                </FieldRow>
+                <RuneBooleanField label="Loop" value={config.loop !== false} onChange={value => onChange(setPlaybackBoolean(setting, "loop", value))} />
               </>
             ) : null}
-          </div>
-          <div className="space-y-1.5 rounded-[6px] border border-white/[0.06] bg-white/[0.02] p-2">
-            <div className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">Locomotion states</div>
+          </RuneView>
+          <RuneView {...panelStyle} gap={5} padding={7}>
+            <RuneLabel value="Locomotion states" size={10} color={muted} weight={600} />
             {config.graph === undefined && config.states !== undefined && (config.states.idle === undefined || config.states.idle.trim().length === 0) ? (
-              <div role="status" className="text-[10px] text-amber-300">Choose an idle clip to enable locomotion. An explicitly selected single clip remains active until then.</div>
+              <RuneLabel role="status" value="Choose an idle clip to enable locomotion. An explicitly selected single clip remains active until then." size={10} color={amber} />
             ) : null}
             {config.graph === undefined && config.states?.idle !== undefined && config.states.idle.trim().length > 0 && (config.states.walk === undefined || config.states.walk.trim().length === 0) ? (
-              <div role="status" className="text-[10px] text-amber-300">Walk is unset: idle continues while moving. Pick a walk clip to animate movement.</div>
+              <RuneLabel role="status" value="Walk is unset: idle continues while moving. Pick a walk clip to animate movement." size={10} color={amber} />
             ) : null}
             {LOCOMOTION_ROLES.map((role) => (
               <ClipSelectRow
@@ -539,29 +472,20 @@ function ModelAnimationSection({
                 onCommit={(value) => onChange(setLocomotionNumber(setting, "fadeSec", Math.max(0, value), clips))}
               />
             </FieldRow>
-          </div>
-          <div className="space-y-1.5 rounded-[6px] border border-white/[0.06] bg-white/[0.02] p-2">
-            <div className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">One-shot events</div>
-            <div className="text-[10px] text-neutral-600">hit / death auto-fire on damage/death; others via playEntityAnimation.</div>
-            {ONE_SHOT_EVENTS.map((event) => (
-              <FieldRow key={event} label={event} title="Choose one clip or Ctrl/Cmd-click multiple variants. Clear selection to remove the binding.">
-                <select
-                  multiple
-                  size={3}
-                  className={`w-full min-w-0 px-1.5 ${INPUT_CLS}`}
-                  aria-label={`${event} clip variants`}
-                  value={typeof config.oneShots?.[event] === "string" ? [config.oneShots[event] as string] : [...(config.oneShots?.[event] ?? [])]}
-                  onChange={(change) => onChange(setOneShotClip(setting, event, Array.from(change.target.selectedOptions, (option) => option.value)))}
-                >
-                  {clips.map((clip) => <option key={clip} value={clip}>{clip}</option>)}
-                  {(typeof config.oneShots?.[event] === "string" ? [config.oneShots[event] as string] : [...(config.oneShots?.[event] ?? [])]).filter((clip) => !clips.includes(clip)).map((clip) => <option key={clip} value={clip}>{clip} (missing)</option>)}
-                </select>
-              </FieldRow>
-            ))}
-          </div>
+          </RuneView>
+          <RuneView {...panelStyle} gap={5} padding={7}>
+            <RuneLabel value="One-shot events" size={10} color={muted} weight={600} />
+            <RuneLabel value="hit / death auto-fire on damage/death; others via playEntityAnimation." size={10} color={muted} />
+            {ONE_SHOT_EVENTS.map(event => {
+              const current = config.oneShots?.[event];
+              return <OneShotClipSelect key={event} event={event} clips={clips}
+                selected={typeof current === "string" ? [current] : current ?? []}
+                onChange={selected => onChange(setOneShotClip(setting, event, selected))} />;
+            })}
+          </RuneView>
         </>
       )}
-    </div>
+    </RuneView>
   );
 }
 
@@ -575,22 +499,23 @@ function Section({
 }: {
   id: string;
   title: string;
-  icon?: Parameters<typeof CollapsibleSection>[0]["icon"];
+  icon?: IconName;
   sections: SectionState;
   children: ReactNode;
   trailing?: ReactNode;
 }) {
-  return (
-    <CollapsibleSection
-      title={title}
-      {...(icon === undefined ? {} : { icon })}
-      open={sections.collapsed[id] !== true}
-      onToggle={() => sections.toggle(id)}
-      {...(trailing === undefined ? {} : { trailing })}
-    >
-      {children}
-    </CollapsibleSection>
-  );
+  const open = sections.collapsed[id] !== true;
+  return <RuneView {...panelStyle} gap={3}>
+    <RuneView layout="row" items="center" gap={3} padding={[2, 5, 2, 5]}>
+      <EditorRuneButton label={title} accessibleLabel={`${open ? "Collapse" : "Expand"} ${title}`}
+        run={() => sections.toggle(id)} justify="start" grow={1} minWidth={0} height={27}
+        icon={open ? "chevronDown" : "chevronRight"} iconSize={11}>
+        {icon === undefined ? null : <InspectorGlyph icon={icon} color={muted} size={13} />}
+      </EditorRuneButton>
+      {trailing}
+    </RuneView>
+    {open ? <RuneView border={{ width: 1, color: "#ffffff09" }} padding={8} gap={5}>{children}</RuneView> : null}
+  </RuneView>;
 }
 
 /** Materials tab: assign the terrain material palette to the current selection over the real RPC. */
@@ -613,46 +538,25 @@ function MaterialsTab({
       />
     );
   }
-  return (
-    <div className="space-y-2.5 p-2.5">
-      <div className="text-[10px] text-neutral-500">
-        Assigned material
-        <div className="mt-1 flex items-center gap-2 rounded-[6px] border border-white/[0.07] bg-white/[0.02] px-2.5 py-2 text-[12px] text-neutral-200">
-          {current !== null ? (
-            <>
-              <span
-                className="h-3.5 w-3.5 rounded-full ring-1 ring-inset ring-white/20"
-                style={{ backgroundColor: TERRAIN_PAINT_PRESETS.find((material) => material.id === current)?.color ?? "#888" }}
-              />
-              {current}
-            </>
-          ) : (
-            <span className="text-neutral-500">none — kind default appearance</span>
-          )}
-        </div>
-      </div>
-      <div className="text-[10px] text-neutral-500">Palette</div>
-      <div className="flex flex-wrap gap-1.5">
-        {TERRAIN_PAINT_PRESETS.map((material) => (
-          <button
-            key={material.id}
-            type="button"
-            disabled={api === undefined}
-            onClick={() => api?.handle({ method: "assign_material", ids: [...selection], materialId: material.id })}
-            className={`flex items-center gap-1.5 rounded-[6px] border px-2 py-1 text-[11px] transition-colors ${FOCUS_RING} ${
-              current === material.id
-                ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-100"
-                : "border-white/[0.08] bg-[#191d24] text-neutral-300 hover:bg-[#1f242d]"
-            }`}
-            title={`Assign ${material.label} to selection`}
-          >
-            <span className="h-3 w-3 rounded-full ring-1 ring-inset ring-white/20" style={{ backgroundColor: material.color }} />
-            {material.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
+  return <RuneView gap={8} padding={9}>
+    <RuneLabel value="Assigned material" size={10} color={muted} />
+    <RuneView {...panelStyle} layout="row" items="center" gap={6} padding={7}>
+      {current === null ? null : <RuneView width={13} height={13} radius={6}
+        fill={TERRAIN_PAINT_PRESETS.find(material => material.id === current)?.color ?? "#888888"} />}
+      <RuneLabel value={current ?? "none — kind default appearance"} size={11} color={current === null ? muted : ink} />
+    </RuneView>
+    <RuneLabel value="Palette" size={10} color={muted} />
+    <RuneView layout="grid" columns={2} gap={4}>
+      {TERRAIN_PAINT_PRESETS.map(material => (
+        <EditorRuneButton key={material.id} disabled={api === undefined} active={current === material.id}
+          accessibleLabel={`Assign ${material.label} to selection`} justify="start" size={10} height={27}
+          run={() => api?.handle({ method: "assign_material", ids: [...selection], materialId: material.id })}>
+          <RuneView width={10} height={10} radius={5} fill={material.color} shrink={false} />
+          <RuneLabel value={material.label} size={10} />
+        </EditorRuneButton>
+      ))}
+    </RuneView>
+  </RuneView>;
 }
 
 /**
@@ -673,9 +577,13 @@ export function InspectorPanel({
   collapsed,
   onToggleSection,
   creatorPolicy,
+  width,
+  height,
 }: {
   session: EditorSession;
   ui: EditorUiStore;
+  width?: number;
+  height?: number;
   creatorPolicy?: CreatorPolicy | undefined;
   onClose?: () => void;
   /** Host API for RPC-backed actions (material assignment, camera). */
@@ -759,26 +667,20 @@ export function InspectorPanel({
     };
 
     body = (
-      <div className="space-y-2.5 p-2.5">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[7px] border border-white/[0.08] bg-white/[0.03] text-cyan-300">
-            <Icon name="layers" size={17} />
-          </div>
-          <div>
-            <div className="text-[12px] font-medium text-neutral-100">{selection.length} objects selected</div>
-            <div className="text-[10px] text-neutral-500">
-              Shared fields show “—” when mixed; writing applies to every selected object
-            </div>
-          </div>
-        </div>
-        <div className="max-h-28 space-y-0.5 overflow-auto rounded-[6px] border border-white/[0.06] bg-black/20 p-1.5 text-[10px] text-neutral-500">
-          {selection.map((id) => (
-            <div key={id} className="truncate">{id}</div>
-          ))}
-        </div>
+      <RuneView gap={8}>
+        <RuneView layout="row" items="center" gap={7}>
+          <InspectorGlyph icon="layers" />
+          <RuneView grow={1} minWidth={0} gap={3}>
+            <RuneLabel value={`${selection.length} objects selected`} size={12} weight={600} color={ink} />
+            <RuneLabel value="Shared fields show “—” when mixed; writing applies to every selected object." size={10} color={muted} />
+          </RuneView>
+        </RuneView>
+        <RuneView scroll height={Math.min(112, selection.length * 15 + 10)} {...panelStyle} gap={2} padding={5}>
+          {selection.map(id => <RuneLabel key={id} value={id} size={10} color={muted} />)}
+        </RuneView>
         {positions.length > 0 ? (
-          <div className="space-y-1.5 rounded-[6px] border border-white/[0.06] bg-white/[0.02] p-2">
-            <div className="text-[10px] font-medium uppercase tracking-wider text-neutral-500">Position</div>
+          <RuneView {...panelStyle} gap={5} padding={7}>
+            <RuneLabel value="Position" size={10} color={muted} weight={600} />
             <FieldRow label="Position">
               {(["x", "y", "z"] as const).map((axis) => {
                 const { value, mixed } = axisValues(axis);
@@ -795,25 +697,13 @@ export function InspectorPanel({
                 );
               })}
             </FieldRow>
-          </div>
+          </RuneView>
         ) : null}
-        <div className="flex gap-1.5">
-          <button
-            type="button"
-            className={`flex-1 rounded-[5px] border border-white/[0.07] bg-[#191d24] px-2 py-1.5 text-[11px] text-neutral-200 transition-colors hover:bg-[#1f242d] ${FOCUS_RING}`}
-            onClick={() => session.dispatch({ type: "duplicate", ids: selection })}
-          >
-            Duplicate
-          </button>
-          <button
-            type="button"
-            className={`flex-1 rounded-[5px] border border-rose-400/25 bg-rose-500/15 px-2 py-1.5 text-[11px] text-rose-200 transition-colors hover:bg-rose-500/25 ${FOCUS_RING}`}
-            onClick={() => session.dispatch({ type: "removeMany", ids: selection })}
-          >
-            Delete all
-          </button>
-        </div>
-      </div>
+        <RuneView layout="row" gap={5}>
+          <EditorRuneButton label="Duplicate" grow={1} run={() => session.dispatch({ type: "duplicate", ids: selection })} />
+          <EditorRuneButton label="Delete all" grow={1} color={rose} run={() => session.dispatch({ type: "removeMany", ids: selection })} />
+        </RuneView>
+      </RuneView>
     );
   } else if (selectedMarker !== undefined) {
     const marker = selectedMarker;
@@ -870,9 +760,7 @@ export function InspectorPanel({
               </SectionAction>
             }
           >
-            <div className="text-[11px] text-neutral-300">
-              materialId: <span className={NUMERIC}>{String(marker.meta?.["materialId"])}</span>
-            </div>
+            <RuneLabel value={`materialId: ${String(marker.meta?.["materialId"])}`} mono size={11} color={ink} />
           </Section>
         ) : null}
         {hasGenerator ? (
@@ -891,7 +779,7 @@ export function InspectorPanel({
       </>
     );
     body = (
-      <div className="space-y-2 p-2.5">
+      <RuneView gap={7}>
         <ObjectHeader
           kind={marker.kind}
           id={marker.id}
@@ -916,7 +804,7 @@ export function InspectorPanel({
                 </SectionAction>
               }
             >
-              <div className="space-y-1.5">
+              <RuneView gap={5}>
                 <FieldRow label="Position">
                   {(["x", "y", "z"] as const).map((axis) => (
                     <AxisNumberField
@@ -949,7 +837,7 @@ export function InspectorPanel({
                     }
                   />
                 </FieldRow>
-              </div>
+              </RuneView>
             </Section>
             <Section id="appearance" title="Appearance" icon="sphere" sections={sections}>
               <KindColorFields
@@ -960,10 +848,10 @@ export function InspectorPanel({
               />
             </Section>
             <Section id="placement" title="Placement" icon="pin" sections={sections}>
-              <div className="space-y-2">
+              <RuneView gap={7}>
                 <ClearanceField meta={marker.meta} onMeta={onMeta} />
                 <ParentField session={session} id={marker.id} />
-              </div>
+              </RuneView>
             </Section>
             {markerRigClips !== null || typeof animation.setting === "object" || animation.diagnostics.length > 0 ? (
               <Section id="modelAnimation" title="Animation" icon="film" sections={sections}>
@@ -977,16 +865,17 @@ export function InspectorPanel({
             ) : null}
             {marker.meta !== undefined ? (
               <Section id="meta" title="Raw metadata" icon="script" sections={sections}>
-                <pre className="max-h-48 overflow-auto rounded-[5px] border border-white/[0.06] bg-black/40 p-2 text-[10px] text-neutral-400">
-                  {JSON.stringify(marker.meta, null, 2)}
-                </pre>
+                <RuneView scroll height={Math.min(192, JSON.stringify(marker.meta, null, 2).split("\n").length * 14 + 14)}
+                  padding={7} fill="#00000066" radius={4}>
+                  <RuneLabel value={JSON.stringify(marker.meta, null, 2)} mono size={10} color={ink} />
+                </RuneView>
               </Section>
             ) : null}
           </>
         ) : (
           componentCards
         )}
-      </div>
+      </RuneView>
     );
   } else if (selectedVolume !== undefined) {
     const volume = selectedVolume;
@@ -1051,9 +940,7 @@ export function InspectorPanel({
               </SectionAction>
             }
           >
-            <div className="text-[11px] text-neutral-300">
-              materialId: <span className={NUMERIC}>{String(volume.meta?.["materialId"])}</span>
-            </div>
+            <RuneLabel value={`materialId: ${String(volume.meta?.["materialId"])}`} mono size={11} color={ink} />
           </Section>
         ) : null}
         {!hasKindParams && !hasTrigger && !hasMaterial && !canAuthorTrigger("volume") ? (
@@ -1066,7 +953,7 @@ export function InspectorPanel({
       </>
     );
     body = (
-      <div className="space-y-2 p-2.5">
+      <RuneView gap={7}>
         <ObjectHeader
           kind={volume.kind}
           id={volume.id}
@@ -1090,7 +977,7 @@ export function InspectorPanel({
                 ) : undefined
               }
             >
-              <div className="space-y-1.5">
+              <RuneView gap={5}>
                 <FieldRow label="Center">
                   {(["x", "y", "z"] as const).map((axis) => (
                     <AxisNumberField
@@ -1142,7 +1029,7 @@ export function InspectorPanel({
                     ))}
                   </FieldRow>
                 ) : null}
-              </div>
+              </RuneView>
             </Section>
             <Section id="appearance" title="Appearance" icon="sphere" sections={sections}>
               <KindColorFields
@@ -1153,23 +1040,23 @@ export function InspectorPanel({
               />
             </Section>
             <Section id="placement" title="Placement" icon="pin" sections={sections}>
-              <div className="space-y-2">
+              <RuneView gap={7}>
                 <ClearanceField meta={volume.meta} onMeta={onMeta} />
                 <ParentField session={session} id={volume.id} />
-              </div>
+              </RuneView>
             </Section>
           </>
         ) : (
           componentCards
         )}
-      </div>
+      </RuneView>
     );
   } else if (selectedPath !== undefined) {
     const path = selectedPath;
     const onMeta = (patch: Record<string, unknown>, coalesce: string) =>
       session.dispatch({ type: "setPath", id: path.id, patch: { meta: { ...path.meta, ...patch } } }, { coalesce: `${coalesce}:${path.id}` });
     body = (
-      <div className="space-y-2 p-2.5">
+      <RuneView gap={7}>
         <ObjectHeader
           kind={path.kind}
           id={path.id}
@@ -1181,7 +1068,7 @@ export function InspectorPanel({
         {activeTab === "inspector" ? (
           <>
             <Section id="path" title="Path" icon="spline" sections={sections}>
-              <div className="space-y-1.5">
+              <RuneView gap={5}>
                 <FieldRow label="Width">
                   <AxisNumberField
                     label="w"
@@ -1190,40 +1077,29 @@ export function InspectorPanel({
                     onCommit={(value) => session.dispatch({ type: "setPath", id: path.id, patch: { width: Math.max(0.5, value) } }, { coalesce: `width:${path.id}` })}
                   />
                 </FieldRow>
-                <div className={`text-[10px] text-neutral-500 ${NUMERIC}`}>{path.points.length} points</div>
+                <RuneLabel value={`${path.points.length} points`} size={10} color={muted} />
                 {pathPoint !== null && pathPoint.pathId === path.id ? (
-                  <div className="space-y-1.5 rounded-[5px] border border-white/[0.06] bg-black/20 p-2">
-                    <div className={`text-[10px] text-neutral-400 ${NUMERIC}`}>Point {pathPoint.index + 1}/{path.points.length}</div>
-                    <div className="flex gap-1.5">
-                      <button
-                        type="button"
-                        className={`flex-1 rounded-[5px] border border-white/[0.07] bg-[#191d24] px-2 py-1 text-[10px] text-neutral-200 transition-colors hover:bg-[#1f242d] ${FOCUS_RING}`}
-                        onClick={() => {
+                  <RuneView {...panelStyle} gap={5} padding={7}>
+                    <RuneLabel value={`Point ${pathPoint.index + 1}/${path.points.length}`} size={10} color={ink} />
+                    <RuneView layout="row" gap={5}>
+                      <EditorRuneButton label="Insert point" size={10} grow={1}
+                        run={() => {
                           const at = pathPoint.index;
                           const points = [...path.points.slice(0, at + 1), { ...path.points[at]! }, ...path.points.slice(at + 1)];
                           session.dispatch({ type: "setPath", id: path.id, patch: { points } });
-                        }}
-                      >
-                        Insert point
-                      </button>
-                      <button
-                        type="button"
-                        className={`flex-1 rounded-[5px] border border-rose-400/25 bg-rose-500/15 px-2 py-1 text-[10px] text-rose-200 transition-colors hover:bg-rose-500/25 disabled:opacity-40 ${FOCUS_RING}`}
-                        disabled={path.points.length <= 2}
-                        onClick={() => {
+                        }} />
+                      <EditorRuneButton label="Delete point" size={10} color={rose} grow={1} disabled={path.points.length <= 2}
+                        run={() => {
                           const points = path.points.filter((_, index) => index !== pathPoint.index);
                           ui.patch({ pathPoint: null });
                           session.dispatch({ type: "setPath", id: path.id, patch: { points } });
-                        }}
-                      >
-                        Delete point
-                      </button>
-                    </div>
-                  </div>
+                        }} />
+                    </RuneView>
+                  </RuneView>
                 ) : (
-                  <div className="text-[10px] text-neutral-600">Click a vertex sphere in the viewport to edit points.</div>
+                  <RuneLabel value="Click a vertex sphere in the viewport to edit points." size={10} color={muted} />
                 )}
-              </div>
+              </RuneView>
             </Section>
             <Section id="appearance" title="Appearance" icon="sphere" sections={sections}>
               <KindColorFields
@@ -1244,20 +1120,16 @@ export function InspectorPanel({
         ) : (
           <EmptyState icon="settings" title="No components" description="This path's kind registers no parameter schema." />
         )}
-      </div>
+      </RuneView>
     );
   } else if (selectedNote !== undefined) {
     const note = selectedNote;
     body = (
-      <div className="space-y-2 p-2.5">
+      <RuneView gap={7}>
         <ObjectHeader kind="note" id={note.id} label={note.text.slice(0, 32)} placeholder={note.id} locked={false} />
         <Section id="note" title="Note" icon="note" sections={sections}>
-          <textarea
-            className={`h-24 w-full p-2 ${INPUT_CLS}`}
-            value={note.text}
-            aria-label="Note text"
-            onChange={(event) => session.dispatch({ type: "setNote", id: note.id, patch: { text: event.target.value } }, { coalesce: `text:${note.id}` })}
-          />
+          <RuneField {...fieldStyle} height={96} multiline label="Note text" value={note.text}
+            onChange={text => session.dispatch({ type: "setNote", id: note.id, patch: { text } }, { coalesce: `text:${note.id}` })} />
         </Section>
         <Section id="transform" title="Transform" icon="move" sections={sections}>
           <FieldRow label="Position">
@@ -1278,31 +1150,31 @@ export function InspectorPanel({
             ))}
           </FieldRow>
         </Section>
-      </div>
+      </RuneView>
     );
   } else if (liveEntity !== null) {
     body = (
-      <div className="space-y-2 p-2.5">
+      <RuneView gap={7}>
         <ObjectHeader kind={liveEntity.role} id={liveEntity.id} label={liveEntity.name} placeholder={liveEntity.id} locked={false} />
         <Section id="live" title="Live entity" icon="walk" sections={sections}>
-          <div className={`space-y-1 text-[11px] text-neutral-400 ${NUMERIC}`}>
-            <div>x {liveEntity.position[0].toFixed(1)} · y {liveEntity.position[1].toFixed(1)} · z {liveEntity.position[2].toFixed(1)}</div>
-            <div className="text-[10px] text-neutral-600">Read-only live world object — edit its source data to move it permanently.</div>
-          </div>
+          <RuneView gap={3}>
+            <RuneLabel value={`x ${liveEntity.position[0].toFixed(1)} · y ${liveEntity.position[1].toFixed(1)} · z ${liveEntity.position[2].toFixed(1)}`} mono size={11} color={ink} />
+            <RuneLabel value="Read-only live world object — edit its source data to move it permanently." size={10} color={muted} />
+          </RuneView>
         </Section>
-      </div>
+      </RuneView>
     );
   } else if (liveObject !== null) {
     body = (
-      <div className="space-y-2 p-2.5">
+      <RuneView gap={7}>
         <ObjectHeader kind="prop" id={liveObject.instanceId} label={liveObject.catalogId} placeholder={liveObject.instanceId} locked={false} />
         <Section id="live" title="Live object" icon="cube" sections={sections}>
-          <div className={`space-y-1 text-[11px] text-neutral-400 ${NUMERIC}`}>
-            <div>x {liveObject.position[0].toFixed(1)} · y {liveObject.position[1].toFixed(1)} · z {liveObject.position[2].toFixed(1)}</div>
-            <div className="text-[10px] text-neutral-600">Read-only live world object — edit its source data to move it permanently.</div>
-          </div>
+          <RuneView gap={3}>
+            <RuneLabel value={`x ${liveObject.position[0].toFixed(1)} · y ${liveObject.position[1].toFixed(1)} · z ${liveObject.position[2].toFixed(1)}`} mono size={11} color={ink} />
+            <RuneLabel value="Read-only live world object — edit its source data to move it permanently." size={10} color={muted} />
+          </RuneView>
         </Section>
-      </div>
+      </RuneView>
     );
   } else {
     body = (
@@ -1310,20 +1182,22 @@ export function InspectorPanel({
     );
   }
 
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <PanelTabs
-        ariaLabel="Inspector tabs"
-        active={activeTab}
-        onSelect={selectTab}
-        tabs={[
-          { id: "inspector", label: "Inspector" },
-          { id: "components", label: "Components" },
-          { id: "materials", label: "Materials" },
-        ]}
-        trailing={onClose !== undefined ? <IconButton icon="close" label="Close inspector" size={12} tone="ghost" onClick={onClose} /> : undefined}
-      />
-      <div className="min-h-0 flex-1 overflow-auto">{body}</div>
-    </div>
-  );
+  const tabs = [
+    { id: "inspector", label: "Inspector" },
+    { id: "components", label: "Components" },
+    { id: "materials", label: "Materials" },
+  ] as const;
+  return <RuneView {...(width === undefined ? { width: { fraction: 1 } } : { width })}
+    {...(height === undefined ? { height: { fraction: 1 } } : { height })} clip>
+    <RuneView layout="row" height={tabHeight} shrink={false} gap={2} padding={3}
+      border={{ width: 1, color: line }} role="tablist" label="Inspector tabs">
+      {tabs.map(({ id, label }) => <EditorRuneButton key={id} role="tab" label={label} active={activeTab === id}
+        size={11} height={26} grow={1} run={() => selectTab(id)} />)}
+      {onClose === undefined ? null : <EditorRuneButton icon="close" accessibleLabel="Close inspector"
+        size={11} height={26} run={onClose} />}
+    </RuneView>
+    <RuneView scroll {...(height === undefined ? { grow: 1 } : { height: Math.max(0, height - tabHeight) })}>
+      <RuneView key={selectedId ?? ""} padding={8}>{body}</RuneView>
+    </RuneView>
+  </RuneView>;
 }

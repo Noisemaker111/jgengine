@@ -1,546 +1,137 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
-import { useState } from "@jgengine/core/ui/jsx";
-
-import {
-  childParamGroups,
-  parseParams,
-  presetBackedMeta,
-  randomizeGroupParams,
-  resetGroupParams,
-  sampleCurve,
-  type CurvePoint,
-  type GradientStop,
-  type ParamField,
-  type ParamGroup,
-  type ParamSchema,
-  type WeightedParamEntry,
-} from "@jgengine/core/generator/paramSchema";
+import { useEffect, useState } from "@jgengine/core/ui/jsx";
+import { childParamGroups, parseParams, presetBackedMeta, randomizeGroupParams, resetGroupParams, sampleCurve, type CurvePoint, type GradientStop, type ParamField, type ParamGroup, type ParamSchema, type WeightedParamEntry } from "@jgengine/core/generator/paramSchema";
+import { RuneField, RuneGlyph, RuneLabel, RuneView } from "@jgengine/core/ui/rune/primitives.view";
 import { useDebouncedCommit } from "@jgengine/core/ui/useDebouncedCommit.view";
+import { EditorRuneButton, editorRuneTheme } from "./shell/runeChrome";
+import { RuneBooleanField, RuneSelectField } from "./shell/runeFields";
+import { editorHexColor, RuneColorInput } from "./shell/RuneColorInput";
+import { InspectorRange } from "./shell/inspectorRange";
 
-import { BORDER, CONTROL, FOCUS_RING, INPUT_CLS, MICRO_LABEL } from "./shell/theme";
-
-const INPUT = `px-2 py-1 ${INPUT_CLS}`;
-const MICRO = MICRO_LABEL;
-const BTN = `${CONTROL} px-2 py-1 text-[10px] disabled:opacity-40`;
-
-/** A patch to a single meta key, coalesced under a stable undo key. */
 export type MetaPatch = (patch: Record<string, unknown>, coalesce: string) => void;
 
-/**
- * One-click archetype bundles: picking a preset writes its whole value bag as a single meta patch.
- * Presets with a `group` list under that heading; a schema with a `presetKey` also records which
- * preset backs the object and shows it as the current choice.
- */
-function PresetRow({ schema, meta, onMeta }: { schema: ParamSchema; meta: Record<string, unknown> | undefined; onMeta: MetaPatch }) {
-  const presets = schema.presets ?? [];
-  if (presets.length === 0) return null;
-  const key = schema.presetKey;
-  const current = key === undefined ? undefined : meta?.[key];
-  const chosen = typeof current === "string" && presets.some((preset) => preset.id === current) ? current : "";
-  const headings = [...new Set(presets.flatMap((preset) => (preset.group === undefined ? [] : [preset.group])))];
-  const option = (preset: (typeof presets)[number]) => (
-    <option key={preset.id} value={preset.id}>
-      {preset.label ?? preset.id}
-    </option>
-  );
-  return (
-    <label className="flex items-center justify-between gap-2">
-      <span className={MICRO}>{key ?? "preset"}</span>
-      <select
-        className={`w-40 ${INPUT}`}
-        value={chosen}
-        onChange={(event) => {
-          const preset = presets.find((entry) => entry.id === event.target.value);
-          if (preset !== undefined) onMeta(key === undefined ? { ...preset.values } : { ...preset.values, [key]: preset.id }, `preset:${preset.id}`);
-        }}
-      >
-        <option value="" disabled>
-          apply preset…
-        </option>
-        {presets.filter((preset) => preset.group === undefined).map(option)}
-        {headings.map((heading) => (
-          <optgroup key={heading} label={heading}>
-            {presets.filter((preset) => preset.group === heading).map(option)}
-          </optgroup>
-        ))}
-      </select>
-    </label>
-  );
-}
+const labelOf = (field: ParamField) => field.label ?? field.key;
+const micro = editorRuneTheme.colors.muted;
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function curvePoints(value: unknown): CurvePoint[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter(isObject).flatMap((point) => {
-    const x = point["x"], y = point["y"];
-    return typeof x === "number" && typeof y === "number" ? [{ x, y }] : [];
-  });
-}
-
-function gradientStops(value: unknown): GradientStop[] {
-  if (!Array.isArray(value)) return [];
-  return value.filter(isObject).flatMap((stop) => {
-    const at = stop["at"], color = stop["color"];
-    return typeof at === "number" && typeof color === "string" ? [{ at, color }] : [];
-  });
-}
-
-function labelOf(field: ParamField): string {
-  return field.label ?? field.key;
-}
-
-/** Range field: live-mirrored thumb + readout, debounced commit, flush on release/blur/keyup (#1372). */
-function RangeField({
-  field,
-  value,
-  coalesce,
-  onMeta,
-}: {
-  field: Extract<ParamField, { type: "range" }>;
-  value: number;
-  coalesce: string;
-  onMeta: MetaPatch;
+function Input({ label, value, onChange, flush, numeric = false, min, max, placeholder }: {
+  label: string; value: string | number; onChange: (value: string) => void; flush: () => void;
+  numeric?: boolean; min?: number; max?: number; placeholder?: string;
 }) {
-  const { value: local, onInput, flush } = useDebouncedCommit(value, (next) => onMeta({ [field.key]: next }, coalesce));
-  return (
-    <label className="block space-y-1">
-      <span className="flex items-center justify-between">
-        <span className={MICRO}>{labelOf(field)}</span>
-        <span className="text-cyan-200">
-          {local.toFixed(field.step !== undefined && field.step >= 1 ? 0 : 2)}
-          {field.unit ?? ""}
-        </span>
-      </span>
-      <input
-        type="range"
-        min={field.min}
-        max={field.max}
-        step={field.step ?? (field.max - field.min) / 100}
-        value={local}
-        className="w-full accent-emerald-400"
-        onChange={(event) => onInput(Number(event.target.value))}
-        onPointerUp={flush}
-        onKeyUp={flush}
-        onBlur={flush}
-      />
-    </label>
-  );
-}
-
-/** Number field: debounced commit, flush on blur (#1372). */
-function NumberInputField({
-  field,
-  value,
-  coalesce,
-  onMeta,
-}: {
-  field: Extract<ParamField, { type: "number" }>;
-  value: number;
-  coalesce: string;
-  onMeta: MetaPatch;
-}) {
-  const { value: local, onInput, flush } = useDebouncedCommit(value, (next) => onMeta({ [field.key]: next }, coalesce));
-  return (
-    <label className="flex items-center justify-between gap-2">
-      <span className={MICRO}>{labelOf(field)}</span>
-      <input
-        type="number"
-        step={field.step ?? 1}
-        className={`w-32 ${INPUT}`}
-        value={local}
-        onChange={(event) => {
-          const next = Number(event.target.value);
-          if (Number.isFinite(next)) onInput(next);
-        }}
-        onBlur={flush}
-      />
-    </label>
-  );
-}
-
-/** Color field: debounced commit while the picker drags, flush on blur (#1372). */
-function ColorField({
-  field,
-  value,
-  coalesce,
-  onMeta,
-}: {
-  field: Extract<ParamField, { type: "color" }>;
-  value: string;
-  coalesce: string;
-  onMeta: MetaPatch;
-}) {
-  const { value: local, onInput, flush } = useDebouncedCommit(value, (next) => onMeta({ [field.key]: next }, coalesce));
-  return (
-    <label className="flex items-center justify-between gap-2">
-      <span className={MICRO}>{labelOf(field)}</span>
-      <input
-        type="color"
-        className={`h-7 w-14 cursor-pointer rounded-[5px] border border-white/10 bg-black/40 ${FOCUS_RING}`}
-        value={local}
-        onChange={(event) => onInput(event.target.value)}
-        onBlur={flush}
-      />
-    </label>
-  );
-}
-
-/** Text field: debounced commit while typing, flush on blur (#1372). */
-function TextField({
-  field,
-  value,
-  coalesce,
-  onMeta,
-}: {
-  field: Extract<ParamField, { type: "text" }>;
-  value: string;
-  coalesce: string;
-  onMeta: MetaPatch;
-}) {
-  const { value: local, onInput, flush } = useDebouncedCommit(value, (next) => onMeta({ [field.key]: next }, coalesce));
-  return (
-    <label className="flex items-center justify-between gap-2">
-      <span className={MICRO}>{labelOf(field)}</span>
-      <input className={`w-32 min-w-0 ${INPUT}`} value={local} onChange={(event) => onInput(event.target.value)} onBlur={flush} />
-    </label>
-  );
-}
-
-/** Seed field: debounced text commit while typing (reroll button commits immediately) (#1372). */
-function SeedField({
-  field,
-  value,
-  coalesce,
-  onMeta,
-}: {
-  field: Extract<ParamField, { type: "seed" }>;
-  value: string;
-  coalesce: string;
-  onMeta: MetaPatch;
-}) {
-  const { value: local, onInput, flush } = useDebouncedCommit(value, (next) => onMeta({ [field.key]: next }, coalesce));
-  return (
-    <div className="flex items-center gap-2">
-      <label className="flex min-w-0 flex-1 items-center gap-2">
-        <span className={MICRO}>{labelOf(field)}</span>
-        <input className={`w-full min-w-0 ${INPUT}`} value={local} placeholder="reroll…" onChange={(event) => onInput(event.target.value)} onBlur={flush} />
-      </label>
-      <button
-        type="button"
-        className={BTN}
-        title="Reroll seed"
-        onClick={() => {
-          flush();
-          onMeta({ [field.key]: `r${Math.abs(Math.round((local.length + 1) * 2654435761)).toString(36).slice(0, 6)}${local.length}` }, coalesce);
-        }}
-      >
-        ⟳
-      </button>
-    </div>
-  );
-}
-
-/** Weighted-list field: debounced item/weight commits share one mirrored array; add/remove commit now (#1372). */
-function WeightedListField({
-  field,
-  value,
-  coalesce,
-  onMeta,
-}: {
-  field: Extract<ParamField, { type: "weightedList" }>;
-  value: WeightedParamEntry[];
-  coalesce: string;
-  onMeta: MetaPatch;
-}) {
-  const { value: list, onInput, flush } = useDebouncedCommit(value, (next) => onMeta({ [field.key]: next }, coalesce));
-  // Add/remove are discrete structural edits — commit them immediately through the same mirror.
-  const setNow = (next: WeightedParamEntry[]) => {
-    onInput(next);
-    flush();
+  const [text, setText] = useState(String(value));
+  const [editing, setEditing] = useState(false);
+  useEffect(() => { if (!editing) setText(String(value)); }, [value, editing]);
+  const accept = (next: string) => {
+    setText(next);
+    if (numeric && (next.trim() === "" || !Number.isFinite(Number(next)))) return;
+    if (numeric) {
+      const n = Number(next);
+      onChange(String(Math.max(min ?? -Infinity, Math.min(max ?? Infinity, n))));
+    } else onChange(next);
   };
-  return (
-    <div className="space-y-1">
-      <div className={MICRO}>{labelOf(field)}</div>
-      {list.map((entry, index) => (
-        <div key={index} className="flex items-center gap-1">
-          <input className={`min-w-0 flex-1 ${INPUT}`} value={entry.item} placeholder={field.itemLabel ?? "id"} onChange={(event) => onInput(list.map((e, i) => (i === index ? { ...e, item: event.target.value } : e)))} onBlur={flush} />
-          <input type="number" step={1} min={0} className={`w-14 ${INPUT}`} value={entry.weight} onChange={(event) => onInput(list.map((e, i) => (i === index ? { ...e, weight: Math.max(0, Number(event.target.value)) } : e)))} onBlur={flush} />
-          <button type="button" className={`${CONTROL} px-1.5 py-1 text-neutral-400 hover:bg-rose-500/20 hover:text-rose-200 disabled:opacity-40`} disabled={list.length <= 1} onClick={() => setNow(list.filter((_, i) => i !== index))}>
-            ×
-          </button>
-        </div>
-      ))}
-      <button type="button" className={`w-full ${BTN}`} onClick={() => setNow([...list, { item: "", weight: 1 }])}>
-        + row
-      </button>
-    </div>
-  );
+  const leave = () => { setEditing(false); flush(); setText(String(value)); };
+  return <RuneField label={label} value={text} onChange={accept} onFocus={() => setEditing(true)}
+    {...{ onFieldLeave: leave }} onSubmit={leave} {...(placeholder === undefined ? {} : { placeholder })}
+    grow={1} height={26} padding={5} size={11} color={editorRuneTheme.colors.ink}
+    fill="#0000004d" border={{ width: 1, color: "#ffffff14" }} radius={5} />;
 }
 
-/** Curve field: an SVG preview of the sampled curve plus one x/y row per control point. */
-function CurveField({
-  field,
-  value,
-  coalesce,
-  onMeta,
-}: {
-  field: Extract<ParamField, { type: "curve" }>;
-  value: CurvePoint[];
-  coalesce: string;
-  onMeta: MetaPatch;
-}) {
-  const { value: points, onInput, flush } = useDebouncedCommit(value, (next) => onMeta({ [field.key]: next }, coalesce));
-  const min = field.min ?? 0;
-  const max = field.max ?? 1;
-  const span = max - min || 1;
-  const sorted = [...points].sort((a, b) => a.x - b.x);
-  const path = Array.from({ length: 33 }, (_, i) => {
-    const x = i / 32;
-    const y = 1 - (sampleCurve(sorted, x) - min) / span;
-    return `${i === 0 ? "M" : "L"}${(x * 100).toFixed(1)},${(y * 40).toFixed(1)}`;
-  }).join(" ");
-  const setNow = (next: CurvePoint[]) => {
-    onInput(next);
-    flush();
-  };
-  return (
-    <div className="space-y-1">
-      <div className={MICRO}>{labelOf(field)}</div>
-      <svg viewBox="0 0 100 40" className="h-10 w-full rounded bg-black/30" preserveAspectRatio="none">
-        <path d={path} fill="none" stroke="currentColor" strokeWidth={1.2} className="text-emerald-300" vectorEffect="non-scaling-stroke" />
-      </svg>
-      {points.map((point, index) => (
-        <div key={index} className="flex items-center gap-1">
-          <input type="number" step={0.05} min={0} max={1} className={`w-14 ${INPUT}`} value={point.x} onChange={(event) => onInput(points.map((p, i) => (i === index ? { ...p, x: Number(event.target.value) } : p)))} onBlur={flush} />
-          <input type="number" step={span / 20} min={min} max={max} className={`min-w-0 flex-1 ${INPUT}`} value={point.y} onChange={(event) => onInput(points.map((p, i) => (i === index ? { ...p, y: Number(event.target.value) } : p)))} onBlur={flush} />
-          <button type="button" className={BTN} disabled={points.length <= 2} onClick={() => setNow(points.filter((_, i) => i !== index))}>
-            ×
-          </button>
-        </div>
-      ))}
-      <button type="button" className={`w-full ${BTN}`} onClick={() => setNow([...points, { x: 0.5, y: sampleCurve(sorted, 0.5) }])}>
-        + point
-      </button>
-    </div>
-  );
+function ScalarField({ field, value, onMeta }: { field: Exclude<ParamField, { type: "action" | "weightedList" | "curve" | "gradient" | "bool" | "select" }>; value: string | number; onMeta: MetaPatch }) {
+  const binding = useDebouncedCommit(value, next => onMeta({ [field.key]: next }, `kind:${field.key}`));
+  const label = labelOf(field);
+  const change = (text: string) => binding.onInput(field.type === "number" || field.type === "range" ? Number(text) : text);
+  return <RuneView gap={3}>
+    <RuneView layout="row" items="center" gap={6}>
+      <RuneLabel value={label} size={10} color={micro} width={80} shrink={false} />
+      {field.type === "color" ? <RuneColorInput label={label} value={String(binding.value)} onChange={change} flush={binding.flush} /> :
+      <Input label={label} value={binding.value} onChange={change} flush={binding.flush}
+        {...(field.type === "number" || field.type === "range" ? { numeric: true } : {})}
+        {...(field.type === "range" ? { min: field.min, max: field.max } : {})}
+        {...(field.type === "seed" ? { placeholder: "reroll…" } : {})} />}
+      {field.type === "range" && field.unit !== undefined ? <RuneLabel value={field.unit} size={10} color={micro} /> : null}
+      {field.type === "seed" ? <EditorRuneButton icon="rotate" tooltip="Reroll seed" run={() => { binding.flush(); const local = String(binding.value); onMeta({ [field.key]: `r${Math.abs(Math.round((local.length + 1) * 2654435761)).toString(36).slice(0, 6)}${local.length}` }, `kind:${field.key}`); }} /> : null}
+    </RuneView>
+    {field.type === "range" ? <InspectorRange showValue={false} label={label} value={Number(binding.value)} min={field.min} max={field.max} step={field.step ?? ((field.max - field.min) / 100 || 1)} onChange={binding.onInput} onCommit={binding.flush} /> : null}
+  </RuneView>;
 }
 
-/** Gradient field: a preview bar plus one position/colour row per stop. */
-function GradientField({
-  field,
-  value,
-  coalesce,
-  onMeta,
-}: {
-  field: Extract<ParamField, { type: "gradient" }>;
-  value: GradientStop[];
-  coalesce: string;
-  onMeta: MetaPatch;
-}) {
-  const { value: stops, onInput, flush } = useDebouncedCommit(value, (next) => onMeta({ [field.key]: next }, coalesce));
-  const sorted = [...stops].sort((a, b) => a.at - b.at);
-  const background = `linear-gradient(to right, ${sorted.map((stop) => `${stop.color} ${(stop.at * 100).toFixed(0)}%`).join(", ")})`;
-  const setNow = (next: GradientStop[]) => {
-    onInput(next);
-    flush();
-  };
-  return (
-    <div className="space-y-1">
-      <div className={MICRO}>{labelOf(field)}</div>
-      <div className="h-4 w-full rounded" style={{ background }} />
-      {stops.map((stop, index) => (
-        <div key={index} className="flex items-center gap-1">
-          <input type="range" min={0} max={1} step={0.01} className="min-w-0 flex-1 accent-emerald-400" value={stop.at} onChange={(event) => onInput(stops.map((s, i) => (i === index ? { ...s, at: Number(event.target.value) } : s)))} onPointerUp={flush} onBlur={flush} />
-          <input type="color" className="h-6 w-8 cursor-pointer rounded border-0 bg-transparent" value={stop.color} onChange={(event) => onInput(stops.map((s, i) => (i === index ? { ...s, color: event.target.value } : s)))} onBlur={flush} />
-          <button type="button" className={BTN} disabled={stops.length <= 1} onClick={() => setNow(stops.filter((_, i) => i !== index))}>
-            ×
-          </button>
-        </div>
-      ))}
-      <button type="button" className={`w-full ${BTN}`} onClick={() => setNow([...stops, { at: 0.5, color: sorted[0]?.color ?? "#888888" }])}>
-        + stop
-      </button>
-    </div>
-  );
+function CompositeField({ field, value, onMeta }: { field: Extract<ParamField, { type: "weightedList" | "curve" | "gradient" }>; value: unknown; onMeta: MetaPatch }) {
+  const list = Array.isArray(value) ? value : [];
+  const binding = useDebouncedCommit(list, next => onMeta({ [field.key]: next }, `kind:${field.key}`));
+  const setNow = (next: unknown[]) => { binding.onInput(next); binding.flush(); };
+  const update = (index: number, key: string, next: unknown) => binding.onInput(binding.value.map((entry, i) => i === index ? { ...entry, [key]: next } : entry));
+  const rows = binding.value as (WeightedParamEntry | CurvePoint | GradientStop)[];
+  const points = field.type === "curve" ? [...rows as CurvePoint[]].sort((a, b) => a.x - b.x) : [];
+  const stops = field.type === "gradient" ? [...rows as GradientStop[]].sort((a, b) => a.at - b.at) : [];
+  const min = field.type === "curve" ? field.min ?? 0 : 0, max = field.type === "curve" ? field.max ?? 1 : 1;
+  const path = Array.from({ length: 33 }, (_, i) => `${i === 0 ? "M" : "L"}${(i / 32 * 100).toFixed(1)},${((1 - (sampleCurve(points, i / 32) - min) / (max - min || 1)) * 40).toFixed(1)}`).join(" ");
+  return <RuneView gap={3}>
+    <RuneLabel value={labelOf(field)} size={10} color={micro} />
+    {field.type === "curve" ? <RuneGlyph artwork={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><path d="${path}" fill="none" stroke="#6ee7b7" stroke-width="1.2"/></svg>`} width={{ fraction: 1 }} height={40} /> : null}
+    {stops.length === 0 ? null : <RuneGlyph width={{ fraction: 1 }} height={12}
+      artwork={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 8" preserveAspectRatio="none"><defs><linearGradient id="r">${stops.map(stop => `<stop offset="${Math.max(0, Math.min(1, stop.at))}" stop-color="${editorHexColor(stop.color)}"/>`).join("")}</linearGradient></defs><rect width="100" height="8" fill="url(#r)"/></svg>`} />}
+    {rows.map((entry, index) => <RuneView key={index} gap={2}>
+      <RuneView layout="row" gap={3} items="center">
+      {field.type === "weightedList" ? <>
+        <Input label={`${labelOf(field)} item ${index + 1}`} value={(entry as WeightedParamEntry).item} placeholder={field.itemLabel ?? "id"} onChange={v => update(index, "item", v)} flush={binding.flush} />
+        <Input label={`${labelOf(field)} weight ${index + 1}`} value={(entry as WeightedParamEntry).weight} numeric min={0} onChange={v => update(index, "weight", Number(v))} flush={binding.flush} />
+      </> : field.type === "curve" ? <>
+        <Input label={`${labelOf(field)} x ${index + 1}`} value={(entry as CurvePoint).x} numeric min={0} max={1} onChange={v => update(index, "x", Number(v))} flush={binding.flush} />
+        <Input label={`${labelOf(field)} y ${index + 1}`} value={(entry as CurvePoint).y} numeric min={min} max={max} onChange={v => update(index, "y", Number(v))} flush={binding.flush} />
+      </> : <>
+        <Input label={`${labelOf(field)} position ${index + 1}`} value={(entry as GradientStop).at} numeric min={0} max={1} onChange={v => update(index, "at", Number(v))} flush={binding.flush} />
+        <RuneColorInput label={`${labelOf(field)} color ${index + 1}`} value={(entry as GradientStop).color} onChange={v => update(index, "color", v)} flush={binding.flush} />
+      </>}
+      <EditorRuneButton label="×" accessibleLabel={`Remove ${labelOf(field)} row ${index + 1}`} disabled={rows.length <= (field.type === "curve" ? 2 : 1)} run={() => setNow(rows.filter((_, i) => i !== index))} />
+      </RuneView>
+      {field.type === "gradient" ? <InspectorRange showValue={false} label={`${labelOf(field)} position ${index + 1}`} value={(entry as GradientStop).at} min={0} max={1} step={0.01}
+        onChange={next => update(index, "at", next)} onCommit={binding.flush} /> : null}
+    </RuneView>)}
+    <EditorRuneButton label="+ row" accessibleLabel={`Add ${labelOf(field)} row`} run={() => setNow([...rows, field.type === "weightedList" ? { item: "", weight: 1 } : field.type === "curve" ? { x: 0.5, y: sampleCurve(points, 0.5) } : { at: 0.5, color: (rows as GradientStop[]).slice().sort((a, b) => a.at - b.at)[0]?.color ?? "#888888" }])} />
+  </RuneView>;
 }
 
-function FieldRow({ field, meta, onMeta }: { field: ParamField; meta: Record<string, unknown> | undefined; onMeta: MetaPatch }) {
-  const params = parseParams({ fields: [field] }, meta);
-  const coalesce = `kind:${field.key}`;
-  switch (field.type) {
-    case "range":
-      return <RangeField field={field} value={params[field.key] as number} coalesce={coalesce} onMeta={onMeta} />;
-    case "number":
-      return <NumberInputField field={field} value={params[field.key] as number} coalesce={coalesce} onMeta={onMeta} />;
-    case "bool": {
-      const value = params[field.key] as boolean;
-      return (
-        <label className="flex items-center gap-1.5 text-[10px] text-neutral-400">
-          <input type="checkbox" className="accent-emerald-400" checked={value} onChange={(event) => onMeta({ [field.key]: event.target.checked }, coalesce)} />
-          {labelOf(field)}
-        </label>
-      );
-    }
-    case "select": {
-      const value = params[field.key] as string;
-      return (
-        <label className="flex items-center justify-between gap-2">
-          <span className={MICRO}>{labelOf(field)}</span>
-          <select className={`w-32 ${INPUT}`} value={value} onChange={(event) => onMeta({ [field.key]: event.target.value }, coalesce)}>
-            {field.options.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label ?? option.value}
-              </option>
-            ))}
-          </select>
-        </label>
-      );
-    }
-    case "color":
-      return <ColorField field={field} value={params[field.key] as string} coalesce={coalesce} onMeta={onMeta} />;
-    case "text":
-      return <TextField field={field} value={params[field.key] as string} coalesce={coalesce} onMeta={onMeta} />;
-    case "seed":
-      return <SeedField field={field} value={params[field.key] as string} coalesce={coalesce} onMeta={onMeta} />;
-    case "weightedList":
-      return <WeightedListField field={field} value={params[field.key] as WeightedParamEntry[]} coalesce={coalesce} onMeta={onMeta} />;
-    case "curve":
-      return <CurveField field={field} value={curvePoints(params[field.key])} coalesce={coalesce} onMeta={onMeta} />;
-    case "gradient":
-      return <GradientField field={field} value={gradientStops(params[field.key])} coalesce={coalesce} onMeta={onMeta} />;
-    case "action":
-      return null; // Action buttons are rendered by the group section, which owns the whole schema.
-  }
+function FieldRow({ field, meta, schema, onMeta }: { field: ParamField; meta: Record<string, unknown> | undefined; schema: ParamSchema; onMeta: MetaPatch }) {
+  if (field.type === "action") return <EditorRuneButton icon={field.action === "randomize" ? "sparkle" : "undo"} label={labelOf(field)} run={() => onMeta(field.action === "randomize" ? randomizeGroupParams(schema, field.group, Math.random) : resetGroupParams(schema, field.group), `${field.action}:${field.group ?? "all"}`)} />;
+  const value = parseParams({ fields: [field] }, meta)[field.key];
+  if (field.type === "bool") return <RuneBooleanField label={labelOf(field)} value={value as boolean} onChange={next => onMeta({ [field.key]: next }, `kind:${field.key}`)} />;
+  if (field.type === "select") return <RuneSelectField label={labelOf(field)} value={value as string} options={field.options} onChange={next => onMeta({ [field.key]: next }, `kind:${field.key}`)} />;
+  if (field.type === "weightedList" || field.type === "curve" || field.type === "gradient") return <CompositeField field={field} value={value} onMeta={onMeta} />;
+  return <ScalarField field={field} value={value as string | number} onMeta={onMeta} />;
 }
 
-/** A schema action button (randomize / reset a group) — computed patches from the core helpers. */
-function ActionButton({ field, schema, onMeta }: { field: Extract<ParamField, { type: "action" }>; schema: ParamSchema; onMeta: MetaPatch }) {
-  const run = () =>
-    onMeta(
-      field.action === "randomize" ? randomizeGroupParams(schema, field.group, Math.random) : resetGroupParams(schema, field.group),
-      `${field.action}:${field.group ?? "all"}`,
-    );
-  return (
-    <button
-      type="button"
-      className={`w-full ${BTN} font-medium`}
-      onClick={run}
-    >
-      {field.action === "randomize" ? "🎲 " : "↺ "}
-      {labelOf(field)}
-    </button>
-  );
-}
-
-/** A collapsible group section: header (click to toggle) + its fields + any action buttons. */
-function GroupSection({
-  group,
-  accent,
-  visible,
-  schema,
-  meta,
-  onMeta,
-}: {
-  group: ParamGroup;
-  accent: string;
-  visible: readonly ParamField[];
-  schema: ParamSchema;
-  meta: Record<string, unknown> | undefined;
-  onMeta: MetaPatch;
-}) {
-  const [collapsed, setCollapsed] = useState(group.collapsed ?? false);
-  const fields = visible.filter((field) => field.group === group.id);
-  const children = childParamGroups(schema, group.id).filter((child) => groupHasFields(schema, child.id, visible));
-  const title = group.label;
-  return (
-    <div className={`rounded-[6px] border ${BORDER}`}>
-      <button
-        type="button"
-        className="flex w-full items-center gap-1 px-2 py-1 text-left text-[9px] font-semibold uppercase tracking-[0.12em] text-neutral-300 transition-colors hover:bg-white/[0.04]"
-        onClick={() => setCollapsed((value) => !value)}
-      >
-        <span className="text-neutral-500">{collapsed ? "▸" : "▾"}</span>
-        <span style={{ color: accent }}>{title}</span>
-      </button>
-      {collapsed ? null : (
-        <div className="space-y-2 px-2 pb-2">
-          {fields.map((field) =>
-            field.type === "action" ? (
-              <ActionButton key={field.key} field={field} schema={schema} onMeta={onMeta} />
-            ) : (
-              <FieldRow key={field.key} field={field} meta={meta} onMeta={onMeta} />
-            ),
-          )}
-          {children.map((child) => (
-            <GroupSection key={child.id} group={child} accent={accent} visible={visible} schema={schema} meta={meta} onMeta={onMeta} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** True when a group or any group nested under it holds a visible field. */
 function groupHasFields(schema: ParamSchema, groupId: string, visible: readonly ParamField[]): boolean {
-  if (visible.some((field) => field.group === groupId)) return true;
-  return childParamGroups(schema, groupId).some((child) => groupHasFields(schema, child.id, visible));
+  return visible.some(field => field.group === groupId) || childParamGroups(schema, groupId).some(child => groupHasFields(schema, child.id, visible));
 }
 
-/**
- * Renders any parameter schema as an inspector panel — one row per field
- * (range/number/bool/select/color/text/seed/weighted-list) plus an optional `note` readout. Fully
- * schema-driven: a new studio or asset generator needs no new JSX here. Drives both registered scene
- * kinds (scatter, water, poles) and generator assets (building, bookcase) — the proof that the #809
- * seam owns the inspector. Replaces the hand-written per-kind field blocks (`ScatterFields`).
- * @internal — mounted by `EditorChrome`'s inspector; not a game-author entry point.
- */
-export function SchemaInspector({
-  schema,
-  label,
-  accent = "#34d399",
-  note,
-  meta,
-  onMeta,
-  hideKeys,
-}: {
-  schema: ParamSchema;
-  label: string;
-  accent?: string;
-  note?: string | undefined;
-  meta: Record<string, unknown> | undefined;
-  onMeta: MetaPatch;
-  /** Field keys to omit from this body — hoisted elsewhere (e.g. the density slider in `CoverageSection`). */
-  hideKeys?: readonly string[];
+function GroupSection({ group, accent, visible, schema, meta, onMeta }: { group: ParamGroup; accent: string; visible: readonly ParamField[]; schema: ParamSchema; meta: Record<string, unknown> | undefined; onMeta: MetaPatch }) {
+  const [collapsed, setCollapsed] = useState(group.collapsed ?? false);
+  return <RuneView gap={4} padding={5} border={{ width: 1, color: "#ffffff14" }} radius={6}>
+    <EditorRuneButton icon={collapsed ? "chevronRight" : "chevronDown"} expanded={!collapsed}
+      label={group.label} color={accent} run={() => setCollapsed(!collapsed)} />
+    {collapsed ? null : <RuneView gap={6}>
+      {visible.filter(field => field.group === group.id).map(field => <FieldRow key={field.key} field={field} meta={meta} schema={schema} onMeta={onMeta} />)}
+      {childParamGroups(schema, group.id).filter(child => groupHasFields(schema, child.id, visible)).map(child => <GroupSection key={child.id} group={child} accent={accent} visible={visible} schema={schema} meta={meta} onMeta={onMeta} />)}
+    </RuneView>}
+  </RuneView>;
+}
+
+export function SchemaInspector({ schema, label, accent = "#34d399", note, meta, onMeta, hideKeys }: {
+  schema: ParamSchema; label: string; accent?: string; note?: string | undefined; meta: Record<string, unknown> | undefined; onMeta: MetaPatch; hideKeys?: readonly string[];
 }) {
-  const groups = schema.groups ?? [];
-  const grouped = new Set(groups.map((group) => group.id));
-  const backed = presetBackedMeta(schema, meta);
-  const hidden = hideKeys === undefined || hideKeys.length === 0 ? null : new Set(hideKeys);
-  const visible = hidden === null ? schema.fields : schema.fields.filter((field) => !hidden.has(field.key));
-  // Fields with no group (or a group not declared in schema.groups) render first, headerless.
-  const ungrouped = visible.filter((field) => field.group === undefined || !grouped.has(field.group));
-  return (
-    <div className="space-y-2 rounded-lg border p-2.5" style={{ borderColor: `${accent}26`, backgroundColor: `${accent}10` }}>
-      <div className="text-[9px] font-semibold uppercase tracking-[0.14em]" style={{ color: accent }}>
-        {label}
-      </div>
-      <PresetRow schema={schema} meta={backed} onMeta={onMeta} />
-      {ungrouped.map((field) =>
-        field.type === "action" ? (
-          <ActionButton key={field.key} field={field} schema={schema} onMeta={onMeta} />
-        ) : (
-          <FieldRow key={field.key} field={field} meta={backed} onMeta={onMeta} />
-        ),
-      )}
-      {childParamGroups(schema, undefined)
-        .filter((group) => groupHasFields(schema, group.id, visible))
-        .map((group) => (
-          <GroupSection key={group.id} group={group} accent={accent} visible={visible} schema={schema} meta={backed} onMeta={onMeta} />
-        ))}
-      {note !== undefined && note.length > 0 ? <div className="text-[10px] text-neutral-500">{note}</div> : null}
-    </div>
-  );
+  const groups = schema.groups ?? [], grouped = new Set(groups.map(group => group.id));
+  const backed = presetBackedMeta(schema, meta), hidden = new Set(hideKeys ?? []);
+  const visible = schema.fields.filter(field => !hidden.has(field.key));
+  const presets = schema.presets ?? [], key = schema.presetKey;
+  const headings = [...new Set(presets.flatMap(preset => preset.group === undefined ? [] : [preset.group]))];
+  const orderedPresets = [...presets.filter(preset => preset.group === undefined), ...headings.flatMap(heading => presets.filter(preset => preset.group === heading))];
+  const current = key === undefined ? undefined : backed?.[key];
+  return <RuneView gap={7} padding={10} border={{ width: 1, color: `${accent}26` }} fill={`${accent}10`} radius={8}>
+    <RuneLabel value={label} size={10} weight={600} color={accent} />
+    {presets.length === 0 ? null : <RuneSelectField label={key ?? "preset"} value={typeof current === "string" ? current : "apply preset…"}
+      options={orderedPresets.map(preset => ({ value: preset.id, label: `${preset.group === undefined ? "" : `${preset.group}: `}${preset.label ?? preset.id}` }))}
+      onChange={id => { const preset = presets.find(entry => entry.id === id); if (preset !== undefined) onMeta(key === undefined ? { ...preset.values } : { ...preset.values, [key]: id }, `preset:${id}`); }} />}
+    {visible.filter(field => field.group === undefined || !grouped.has(field.group)).map(field => <FieldRow key={field.key} field={field} meta={backed} schema={schema} onMeta={onMeta} />)}
+    {childParamGroups(schema, undefined).filter(group => groupHasFields(schema, group.id, visible)).map(group => <GroupSection key={group.id} group={group} accent={accent} visible={visible} schema={schema} meta={backed} onMeta={onMeta} />)}
+    {note === undefined || note.length === 0 ? null : <RuneLabel value={note} size={10} color={micro} />}
+  </RuneView>;
 }

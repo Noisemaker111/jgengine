@@ -1,21 +1,13 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { useMemo, useState } from "@jgengine/core/ui/jsx";
+import { RuneField, RuneLabel, RuneView } from "@jgengine/core/ui/rune/primitives.view";
 
+import { EditorMenuSurface } from "./EditorContextMenu";
 import type { ParentCandidate } from "./parentCandidates";
-import { FOCUS_RING, INPUT_CLS, NUMERIC } from "./shell/theme";
+import { EditorRuneButton, editorRuneTheme } from "./shell/runeChrome";
 
-/**
- * Searchable parent-target menu for hierarchy / viewport "Parent to…".
- * Parent owns candidate list (cycle-safe) and the set_parent write.
- * @internal
- */
-export function ParentPickerMenu({
-  x,
-  y,
-  candidates,
-  onPick,
-  onClose,
-}: {
+/** Searchable, cycle-safe parent targets supplied by the host. @internal */
+export function ParentPickerMenu({ x, y, candidates, onPick, onClose }: {
   x: number;
   y: number;
   candidates: readonly ParentCandidate[];
@@ -23,85 +15,31 @@ export function ParentPickerMenu({
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
-
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (q.length === 0) return candidates;
-    return candidates.filter(
-      (entry) => entry.label.toLowerCase().includes(q) || entry.id.toLowerCase().includes(q),
-    );
+    return q.length === 0 ? candidates : candidates.filter(entry => entry.label.toLowerCase().includes(q) || entry.id.toLowerCase().includes(q));
   }, [candidates, query]);
+  const height = Math.min(288, 66 + Math.max(2, candidates.length + 1) * 27);
 
   return (
-    <>
-      <div
-        className="pointer-events-auto fixed inset-0 z-[60]"
-        onPointerDown={onClose}
-        onContextMenu={(event) => event.preventDefault()}
-      />
-      <div
-        role="menu"
-        aria-label="Parent to object"
-        className="pointer-events-auto fixed z-[61] flex max-h-72 w-64 flex-col overflow-hidden rounded-md border border-white/15 bg-neutral-900/95 shadow-2xl backdrop-blur-sm"
-        style={{ left: x, top: y }}
-        onContextMenu={(event) => event.preventDefault()}
-      >
-        <div className="border-b border-white/10 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/45">
-          Parent to…
-        </div>
-        <div className="border-b border-white/10 p-1.5">
-          <input
-            autoFocus
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                onClose();
-              }
-            }}
-            placeholder="Search objects…"
-            aria-label="Filter parent candidates"
-            className={`h-7 w-full px-2 text-[12px] ${INPUT_CLS} ${FOCUS_RING}`}
-          />
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto py-1">
-          <button
-            type="button"
-            role="menuitem"
-            onPointerDown={(event) => {
-              event.stopPropagation();
-              onPick(null);
-            }}
-            className="flex w-full items-center px-3 py-1.5 text-left text-[13px] text-white/85 hover:bg-cyan-400/20 hover:text-white"
-          >
-            — none (root) —
-          </button>
-          {filtered.length === 0 ? (
-            <div className="px-3 py-2 text-[11px] text-white/40">
-              {candidates.length === 0 ? "No valid parents (would create a cycle)." : "No matches."}
-            </div>
-          ) : (
-            filtered.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                role="menuitem"
-                onPointerDown={(event) => {
-                  event.stopPropagation();
-                  onPick(entry.id);
-                }}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-white/85 hover:bg-cyan-400/20 hover:text-white"
-              >
-                <span className="min-w-0 flex-1 truncate">{entry.label}</span>
-                {entry.label !== entry.id ? (
-                  <span className={`shrink-0 text-[10px] text-white/35 ${NUMERIC}`}>{entry.id}</span>
-                ) : null}
-              </button>
-            ))
-          )}
-        </div>
-      </div>
-    </>
+    <EditorMenuSurface x={x} y={y} width={270} height={height} title="Parent to…" onClose={onClose}>
+      <RuneView padding={5} shrink={false}>
+        <RuneField autoFocus value={query} onChange={setQuery} label="Filter parent candidates" placeholder="Search objects…"
+          onFieldLeave={reason => { if (reason === "escape") onClose(); }} onContextMenu={() => {}}
+          height={28} padding={[0, 6, 0, 6]} fill="#15181e" radius={4} border={{ width: 1, color: editorRuneTheme.colors.line }} />
+      </RuneView>
+      <RuneView scroll grow={1} minHeight={0} width={{ fraction: 1 }} padding={4}>
+        <EditorRuneButton label="— none (root) —" width={{ fraction: 1 }} height={27} justify="start" padding={[0, 7, 0, 7]}
+          onContextMenu={() => {}} run={() => onPick(null)} />
+        {filtered.length === 0 ? <RuneLabel value={candidates.length === 0 ? "No valid parents (would create a cycle)." : "No matches."}
+          size={11} color={editorRuneTheme.colors.muted} padding={7} /> : filtered.map(entry => (
+          <EditorRuneButton key={entry.id} accessibleLabel={entry.label === entry.id ? entry.id : `${entry.label} (${entry.id})`}
+            width={{ fraction: 1 }} height={27} justify="start" padding={[0, 7, 0, 7]} onContextMenu={() => {}} run={() => onPick(entry.id)}>
+            <RuneLabel value={entry.label} grow={1} shrink minWidth={0} height={15} size={12} clip />
+            {entry.label === entry.id ? null : <RuneLabel value={entry.id} maxWidth={96} height={13} size={10} mono clip color={editorRuneTheme.colors.muted} />}
+          </EditorRuneButton>
+        ))}
+      </RuneView>
+    </EditorMenuSurface>
   );
 }

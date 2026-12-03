@@ -16,6 +16,7 @@ function mockHost() {
     add_fonts: (urls) => calls.push(`add_fonts:${urls}`),
     patch_layer_native: (id) => calls.push(`patch_layer_native:${id}`),
     scroll_native_into_view: () => {},
+    scroll_native_to: (id, x, y) => calls.push(`scroll_native_to:${id}:${x}:${y}`),
     focus_native: () => {},
     blur_native: () => {},
     values_changed: () => calls.push("values_changed"),
@@ -87,6 +88,24 @@ test("per-layer revisions gate nativeRects updates and shared frame modal state 
   } finally {
     a.ui.destroy();
     b.ui.destroy();
+  }
+});
+
+test("a scroll seek addresses the viewport, and its reports reach the Rune layer", () => {
+  const host = mockHost();
+  const layer = RuneUi.createForTest(host.canvas, host.api, host.memory, 40);
+  try {
+    const seen: unknown[] = [];
+    layer.ui.on("n-viewport", event => seen.push(event.scroll));
+    layer.ui.scrollNativeTo("n-viewport", 0, 1200);
+    expect(host.calls.at(-1)).toBe("scroll_native_to:n-viewport:0:1200");
+    layer.onFrame(JSON.stringify({
+      revisions: [], regions: [], modal: false,
+      events: [{ id: "n-viewport", kind: "scroll", scroll: [0, 1200, 200, 100, 200, 5000] }],
+    }));
+    expect(seen).toEqual([[0, 1200, 200, 100, 200, 5000]]);
+  } finally {
+    layer.ui.destroy();
   }
 });
 

@@ -101,6 +101,7 @@ pub struct Props {
     text_slots: Option<TextSlots>,
     direction: Option<String>,
     scroll: bool,
+    watch_scroll: bool,
     svg: Option<String>,
     image: Option<String>,
     fit: Option<String>,
@@ -181,6 +182,10 @@ fn build_element(node: &Element, s: &Ui) -> El {
             // The fade marks an edge with more content past it; at rest the web's overlay scroll
             // bar is hidden, so without it a clipped list reads as complete.
             e = e.scroll(ScrollSpec { stick_bottom: false }).scroll_edge_fade(SCROLL_FADE).scroll_margin(SCROLL_FADE).hit().child(inner);
+            if p.watch_scroll {
+                let id = node.id.clone();
+                e = e.on_scroll_offset(move |at| crate::emit_scroll(&id, at));
+            }
         } else {
             for ElementNode::Native(child) in &node.children { e = e.child(build(child, s)); }
         }

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { creatorAppFixture, runeClick, runeText, type CreatorAppSession } from "../../../scripts/creator-app-fixture";
+import { creatorAppFixture, runeClick, runeFill, runeText, type CreatorAppSession } from "../../../scripts/creator-app-fixture";
 
 setDefaultTimeout(30_000);
 
@@ -13,7 +13,7 @@ beforeAll(async () => {
   await page.getByRole("button", { name: "Create or edit", exact: true }).click();
   await page.getByRole("button", { name: "Edit Cloud course", exact: true }).click();
   await runeText(page, "Save");
-  await page.getByRole("treeitem").filter({ hasText: "Saved start 1" }).waitFor();
+  await page.getByRole("treeitem", { name: "Saved start 1" }).waitFor();
 }, 120000);
 
 afterAll(() => fixture.stop());
@@ -47,7 +47,7 @@ test("native export round-trips through validated import and rejects an over-bud
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("creator-fixture:v1")!).documents.length)).toBe(1);
   await page.getByLabel("Import scene JSON", { exact: true }).setInputFiles(exported);
   await shown(page, "Save");
-  await page.getByRole("treeitem").filter({ hasText: "Saved start 1" }).waitFor();
+  await page.getByRole("treeitem", { name: "Saved start 1" }).waitFor();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("creator-fixture:v1")!).documents.length)).toBe(2);
   expect(session.errors).toEqual([]);
 }, 60000);
@@ -72,8 +72,8 @@ function renderFrames(count: number): Promise<void> {
 
 test("unsaved and pending failed saves survive native play, pause, resume and return", async () => {
   const { page } = session;
-  await page.getByRole("treeitem").filter({ hasText: "Saved start 1" }).last().getByRole("button").first().click({ force: true });
-  await page.getByRole("textbox", { name: "Object name" }).fill("Unsaved pending");
+  await runeClick(page, "Saved start 1");
+  await runeFill(page, "Object name", "Unsaved pending");
   await runeText(page, "Unsaved changes");
   await press(page, "Play");
   await shown(page, "Pause simulation");

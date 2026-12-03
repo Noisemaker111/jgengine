@@ -113,6 +113,16 @@ pub(crate) fn emit(id: &str, kind: &'static str, value: Option<f32>, text: Optio
     wake();
 }
 
+pub(crate) fn emit_scroll(id: &str, at: rune::ScrollPos) {
+    let [x, y] = at.offset;
+    let [width, height] = at.viewport;
+    let [max_x, max_y] = at.max;
+    EVENTS.with(|events| events.borrow_mut().push(UiEvent {
+        id: id.to_owned(), kind: "scroll", value: None, text: None,
+        scroll: Some([x, y, width, height, width + max_x, height + max_y]),
+    }));
+}
+
 /// Ask for one more frame from outside a handler (an image or font finished decoding).
 pub(crate) fn wake() {
     #[cfg(target_arch = "wasm32")]
@@ -475,6 +485,19 @@ pub fn scroll_native_into_view(id: &str) {
         if let Some(handle) = handle.borrow().as_ref() {
             let id = id.to_owned();
             handle.update(move |_: &mut Ui, tx: &mut Tx| { tx.live_only(); tx.scroll_into_view(id); });
+        }
+    });
+}
+
+/// Seek a keyed native viewport without mounting the destination row first.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn scroll_native_to(id: &str, x: f32, y: f32) {
+    if !x.is_finite() || !y.is_finite() { return; }
+    HANDLE.with(|handle| {
+        if let Some(handle) = handle.borrow().as_ref() {
+            let id = id.to_owned();
+            handle.update(move |_: &mut Ui, tx: &mut Tx| { tx.live_only(); tx.scroll_to_instant(id, x, y); });
         }
     });
 }

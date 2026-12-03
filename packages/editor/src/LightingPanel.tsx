@@ -5,11 +5,15 @@ import type { EditorColorGrading, EditorDocument, EditorEnvironment, EditorLight
 import { bakeLightProbe } from "@jgengine/core/editor/environment";
 import { editorDocumentBounds } from "@jgengine/core/editor/document";
 import { GRASS_STYLE_SCHEMA, resolveGrassStyle } from "@jgengine/core/grass/grassStyle";
-import { resolveVolumetricClouds, VOLUMETRIC_CLOUDS_SCHEMA, type VolumetricCloudsConfig } from "@jgengine/core/sky/volumetricClouds";
+import { resolveVolumetricClouds, VOLUMETRIC_CLOUDS_SCHEMA } from "@jgengine/core/sky/volumetricClouds";
 
-import { SliderRow } from "./chromeFields";
+import { RuneView } from "@jgengine/core/ui/rune/primitives.view";
+
+import { EditorRuneButton, editorRuneTheme } from "./shell/runeChrome";
+import { RuneColorInput } from "./shell/RuneColorInput";
+import { RuneNumberField, RuneTextField } from "./shell/runeFields";
+import { RuneWorkspacePanel, WorkspaceLabel, WorkspaceNote, WorkspaceRange, WorkspaceSelect, WorkspaceToggle } from "./shell/runeWorkspaceFields";
 import { NestedSchemaSection } from "./NestedSchemaSection";
-import { BORDER, CONTROL, CONTROL_ACTIVE, FOCUS_RING, INPUT_CLS, MICRO_LABEL, PANEL_BG } from "./shell/theme";
 
 const PRESETS: readonly { id: EditorSkyPreset; label: string; hint: string }[] = [
   { id: "day", label: "Day", hint: "Clear daylight sky" },
@@ -74,485 +78,249 @@ function newProbe(doc: EditorDocument, index: number): EditorLightProbe {
  *
  * @internal
  */
-export function LightingPanel({ session }: { session: EditorSession }) {
+export function LightingPanel({ session, width, height }: { session: EditorSession; width: number; height: number }) {
   const state = useSyncExternalStore(session.subscribe, session.getState, session.getState);
   const env = state.document.environment;
   const display = readDisplay(env);
-  const authored = env !== undefined;
   const source = env?.source;
   const pointLights = env?.pointLights ?? [];
   const probes = env?.probes ?? [];
   const grading = env?.grading;
   const exposure = grading?.autoExposure;
-
-  const setGrading = (next: EditorColorGrading | undefined) => {
-    const base: EditorEnvironment = { ...(env ?? {}) };
-    if (next === undefined || Object.keys(next).length === 0) delete base.grading;
-    else base.grading = next;
-    commit(Object.keys(base).length === 0 ? undefined : base, "env:grading");
-  };
-
-  const patchGrading = (partial: EditorColorGrading) => {
-    const next: EditorColorGrading = { ...(grading ?? {}), ...partial };
-    for (const key of Object.keys(next) as (keyof EditorColorGrading)[]) {
-      if (next[key] === undefined) delete next[key];
-    }
-    setGrading(next);
-  };
-
   const clouds = env?.volumetricClouds;
-  const setClouds = (next: VolumetricCloudsConfig | undefined, coalesce: string) => {
-    const base: EditorEnvironment = { ...(env ?? {}) };
-    if (next === undefined) delete base.volumetricClouds;
-    else base.volumetricClouds = next;
-    commit(Object.keys(base).length === 0 ? undefined : base, coalesce);
-  };
+  const current = () => session.getState().document.environment;
+  const { line, amber } = editorRuneTheme.colors;
 
   const commit = (next: EditorEnvironment | undefined, coalesce?: string) => {
     session.dispatch({ type: "setEnvironment", environment: next }, coalesce === undefined ? undefined : { coalesce });
   };
 
-  const patch = (partial: EditorEnvironment, coalesce?: string) => {
-    const base: EditorEnvironment = {
-      ...(env ?? {}),
-      ...partial,
-    };
-    // Keep fog merged so scrubbing near/far doesn't drop color.
-    if (partial.fog !== undefined || env?.fog !== undefined) {
-      base.fog = { ...(env?.fog ?? {}), ...(partial.fog ?? {}) };
-      if (Object.keys(base.fog).length === 0) delete base.fog;
-    }
-    commit(base, coalesce);
+  const set = <K extends keyof EditorEnvironment,>(key: K, value: EditorEnvironment[K], coalesce: string) => {
+    const next = { ...current() };
+    if (value === undefined) delete next[key];
+    else next[key] = value;
+    commit(Object.keys(next).length === 0 ? undefined : next, coalesce);
   };
 
+  const patchGrading = (partial: EditorColorGrading) => {
+    const next = { ...current()?.grading, ...partial };
+    for (const key of Object.keys(next) as (keyof EditorColorGrading)[]) {
+      if (next[key] === undefined) delete next[key];
+    }
+    set("grading", Object.keys(next).length === 0 ? undefined : next, "env:grading");
+  };
+
+  const patchFog = (partial: { near?: number; far?: number; color?: string | undefined }, coalesce: string) => {
+    const { color, ...range } = { ...current()?.fog, ...partial };
+    const next = color === undefined ? range : { ...range, color };
+    set("fog", Object.keys(next).length === 0 ? undefined : next, coalesce);
+  };
+
+  const patchLight = (index: number, partial: Partial<(typeof pointLights)[number]>) => {
+    const lights = current()?.pointLights;
+    if (lights?.[index] === undefined) return;
+    set("pointLights", lights.map((light, i) => i === index ? { ...light, ...partial } : light), "env:pointLights");
+  };
+
+  const patchProbe = (index: number, update: (probe: EditorLightProbe) => EditorLightProbe) => {
+    const volumes = current()?.probes;
+    if (volumes?.[index] === undefined) return;
+    set("probes", volumes.map((probe, i) => i === index ? update(probe) : probe), "env:probes");
+  };
+
+  const degrees = (value: number) => `${Math.round(value)}°`;
+  const meters = (value: number) => `${Math.round(value)}m`;
+  const multiplier = (value: number) => `${value.toFixed(2)}×`;
+  const section = { gap: 5, padding: [7, 0, 0, 0] as const, border: { width: 1, color: line } };
+  const card = { gap: 4, padding: 5, border: { width: 1, color: line }, radius: 5 };
+
   return (
-    <div className={`pointer-events-auto absolute left-2.5 top-2 z-30 flex w-72 flex-col gap-2 rounded-[8px] border ${BORDER} ${PANEL_BG} p-2.5 shadow-xl shadow-black/40`}>
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <div className="text-[12px] font-medium text-neutral-100">Lighting</div>
-          <div className="text-[10px] text-neutral-500">
-            {authored ? "Scene document environment" : "Defaults shown — first edit authors the bag"}
-          </div>
-        </div>
-        {authored ? (
-          <button
-            type="button"
-            className={`${CONTROL} px-2 py-1 text-[10px]`}
-            title="Clear authored environment so world.ts fallbacks apply"
-            onClick={() => commit(undefined)}
-          >
-            Clear
-          </button>
-        ) : null}
-      </div>
-
-      <section className="space-y-1.5">
-        <span className={MICRO_LABEL}>Sky preset</span>
-        <div className="grid grid-cols-3 gap-1">
-          {PRESETS.map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              title={entry.hint}
-              className={`rounded-[5px] px-1.5 py-1 text-[11px] transition-colors ${FOCUS_RING} ${
-                display.preset === entry.id && (authored || entry.id === DISPLAY_DEFAULTS.preset)
-                  ? CONTROL_ACTIVE
-                  : CONTROL
-              }`}
-              onClick={() => patch({ preset: entry.id }, "env:preset")}
-            >
-              {entry.label}
-            </button>
+    <RuneWorkspacePanel label="Lighting" width={width} height={height} actions={env === undefined ? null :
+      <EditorRuneButton label="Clear" accessibleLabel="Clear authored environment" variant="button" height={25}
+        tooltip="Clear authored environment so world.ts fallbacks apply" run={() => commit(undefined)} />
+    }>
+      <WorkspaceNote>{env === undefined ? "Defaults shown — first edit authors the bag" : "Scene document environment"}</WorkspaceNote>
+      <RuneView gap={5}>
+        <WorkspaceLabel>Sky preset</WorkspaceLabel>
+        <RuneView layout="row" gap={4}>
+          {PRESETS.map(entry => (
+            <EditorRuneButton key={entry.id} label={entry.label} tooltip={entry.hint} active={display.preset === entry.id}
+              variant="button" height={26} grow={1} run={() => set("preset", entry.id, "env:preset")} />
           ))}
-        </div>
-        <label className="flex items-center gap-1.5 text-[11px] text-neutral-400">
-          <input
-            type="checkbox"
-            className="accent-cyan-400"
-            checked={display.timeOfDay}
-            onChange={(event) => patch({ timeOfDay: event.target.checked }, "env:tod")}
-          />
-          Drive from time of day
-        </label>
-      </section>
+        </RuneView>
+        <WorkspaceToggle label="Drive from time of day" value={display.timeOfDay} onChange={value => set("timeOfDay", value, "env:tod")} />
+      </RuneView>
 
-      <section className="space-y-1.5 border-t border-white/[0.05] pt-2">
-        <NestedSchemaSection
-          schema={GRASS_STYLE_SCHEMA}
-          label="Grass style"
-          accent="#7fbf4d"
+      <RuneView {...section}>
+        <NestedSchemaSection schema={GRASS_STYLE_SCHEMA} label="Grass style" accent="#7fbf4d"
           note="How every grass and ground-cover patch in the scene is drawn, cartoon to photoreal; a patch's own style overrides it."
-          authored={env?.grassStyle}
-          effective={{ ...resolveGrassStyle(undefined, env?.grassStyle, undefined) }}
-          onChange={(next, coalesce) => {
-            const base: EditorEnvironment = { ...(env ?? {}) };
-            if (next === undefined) delete base.grassStyle;
-            else base.grassStyle = next;
-            commit(Object.keys(base).length === 0 ? undefined : base, `env:grassStyle:${coalesce}`);
-          }}
-        />
-      </section>
+          authored={env?.grassStyle} effective={{ ...resolveGrassStyle(undefined, env?.grassStyle, undefined) }}
+          onChange={(next, coalesce) => set("grassStyle", next, `env:grassStyle:${coalesce}`)} />
+      </RuneView>
 
-      <section className="space-y-1.5 border-t border-white/[0.05] pt-2">
-        <label className="flex items-center gap-1.5 text-[11px] text-neutral-400">
-          <input
-            type="checkbox"
-            className="accent-cyan-400"
-            checked={clouds !== undefined}
-            onChange={(event) => setClouds(event.target.checked ? {} : undefined, "env:clouds:toggle")}
-          />
-          Volumetric clouds
-        </label>
+      <RuneView {...section}>
+        <WorkspaceToggle label="Volumetric clouds" value={clouds !== undefined}
+          onChange={enabled => set("volumetricClouds", enabled ? {} : undefined, "env:clouds:toggle")} />
         {clouds === undefined ? null : (
-          <NestedSchemaSection
-            schema={VOLUMETRIC_CLOUDS_SCHEMA}
-            label="Cloud layer"
-            accent="#9cc4e4"
+          <NestedSchemaSection schema={VOLUMETRIC_CLOUDS_SCHEMA} label="Cloud layer" accent="#9cc4e4"
             note="The raymarched cloud deck; the weather's cloud cover thickens it. Clear resets it to the engine defaults."
-            authored={{ ...clouds }}
-            effective={{ ...resolveVolumetricClouds(clouds) }}
-            onChange={(next, coalesce) => setClouds(next ?? {}, `env:clouds:${coalesce}`)}
-          />
+            authored={{ ...clouds }} effective={{ ...resolveVolumetricClouds(clouds) }}
+            onChange={(next, coalesce) => set("volumetricClouds", next ?? {}, `env:clouds:${coalesce}`)} />
         )}
-      </section>
+      </RuneView>
 
-      <section className="space-y-1.5 border-t border-white/[0.05] pt-2">
-        <div className="flex items-center justify-between">
-          <span className={MICRO_LABEL}>Point lights</span>
-          <button
-            type="button"
-            className={`${CONTROL} px-2 py-1 text-[10px]`}
-            onClick={() => patch({ pointLights: [...pointLights, { position: [0, 3, 0], color: "#ffd6a0", intensity: 2, distance: 12, decay: 2 }] }, "env:pointLights")}
-          >
-            Add
-          </button>
-        </div>
-        {pointLights.length > 8 ? <div className="text-[10px] text-amber-300">Runtime budget: 8 point lights; extras are clamped.</div> : null}
-        {pointLights.map((light, index) => (
-          <div key={index} className="rounded border border-white/[0.06] p-1.5">
-            <div className="mb-1 flex items-center justify-between text-[10px] text-neutral-400">Light {index + 1}<button type="button" className={`${CONTROL} px-1.5 py-0.5 text-[9px]`} onClick={() => patch({ pointLights: pointLights.filter((_, i) => i !== index) }, "env:pointLights")}>Remove</button></div>
-            <div className="grid grid-cols-3 gap-1">
-              {(["x", "y", "z"] as const).map((axis, axisIndex) => (
-                <input key={axis} type="number" className={`w-full px-1 py-1 ${INPUT_CLS}`} value={light.position[axisIndex]} aria-label={`Light ${index + 1} ${axis}`} onChange={(event) => { const position = [...light.position] as [number, number, number]; position[axisIndex] = Number(event.target.value); const next = [...pointLights]; next[index] = { ...light, position }; patch({ pointLights: next }, "env:pointLights"); }} />
-              ))}
-            </div>
-            <div className="mt-1 flex items-center gap-1">
-              <input type="color" value={light.color ?? "#ffffff"} aria-label={`Light ${index + 1} color`} onChange={(event) => { const next = [...pointLights]; next[index] = { ...light, color: event.target.value }; patch({ pointLights: next }, "env:pointLights"); }} />
-              <input type="number" min="0" step="0.1" className={`w-20 px-1 py-1 ${INPUT_CLS}`} value={light.intensity ?? 1} aria-label={`Light ${index + 1} intensity`} onChange={(event) => { const next = [...pointLights]; next[index] = { ...light, intensity: Number(event.target.value) }; patch({ pointLights: next }, "env:pointLights"); }} />
-            </div>
-          </div>
-        ))}
-      </section>
+      <RuneView {...section}>
+        <RuneView layout="row" items="center" justify="between">
+          <WorkspaceLabel>Point lights</WorkspaceLabel>
+          <EditorRuneButton label="Add" accessibleLabel="Add point light" variant="button" height={25}
+            run={() => set("pointLights", [...pointLights, { position: [0, 3, 0], color: "#ffd6a0", intensity: 2, distance: 12, decay: 2 }], "env:pointLights")} />
+        </RuneView>
+        {pointLights.length > 8 ? <WorkspaceNote color={amber}>Runtime budget: 8 point lights; extras are clamped.</WorkspaceNote> : null}
+        {pointLights.map((light, index) => {
+          const label = `Light ${index + 1}`;
+          return (
+            <RuneView key={index} role="group" label={label} {...card}>
+              <RuneView layout="row" items="center" justify="between">
+                <WorkspaceLabel>{label}</WorkspaceLabel>
+                <EditorRuneButton label="Remove" accessibleLabel={`Remove ${label}`} variant="button" height={25}
+                  run={() => set("pointLights", pointLights.filter((_, i) => i !== index), "env:pointLights")} />
+              </RuneView>
+              <RuneView layout="row" gap={4}>
+                {(["x", "y", "z"] as const).map((axis, axisIndex) => (
+                  <RuneNumberField key={axis} label={axis.toUpperCase()} axis={axis} step={1} value={light.position[axisIndex]!}
+                    onCommit={value => {
+                      const position = [...(current()?.pointLights?.[index]?.position ?? light.position)] as [number, number, number];
+                      position[axisIndex] = value;
+                      patchLight(index, { position });
+                    }} />
+                ))}
+              </RuneView>
+              <WorkspaceLabel>Color</WorkspaceLabel>
+              <RuneColorInput label={`${label} color`} value={light.color ?? "#ffffff"} fallback="#ffffff"
+                onChange={color => patchLight(index, { color })} />
+              <RuneNumberField label="Intensity" value={light.intensity ?? 1} min={0} onCommit={intensity => patchLight(index, { intensity })} />
+            </RuneView>
+          );
+        })}
+      </RuneView>
 
-      <section className="space-y-1.5 border-t border-white/[0.05] pt-2">
-        <span className={MICRO_LABEL}>Environment source</span>
-        <select
-          className={`w-full px-2 py-1 ${INPUT_CLS}`}
-          value={source?.kind ?? "gradient"}
-          onChange={(event) => {
-            const kind = event.target.value as EnvironmentSource["kind"];
-            const nextSource: EnvironmentSource = kind === "gradient"
-              ? { kind, sky: "#87b5e0", ground: "#3d4a38" }
-              : kind === "hdri" ? { kind, url: "" } : { kind, urls: ["", "", "", "", "", ""] };
-            patch({ source: nextSource }, "env:source");
-          }}
-        >
-          <option value="gradient">Gradient</option><option value="hdri">HDRI / EXR</option><option value="cube">Cube map</option>
-        </select>
+      <RuneView {...section}>
+        <WorkspaceSelect label="Environment source" value={source?.kind ?? "gradient"} options={SOURCE_OPTIONS} onChange={kind => {
+          const nextSource: EnvironmentSource = kind === "gradient"
+            ? { kind, sky: "#87b5e0", ground: "#3d4a38" }
+            : kind === "hdri" ? { kind, url: "" } : { kind: "cube", urls: ["", "", "", "", "", ""] };
+          set("source", nextSource, "env:source");
+        }} />
         {source?.kind === "hdri" ? (
-          <input className={`w-full px-2 py-1 ${INPUT_CLS}`} placeholder="https://…/environment.hdr" value={source.url} onChange={(event) => patch({ source: { ...source, url: event.target.value } }, "env:sourceUrl")} />
+          <RuneTextField label="HDRI URL" placeholder="https://…/environment.hdr" value={source.url}
+            onChange={url => set("source", { ...source, url }, "env:sourceUrl")} />
         ) : null}
         {source?.kind === "cube" ? (
-          <input className={`w-full px-2 py-1 ${INPUT_CLS}`} placeholder=" six face URLs, comma-separated" value={source.urls.join(",")} onChange={(event) => patch({ source: { ...source, urls: event.target.value.split(",").slice(0, 6) as [string, string, string, string, string, string] } }, "env:sourceCube")} />
+          <RuneTextField label="Face URLs" placeholder="Six URLs, comma-separated" value={source.urls.join(",")}
+            onChange={value => set("source", { ...source, urls: value.split(",").slice(0, 6) as [string, string, string, string, string, string] }, "env:sourceCube")} />
         ) : null}
-      </section>
+      </RuneView>
 
-      <section className="space-y-1.5 border-t border-white/[0.05] pt-2">
-        <div className="flex items-center justify-between">
-          <span className={MICRO_LABEL}>Light probes</span>
-          <div className="flex gap-1">
-            <button
-              type="button"
-              className={`${CONTROL} px-2 py-1 text-[10px]`}
-              title="Add an irradiance volume around the scene centre, then bake it"
-              onClick={() => patch({ probes: [...probes, newProbe(state.document, probes.length)] }, "env:probes")}
-            >
-              Add
-            </button>
-            <button
-              type="button"
-              className={`${CONTROL} px-2 py-1 text-[10px]`}
-              disabled={probes.length === 0}
-              title="Re-bake every volume from the document's lamps and its authored fill"
-              onClick={() => commit({ ...(env ?? {}), probes: probes.map((probe) => bakeLightProbe(probe, state.document)) }, "env:probes")}
-            >
-              Bake
-            </button>
-          </div>
-        </div>
-        <div className="text-[10px] text-neutral-500">
-          Ambient baked per volume: interiors take their own fill instead of the sky's.
-        </div>
+      <RuneView {...section}>
+        <RuneView layout="row" items="center" justify="between" gap={4}>
+          <WorkspaceLabel>Light probes</WorkspaceLabel>
+          <RuneView layout="row" gap={4}>
+            <EditorRuneButton label="Add" accessibleLabel="Add light probe" variant="button" height={25}
+              tooltip="Add an irradiance volume around the scene centre, then bake it"
+              run={() => set("probes", [...probes, newProbe(state.document, probes.length)], "env:probes")} />
+            <EditorRuneButton label="Bake" accessibleLabel="Bake all light probes" variant="button" height={25} disabled={probes.length === 0}
+              tooltip="Re-bake every volume from the document's lamps and its authored fill"
+              run={() => set("probes", probes.map(probe => bakeLightProbe(probe, state.document)), "env:probes")} />
+          </RuneView>
+        </RuneView>
+        <WorkspaceNote>Ambient baked per volume: interiors take their own fill instead of the sky's.</WorkspaceNote>
         {probes.map((probe, index) => (
-          <div key={probe.id} className="rounded border border-white/[0.06] p-1.5">
-            <div className="mb-1 flex items-center justify-between text-[10px] text-neutral-400">
-              <span>{probe.label ?? probe.id}</span>
-              <div className="flex gap-1">
-                <button
-                  type="button"
-                  className={`${CONTROL} px-1.5 py-0.5 text-[9px]`}
-                  title="Bake this volume from the document's lamps"
-                  onClick={() => {
-                    const next = [...probes];
-                    next[index] = bakeLightProbe(probe, state.document);
-                    patch({ probes: next }, "env:probes");
-                  }}
-                >
-                  Bake
-                </button>
-                <button
-                  type="button"
-                  className={`${CONTROL} px-1.5 py-0.5 text-[9px]`}
-                  onClick={() => patch({ probes: probes.filter((_, i) => i !== index) }, "env:probes")}
-                >
-                  Remove
-                </button>
-              </div>
-            </div>
-            <SliderRow
-              label="sky reach"
-              value={probe.bake?.skyVisibility ?? 0.4}
-              min={0}
-              max={1}
-              step={0.05}
-              format={(v) => (v <= 0.001 ? "enclosed" : v.toFixed(2))}
-              onChange={(value) => {
-                const next = [...probes];
-                next[index] = { ...probe, bake: { ...(probe.bake ?? {}), skyVisibility: value } };
-                patch({ probes: next }, "env:probes");
-              }}
-            />
-            <div className="text-[9px] text-neutral-500">
-              {probe.samples === undefined ? "not baked" : `${probe.resolution.join("×")} probes baked`} · {probe.size.map((extent) => Math.round(extent)).join("×")} m
-            </div>
-          </div>
+          <RuneView key={probe.id} {...card}>
+            <WorkspaceLabel>{probe.label ?? probe.id}</WorkspaceLabel>
+            <RuneView layout="row" gap={4}>
+              <EditorRuneButton label="Bake" accessibleLabel={`Bake ${probe.label ?? probe.id}`} variant="button" height={25}
+                tooltip="Bake this volume from the document's lamps" run={() => patchProbe(index, value => bakeLightProbe(value, session.getState().document))} />
+              <EditorRuneButton label="Remove" accessibleLabel={`Remove ${probe.label ?? probe.id}`} variant="button" height={25}
+                run={() => set("probes", probes.filter((_, i) => i !== index), "env:probes")} />
+            </RuneView>
+            <WorkspaceRange label="Sky reach" value={probe.bake?.skyVisibility ?? 0.4} min={0} max={1} step={0.05}
+              format={value => value <= 0.001 ? "enclosed" : value.toFixed(2)}
+              onChange={skyVisibility => patchProbe(index, value => ({ ...value, bake: { ...value.bake, skyVisibility } }))} />
+            <WorkspaceNote>{`${probe.samples === undefined ? "not baked" : `${probe.resolution.join("×")} probes baked`} · ${probe.size.map(extent => Math.round(extent)).join("×")} m`}</WorkspaceNote>
+          </RuneView>
         ))}
-      </section>
+      </RuneView>
 
-      <section className="space-y-1.5 border-t border-white/[0.05] pt-2">
-        <span className={MICRO_LABEL}>Sun &amp; ambient</span>
-        <SliderRow
-          label="sun"
-          value={display.sunIntensity}
-          min={0}
-          max={3}
-          step={0.05}
-          onChange={(value) => patch({ sunIntensity: value }, "env:sun")}
-          format={(v) => v.toFixed(2)}
-        />
-        <SliderRow
-          label="ambient"
-          value={display.ambientIntensity}
-          min={0}
-          max={2}
-          step={0.05}
-          onChange={(value) => patch({ ambientIntensity: value }, "env:ambient")}
-          format={(v) => v.toFixed(2)}
-        />
-        <SliderRow
-          label="bearing"
-          value={display.sunAzimuth}
-          min={0}
-          max={360}
-          step={1}
-          onChange={(value) => patch({ sunAzimuth: value }, "env:sunAzimuth")}
-          format={(v) => `${Math.round(v)}°`}
-        />
-        <SliderRow
-          label="height"
-          value={display.sunElevation}
-          min={0}
-          max={90}
-          step={1}
-          onChange={(value) => patch({ sunElevation: value }, "env:sunElevation")}
-          format={(v) => `${Math.round(v)}°`}
-        />
-      </section>
+      <RuneView {...section}>
+        <WorkspaceLabel>Sun & ambient</WorkspaceLabel>
+        <WorkspaceRange label="Sun" value={display.sunIntensity} min={0} max={3} step={0.05}
+          onChange={value => set("sunIntensity", value, "env:sun")} />
+        <WorkspaceRange label="Ambient" value={display.ambientIntensity} min={0} max={2} step={0.05}
+          onChange={value => set("ambientIntensity", value, "env:ambient")} />
+        <WorkspaceRange label="Bearing" value={display.sunAzimuth} min={0} max={360} step={1} format={degrees}
+          onChange={value => set("sunAzimuth", value, "env:sunAzimuth")} />
+        <WorkspaceRange label="Height" value={display.sunElevation} min={0} max={90} step={1} format={degrees}
+          onChange={value => set("sunElevation", value, "env:sunElevation")} />
+      </RuneView>
 
-      <section className="space-y-1.5 border-t border-white/[0.05] pt-2">
-        <span className={MICRO_LABEL}>Fog</span>
-        <SliderRow
-          label="near"
-          value={display.fogNear}
-          min={0}
-          max={500}
-          step={1}
-          onChange={(value) => patch({ fog: { near: value } }, "env:fogNear")}
-          format={(v) => `${Math.round(v)}m`}
-        />
-        <SliderRow
-          label="far"
-          value={display.fogFar}
-          min={10}
-          max={2000}
-          step={5}
-          onChange={(value) => patch({ fog: { far: value } }, "env:fogFar")}
-          format={(v) => `${Math.round(v)}m`}
-        />
-        <label className="flex items-center justify-between gap-2">
-          <span className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">color</span>
-          <input
-            type="text"
-            className={`w-36 px-2 py-1 ${INPUT_CLS}`}
-            placeholder="#a8c4d8"
-            value={display.fogColor}
-            onChange={(event) => {
-              const color = event.target.value.trim();
-              const fog = { ...(env?.fog ?? {}) };
-              if (color.length === 0) delete fog.color;
-              else fog.color = color;
-              const next: EditorEnvironment = { ...(env ?? {}) };
-              if (Object.keys(fog).length === 0) delete next.fog;
-              else next.fog = fog;
-              commit(Object.keys(next).length === 0 ? undefined : next, "env:fogColor");
-            }}
-          />
-        </label>
-      </section>
+      <RuneView {...section}>
+        <WorkspaceLabel>Fog</WorkspaceLabel>
+        <WorkspaceRange label="Near" value={display.fogNear} min={0} max={500} step={1} format={meters}
+          onChange={near => patchFog({ near }, "env:fogNear")} />
+        <WorkspaceRange label="Far" value={display.fogFar} min={10} max={2000} step={5} format={meters}
+          onChange={far => patchFog({ far }, "env:fogFar")} />
+        <RuneTextField label="Fog color" placeholder="#a8c4d8" value={display.fogColor}
+          onChange={color => patchFog({ color: color.trim() || undefined }, "env:fogColor")} />
+      </RuneView>
 
-      <section className="space-y-1.5 border-t border-white/[0.05] pt-2">
-        <div className="flex items-center justify-between">
-          <span className={MICRO_LABEL}>Colour grade</span>
+      <RuneView {...section}>
+        <RuneView layout="row" items="center" justify="between">
+          <WorkspaceLabel>Colour grade</WorkspaceLabel>
           {grading === undefined ? null : (
-            <button
-              type="button"
-              className={`${CONTROL} px-2 py-1 text-[10px]`}
-              title="Remove the authored grade; the game's own post chain applies unchanged"
-              onClick={() => setGrading(undefined)}
-            >
-              Clear
-            </button>
+            <EditorRuneButton label="Clear" accessibleLabel="Clear colour grade" variant="button" height={25}
+              tooltip="Remove the authored grade; the game's own post chain applies unchanged" run={() => set("grading", undefined, "env:grading")} />
           )}
-        </div>
-        <div className="text-[10px] text-neutral-500">
-          Baked into a small LUT applied after tone mapping. Swatches tint their band; white leaves it alone.
-        </div>
-        <div className="grid grid-cols-3 gap-1">
-          {([["shadows", "shadows", "#2a3a52"], ["midtones", "mid", "#e8e2d6"], ["highlights", "high", "#ffe9c4"]] as const).map(([key, label, placeholder]) => (
-            <label key={key} className="flex flex-col gap-1 rounded border border-white/[0.06] p-1">
-              <span className="text-[9px] uppercase tracking-wider text-neutral-500">{label}</span>
-              <div className="flex items-center gap-1">
-                <input
-                  type="color"
-                  aria-label={`Grade ${label} tint`}
-                  value={grading?.[key] ?? placeholder}
-                  onChange={(event) => patchGrading({ [key]: event.target.value })}
-                />
-                {grading?.[key] === undefined ? null : (
-                  <button
-                    type="button"
-                    aria-label={`Clear ${label} tint`}
-                    className={`${CONTROL} px-1 py-0.5 text-[9px]`}
-                    onClick={() => patchGrading({ [key]: undefined })}
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-            </label>
-          ))}
-        </div>
-        <SliderRow
-          label="tint"
-          value={grading?.tint ?? 0.45}
-          min={0}
-          max={1}
-          step={0.01}
-          onChange={(value) => patchGrading({ tint: value })}
-          format={(v) => v.toFixed(2)}
-        />
-        <SliderRow
-          label="saturation"
-          value={grading?.saturation ?? 1}
-          min={0}
-          max={2}
-          step={0.01}
-          onChange={(value) => patchGrading({ saturation: value })}
-          format={(v) => v.toFixed(2)}
-        />
-        <SliderRow
-          label="contrast"
-          value={grading?.contrast ?? 1}
-          min={0.5}
-          max={1.6}
-          step={0.01}
-          onChange={(value) => patchGrading({ contrast: value })}
-          format={(v) => v.toFixed(2)}
-        />
-        <SliderRow
-          label="min exposure"
-          value={exposure?.min ?? 0.5}
-          min={0.1}
-          max={1}
-          step={0.05}
-          onChange={(value) => patchGrading({ autoExposure: { ...(exposure ?? {}), min: value } })}
-          format={(v) => `${v.toFixed(2)}×`}
-        />
-        <SliderRow
-          label="max exposure"
-          value={exposure?.max ?? 2.5}
-          min={1}
-          max={6}
-          step={0.05}
-          onChange={(value) => patchGrading({ autoExposure: { ...(exposure ?? {}), max: value } })}
-          format={(v) => `${v.toFixed(2)}×`}
-        />
-        <div className="text-[10px] text-neutral-500">
-          Auto-exposure meters the frame toward 18% grey and stays inside this range, so a dark room lifts instead of crushing.
-        </div>
-      </section>
+        </RuneView>
+        <WorkspaceNote>Baked into a small LUT applied after tone mapping. Swatches tint their band; white leaves it alone.</WorkspaceNote>
+        {([["shadows", "Shadows", "#2a3a52"], ["midtones", "Midtones", "#e8e2d6"], ["highlights", "Highlights", "#ffe9c4"]] as const).map(([key, label, placeholder]) => (
+          <RuneView key={key} gap={3}>
+            <RuneView layout="row" items="center" justify="between">
+              <WorkspaceNote>{label}</WorkspaceNote>
+              {grading?.[key] === undefined ? null : (
+                <EditorRuneButton label="×" accessibleLabel={`Clear ${label.toLowerCase()} tint`} variant="button" height={23}
+                  run={() => patchGrading({ [key]: undefined })} />
+              )}
+            </RuneView>
+            <RuneColorInput label={`Grade ${label.toLowerCase()} tint`} value={grading?.[key] ?? placeholder} fallback={placeholder}
+              onChange={value => patchGrading({ [key]: value })} />
+          </RuneView>
+        ))}
+        <WorkspaceRange label="Tint" value={grading?.tint ?? 0.45} min={0} max={1} step={0.01}
+          onChange={tint => patchGrading({ tint })} />
+        <WorkspaceRange label="Saturation" value={grading?.saturation ?? 1} min={0} max={2} step={0.01}
+          onChange={saturation => patchGrading({ saturation })} />
+        <WorkspaceRange label="Contrast" value={grading?.contrast ?? 1} min={0.5} max={1.6} step={0.01}
+          onChange={contrast => patchGrading({ contrast })} />
+        <WorkspaceRange label="Min exposure" value={exposure?.min ?? 0.5} min={0.1} max={1} step={0.05} format={multiplier}
+          onChange={min => patchGrading({ autoExposure: { ...current()?.grading?.autoExposure, min } })} />
+        <WorkspaceRange label="Max exposure" value={exposure?.max ?? 2.5} min={1} max={6} step={0.05} format={multiplier}
+          onChange={max => patchGrading({ autoExposure: { ...current()?.grading?.autoExposure, max } })} />
+        <WorkspaceNote>Auto-exposure meters the frame toward 18% grey and stays inside this range, so a dark room lifts instead of crushing.</WorkspaceNote>
+      </RuneView>
 
-      <section className="space-y-1.5 border-t border-white/[0.05] pt-2">
-        <span className={MICRO_LABEL}>Sky colors (optional)</span>
-        <label className="flex items-center justify-between gap-2">
-          <span className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">horizon</span>
-          <input
-            type="text"
-            className={`w-36 px-2 py-1 ${INPUT_CLS}`}
-            placeholder="#87ceeb"
-            value={display.horizonColor}
-            onChange={(event) => {
-              const horizonColor = event.target.value.trim();
-              if (horizonColor.length === 0) {
-                const next = { ...(env ?? {}) };
-                delete next.horizonColor;
-                commit(Object.keys(next).length === 0 ? undefined : next, "env:horizon");
-              } else {
-                patch({ horizonColor }, "env:horizon");
-              }
-            }}
-          />
-        </label>
-        <label className="flex items-center justify-between gap-2">
-          <span className="text-[9px] font-semibold uppercase tracking-wider text-neutral-500">zenith</span>
-          <input
-            type="text"
-            className={`w-36 px-2 py-1 ${INPUT_CLS}`}
-            placeholder="#1e3a5f"
-            value={display.zenithColor}
-            onChange={(event) => {
-              const zenithColor = event.target.value.trim();
-              if (zenithColor.length === 0) {
-                const next = { ...(env ?? {}) };
-                delete next.zenithColor;
-                commit(Object.keys(next).length === 0 ? undefined : next, "env:zenith");
-              } else {
-                patch({ zenithColor }, "env:zenith");
-              }
-            }}
-          />
-        </label>
-      </section>
-    </div>
+      <RuneView {...section}>
+        <WorkspaceLabel>Sky colors (optional)</WorkspaceLabel>
+        <RuneTextField label="Horizon" placeholder="#87ceeb" value={display.horizonColor}
+          onChange={value => set("horizonColor", value.trim() || undefined, "env:horizon")} />
+        <RuneTextField label="Zenith" placeholder="#1e3a5f" value={display.zenithColor}
+          onChange={value => set("zenithColor", value.trim() || undefined, "env:zenith")} />
+      </RuneView>
+    </RuneWorkspacePanel>
   );
 }
+
+const SOURCE_OPTIONS = [
+  { value: "gradient", label: "Gradient" },
+  { value: "hdri", label: "HDRI / EXR" },
+  { value: "cube", label: "Cube map" },
+];

@@ -8,12 +8,15 @@ import type { AuthoredWeatherConfig, AuthoredWeatherMode } from "@jgengine/core/
 import { withField } from "@jgengine/core/data/withField";
 import { ANDERSON_FUEL_MODELS, MOISTURE_SCENARIOS, NON_BURNABLE_FUEL_MODELS, SCOTT_BURGAN_FUEL_MODELS } from "@jgengine/core/fire/fuelModels";
 import { useStoreSelector } from "./useStoreSelector";
+import { RuneField, RuneLabel, RuneView } from "@jgengine/core/ui/rune/primitives.view";
+import { EditorRuneButton } from "./shell/runeChrome";
+import { RuneBooleanField, RuneNumberField, RuneSelectField, RuneTextField } from "./shell/runeFields";
 
 const fuelCodes = [...Object.keys(SCOTT_BURGAN_FUEL_MODELS), ...Object.keys(ANDERSON_FUEL_MODELS), ...Object.keys(NON_BURNABLE_FUEL_MODELS)];
 const modes: AuthoredWeatherMode[] = ["clear", "rain", "snow", "mixed", "dust"];
 
 function NumberInput({ label, value, onChange, min = 0, step = 0.1 }: { label: string; value: number; onChange: (value: number) => void; min?: number; step?: number }) {
-  return <label className="flex items-center justify-between gap-2"><span>{label}</span><input aria-label={label} className="w-24 rounded border border-neutral-700 bg-neutral-900 p-1" type="number" min={min} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} /></label>;
+  return <RuneNumberField label={label} value={value} min={min} step={step} onCommit={onChange} />;
 }
 
 /** Production authoring controls share the same validated command and undo history as RPC.
@@ -42,105 +45,109 @@ export function SimulationInspector({ session, creatorPolicy }: { session: Edito
     return `${prefix}-${index}`;
   }
 
-  return <section aria-label="Simulation authoring" className="space-y-4 p-3 text-xs text-neutral-300">
-    <h3 className="text-sm font-semibold text-neutral-100">Weather & simulation</h3>
-    <p>Metres · game seconds · wind on world X/Z. Save stores authored inputs; play state saves separately.</p>
-    {error !== null ? <p role="alert" className="text-red-300">{error}</p> : null}
-    <fieldset hidden={!allowWeather} className="space-y-2"><legend>Ambient weather</legend>
-      <label className="flex justify-between">Mode<select aria-label="Weather mode" value={weather.ambient?.mode ?? "clear"} onChange={(event) => setWeather({ ...weather, ambient: { ...weather.ambient, mode: event.target.value as AuthoredWeatherMode, intensity: weather.ambient?.intensity ?? 1 } })}>{modes.map((mode) => <option key={mode}>{mode}</option>)}</select></label>
+  return <RuneView gap={12} padding={10} label="Simulation authoring">
+    <RuneLabel size={14} weight={650}>Weather & simulation</RuneLabel>
+    <RuneLabel size={11}>Metres · game seconds · wind on world X/Z. Save stores authored inputs; play state saves separately.</RuneLabel>
+    {error !== null ? <RuneLabel size={11} color="#fda4af">{error}</RuneLabel> : null}
+    <RuneView gap={5} hidden={!allowWeather}><RuneLabel size={11} weight={650}>Ambient weather</RuneLabel>
+      <RuneSelectField label="Weather mode" value={weather.ambient?.mode ?? "clear"} options={[...(modes.map((mode) => ({value:mode,label:mode})) ?? [])]} onChange={(value) => setWeather({ ...weather, ambient: { ...weather.ambient, mode: value as AuthoredWeatherMode, intensity: weather.ambient?.intensity ?? 1 } })} />
       <NumberInput label="Weather intensity" value={weather.ambient?.intensity ?? 0} onChange={(intensity) => setWeather({ ...weather, ambient: { mode: "clear", ...weather.ambient, intensity } })} />
       <NumberInput label="Temperature offset °C" min={-100} value={weather.ambient?.temperatureOffset ?? 0} onChange={(temperatureOffset) => setWeather({ ...weather, ambient: { mode: "clear", intensity: 0, ...weather.ambient, temperatureOffset } })} />
       <NumberInput label="Cloud cover" value={weather.ambient?.cloudCover ?? 0} onChange={(cloudCover) => setWeather({ ...weather, ambient: { mode: "clear", intensity: 0, ...weather.ambient, cloudCover } })} />
       <NumberInput label="Wind speed m/s" value={weather.wind?.speed ?? 0} onChange={(speed) => setWeather({ ...weather, wind: { ...weather.wind, speed } })} />
       <NumberInput label="Wind X direction" min={-1} value={weather.wind?.direction?.[0] ?? 1} onChange={(x) => setWeather({ ...weather, wind: { ...weather.wind, direction: [x, weather.wind?.direction?.[1] ?? 0] } })} />
       <NumberInput label="Wind Z direction" min={-1} value={weather.wind?.direction?.[1] ?? 0} onChange={(z) => setWeather({ ...weather, wind: { ...weather.wind, direction: [weather.wind?.direction?.[0] ?? 1, z] } })} />
-    </fieldset>
-    <fieldset hidden={!allowWeather} className="space-y-2"><legend>Named profiles</legend>
-      {(weather.profiles ?? []).map((profile, index) => <div key={profile.id} className="space-y-1 border-l border-neutral-700 pl-2">
-        <label>Profile id<input aria-label={`Profile ${index + 1} id`} value={profile.id} onChange={(event) => {
-          const nextId = event.target.value;
+    </RuneView>
+    <RuneView gap={5} hidden={!allowWeather}><RuneLabel size={11} weight={650}>Named profiles</RuneLabel>
+      {(weather.profiles ?? []).map((profile, index) => <RuneView gap={4} padding={4} key={profile.id}>
+        <RuneTextField label={`Profile ${index + 1} id`} value={profile.id} onChange={(value) => {
+          const nextId = value;
           setWeather({ ...weather, initialProfileId: weather.initialProfileId === profile.id ? nextId : weather.initialProfileId, profiles: weather.profiles!.map((row, i) => i === index ? { ...row, id: nextId } : row), schedule: weather.schedule?.map((row) => row.profileId === profile.id ? { ...row, profileId: nextId } : row) });
-        }} /></label>
-        <select aria-label={`Profile ${profile.id} mode`} value={profile.mode} onChange={(event) => setWeather({ ...weather, profiles: weather.profiles!.map((row, i) => i === index ? { ...row, mode: event.target.value as AuthoredWeatherMode } : row) })}>{modes.map((mode) => <option key={mode}>{mode}</option>)}</select>
+        }} />
+        <RuneSelectField label={`Profile ${profile.id} mode`} value={profile.mode} options={[...(modes.map((mode) => ({value:mode,label:mode})) ?? [])]} onChange={(value) => setWeather({ ...weather, profiles: weather.profiles!.map((row, i) => i === index ? { ...row, mode: value as AuthoredWeatherMode } : row) })} />
         <NumberInput label={`Profile ${profile.id} intensity`} value={profile.intensity} onChange={(intensity) => setWeather({ ...weather, profiles: weather.profiles!.map((row, i) => i === index ? { ...row, intensity } : row) })} />
         <NumberInput label={`Profile ${profile.id} cloud cover`} value={profile.cloudCover ?? 0} onChange={(cloudCover) => setWeather({ ...weather, profiles: (weather.profiles ?? []).map((row, i) => i === index ? { ...row, cloudCover } : row) })} />
-        <button type="button" onClick={() => setWeather({ ...weather, profiles: weather.profiles!.filter((_, i) => i !== index), initialProfileId: weather.initialProfileId === profile.id ? undefined : weather.initialProfileId, schedule: weather.schedule?.filter((row) => row.profileId !== profile.id) })}>Remove profile</button>
-      </div>)}
-      <button type="button" onClick={() => setWeather({ ...weather, profiles: [...(weather.profiles ?? []), { id: id("profile", weather.profiles ?? []), mode: "rain", intensity: 0.5 }] })}>Add weather profile</button>
-    </fieldset>
-    <fieldset hidden={!allowWeather} className="space-y-2"><legend>Schedule</legend>
-      {(weather.schedule ?? []).map((transition, index) => <div key={index} className="space-y-1 border-l border-neutral-700 pl-2">
-        <select aria-label={`Transition ${index + 1} profile`} value={transition.profileId} onChange={(event) => setWeather({ ...weather, schedule: weather.schedule!.map((row, i) => i === index ? { ...row, profileId: event.target.value } : row) })}>{weather.profiles?.map((profile) => <option key={profile.id}>{profile.id}</option>)}</select>
+        <EditorRuneButton label="Remove profile" variant="button" padding={[0, 6, 0, 6]} run={() => setWeather({ ...weather, profiles: weather.profiles!.filter((_, i) => i !== index), initialProfileId: weather.initialProfileId === profile.id ? undefined : weather.initialProfileId, schedule: weather.schedule?.filter((row) => row.profileId !== profile.id) })} />
+      </RuneView>)}
+      <EditorRuneButton label="Add weather profile" variant="button" padding={[0, 6, 0, 6]} run={() => setWeather({ ...weather, profiles: [...(weather.profiles ?? []), { id: id("profile", weather.profiles ?? []), mode: "rain", intensity: 0.5 }] })} />
+    </RuneView>
+    <RuneView gap={5} hidden={!allowWeather}><RuneLabel size={11} weight={650}>Schedule</RuneLabel>
+      {(weather.schedule ?? []).map((transition, index) => <RuneView gap={4} padding={4} key={index}>
+        <RuneSelectField label={`Transition ${index + 1} profile`} value={transition.profileId} options={[...(weather.profiles?.map((profile) => ({value:profile.id,label:profile.id})) ?? [])]} onChange={(value) => setWeather({ ...weather, schedule: weather.schedule!.map((row, i) => i === index ? { ...row, profileId: value } : row) })} />
         <NumberInput label={`Transition ${index + 1} at seconds`} value={transition.atSeconds} onChange={(atSeconds) => setWeather({ ...weather, schedule: weather.schedule!.map((row, i) => i === index ? { ...row, atSeconds } : row) })} />
         <NumberInput label={`Transition ${index + 1} duration seconds`} value={transition.transitionSeconds ?? 0} onChange={(transitionSeconds) => setWeather({ ...weather, schedule: weather.schedule!.map((row, i) => i === index ? { ...row, transitionSeconds } : row) })} />
-        <button type="button" onClick={() => setWeather({ ...weather, schedule: weather.schedule!.filter((_, i) => i !== index) })}>Remove transition</button>
-      </div>)}
-      <button type="button" disabled={!weather.profiles?.length} onClick={() => setWeather({ ...weather, schedule: [...(weather.schedule ?? []), { atSeconds: (weather.schedule?.at(-1)?.atSeconds ?? 0) + 10, profileId: weather.profiles![0]!.id, transitionSeconds: 2 }] })}>Add transition</button>
+        <EditorRuneButton label="Remove transition" variant="button" padding={[0, 6, 0, 6]} run={() => setWeather({ ...weather, schedule: weather.schedule!.filter((_, i) => i !== index) })} />
+      </RuneView>)}
+      <EditorRuneButton label="Add transition" variant="button" padding={[0, 6, 0, 6]} disabled={!weather.profiles?.length} run={() => setWeather({ ...weather, schedule: [...(weather.schedule ?? []), { atSeconds: (weather.schedule?.at(-1)?.atSeconds ?? 0) + 10, profileId: weather.profiles![0]!.id, transitionSeconds: 2 }] })} />
       <NumberInput label="Repeat schedule every seconds (0 plays it once)" value={weather.repeatSeconds ?? 0} onChange={(repeatSeconds) => setWeather({ ...weather, repeatSeconds: repeatSeconds > 0 ? repeatSeconds : undefined })} />
-    </fieldset>
-    <fieldset hidden={!allowWeather} className="space-y-2"><legend>Local wind zones</legend>
-      {(weather.zones ?? []).map((zone, index) => <div key={zone.id} className="space-y-1 border-l border-neutral-700 pl-2"><span>{zone.id}</span>
+    </RuneView>
+    <RuneView gap={5} hidden={!allowWeather}><RuneLabel size={11} weight={650}>Local wind zones</RuneLabel>
+      {(weather.zones ?? []).map((zone, index) => <RuneView gap={4} padding={4} key={zone.id}><RuneLabel size={10} color="#a3a3a3">{zone.id}</RuneLabel>
         <NumberInput label={`${zone.id} X metres`} min={-1e6} value={zone.center[0]} onChange={(x) => setWeather({ ...weather, zones: weather.zones!.map((row, i) => i === index ? { ...row, center: [x, row.center[1]] } : row) })} />
         <NumberInput label={`${zone.id} Z metres`} min={-1e6} value={zone.center[1]} onChange={(z) => setWeather({ ...weather, zones: weather.zones!.map((row, i) => i === index ? { ...row, center: [row.center[0], z] } : row) })} />
         <NumberInput label={`${zone.id} radius metres`} value={zone.radius} onChange={(radius) => setWeather({ ...weather, zones: weather.zones!.map((row, i) => i === index ? { ...row, radius } : row) })} />
         <NumberInput label={`${zone.id} speed m/s`} value={zone.wind?.speed ?? 0} onChange={(speed) => setWeather({ ...weather, zones: weather.zones!.map((row, i) => i === index ? { ...row, wind: { ...row.wind, speed } } : row) })} />
-        <label><input type="checkbox" checked={zone.radial ?? false} onChange={(event) => setWeather({ ...weather, zones: weather.zones!.map((row, i) => i === index ? { ...row, radial: event.target.checked } : row) })} /> Radial wind</label>
-        <label>Falls as <select aria-label={`${zone.id} precipitation falls as`} value={zone.precipitationAs ?? ""} onChange={(event) => setWeather({ ...weather, zones: weather.zones!.map((row, i) => i === index ? withField(row, "precipitationAs", event.target.value === "rain" || event.target.value === "snow" ? event.target.value : undefined) : row) })}><option value="">as scheduled</option><option value="rain">rain</option><option value="snow">snow</option></select></label>
-        <button type="button" onClick={() => setWeather({ ...weather, zones: weather.zones!.filter((_, i) => i !== index) })}>Remove wind zone</button>
-      </div>)}
-      <button type="button" onClick={() => setWeather({ ...weather, zones: [...(weather.zones ?? []), { id: id("wind", weather.zones ?? []), center: [0, 0], radius: 10, falloff: 5, wind: { direction: [1, 0], speed: 3 } }] })}>Add wind zone</button>
-    </fieldset>
-    <fieldset hidden={!allowForces} className="space-y-2"><legend>Spatial forces</legend>
-      {(simulation?.forces ?? []).map((field, index) => <div key={index} className="space-y-1 border-l border-neutral-700 pl-2">
+        <RuneBooleanField label="Radial wind" value={zone.radial ?? false} onChange={(value) => setWeather({ ...weather, zones: weather.zones!.map((row, i) => i === index ? { ...row, radial: value } : row) })} />
+        <RuneSelectField label={`${zone.id} precipitation falls as`} value={zone.precipitationAs ?? ""} options={[({value:"",label:"as scheduled"}), ({value:"rain",label:"rain"}), ({value:"snow",label:"snow"})]} onChange={(value) => setWeather({ ...weather, zones: weather.zones!.map((row, i) => i === index ? withField(row, "precipitationAs", value === "rain" || value === "snow" ? value : undefined) : row) })} />
+        <EditorRuneButton label="Remove wind zone" variant="button" padding={[0, 6, 0, 6]} run={() => setWeather({ ...weather, zones: weather.zones!.filter((_, i) => i !== index) })} />
+      </RuneView>)}
+      <EditorRuneButton label="Add wind zone" variant="button" padding={[0, 6, 0, 6]} run={() => setWeather({ ...weather, zones: [...(weather.zones ?? []), { id: id("wind", weather.zones ?? []), center: [0, 0], radius: 10, falloff: 5, wind: { direction: [1, 0], speed: 3 } }] })} />
+    </RuneView>
+    <RuneView gap={5} hidden={!allowForces}><RuneLabel size={11} weight={650}>Spatial forces</RuneLabel>
+      {(simulation?.forces ?? []).map((field, index) => <RuneView gap={4} padding={4} key={index}>
         {([0, 1, 2] as const).map((axis) => <NumberInput key={axis} label={`Force ${index + 1} ${["X", "Y", "Z"][axis]} metres`} min={-1e6} value={field.center[axis]} onChange={(value) => update({ ...simulation, forces: simulation!.forces!.map((row, i) => i === index ? { ...row, center: row.center.map((entry, j) => j === axis ? value : entry) as [number, number, number] } : row) })} />)}
-        {field.shape.kind === "sphere" ? <NumberInput label={`Force ${index + 1} radius metres`} value={field.shape.radius} onChange={(radius) => update({ ...simulation, forces: simulation!.forces!.map((row, i) => i === index ? { ...row, shape: { kind: "sphere", radius } } : row) })} /> : <span>Box bounds are available in advanced editing.</span>}
+        {field.shape.kind === "sphere" ? <NumberInput label={`Force ${index + 1} radius metres`} value={field.shape.radius} onChange={(radius) => update({ ...simulation, forces: simulation!.forces!.map((row, i) => i === index ? { ...row, shape: { kind: "sphere", radius } } : row) })} /> : <RuneLabel size={10} color="#a3a3a3">Box bounds are available in advanced editing.</RuneLabel>}
         <NumberInput label={`Force ${index + 1} attraction m/s²`} min={-1e6} value={field.strength} onChange={(strength) => update({ ...simulation, forces: simulation!.forces!.map((row, i) => i === index ? { ...row, strength } : row) })} />
         <NumberInput label={`Force ${index + 1} vortex m/s²`} min={-1e6} value={field.vortex?.strength ?? 0} onChange={(strength) => update({ ...simulation, forces: simulation!.forces!.map((row, i) => i === index ? { ...row, vortex: { axis: [0, 1, 0], ...row.vortex, strength } } : row) })} />
         <NumberInput label={`Force ${index + 1} lift m/s²`} min={-1e6} value={field.vortex?.lift ?? 0} onChange={(lift) => update({ ...simulation, forces: simulation!.forces!.map((row, i) => i === index ? { ...row, vortex: { axis: [0, 1, 0], strength: 0, ...row.vortex, lift } } : row) })} />
         <NumberInput label={`Force ${index + 1} falloff`} value={field.attenuation ?? 1} onChange={(attenuation) => update({ ...simulation, forces: simulation!.forces!.map((row, i) => i === index ? { ...row, attenuation } : row) })} />
-        <button type="button" onClick={() => update({ ...simulation, forces: simulation!.forces!.filter((_, i) => i !== index) })}>Remove force</button>
-      </div>)}
-      <button type="button" onClick={() => update({ ...simulation, forces: [...(simulation?.forces ?? []), { center: [0, 0, 0], shape: { kind: "sphere", radius: 10 }, strength: 0, attenuation: 1, vortex: { axis: [0, 1, 0], strength: 2, lift: 1 }, mask: 1 }] })}>Add spatial force</button>
-    </fieldset>
-    <fieldset hidden={!allowEmitters} className="space-y-2"><legend>Named effects</legend>
-      {(simulation?.emitters ?? []).map((emitter, index) => <div key={emitter.id} className="space-y-1 border-l border-neutral-700 pl-2"><span>{emitter.id}</span>
-        <label>Effect<select aria-label={`${emitter.id} effect`} value={emitter.effect ?? ""} onChange={(event) => update({ ...simulation, emitters: simulation!.emitters!.map((row, i) => i === index ? (event.target.value === "" ? { ...withField(row, "effect", undefined), config: row.config ?? { rate: 8, max: 64, lifetime: { min: 1, max: 2 }, seed: row.id } } : withField({ ...row, effect: event.target.value }, "config", undefined)) : row) })}><option value="">Custom config</option>{effectNames().map((name) => <option key={name}>{name}</option>)}</select></label>
+        <EditorRuneButton label="Remove force" variant="button" padding={[0, 6, 0, 6]} run={() => update({ ...simulation, forces: simulation!.forces!.filter((_, i) => i !== index) })} />
+      </RuneView>)}
+      <EditorRuneButton label="Add spatial force" variant="button" padding={[0, 6, 0, 6]} run={() => update({ ...simulation, forces: [...(simulation?.forces ?? []), { center: [0, 0, 0], shape: { kind: "sphere", radius: 10 }, strength: 0, attenuation: 1, vortex: { axis: [0, 1, 0], strength: 2, lift: 1 }, mask: 1 }] })} />
+    </RuneView>
+    <RuneView gap={5} hidden={!allowEmitters}><RuneLabel size={11} weight={650}>Named effects</RuneLabel>
+      {(simulation?.emitters ?? []).map((emitter, index) => <RuneView gap={4} padding={4} key={emitter.id}><RuneLabel size={10} color="#a3a3a3">{emitter.id}</RuneLabel>
+        <RuneSelectField label={`${emitter.id} effect`} value={emitter.effect ?? ""} options={[({value:"",label:"Custom config"}), ...(effectNames().map((name) => ({value:name,label:name})) ?? [])]} onChange={(value) => update({ ...simulation, emitters: simulation!.emitters!.map((row, i) => i === index ? (value === "" ? { ...withField(row, "effect", undefined), config: row.config ?? { rate: 8, max: 64, lifetime: { min: 1, max: 2 }, seed: row.id } } : withField({ ...row, effect: value }, "config", undefined)) : row) })} />
         {emitter.effect === undefined ? <>
-          <select aria-label={`${emitter.id} appearance`} value={emitter.options?.render?.shape ?? "point"} onChange={(event) => update({ ...simulation, emitters: simulation!.emitters!.map((row, i) => i === index ? { ...row, options: { ...row.options, render: { shape: event.target.value as "point" | "streak" | "flake" | "flame" | "smoke" | "ribbon" | "ripple" } } } : row) })}>{["point", "streak", "flake", "flame", "smoke", "ribbon", "ripple"].map((shape) => <option key={shape}>{shape}</option>)}</select>
+
+          <RuneSelectField label={`${emitter.id} appearance`} value={emitter.options?.render?.shape ?? "point"} options={[...(["point", "streak", "flake", "flame", "smoke", "ribbon", "ripple"].map((shape) => ({value:shape,label:shape})) ?? [])]} onChange={(value) => update({ ...simulation, emitters: simulation!.emitters!.map((row, i) => i === index ? { ...row, options: { ...row.options, render: { shape: value as "point" | "streak" | "flake" | "flame" | "smoke" | "ribbon" | "ripple" } } } : row) })} />
+
           <NumberInput label={`${emitter.id} particles/second`} value={emitter.config?.rate ?? 0} onChange={(rate) => update({ ...simulation, emitters: simulation!.emitters!.map((row, i) => i === index ? { ...row, config: { ...row.config, rate } } : row) })} />
+
           <NumberInput label={`${emitter.id} particle capacity`} step={1} value={emitter.config?.max ?? 512} onChange={(max) => update({ ...simulation, emitters: simulation!.emitters!.map((row, i) => i === index ? { ...row, config: { ...row.config, max } } : row) })} />
-        </> : <span>{emitter.effect}</span>}
+
+        </> : <RuneLabel size={10} color="#a3a3a3">{emitter.effect}</RuneLabel>}
         {(["x", "y", "z"] as const).map((axis) => <NumberInput key={axis} label={`${emitter.id} ${axis.toUpperCase()} metres`} min={-1e6} value={emitter.position[axis]} onChange={(value) => update({ ...simulation, emitters: simulation!.emitters!.map((row, i) => i === index ? { ...row, position: { ...row.position, [axis]: value } } : row) })} />)}
-        <label><input type="checkbox" checked={emitter.options?.active !== false} onChange={(event) => update({ ...simulation, emitters: simulation!.emitters!.map((row, i) => i === index ? { ...row, options: { ...row.options, active: event.target.checked } } : row) })} /> Spawning</label>
-        <label>Fire binding<select aria-label={`${emitter.id} fire area`} value={emitter.fireAreaId ?? ""} onChange={(event) => update({ ...simulation, emitters: simulation!.emitters!.map((row, i) => i === index ? withField(row, "fireAreaId", event.target.value || undefined) : row) })}><option value="">Independent</option>{simulation?.fires?.map((area) => <option key={area.id}>{area.id}</option>)}</select></label>
-        <button type="button" onClick={() => update({ ...simulation, emitters: simulation!.emitters!.filter((_, i) => i !== index) })}>Remove emitter</button>
-      </div>)}
-      <button type="button" onClick={() => update({ ...simulation, emitters: [...(simulation?.emitters ?? []), { id: id("emitter", simulation?.emitters ?? []), position: { x: 0, y: 1, z: 0 }, effect: effectNames()[0]! }] })}>Add named emitter</button>
-    </fieldset>
-    <fieldset hidden={!allowFire} className="space-y-2"><legend>Fire areas</legend>
-      {(simulation?.fires ?? []).map((area, index) => <div key={area.id} className="space-y-1 border-l border-neutral-700 pl-2"><span>{area.id}</span>
+        <RuneBooleanField label="Spawning" value={emitter.options?.active !== false} onChange={(value) => update({ ...simulation, emitters: simulation!.emitters!.map((row, i) => i === index ? { ...row, options: { ...row.options, active: value } } : row) })} />
+        <RuneSelectField label={`${emitter.id} fire area`} value={emitter.fireAreaId ?? ""} options={[({value:"",label:"Independent"}), ...(simulation?.fires?.map((area) => ({value:area.id,label:area.id})) ?? [])]} onChange={(value) => update({ ...simulation, emitters: simulation!.emitters!.map((row, i) => i === index ? withField(row, "fireAreaId", value || undefined) : row) })} />
+        <EditorRuneButton label="Remove emitter" variant="button" padding={[0, 6, 0, 6]} run={() => update({ ...simulation, emitters: simulation!.emitters!.filter((_, i) => i !== index) })} />
+      </RuneView>)}
+      <EditorRuneButton label="Add named emitter" variant="button" padding={[0, 6, 0, 6]} run={() => update({ ...simulation, emitters: [...(simulation?.emitters ?? []), { id: id("emitter", simulation?.emitters ?? []), position: { x: 0, y: 1, z: 0 }, effect: effectNames()[0]! }] })} />
+    </RuneView>
+    <RuneView gap={5} hidden={!allowFire}><RuneLabel size={11} weight={650}>Fire areas</RuneLabel>
+      {(simulation?.fires ?? []).map((area, index) => <RuneView gap={4} padding={4} key={area.id}><RuneLabel size={10} color="#a3a3a3">{area.id}</RuneLabel>
         {(["x", "y", "z"] as const).map((axis) => <NumberInput key={axis} label={`${area.id} ${axis.toUpperCase()} metres`} min={-1e6} value={area.position[axis]} onChange={(value) => update({ ...simulation, fires: simulation!.fires!.map((row, i) => i === index ? { ...row, position: { ...row.position, [axis]: value } } : row) })} />)}
         <NumberInput label={`${area.id} cell size metres`} value={area.config.cellSize} onChange={(cellSize) => update({ ...simulation, fires: simulation!.fires!.map((row, i) => i === index ? { ...row, config: { ...row.config, cellSize } } : row) })} />
-        {typeof area.fuel !== "object" ? <label>Ground fuel<select aria-label={`${area.id} fuel model`} value={area.fuel ?? "GR2"} onChange={(event) => update({ ...simulation, fires: simulation!.fires!.map((row, i) => i === index ? { ...row, fuel: event.target.value } : row) })}>{fuelCodes.map((code) => <option key={code}>{code}</option>)}</select></label> : <span>Per-cell fuel map</span>}
-        <label>Moisture<select aria-label={`${area.id} moisture scenario`} value={area.moisture ?? "D2L2"} onChange={(event) => update({ ...simulation, fires: simulation!.fires!.map((row, i) => i === index ? { ...row, moisture: event.target.value } : row) })}>{Object.keys(MOISTURE_SCENARIOS).map((code) => <option key={code}>{code}</option>)}</select></label>
-        <label><input type="checkbox" checked={(area.ignitions?.length ?? 0) > 0} onChange={(event) => update({ ...simulation, fires: simulation!.fires!.map((row, i) => i === index ? { ...row, ignitions: event.target.checked ? [{ col: 0, row: 0 }] : [] } : row) })} /> Ignite first cell on play</label>
-        <button type="button" onClick={() => update({ ...simulation, fires: simulation!.fires!.filter((_, i) => i !== index), ...(simulation?.emitters === undefined ? {} : { emitters: simulation.emitters.map((emitter) => emitter.fireAreaId === area.id ? withField(emitter, "fireAreaId", undefined) : emitter) }) })}>Remove fire area</button>
-      </div>)}
-      <button type="button" onClick={() => update({ ...simulation, fires: [...(simulation?.fires ?? []), { id: id("fire", simulation?.fires ?? []), position: { x: 0, y: 0, z: 0 }, config: { cols: 4, rows: 4, cellSize: 1 }, fuel: "GR2", moisture: "D2L2", ignitions: [] }] })}>Add fire area</button>
-    </fieldset>
-    <fieldset hidden={!allowFlocks} className="space-y-2"><legend>Flock habitats</legend>
-      {(simulation?.habitats ?? []).map((habitat, index) => <div key={habitat.id} className="space-y-1 border-l border-neutral-700 pl-2"><span>{habitat.id} · {habitat.species}</span>
-        <select aria-label={`${habitat.id} role`} value={habitat.role} onChange={(event) => update({ ...simulation, habitats: simulation!.habitats!.map((row, i) => i === index ? { ...row, role: event.target.value as "cosmetic" | "gameplay" } : row) })}><option>cosmetic</option><option>gameplay</option></select>
+        {typeof area.fuel !== "object" ? <RuneSelectField label={`${area.id} fuel model`} value={area.fuel ?? "GR2"} options={[...(fuelCodes.map((code) => ({value:code,label:code})) ?? [])]} onChange={(value) => update({ ...simulation, fires: simulation!.fires!.map((row, i) => i === index ? { ...row, fuel: value } : row) })} /> : <RuneLabel size={10} color="#a3a3a3">Per-cell fuel map</RuneLabel>}
+        <RuneSelectField label={`${area.id} moisture scenario`} value={area.moisture ?? "D2L2"} options={[...(Object.keys(MOISTURE_SCENARIOS).map((code) => ({value:code,label:code})) ?? [])]} onChange={(value) => update({ ...simulation, fires: simulation!.fires!.map((row, i) => i === index ? { ...row, moisture: value } : row) })} />
+        <RuneBooleanField label="Ignite first cell on play" value={(area.ignitions?.length ?? 0) > 0} onChange={(value) => update({ ...simulation, fires: simulation!.fires!.map((row, i) => i === index ? { ...row, ignitions: value ? [{ col: 0, row: 0 }] : [] } : row) })} />
+        <EditorRuneButton label="Remove fire area" variant="button" padding={[0, 6, 0, 6]} run={() => update({ ...simulation, fires: simulation!.fires!.filter((_, i) => i !== index), ...(simulation?.emitters === undefined ? {} : { emitters: simulation.emitters.map((emitter) => emitter.fireAreaId === area.id ? withField(emitter, "fireAreaId", undefined) : emitter) }) })} />
+      </RuneView>)}
+      <EditorRuneButton label="Add fire area" variant="button" padding={[0, 6, 0, 6]} run={() => update({ ...simulation, fires: [...(simulation?.fires ?? []), { id: id("fire", simulation?.fires ?? []), position: { x: 0, y: 0, z: 0 }, config: { cols: 4, rows: 4, cellSize: 1 }, fuel: "GR2", moisture: "D2L2", ignitions: [] }] })} />
+    </RuneView>
+    <RuneView gap={5} hidden={!allowFlocks}><RuneLabel size={11} weight={650}>Flock habitats</RuneLabel>
+      {(simulation?.habitats ?? []).map((habitat, index) => <RuneView gap={4} padding={4} key={habitat.id}><RuneLabel size={10} color="#a3a3a3">{habitat.id} · {habitat.species}</RuneLabel>
+        <RuneSelectField label={`${habitat.id} role`} value={habitat.role} options={[({value:"cosmetic",label:"cosmetic"}), ({value:"gameplay",label:"gameplay"})]} onChange={(value) => update({ ...simulation, habitats: simulation!.habitats!.map((row, i) => i === index ? { ...row, role: value as "cosmetic" | "gameplay" } : row) })} />
         <NumberInput label={`${habitat.id} bird count`} step={1} value={habitat.count} onChange={(count) => update({ ...simulation, habitats: simulation!.habitats!.map((row, i) => i === index ? { ...row, count } : row) })} />
         <NumberInput label={`${habitat.id} radius metres`} value={habitat.radius} onChange={(radius) => update({ ...simulation, habitats: simulation!.habitats!.map((row, i) => i === index ? { ...row, radius } : row) })} />
         {(["x", "y", "z"] as const).map((axis) => <NumberInput key={axis} label={`${habitat.id} ${axis.toUpperCase()} metres`} min={-1e6} value={habitat.position[axis]} onChange={(value) => update({ ...simulation, habitats: simulation!.habitats!.map((row, i) => i === index ? { ...row, position: { ...row.position, [axis]: value } } : row) })} />)}
-        <select aria-label={`${habitat.id} route`} value={habitat.routeId ?? ""} onChange={(event) => update({ ...simulation, habitats: simulation!.habitats!.map((row, i) => i === index ? withField(row, "routeId", event.target.value || undefined) : row) })}><option value="">Stay in habitat</option>{session.getState().document.paths.filter((path) => path.points.length > 1).map((path) => <option key={path.id} value={path.id}>{path.label ?? path.id}</option>)}</select>
-        <button type="button" onClick={() => update({ ...simulation, habitats: simulation!.habitats!.filter((_, i) => i !== index) })}>Remove habitat</button>
-      </div>)}
-      <label>Game species<input aria-label="Game species" value={species} onChange={(event) => setSpecies(event.target.value)} /></label>
-      <button type="button" disabled={!species.trim()} onClick={() => update({ ...simulation, habitats: [...(simulation?.habitats ?? []), { id: id("habitat", simulation?.habitats ?? []), species: species.trim(), position: { x: 0, y: 4, z: 0 }, radius: 8, count: 8, seed: "authored", role: "cosmetic", steering: { maxSpeed: 4, separationRadius: 1, neighborRadius: 5 } }] })}>Add flock habitat</button>
-    </fieldset>
-    <button type="button" onClick={() => setAdvanced(JSON.stringify(simulation ?? {}, null, 2))}>Edit complete simulation data</button>
-    {advanced !== null ? <div className="space-y-2"><textarea aria-label="Simulation JSON" className="h-60 w-full bg-neutral-900 p-2 font-mono" value={advanced} onChange={(event) => setAdvanced(event.target.value)} /><button type="button" onClick={() => { try { update(JSON.parse(advanced)); } catch (reason) { setError(String(reason)); } }}>Apply simulation data</button><button type="button" onClick={() => setAdvanced(null)}>Close data editor</button></div> : null}
-  </section>;
+        <RuneSelectField label={`${habitat.id} route`} value={habitat.routeId ?? ""} options={[({value:"",label:"Stay in habitat"}), ...(session.getState().document.paths.filter((path) => path.points.length > 1).map((path) => ({value:path.id,label:path.label ?? path.id})) ?? [])]} onChange={(value) => update({ ...simulation, habitats: simulation!.habitats!.map((row, i) => i === index ? withField(row, "routeId", value || undefined) : row) })} />
+        <EditorRuneButton label="Remove habitat" variant="button" padding={[0, 6, 0, 6]} run={() => update({ ...simulation, habitats: simulation!.habitats!.filter((_, i) => i !== index) })} />
+      </RuneView>)}
+      <RuneTextField label="Game species" value={species} onChange={(value) => setSpecies(value)} />
+      <EditorRuneButton label="Add flock habitat" variant="button" padding={[0, 6, 0, 6]} disabled={!species.trim()} run={() => update({ ...simulation, habitats: [...(simulation?.habitats ?? []), { id: id("habitat", simulation?.habitats ?? []), species: species.trim(), position: { x: 0, y: 4, z: 0 }, radius: 8, count: 8, seed: "authored", role: "cosmetic", steering: { maxSpeed: 4, separationRadius: 1, neighborRadius: 5 } }] })} />
+    </RuneView>
+    <EditorRuneButton label="Edit complete simulation data" variant="button" padding={[0, 6, 0, 6]} run={() => setAdvanced(JSON.stringify(simulation ?? {}, null, 2))} />
+    {advanced !== null ? <RuneView gap={4} padding={4}><RuneField multiline height={210} mono size={11} padding={7} radius={5} fill="#111318" label="Simulation JSON" value={advanced} onChange={(value) => setAdvanced(value)} /><EditorRuneButton label="Apply simulation data" variant="button" padding={[0, 6, 0, 6]} run={() => { try { update(JSON.parse(advanced)); } catch (reason) { setError(String(reason)); } }} /><EditorRuneButton label="Close data editor" variant="button" padding={[0, 6, 0, 6]} run={() => setAdvanced(null)} /></RuneView> : null}
+  </RuneView>;
 }

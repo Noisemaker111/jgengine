@@ -2,11 +2,11 @@ import { expect, test } from "bun:test";
 
 const css = await Bun.file(new URL("./editor.css", import.meta.url)).text();
 
-test("the editor bundle supplies scoped shell layout, theme variables, and responsive chrome without preflight", () => {
+test("the editor bundle supplies scoped layout, theme variables, and responsive legacy panels without preflight", () => {
   const scope = ":where([data-jg-editor-surface])";
   expect(css).toContain(`${scope} .relative {\n    position: relative;`);
   expect(css).toContain(`${scope} .h-full {\n    height: 100%;`);
-  expect(css).toContain(`${scope} .md\\:flex {`);
+  expect(css).toContain(`@media (width >= 40rem) {\n    ${scope} .sm\\:flex {\n      display: flex;`);
   expect(css).toContain("var(--jg-editor-color-neutral-100)");
   expect(css).toContain("@property --jg-editor-tw-border-style");
   expect(css).toContain("--jg-editor-animate-pulse: jg-editor-pulse ");
