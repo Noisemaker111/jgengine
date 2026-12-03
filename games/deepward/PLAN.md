@@ -14,24 +14,24 @@ What players must be able to do, proven by headless simulation in `bun test` (`j
 | --- | --- | --- | --- | --- | --- |
 | onboarding | 0/2 | 0 | 0 | 2 | 0 |
 | failure | 0/1 | 0 | 0 | 1 | 0 |
-| save | 0/1 | 0 | 0 | 1 | 0 |
+| save | 1/1 | 0 | 0 | 0 | 0 |
 | settings | 0/1 | 0 | 0 | 1 | 0 |
 | menu | 0/1 | 0 | 0 | 1 | 0 |
 | progression | 0/1 | 0 | 0 | 1 | 0 |
 | content | 0/5 | 0 | 0 | 5 | 0 |
-| extraction | 0/4 | 0 | 0 | 4 | 0 |
-| **total** | **0/16** | 0 | 0 | 16 | 0 |
+| extraction | 1/4 | 0 | 0 | 3 | 0 |
+| **total** | **2/16** | 0 | 0 | 14 | 0 |
 
 <details><summary>Every required entry</summary>
 
-Genres: extraction. 0/16 proven · 16 missing.
+Genres: extraction. 2/16 proven · 14 missing.
 
 | Entry | Status | What the player does | Detail |
 | --- | --- | --- | --- |
 | `onboarding.first-goal` | missing | A new game shows a first goal, and the first player action toward it advances it. |  |
 | `onboarding.find-features` | missing | A player following the game's own guidance reaches the first use of every core feature. |  |
 | `failure.lose-and-recover` | missing | The player can fail (die, lose the run, go broke) and the game puts them back into play at a stated cost. |  |
-| `save.continue` | missing | Progress made by playing survives saving and continuing. |  |
+| `save.continue` | proven | Progress made by playing survives saving and continuing. | proofs/sim/receiving-shift.proof.ts |
 | `settings.controls` | missing | The player opens settings and a change (a binding, volume, sensitivity) takes effect. |  |
 | `menu.start-and-credits` | missing | The main menu starts a game and shows the credits. |  |
 | `progression.runway` | missing | Something new unlocks steadily across the first five hours, up to the progression cap. | no content sheet (proofs/content.ts) |
@@ -42,7 +42,7 @@ Genres: extraction. 0/16 proven · 16 missing.
 | `content.weapons-have-ammo` | missing | Every weapon that fires has obtainable ammo, or needs none. | no content sheet (proofs/content.ts) |
 | `extraction.enter-run` | missing | Go into a run with chosen gear. |  |
 | `extraction.carry-limit` | missing | What can be carried out is limited by space or weight. |  |
-| `extraction.extract-bank` | missing | Reaching an exit banks what was carried. |  |
+| `extraction.extract-bank` | proven | Reaching an exit banks what was carried. | proofs/sim/receiving-shift.proof.ts |
 | `extraction.die-lose-carried` | missing | Dying in a run loses what was carried. |  |
 
 </details>

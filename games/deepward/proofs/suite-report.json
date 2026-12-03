@@ -1,5 +1,14 @@
 {
   "game": "deepward",
-  "proofs": [],
+  "proofs": [
+    {
+      "file": "proofs/sim/receiving-shift.proof.ts",
+      "proves": [
+        "save.continue",
+        "extraction.extract-bank"
+      ],
+      "ok": true
+    }
+  ],
   "data": []
 }
