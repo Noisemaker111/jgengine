@@ -133,6 +133,9 @@ describe("indexes", () => {
       if (result.isDone) break;
     }
     expect(seen).toEqual([6, 5, 4, 3, 2, 1, 0]);
+    const exact = (await t.query(api.items.page, { cursor: null, numItems: 7 })) as { page: unknown[]; isDone: boolean };
+    expect(exact.page).toHaveLength(7);
+    expect(exact.isDone).toBe(true);
   });
 
   test("byte order of encoded values matches compareValues", () => {
