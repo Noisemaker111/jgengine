@@ -1,20 +1,9 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { convexTest } from "convex-test";
-import { api, internal } from "../convex/_generated/api";
-import type { Id } from "../convex/_generated/dataModel";
-import { earnedPeerCashForOwner, LEASE_WALLET_CEILING_CENTS, seedOwnerEconomy } from "../convex/currency";
-import { patchPlayerState } from "../convex/playerProfile";
-import schema from "../convex/schema";
-
-process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
-process.env["SITE_URL"] ??= "http://localhost:3001";
-process.env["BETTER_AUTH_SECRET"] ??= "0".repeat(64);
-
-const modules = Object.fromEntries(
-  [...new Bun.Glob("**/*.{ts,js}").scanSync({ cwd: `${import.meta.dir}/../convex` })]
-    .filter(path => !path.endsWith(".test.ts") && !path.endsWith(".d.ts"))
-    .map(path => [`../convex/${path}`, () => import(`../convex/${path}`)]),
-);
+import { createLlmvilleTest } from "./backend";
+import { api, internal } from "../src/api";
+import type { Id } from "../src/dataModel";
+import { earnedPeerCashForOwner, LEASE_WALLET_CEILING_CENTS, seedOwnerEconomy } from "../src/currency";
+import { patchPlayerState } from "../src/playerProfile";
 
 afterEach(() => setSystemTime());
 
@@ -22,7 +11,7 @@ const START = Date.UTC(2026, 10, 19, 12);
 
 function fixture() {
   setSystemTime(START);
-  const t = convexTest(schema, modules);
+  const t = createLlmvilleTest();
 
   async function lab(userId: string, x: number) {
     const player = t.withIdentity({ subject: userId, name: userId });

@@ -1,27 +1,16 @@
 import { afterEach, expect, setSystemTime, test } from "bun:test";
-import { convexTest } from "convex-test";
+import { createLlmvilleTest } from "./backend";
 
-import { api, internal } from "../convex/_generated/api";
-import type { Id } from "../convex/_generated/dataModel";
-import { patchPlayerState, readPlayerState } from "../convex/playerProfile";
-import schema from "../convex/schema";
-
-process.env["CONVEX_SITE_URL"] ??= "http://127.0.0.1:3211";
-process.env["SITE_URL"] ??= "http://localhost:3001";
-process.env["BETTER_AUTH_SECRET"] ??= "0".repeat(64);
-
-const modules = Object.fromEntries(
-  [...new Bun.Glob("**/*.{ts,js}").scanSync({ cwd: `${import.meta.dir}/../convex` })]
-    .filter(path => !path.endsWith(".test.ts") && !path.endsWith(".d.ts"))
-    .map(path => [`../convex/${path}`, () => import(`../convex/${path}`)]),
-);
+import { api, internal } from "../src/api";
+import type { Id } from "../src/dataModel";
+import { patchPlayerState, readPlayerState } from "../src/playerProfile";
 
 afterEach(() => setSystemTime());
 
 test("a contested GPU auction funds spot and firm work on the exact purchased slot", async () => {
   const start = Date.UTC(2026, 11, 3, 12);
   setSystemTime(start);
-  const t = convexTest(schema, modules);
+  const t = createLlmvilleTest();
   async function lab(userId: string) {
     const client = t.withIdentity({ subject: userId, name: userId });
     const { gameId } = await client.mutation(api.world.bootstrapWorld, { displayName: userId });
