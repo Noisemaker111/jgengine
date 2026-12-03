@@ -5,6 +5,7 @@ import { RuneActivation, runeNextFocus } from "./activation";
 import { publishOnPage } from "../../runtime/pageHandle";
 
 const surfaces = new Map<RuneNode, NativeSurface>();
+const tabStops = new WeakMap<HTMLCanvasElement, { count: number; previous: string | null }>();
 
 /** The stacking order of a surface that names none: a game's UI. */
 const GAME_UI_LAYER = 40;
@@ -140,6 +141,22 @@ class NativeSurface {
         this.sync();
       };
       root.onScroll = node => ui.scrollNativeIntoView(node.id);
+      if (root.props.tabNavigation === true) {
+        const canvas = ui.surfaceCanvas;
+        const stop = tabStops.get(canvas) ?? { count: 0, previous: canvas.getAttribute("tabindex") };
+        stop.count += 1;
+        tabStops.set(canvas, stop);
+        canvas.tabIndex = 0;
+        const focus = () => { if (this.editing === null) this.controls(this.visibleNodes())[0]?.focus(); };
+        canvas.addEventListener("focus", focus);
+        this.cleanups.push(() => {
+          canvas.removeEventListener("focus", focus);
+          if (--stop.count !== 0) return;
+          tabStops.delete(canvas);
+          if (stop.previous === null) canvas.removeAttribute("tabindex");
+          else canvas.setAttribute("tabindex", stop.previous);
+        });
+      }
       this.sync();
     }).catch((error: unknown) => {
       if (this.dead) return;
@@ -232,6 +249,7 @@ class NativeSurface {
     const spec = nativeSpec(this.root, sink);
     const released = this.modal && !spec.modal;
     this.modal = spec.modal;
+    if (this.editing !== null && !this.visibleNodes().includes(this.editing)) this.leaveField(false);
     for (const name of this.bound) if (!nextBound.has(name)) ui.releaseSlot(name);
     for (const name of this.texts.keys()) if (!nextTexts.has(name)) ui.releaseText(name);
     this.bound.clear();
@@ -287,6 +305,10 @@ class NativeSurface {
 
   private visibleNodes(): RuneNode[] {
     return visibleNativeNodes(this.root);
+  }
+
+  private controls(nodes: RuneNode[]): RuneNode[] {
+    return nodes.filter(node => nativeEnabled(node) && (node.props.onPress !== undefined || node.props.onValue !== undefined || node.props.onCommit !== undefined || node.tag === "rune-field"));
   }
 
   private event(event: RuneUiEvent): void {
@@ -416,8 +438,10 @@ class NativeSurface {
       if (close === undefined) { if (this.modal) { event.preventDefault(); event.stopImmediatePropagation(); } return; }
       event.preventDefault(); event.stopImmediatePropagation(); close.props.onBack?.(); return;
     }
-    if (!this.modal) return;
-    const controls = nodes.filter(node => nativeEnabled(node) && (node.props.onPress !== undefined || node.props.onValue !== undefined || node.props.onCommit !== undefined || node.tag === "rune-field"));
+    const tabNavigation = this.root.props.tabNavigation === true && this.ui !== null && !this.ui.modal && event.target === this.ui.surfaceCanvas &&
+      !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (!this.modal && !tabNavigation) return;
+    const controls = this.controls(nodes);
     if (controls.length === 0) return;
     let index = controls.findIndex(node => node === this.root.focused);
     const intent = menuIntentForKey(event.code);
@@ -425,6 +449,12 @@ class NativeSurface {
       event.preventDefault(); event.stopImmediatePropagation();
       controls[Math.max(0,index)]?.props.onAdjust?.(intent === "left" ? -1 : 1);
     } else if (event.code === "Tab" || intent === "down" || intent === "up" || intent === "left" || intent === "right" || intent === "first" || intent === "last") {
+      if (!this.modal && event.code === "Tab" && index === (event.shiftKey ? 0 : controls.length - 1)) {
+        this.root.focused = null;
+        this.root.dirty = true;
+        this.sync();
+        return;
+      }
       event.preventDefault(); event.stopImmediatePropagation();
       const direction = event.code === "Tab" ? event.shiftKey ? "up" : "down" : intent === "first" || intent === "last" || intent === "up" ? intent : "down";
       const nextIndex = index < 0 && direction === "down" ? 0 : menuNavMove(index, direction, { count: controls.length });
@@ -441,7 +471,7 @@ class NativeSurface {
         else if ((node.props.holdMs ?? 0) > 0) { this.keyHeld = node; this.activation.begin(node.id,node.props.holdMs); }
         else node.props.onPress?.();
       }
-    } else {
+    } else if (this.modal) {
       event.stopImmediatePropagation();
     }
   }

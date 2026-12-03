@@ -1,21 +1,19 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { useEffect, useMemo, useRef, useState } from "@jgengine/core/ui/jsx";
+import type { RuneElement, RuneGesture } from "@jgengine/core/ui/rune/element";
+import { useRuneViewport } from "@jgengine/core/ui/rune/elements.view";
+import { RuneAction, RuneField, RuneLabel, RuneView } from "@jgengine/core/ui/rune/primitives.view";
 
-import { Icon } from "./icons";
 import {
   filterPaletteCommands,
   loadRecentCommandIds,
   pushRecentCommandId,
   type PaletteCommand,
 } from "./commandRegistry";
-import { FOCUS_RING } from "./theme";
-import { Kbd } from "./ui";
 
-/**
- * Modal command palette (Ctrl/Cmd+K): fuzzy-filters every executable editor command (plus scene
- * object jump rows), surfaces recent commands when the query is empty, and runs the highlighted
- * entry on Enter. Esc or backdrop click cancels without side effects.
- */
+const ROW_HEIGHT = 28;
+
+/** Search and run editor commands or jump to a scene object (Ctrl/Cmd+K). */
 export function CommandPalette({
   commands,
   onClose,
@@ -26,96 +24,96 @@ export function CommandPalette({
   /** Pre-filled filter (e.g. "add " to open straight into placement commands). */
   initialQuery?: string;
 }) {
+  const { width, height } = useRuneViewport();
   const [query, setQuery] = useState(initialQuery);
   const [cursor, setCursor] = useState(0);
-  const [recentIds, setRecentIds] = useState<string[]>(() => loadRecentCommandIds());
-  const listRef = useRef<HTMLDivElement>(null);
+  const [recentIds] = useState(loadRecentCommandIds);
+  const rows = useRef(new Map<string, RuneElement>());
+  const closed = useRef(false);
+  const filtered = useMemo(() => filterPaletteCommands(commands, query, recentIds).slice(0, 40), [commands, query, recentIds]);
+  const selected = filtered[Math.min(cursor, filtered.length - 1)];
 
-  const filtered = useMemo(
-    () => filterPaletteCommands(commands, query, recentIds).slice(0, 40),
-    [commands, query, recentIds],
-  );
-  const clampedCursor = Math.min(cursor, Math.max(0, filtered.length - 1));
+  const panelWidth = Math.min(520, Math.floor(width * 0.92));
+  const left = Math.floor((width - panelWidth) / 2);
+  const top = Math.floor(height * 0.12);
+  const listHeight = Math.min(Math.max(44, filtered.length * ROW_HEIGHT + 12), Math.floor(height * 0.46));
+  const panelHeight = 42 + listHeight;
 
-  useEffect(() => {
-    const row = listRef.current?.children[clampedCursor];
-    if (row instanceof HTMLElement) row.scrollIntoView({ block: "nearest" });
-  }, [clampedCursor]);
-
-  const run = (command: PaletteCommand | undefined) => {
-    if (command === undefined) return;
-    setRecentIds(pushRecentCommandId(command.id));
+  const close = () => {
+    if (closed.current) return;
+    closed.current = true;
     onClose();
+  };
+  const run = (command: PaletteCommand | undefined) => {
+    if (command === undefined || closed.current) return;
+    pushRecentCommandId(command.id);
+    close();
     command.run();
   };
 
+  useEffect(() => {
+    if (selected !== undefined) rows.current.get(selected.id)?.scrollIntoView();
+  }, [selected?.id]);
+
+  useEffect(() => {
+    const moveSelection = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
+      const delta = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+      if (delta !== 0) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setCursor((value) => Math.max(0, Math.min(filtered.length - 1, Math.min(value, filtered.length - 1) + delta)));
+      } else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        close();
+      }
+    };
+    const backFromField = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !event.isComposing) close();
+    };
+    window.addEventListener("keydown", moveSelection, true);
+    window.addEventListener("keyup", backFromField, true);
+    return () => {
+      window.removeEventListener("keydown", moveSelection, true);
+      window.removeEventListener("keyup", backFromField, true);
+    };
+  }, [filtered.length, onClose]);
+
+  const dismissBackdrop = ({ phase, cancelled, x, y, width: w, height: h }: RuneGesture) => {
+    if (phase !== "up" || cancelled || x < 0 || x >= w || y < 0 || y >= h) return;
+    if (x < left || x >= left + panelWidth || y < top || y >= top + panelHeight) close();
+  };
+
   return (
-    <div
-      className="pointer-events-auto absolute inset-0 z-[70] flex items-start justify-center bg-black/50 pt-[12vh] backdrop-blur-[2px]"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-label="Command palette"
-        className="w-[520px] max-w-[92vw] overflow-hidden rounded-[8px] border border-white/10 bg-[#14171d] shadow-2xl shadow-black/60"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="flex items-center gap-2 border-b border-white/[0.07] px-3">
-          <Icon name="search" size={14} className="shrink-0 text-neutral-500" />
-          <input
-            autoFocus
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setCursor(0);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                onClose();
-              } else if (event.key === "ArrowDown") {
-                event.preventDefault();
-                setCursor((value) => Math.min(filtered.length - 1, value + 1));
-              } else if (event.key === "ArrowUp") {
-                event.preventDefault();
-                setCursor((value) => Math.max(0, value - 1));
-              } else if (event.key === "Enter") {
-                event.preventDefault();
-                run(filtered[clampedCursor]);
-              }
-            }}
-            placeholder="Search commands, tools, or objects…"
-            aria-label="Search commands and objects"
-            className="h-10 w-full bg-transparent text-[13px] text-neutral-100 outline-none placeholder:text-neutral-600"
-          />
-          <Kbd>Esc</Kbd>
-        </div>
-        <div ref={listRef} role="listbox" aria-label="Commands" className="max-h-[46vh] overflow-auto p-1.5">
+    <RuneView pin={[0, 0, 0, 0]} modal onBack={close} label="Command palette" role="dialog">
+      <RuneView pin={[0, 0, 0, 0]} fill="#00000080" onDrag={dismissBackdrop} />
+      <RuneView pin={[left, top, null, null]} width={panelWidth} height={panelHeight} radius={8} clip
+        border={{ width: 1, color: "#ffffff22" }} fill="#14171d" shadow={{ y: 8, blur: 24, color: "#00000099" }}>
+        <RuneView layout="row" width={{ fraction: 1 }} height={42} gap={6} padding={[4, 8, 4, 8]} items="center" fill="#181c23">
+          <RuneField value={query} onChange={(value) => { setQuery(value); setCursor(0); }}
+            onSubmit={(value) => run(value === query ? selected : filterPaletteCommands(commands, value, recentIds)[0])}
+            label="Search commands and objects" placeholder="Search commands, tools, or objects…" autoFocus
+            grow={1} shrink minWidth={0} height={32} padding={[0, 6, 0, 6]} size={13} color="#f1f5f9" radius={4} />
+          <RuneAction run={close} label="Close command palette" width={32} height={24} items="center" justify="center"
+            radius={4} fill="#242a34" hover="#313845" color="#a0aec0" size={10}>Esc</RuneAction>
+        </RuneView>
+        <RuneView scroll width={{ fraction: 1 }} height={listHeight} padding={6} label="Commands">
           {filtered.length === 0 ? (
-            <div className="p-4 text-center text-[12px] text-neutral-500">No commands match “{query}”.</div>
-          ) : (
-            filtered.map((command, index) => (
-              <button
-                key={command.id}
-                type="button"
-                role="option"
-                aria-selected={index === clampedCursor}
-                onMouseEnter={() => setCursor(index)}
-                onClick={() => run(command)}
-                className={`flex w-full items-center gap-2 rounded-[5px] px-2.5 py-1.5 text-left text-[12px] transition-colors ${FOCUS_RING} ${
-                  index === clampedCursor ? "bg-cyan-500/15 text-cyan-100" : "text-neutral-300 hover:bg-white/[0.05]"
-                }`}
-              >
-                <span className="w-16 shrink-0 truncate text-[10px] uppercase tracking-wider text-neutral-600">
-                  {command.group}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{command.title}</span>
-                {command.kbd !== undefined ? <Kbd>{command.kbd}</Kbd> : null}
-              </button>
-            ))
-          )}
-        </div>
-      </div>
-    </div>
+            <RuneLabel height={32} width={{ fraction: 1 }} align="center" size={12} color="#a0aec0">No commands match “{query}”.</RuneLabel>
+          ) : filtered.map((command, index) => (
+            <RuneAction key={command.id} label={command.title} run={() => run(command)}
+              ref={(row) => { if (row === null) rows.current.delete(command.id); else rows.current.set(command.id, row); }}
+              onFocus={() => setCursor(index)} layout="row" height={ROW_HEIGHT} width={{ fraction: 1 }}
+              padding={[0, 8, 0, 8]} gap={8} items="center" radius={4} hover="#263541"
+              fill={selected === command ? "#203c48" : "#14171d"} color={selected === command ? "#d5f8ff" : "#d4dce7"}>
+              <RuneLabel value={command.group.toUpperCase()} width={62} height={13} size={9} color="#9ca9b9" clip />
+              <RuneLabel value={command.title} grow={1} shrink minWidth={0} height={16} size={12} clip />
+              {command.kbd === undefined ? null : <RuneLabel value={command.kbd} size={9} mono color="#9ca9b9" />}
+            </RuneAction>
+          ))}
+        </RuneView>
+      </RuneView>
+    </RuneView>
   );
 }

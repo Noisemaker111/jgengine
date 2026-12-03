@@ -1685,6 +1685,7 @@
     "./shell/pathFlythrough",
     "./shell/perfHistory",
     "./shell/renameObject",
+    "./shell/runeChrome",
     "./shell/scatterCoverage",
     "./shell/theme",
     "./shell/ui",

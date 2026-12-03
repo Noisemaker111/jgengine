@@ -449,7 +449,7 @@
 - `EditorBridgeServer` (interface): interface EditorBridgeServer — A running editor bridge server: its bound port, URL, and a stop handle.
 - `EditorBridgeServerOptions` (interface): interface EditorBridgeServerOptions — Options for starting the editor's HTTP bridge server: host api, port, hostname.
 - `EditorCameraDriver` (const): const EditorCameraDriver: FunctionComponent<{ api: EditorHostApi; }> — Drives the editor orbit camera from the host's focus target. When the target carries only a point, the camera pans to keep it centered (the historical behavior). When it also carries placement (`distance`/`pitch`/`yaw`/`height`), the camera is repositioned to that orbit pose — how `camera_goto`/`camera_frame` compose an aerial without the KeyF-buries-in-terrain problem.
-- `EditorChrome` (function): function EditorChrome({ gameId, session, api, assets, ui, baselineDocument, save, networkSnapshot, importAsset = importAssetToHost, onRegisterAsset, onExitEditor, allowedKinds, exitLabel, maxImportBytes, documentSave, draftAutosave = true, creatorPolicy, libraryDropTarget, }: { gameId: string; sessi… — The full editor UI shell — global app bar, contextual scene toolbar, workspace rail, resizable hierarchy/inspector docks, tabbed bottom dock (content browser, console, profiler, AI assistant), viewport overlays, and status bar — wired to the session, UI store, layout store, and host RPC. Mounted by `EditorApp`; not a game-author entry point.
+- `EditorChrome` (function): function EditorChrome({ gameId, session, api, assets, ui, baselineDocument, save, networkSnapshot, importAsset = importAssetToHost, onRegisterAsset, onExitEditor, allowedKinds, exitLabel, maxImportBytes, documentSave, draftAutosave = true, creatorPolicy, libraryDropTarget, terrainReadout, }: { gameI… — The full editor UI shell — global app bar, contextual scene toolbar, workspace rail, resizable hierarchy/inspector docks, tabbed bottom dock (content browser, console, profiler, AI assistant), viewport overlays, and status bar — wired to the session, UI store, layout store, and host RPC. Mounted by `EditorApp`; not a game-author entry point.
 - `EditorHostApi` (interface): interface EditorHostApi — The live editor's global control surface — session, visibility, camera focus, assets, mode, RPC.
 - `EditorLayerOverlays` (function): function EditorLayerOverlays({ document, visibility, selection, hoverId = null, activePathPoint, groundHeightAt, }: { document: EditorDocument; visibility: EditorKindVisibility; selection: readonly string[]; /** Pre-selection hover id from viewport pointer pick; ignored when already selected. */ hov… — Renders every visible marker, volume, path, and note from a document as in-scene 3D gizmos.
 - `EditorMaterialSlotInfo` (type): type EditorMaterialSlotInfo = Readonly<Omit<ModelMaterialSlotInfo, "uvSets">> & { readonly uvSets: readonly number[] } — Canonical imported slot names and mesh prerequisites reported by the loaded model.
@@ -533,7 +533,8 @@
 
 ## @jgengine/editor/EditorChrome
 
-- `EditorChrome` (function): function EditorChrome({ gameId, session, api, assets, ui, baselineDocument, save, networkSnapshot, importAsset = importAssetToHost, onRegisterAsset, onExitEditor, allowedKinds, exitLabel, maxImportBytes, documentSave, draftAutosave = true, creatorPolicy, libraryDropTarget, }: { gameId: string; sessi… — The full editor UI shell — global app bar, contextual scene toolbar, workspace rail, resizable hierarchy/inspector docks, tabbed bottom dock (content browser, console, profiler, AI assistant), viewport overlays, and status bar — wired to the session, UI store, layout store, and host RPC. Mounted by `EditorApp`; not a game-author entry point.
+- `DraftRecoveryContext` (const): const DraftRecoveryContext: ContextType<{ restore: () => void; discard: () => void; } | null> — ⚠ undocumented
+- `EditorChrome` (function): function EditorChrome({ gameId, session, api, assets, ui, baselineDocument, save, networkSnapshot, importAsset = importAssetToHost, onRegisterAsset, onExitEditor, allowedKinds, exitLabel, maxImportBytes, documentSave, draftAutosave = true, creatorPolicy, libraryDropTarget, terrainReadout, }: { gameI… — The full editor UI shell — global app bar, contextual scene toolbar, workspace rail, resizable hierarchy/inspector docks, tabbed bottom dock (content browser, console, profiler, AI assistant), viewport overlays, and status bar — wired to the session, UI store, layout store, and host RPC. Mounted by `EditorApp`; not a game-author entry point.
 
 ## @jgengine/editor/MaterialAssetEditor
 
@@ -586,7 +587,7 @@
 
 ## @jgengine/editor/TerrainReadoutHud
 
-- `TerrainReadoutHud` (function): function TerrainReadoutHud({ readout }: { readout: TerrainReadoutStore }): JSX.Element — The measurable terrain-readability legend: cursor elevation and delta from the `y = 0` reference, plus the region's min/max/mean relief and the active contour interval. Reads live measurements from the readout store the {@link TerrainReadout} overlay publishes; renders nothing until shown.
+- `TerrainReadoutHud` (function): function TerrainReadoutHud({ readout, insets }: { readout: TerrainReadoutStore; insets: ViewportOverlayInsets }): JSX.Element — The measurable terrain-readability legend: cursor elevation and delta from the `y = 0` reference, plus the region's min/max/mean relief and the active contour interval. Reads live measurements from the readout store the {@link TerrainReadout} overlay publishes; renders nothing until shown.
 
 ## @jgengine/editor/agent/AgentPanel
 
@@ -867,7 +868,7 @@
 
 ## @jgengine/editor/shell/CommandPalette
 
-- `CommandPalette` (function): function CommandPalette({ commands, onClose, initialQuery = "", }: { commands: readonly PaletteCommand[]; onClose: () => void; /** Pre-filled filter (e.g. "add " to open straight into placement commands). */ initialQuery?: string; }): JSX.Element — Modal command palette (Ctrl/Cmd+K): fuzzy-filters every executable editor command (plus scene object jump rows), surfaces recent commands when the query is empty, and runs the highlighted entry on Enter. Esc or backdrop click cancels without side effects.
+- `CommandPalette` (function): function CommandPalette({ commands, onClose, initialQuery = "", }: { commands: readonly PaletteCommand[]; onClose: () => void; /** Pre-filled filter (e.g. "add " to open straight into placement commands). */ initialQuery?: string; }): JSX.Element — Search and run editor commands or jump to a scene object (Ctrl/Cmd+K).
 
 ## @jgengine/editor/shell/ConsolePanel
 
@@ -904,9 +905,10 @@
 
 ## @jgengine/editor/shell/ViewportOverlays
 
-- `OrientationWidget` (const): const OrientationWidget: FunctionComponent<unknown> — Bottom-left orientation axis widget. Reads the camera basis published by the in-canvas probe on its own rAF loop and mutates SVG attributes directly, so orbiting never rerenders the UI.
-- `PerformanceOverlay` (const): const PerformanceOverlay: FunctionComponent<{ api: EditorHostApi; }> — Top-left viewport performance readout backed by the real in-canvas {@link PerfProbe} samples. Rows without data (no sample yet) simply don't render — nothing is fabricated.
-- `ViewportUtilityPanel` (function): function ViewportUtilityPanel({ document, api, selectionCount, }: { document: EditorDocument; api: EditorHostApi; selectionCount: number; }): JSX.Element — Top-right collapsible viewport utility panel: real minimap from `document.minimap` when baked (via `bake_minimap` RPC — never a fake image), plus per-kind object counts and framing actions.
+- `OrientationWidget` (const): const OrientationWidget: FunctionComponent<{ insets?: ViewportOverlayInsets | undefined; }> — Bottom-left camera basis; slot bindings keep updates off the editor's render path.
+- `PerformanceOverlay` (const): const PerformanceOverlay: FunctionComponent<{ api: EditorHostApi; insets?: ViewportOverlayInsets | undefined; }> — Top-left readout of the in-canvas performance probe, with no rows until it reports.
+- `ViewportOverlayInsets` (type): type ViewportOverlayInsets = { left?: number; top?: number; right?: number; bottom?: number } — ⚠ undocumented · used by `OrientationWidget`: Bottom-left camera basis; slot bindings keep updates off the editor's render path.
+- `ViewportUtilityPanel` (function): function ViewportUtilityPanel({ document, api, selectionCount, insets }: { document: EditorDocument; api: EditorHostApi; selectionCount: number; insets?: ViewportOverlayInsets; }): JSX.Element — Top-right scene overview with authored counts, minimap bake, and camera actions.
 
 ## @jgengine/editor/shell/WorkspaceRail
 
@@ -1012,6 +1014,11 @@
 - `createPerfHistoryStore` (function): function createPerfHistoryStore(): PerfHistoryStore — Creates the rolling perf-sample history store.
 - `seriesAverage` (function): function seriesAverage(values: readonly number[]): number — Mean of a numeric series, 0 for empty input.
 - `sparklinePoints` (function): function sparklinePoints(values: readonly number[], width: number, height: number, maxValue: number): string — Builds an SVG polyline `points` string for a series scaled into a width×height box.
+
+## @jgengine/editor/shell/runeChrome
+
+- `EditorRuneButton` (function): function EditorRuneButton({ label, accessibleLabel, tooltip, active, icon, iconSize = 14, size = 12, color, children, ...props }: EditorRuneButtonProps): JSX.Element — ⚠ undocumented
+- `editorRuneTheme` (const): const editorRuneTheme: { colors: { bar: string; strip: string; line: string; ink: string; subtle: string; muted: string; cyan: string; green: string; amber: string; rose: string; }; text: { body: { size: number; color: string; }; }; variants: { appBar: { height: number; fill: string; border: { width… — ⚠ undocumented
 
 ## @jgengine/editor/shell/theme
 

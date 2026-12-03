@@ -1,5 +1,5 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
-import { useContext, useCallback, useEffect, useMemo, useRef, useState } from "@jgengine/core/ui/jsx";
+import { createContext, useContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "@jgengine/core/ui/jsx";
 
 import {
   editorDocumentSize,
@@ -8,6 +8,8 @@ import {
   type EditorDocument,
   type EditorSession,
 } from "@jgengine/core/editor/index";
+import { RuneViewport } from "@jgengine/core/ui/rune/elements.view";
+import { RuneLabel, RuneRoot, RuneView } from "@jgengine/core/ui/rune/primitives.view";
 import { scatterRegionEstimate, SCATTER_PATH_KIND } from "@jgengine/core/scatter/scatterRegion";
 
 import {
@@ -43,6 +45,8 @@ import { newPlacementId, type EditorUiStore, type PlacementTool } from "./uiStor
 import { useF2Chord } from "./useF2Chord";
 import { useStoreVersion } from "./useStoreSelector";
 import { TerrainPanel } from "./TerrainPanel";
+import { TerrainReadoutHud } from "./TerrainReadoutHud";
+import type { TerrainReadoutStore } from "./terrainReadoutStore";
 import { LightingPanel } from "./LightingPanel";
 import { InspectorPanel } from "./InspectorPanel";
 import { BottomDock } from "./shell/BottomDock";
@@ -50,6 +54,7 @@ import { CommandPalette } from "./shell/CommandPalette";
 import { HierarchyPanel } from "./shell/HierarchyPanel";
 import { SceneToolbar } from "./shell/SceneToolbar";
 import { StatusBar } from "./shell/StatusBar";
+import { editorRuneTheme, EditorRuneButton } from "./shell/runeChrome";
 import { TopAppBar } from "./shell/TopAppBar";
 import { OrientationWidget, PerformanceOverlay, ViewportUtilityPanel } from "./shell/ViewportOverlays";
 import { NetworkWorkspacePanel } from "./shell/NetworkWorkspacePanel";
@@ -66,13 +71,63 @@ import {
 } from "./shell/layoutStore";
 import { createPerfHistoryStore } from "./shell/perfHistory";
 import { BORDER, FOCUS_RING } from "./shell/theme";
-import { IconButton, Kbd, PanelResizer } from "./shell/ui";
+import { IconButton, PanelResizer } from "./shell/ui";
 import type { EditorNetworkSnapshot } from "./networkSnapshot";
 import { ScriptingPanel } from "./ScriptingPanel";
 import { EditorDocumentSaveContext, useDocumentSave, type EditorDocumentSave } from "./useDocumentSave";
 import type { CreatorPolicy } from "@jgengine/core/editor/creatorStorage";
 
 let clipboardFragment: EditorDocument | null = null;
+export const DraftRecoveryContext = createContext<{ restore: () => void; discard: () => void } | null>(null);
+
+const CHROME_HEADER_HEIGHT = 84;
+const CHROME_RAIL_WIDTH = 48;
+const CHROME_STATUS_HEIGHT = 24;
+const COLLAPSED_DOCK_HEIGHT = 32;
+const BOTTOM_TOOLS = [
+  ["content", "Content Browser", "Content"],
+  ["console", "Console", "Console"],
+  ["profiler", "Profiler", "Profiler"],
+  ["animation", "Animation", "Anim."],
+  ["assistant", "AI Assistant", "AI"],
+] as const;
+
+function useChromeBounds() {
+  const shell = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLElement>(null);
+  const [bounds, setBounds] = useState<{
+    pin: readonly [number, number, number, number];
+    width: number;
+    height: number;
+    view: { left: number; top: number; right: number; bottom: number };
+  } | null>(null);
+  useLayoutEffect(() => {
+    const shellNode = shell.current, viewNode = viewport.current;
+    if (shellNode === null || viewNode === null) return;
+    const measure = () => {
+      const { left, top, right, bottom, width, height } = shellNode.getBoundingClientRect();
+      const world = viewNode.getBoundingClientRect();
+      const pin = [left, top, window.innerWidth - right, window.innerHeight - bottom] as const;
+      const view = { left: world.left - left, top: world.top - top, right: right - world.right, bottom: bottom - world.bottom };
+      setBounds(prior => prior?.width === width && prior.height === height &&
+        pin.every((value, i) => prior.pin[i] === value) &&
+        prior.view.left === view.left && prior.view.top === view.top && prior.view.right === view.right && prior.view.bottom === view.bottom
+        ? prior : { pin, width, height, view });
+    };
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(shellNode);
+    observer?.observe(viewNode);
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+    };
+  }, []);
+  return { shell, viewport, bounds };
+}
 
 const SHORTCUTS: readonly { keys: string; action: string }[] = [
   { keys: "W / E / R", action: "Move · rotate · scale gizmo" },
@@ -145,6 +200,7 @@ export function EditorChrome({
   draftAutosave = true,
   creatorPolicy,
   libraryDropTarget,
+  terrainReadout,
 }: {
   gameId: string;
   session: EditorSession;
@@ -179,7 +235,9 @@ export function EditorChrome({
   onRegisterAsset?: (id: string, url: string) => void;
   /** Receives shared-library cards dropped on the viewport; the chrome pulls and places them. */
   libraryDropTarget?: LibraryDropTarget | undefined;
+  terrainReadout?: TerrainReadoutStore;
 }) {
+  const recovery = useContext(DraftRecoveryContext);
   const layoutRef = useRef<ReturnType<typeof createShellLayoutStore> | null>(null);
   layoutRef.current ??= createShellLayoutStore(gameId);
   const layout = layoutRef.current;
@@ -216,6 +274,7 @@ export function EditorChrome({
   }, [api, liveAssets]);
 
   const [helpOpen, setHelpOpen] = useState(false);
+  const [compactDock, setCompactDock] = useState<"hierarchy" | "inspector" | null>(null);
   const [paletteQuery, setPaletteQuery] = useState<string | null>(null);
   const [toast, setToast] = useState<{ text: string; tone: "info" | "error" } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -831,32 +890,20 @@ export function EditorChrome({
   // Only advertise the exit chord when there is a game to return to.
   const shortcuts = onExitEditor !== undefined ? [...SHORTCUTS, { keys: "F2+Q", action: "Exit editor to game" }] : SHORTCUTS;
 
+  const { shell, viewport, bounds } = useChromeBounds();
+  const compact = bounds !== null && bounds.width < 768;
+  const overlayDockStyle = { position: "absolute", top: CHROME_HEADER_HEIGHT, bottom: CHROME_STATUS_HEIGHT, zIndex: 40 } as const;
+  const closeDock = (dock: "hierarchy" | "inspector") => {
+    if (compact) setCompactDock(null);
+    else layout.patch(dock === "hierarchy" ? { leftOpen: false } : { rightOpen: false });
+  };
+  const showLeft = compact ? compactDock === "hierarchy" : layoutState.leftOpen;
+  const showRight = compact ? compactDock === "inspector" : layoutState.rightOpen;
+
   return (
-    <div data-jg-editor-chrome="" className="pointer-events-none absolute inset-0 z-50 flex flex-col text-xs text-neutral-100">
-      <TopAppBar
-        exitLabel={exitLabel}
-        gameId={gameId}
-        onExitToGame={onExitEditor}
-        dirty={dirty}
-        saveState={docSave.saveState}
-        lastSavedAt={docSave.lastSavedAt}
-        saveAvailable={docSave.available}
-        saveError={docSave.saveError}
-        canUndo={session.canUndo()}
-        canRedo={session.canRedo()}
-        onUndo={() => session.dispatch({ type: "undo" })}
-        onRedo={() => session.dispatch({ type: "redo" })}
-        onSave={docSave.doSave}
-        onPlay={() => api.setMode("play")}
-        onWalk={() => api.setMode("walk")}
-        onHud={() => api.setMode("hud")}
-        onImport={() => importInputRef.current?.click()}
-        onExport={exportJson}
-        onCopyJson={copyExportJson}
-        onOpenPalette={() => setPaletteQuery("")}
-        onToggleHelp={() => setHelpOpen((value) => !value)}
-        onResetLayout={() => layout.reset()}
-      />
+    <div ref={shell} data-jg-editor-chrome="" className="pointer-events-none absolute inset-0 z-50 flex flex-col text-xs text-neutral-100"
+      style={uiState.contextMenu !== null || parentPicker !== null ? { zIndex: 61 } : undefined}>
+      <div className="pointer-events-auto shrink-0" style={{ height: CHROME_HEADER_HEIGHT }} aria-hidden="true" />
       <input
         ref={importInputRef}
         type="file"
@@ -868,53 +915,15 @@ export function EditorChrome({
           event.target.value = "";
         }}
       />
-      <SceneToolbar
-        allowedKinds={allowedKinds}
-        tool={uiState.tool}
-        gizmoMode={uiState.gizmoMode}
-        gizmoSpace={uiState.gizmoSpace}
-        gizmoPivot={uiState.gizmoPivot}
-        snapMode={uiState.snapMode}
-        gridSize={uiState.gridSize}
-        rotationSnapDeg={uiState.rotationSnapDeg}
-        scaleSnap={uiState.scaleSnap}
-        cameraProjection={uiState.cameraProjection}
-        showGrid={uiState.showGrid}
-        showContours={uiState.showContours}
-        showSurfaceGrid={uiState.showSurfaceGrid}
-        showElevation={uiState.showElevation}
-        placementActive={placement !== null}
-        onSetTool={(tool) => ui.setTool(tool)}
-        onSetGizmoMode={(mode) => ui.patch({ gizmoMode: mode })}
-        onSetGizmoSpace={(space) => ui.patch({ gizmoSpace: space })}
-        onSetGizmoPivot={(pivot) => ui.patch({ gizmoPivot: pivot })}
-        onSetSnapMode={(mode) => ui.patch({ snapMode: mode })}
-        onSetGridSize={(size) => ui.patch({ gridSize: size })}
-        onSetRotationSnapDeg={(deg) => ui.patch({ rotationSnapDeg: deg })}
-        onSetScaleSnap={(snap) => ui.patch({ scaleSnap: snap })}
-        onSetCameraProjection={(projection) => ui.patch({ cameraProjection: projection })}
-        onToggleGrid={() => ui.patch({ showGrid: !uiState.showGrid })}
-        onToggleContours={() => ui.patch({ showContours: !uiState.showContours })}
-        onToggleSurfaceGrid={() => ui.patch({ showSurfaceGrid: !uiState.showSurfaceGrid })}
-        onToggleElevation={() => ui.patch({ showElevation: !uiState.showElevation })}
-        onFrame={() => {
-          const selected = session.getState().selection[0];
-          if (selected !== undefined) api.handle({ method: "camera_goto", id: selected });
-          else api.handle({ method: "camera_frame" });
-        }}
-        onStartPlacement={startPlacement}
-        onOpenAssistant={() => openBottomTab("assistant")}
-        assistantOpen={layoutState.bottomOpen && layoutState.bottomTab === "assistant"}
-      />
 
       <div className="flex min-h-0 flex-1">
-        <WorkspaceRail active={railActive} onSelect={selectWorkspace} />
+        <div className="pointer-events-auto shrink-0" style={{ width: CHROME_RAIL_WIDTH }} aria-hidden="true" />
 
-        {layoutState.leftOpen ? (
+        {showLeft ? (
           <>
             <aside
-              className={`pointer-events-auto hidden min-h-0 flex-col overflow-hidden border-r ${BORDER} bg-[#111318] sm:flex`}
-              style={{ width: layoutState.leftWidth }}
+              className={`pointer-events-auto min-h-0 flex-col overflow-hidden border-r ${BORDER} bg-[#111318] ${compact ? "flex" : "hidden sm:flex"}`}
+              style={compact ? { ...overlayDockStyle, left: CHROME_RAIL_WIDTH, right: 0 } : { width: layoutState.leftWidth }}
               aria-label={
                 layoutState.workspace === "multiplayer"
                   ? "Network workspace dock"
@@ -969,7 +978,7 @@ export function EditorChrome({
                   size={11}
                   tone="ghost"
                   className="ml-auto"
-                  onClick={() => layout.patch({ leftOpen: false })}
+                  onClick={() => closeDock("hierarchy")}
                 />
               </div>
               {layoutState.workspace === "multiplayer" ? (
@@ -1004,46 +1013,16 @@ export function EditorChrome({
                 />
               )}
             </aside>
-            <PanelResizer orientation="vertical" label="Resize hierarchy panel" onResize={(delta) => layout.resize("leftWidth", delta)} />
+            {compact ? null : <PanelResizer orientation="vertical" label="Resize hierarchy panel" onResize={(delta) => layout.resize("leftWidth", delta)} />}
           </>
         ) : null}
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <main className="pointer-events-none relative min-h-0 min-w-0 flex-1">
-            <PerformanceOverlay api={api} />
+          <main ref={viewport} className="pointer-events-none relative min-h-0 min-w-0 flex-1">
             {uiState.tool === "terrain" ? (
               <TerrainPanel session={session} ui={ui} api={api} />
             ) : layoutState.workspace === "lighting" ? (
               <LightingPanel session={session} />
-            ) : (
-              <ViewportUtilityPanel document={state.document} api={api} selectionCount={state.selection.length} />
-            )}
-            <OrientationWidget />
-            {!layoutState.leftOpen ? (
-              <div className="pointer-events-auto absolute left-2.5 top-1/2 z-30 -translate-y-1/2">
-                <IconButton icon="chevronRight" label="Open hierarchy panel" onClick={() => layout.patch({ leftOpen: true })} />
-              </div>
-            ) : null}
-            {!layoutState.rightOpen ? (
-              <div className="pointer-events-auto absolute right-2.5 top-1/2 z-30 -translate-y-1/2">
-                <IconButton icon="panel" label="Open inspector panel" onClick={() => layout.patch({ rightOpen: true })} />
-              </div>
-            ) : null}
-            {placementHint !== null ? (
-              <div className="absolute left-1/2 top-2 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border border-cyan-400/30 bg-cyan-950/85 px-4 py-1.5 text-[11px] text-cyan-100 shadow-lg shadow-cyan-950/40 backdrop-blur-md">
-                {placementHint}
-              </div>
-            ) : null}
-            {toast !== null ? (
-              <div
-                className={`absolute left-1/2 top-10 z-40 -translate-x-1/2 whitespace-nowrap rounded-full border px-4 py-1.5 text-[11px] shadow-lg backdrop-blur-md ${
-                  toast.tone === "error"
-                    ? "border-rose-400/40 bg-rose-950/90 text-rose-100 shadow-rose-950/40"
-                    : "border-emerald-400/30 bg-emerald-950/90 text-emerald-100 shadow-emerald-950/40"
-                }`}
-              >
-                {toast.text}
-              </div>
             ) : null}
             {uiState.contextMenu !== null ? (
               <EditorContextMenu
@@ -1119,36 +1098,16 @@ export function EditorChrome({
               </div>
             </>
           ) : (
-            <div className={`pointer-events-auto flex h-7 shrink-0 items-center gap-1 border-t ${BORDER} bg-[#0e1014] px-1.5`}>
-              {(
-                [
-                  ["content", "Content Browser"],
-                  ["console", "Console"],
-                  ["profiler", "Profiler"],
-                  ["animation", "Animation"],
-                  ["assistant", "AI Assistant"],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => openBottomTab(id)}
-                  className={`rounded-[4px] px-2 py-0.5 text-[10px] text-neutral-500 transition-colors hover:bg-white/[0.05] hover:text-neutral-300 ${FOCUS_RING}`}
-                >
-                  {label}
-                </button>
-              ))}
-              <span className="ml-auto text-[9px] text-neutral-600">Ctrl+B opens the content browser</span>
-            </div>
+            <div className="pointer-events-auto shrink-0" style={{ height: COLLAPSED_DOCK_HEIGHT }} aria-hidden="true" />
           )}
         </div>
 
-        {layoutState.rightOpen ? (
+        {showRight ? (
           <>
-            <PanelResizer orientation="vertical" label="Resize inspector panel" sign={-1} onResize={(delta) => layout.resize("rightWidth", delta)} />
+            {compact ? null : <PanelResizer orientation="vertical" label="Resize inspector panel" sign={-1} onResize={(delta) => layout.resize("rightWidth", delta)} />}
             <aside
-              className={`pointer-events-auto hidden min-h-0 flex-col overflow-hidden border-l ${BORDER} bg-[#111318] md:flex`}
-              style={{ width: layoutState.rightWidth }}
+              className={`pointer-events-auto min-h-0 flex-col overflow-hidden border-l ${BORDER} bg-[#111318] ${compact ? "flex" : "hidden md:flex"}`}
+              style={compact ? { ...overlayDockStyle, left: CHROME_RAIL_WIDTH, right: 0 } : { width: layoutState.rightWidth }}
               aria-label="Inspector dock"
             >
               <InspectorPanel
@@ -1161,56 +1120,159 @@ export function EditorChrome({
                 onSelectTab={(tab) => layout.patch({ inspectorTab: tab })}
                 collapsed={layoutState.collapsed}
                 onToggleSection={(id) => layout.toggleSection(id)}
-                onClose={() => layout.patch({ rightOpen: false })}
+                onClose={() => closeDock("inspector")}
               />
             </aside>
           </>
         ) : null}
       </div>
 
-      <StatusBar
-        api={api}
-        history={perfHistory}
-        objects={sceneStats.objects}
-        foliage={sceneStats.foliage}
-        selectionCount={state.selection.length}
-        autosave={draftAutosave}
-      />
-
-      {paletteQuery !== null ? (
-        <CommandPalette commands={paletteCommands} initialQuery={paletteQuery} onClose={() => setPaletteQuery(null)} />
-      ) : null}
-
-      {helpOpen ? (
-        <div
-          className="pointer-events-auto absolute inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-[2px]"
-          onClick={() => setHelpOpen(false)}
-        >
-          <div
-            className="w-[28rem] max-w-[90vw] rounded-[10px] border border-white/10 bg-[#14171d] p-5 shadow-2xl shadow-black/60"
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-label="Keyboard shortcuts"
-          >
-            <div className="mb-3 flex items-center">
-              <div className="flex items-center gap-2 text-sm font-semibold tracking-wide text-neutral-100">
-                <Icon name="command" size={15} className="text-cyan-300" />
-                Keyboard shortcuts
-              </div>
-              <IconButton icon="close" label="Close shortcuts" tone="ghost" className="ml-auto" onClick={() => setHelpOpen(false)} />
-            </div>
-            <div className="grid max-h-[60vh] grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5 overflow-auto">
-              {shortcuts.map((entry) => (
-                <div key={entry.keys} className="contents">
-                  <span className="justify-self-start">
-                    <Kbd>{entry.keys}</Kbd>
-                  </span>
-                  <span className="text-neutral-300">{entry.action}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+      <div className="pointer-events-auto shrink-0" style={{ height: CHROME_STATUS_HEIGHT }} aria-hidden="true" />
+      {bounds !== null ? (
+        <RuneViewport width={bounds.width} height={bounds.height}>
+          <RuneRoot theme={editorRuneTheme} layer={60} tabNavigation>
+            <RuneView pin={bounds.pin}>
+              <WorkspaceRail active={railActive} onSelect={(workspace) => {
+                selectWorkspace(workspace);
+                if (compact) setCompactDock(
+                  workspace === "scene" || workspace === "materials" || workspace === "scripting" || workspace === "multiplayer" ? "hierarchy" : null,
+                );
+              }} />
+              {compact && compactDock !== null ? null : <PerformanceOverlay api={api} insets={bounds.view} />}
+              {uiState.tool !== "terrain" && layoutState.workspace !== "lighting" && (!compact || compactDock === null) ? (
+                <ViewportUtilityPanel document={state.document} api={api} selectionCount={state.selection.length} insets={bounds.view} />
+              ) : null}
+              {compact && compactDock !== null ? null : <OrientationWidget insets={bounds.view} />}
+              {uiState.showElevation && terrainReadout !== undefined && (!compact || compactDock === null) ? <TerrainReadoutHud readout={terrainReadout} insets={bounds.view} /> : null}
+              {compact ? compactDock === null ? (
+                <RuneView pin={[bounds.view.left + 6, null, bounds.view.right + 6, bounds.view.bottom + 6]} layout="row" gap={4} justify="between">
+                  <EditorRuneButton label="Hierarchy" variant="button" padding={[0, 6, 0, 6]} run={() => {
+                    selectWorkspace("scene");
+                    setCompactDock("hierarchy");
+                  }} />
+                  <EditorRuneButton label="Inspector" variant="button" padding={[0, 6, 0, 6]} run={() => setCompactDock("inspector")} />
+                </RuneView>
+              ) : null : !layoutState.leftOpen || !layoutState.rightOpen ? (
+                <RuneView pin={[bounds.view.left + 8, bounds.view.top, bounds.view.right + 8, bounds.view.bottom]}
+                  layout="row" justify="between" items="center">
+                  {!layoutState.leftOpen ? <EditorRuneButton label="Hierarchy" tooltip="Open hierarchy panel" run={() => layout.patch({ leftOpen: true })} /> : <RuneView />}
+                  {!layoutState.rightOpen ? <EditorRuneButton label="Inspector" tooltip="Open inspector panel" run={() => layout.patch({ rightOpen: true })} /> : null}
+                </RuneView>
+              ) : null}
+              {placementHint !== null || toast !== null ? (
+                <RuneView pin={[bounds.view.left + 8, bounds.view.top + 7, bounds.view.right + 8, null]} gap={4} items="center">
+                  {placementHint === null ? null : <RuneLabel value={placementHint} fill="#103241ed" color="#caeffb" radius={8} padding={[5, 9, 5, 9]} />}
+                  {toast === null ? null : <RuneLabel value={toast.text} fill={toast.tone === "error" ? "#521e2bee" : "#10402fee"}
+                    color={toast.tone === "error" ? "#ffb5c2" : "#b7f4d6"} radius={8} padding={[5, 9, 5, 9]} />}
+                </RuneView>
+              ) : null}
+              {!layoutState.bottomOpen && (!compact || compactDock === null) ? (
+                <RuneView pin={[bounds.view.left, null, bounds.view.right, CHROME_STATUS_HEIGHT]} height={COLLAPSED_DOCK_HEIGHT}
+                  layout="row" padding={[3, 5, 3, 5]} gap={3} fill="#0e1014" items="center">
+                  {BOTTOM_TOOLS.map(([id, label, short]) => <EditorRuneButton key={id}
+                    label={bounds.width < 900 ? short : label} tooltip={label} run={() => openBottomTab(id)} />)}
+                </RuneView>
+              ) : null}
+              <StatusBar api={api} history={perfHistory} objects={sceneStats.objects} foliage={sceneStats.foliage}
+                selectionCount={state.selection.length} autosave={draftAutosave} />
+              {recovery === null ? null : (
+                <RuneView pin={[0, CHROME_HEADER_HEIGHT + 10, 0, null]} items="center">
+                  <RuneView width={Math.min(350, bounds.width - 24)} padding={9} gap={6} fill="#402b17f5" radius={8}
+                    border={{ width: 1, color: "#a47736" }}>
+                    <RuneLabel value="Unsaved edits from a previous session found." color="#fde7ba" />
+                    <RuneView layout="row" gap={5} justify="end">
+                      <EditorRuneButton label="Restore" variant="button" padding={[0, 8, 0, 8]} run={recovery.restore} />
+                      <EditorRuneButton label="Discard" variant="button" padding={[0, 8, 0, 8]} run={recovery.discard} />
+                    </RuneView>
+                  </RuneView>
+                </RuneView>
+              )}
+                <SceneToolbar
+                  allowedKinds={allowedKinds}
+                  tool={uiState.tool}
+                  gizmoMode={uiState.gizmoMode}
+                  gizmoSpace={uiState.gizmoSpace}
+                  gizmoPivot={uiState.gizmoPivot}
+                  snapMode={uiState.snapMode}
+                  gridSize={uiState.gridSize}
+                  rotationSnapDeg={uiState.rotationSnapDeg}
+                  scaleSnap={uiState.scaleSnap}
+                  cameraProjection={uiState.cameraProjection}
+                  showGrid={uiState.showGrid}
+                  showContours={uiState.showContours}
+                  showSurfaceGrid={uiState.showSurfaceGrid}
+                  showElevation={uiState.showElevation}
+                  placementActive={placement !== null}
+                  onSetTool={(tool) => ui.setTool(tool)}
+                  onSetGizmoMode={(mode) => ui.patch({ gizmoMode: mode })}
+                  onSetGizmoSpace={(space) => ui.patch({ gizmoSpace: space })}
+                  onSetGizmoPivot={(pivot) => ui.patch({ gizmoPivot: pivot })}
+                  onSetSnapMode={(mode) => ui.patch({ snapMode: mode })}
+                  onSetGridSize={(size) => ui.patch({ gridSize: size })}
+                  onSetRotationSnapDeg={(deg) => ui.patch({ rotationSnapDeg: deg })}
+                  onSetScaleSnap={(snap) => ui.patch({ scaleSnap: snap })}
+                  onSetCameraProjection={(projection) => ui.patch({ cameraProjection: projection })}
+                  onToggleGrid={() => ui.patch({ showGrid: !uiState.showGrid })}
+                  onToggleContours={() => ui.patch({ showContours: !uiState.showContours })}
+                  onToggleSurfaceGrid={() => ui.patch({ showSurfaceGrid: !uiState.showSurfaceGrid })}
+                  onToggleElevation={() => ui.patch({ showElevation: !uiState.showElevation })}
+                  onFrame={() => {
+                    const selected = session.getState().selection[0];
+                    if (selected !== undefined) api.handle({ method: "camera_goto", id: selected });
+                    else api.handle({ method: "camera_frame" });
+                  }}
+                  onStartPlacement={startPlacement}
+                  onOpenAssistant={() => openBottomTab("assistant")}
+                  assistantOpen={layoutState.bottomOpen && layoutState.bottomTab === "assistant"}
+                />
+                <TopAppBar
+                  exitLabel={exitLabel}
+                  gameId={gameId}
+                  onExitToGame={onExitEditor}
+                  dirty={dirty}
+                  saveState={docSave.saveState}
+                  lastSavedAt={docSave.lastSavedAt}
+                  saveAvailable={docSave.available}
+                  saveError={docSave.saveError}
+                  canUndo={session.canUndo()}
+                  canRedo={session.canRedo()}
+                  onUndo={() => session.dispatch({ type: "undo" })}
+                  onRedo={() => session.dispatch({ type: "redo" })}
+                  onSave={docSave.doSave}
+                  onPlay={() => api.setMode("play")}
+                  onWalk={() => api.setMode("walk")}
+                  onHud={() => api.setMode("hud")}
+                  onImport={() => importInputRef.current?.click()}
+                  onExport={exportJson}
+                  onCopyJson={copyExportJson}
+                  onOpenPalette={() => setPaletteQuery("")}
+                  onToggleHelp={() => setHelpOpen((value) => !value)}
+                  onResetLayout={() => layout.reset()}
+                />
+              {paletteQuery !== null ? <CommandPalette commands={paletteCommands} initialQuery={paletteQuery} onClose={() => setPaletteQuery(null)} /> : null}
+              {helpOpen ? (
+                <RuneView pin={[0, 0, 0, 0]} modal onBack={() => setHelpOpen(false)}>
+                  <RuneView pin={[0, 0, 0, 0]} fill="#00000080" onDrag={({ phase, cancelled }) => {
+                    if (phase === "up" && !cancelled) setHelpOpen(false);
+                  }} />
+                  <RuneView anchor="center" width={Math.min(448, bounds.width - 32)} maxHeight={bounds.height - 36}
+                    padding={14} gap={8} fill="#14171d" radius={10} border={{ width: 1, color: "#343b47" }}>
+                    <RuneView layout="row" items="center" justify="between">
+                      <RuneLabel value="Keyboard shortcuts" size={15} weight={650} />
+                      <EditorRuneButton label="Close" tooltip="Close shortcuts" run={() => setHelpOpen(false)} />
+                    </RuneView>
+                    <RuneView scroll height={Math.min(480, bounds.height - 120)} gap={5}>
+                      {shortcuts.map(entry => <RuneView key={entry.keys} layout="row" gap={8}>
+                        <RuneLabel value={entry.keys} width={112} shrink={false} mono color="#b3dae8" />
+                        <RuneLabel value={entry.action} grow={1} />
+                      </RuneView>)}
+                    </RuneView>
+                  </RuneView>
+                </RuneView>
+              ) : null}
+            </RuneView>
+          </RuneRoot>
+        </RuneViewport>
       ) : null}
     </div>
   );

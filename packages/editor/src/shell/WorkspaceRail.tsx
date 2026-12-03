@@ -1,7 +1,11 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
-import { Icon, type IconName } from "./icons";
+import { RuneView } from "@jgengine/core/ui/rune/primitives.view";
+
+import type { IconName } from "./icons";
 import type { EditorWorkspace } from "./layoutStore";
-import { BORDER, FOCUS_RING } from "./theme";
+import { EditorRuneButton, editorRuneTheme } from "./runeChrome";
+
+const C = editorRuneTheme.colors;
 
 interface RailEntry {
   id: EditorWorkspace;
@@ -38,35 +42,21 @@ export function WorkspaceRail({
   onSelect: (workspace: EditorWorkspace) => void;
 }) {
   return (
-    <nav
-      aria-label="Workspaces"
-      className={`pointer-events-auto flex w-13 shrink-0 flex-col items-center gap-0.5 overflow-y-auto border-r ${BORDER} bg-[#0e1014] py-1.5 [scrollbar-width:none]`}
-    >
+    <RuneView pin={[0, 84, null, 24]} variant="strip" width={48} scroll gap={2}
+      padding={[5, 2, 5, 2]} label="Workspaces" role="navigation">
       {WORKSPACES.map((entry) => {
         const selected = entry.id === active;
         return (
-          <button
-            key={entry.id}
-            type="button"
-            disabled={!entry.supported}
-            aria-label={entry.supported ? `${entry.label} workspace` : `${entry.label} workspace — planned`}
-            aria-current={selected ? "page" : undefined}
-            title={entry.supported ? `${entry.label} workspace` : `${entry.label} — planned workspace`}
-            onClick={() => onSelect(entry.id)}
-            className={`relative flex w-11 flex-col items-center gap-0.5 rounded-[6px] py-1.5 transition-colors ${FOCUS_RING} ${
-              selected
-                ? "bg-cyan-500/15 text-cyan-200"
-                : entry.supported
-                  ? "text-neutral-500 hover:bg-white/[0.05] hover:text-neutral-300"
-                  : "text-neutral-700"
-            } disabled:pointer-events-none`}
-          >
-            {selected ? <span className="absolute -left-1 top-1/2 h-5 w-0.5 -translate-y-1/2 rounded-full bg-cyan-400" /> : null}
-            <Icon name={entry.icon} size={16} />
-            <span className="text-[9px] leading-none">{entry.label}</span>
-          </button>
+          <EditorRuneButton key={entry.id} layout="stack" label={entry.label} icon={entry.icon}
+            accessibleLabel={entry.supported ? `${entry.label} workspace` : `${entry.label} workspace — planned`}
+            tooltip={entry.supported ? `${entry.label} workspace` : `${entry.label} — planned workspace`}
+            width={{ fraction: 1 }} height={36} gap={1} size={9} iconSize={15}
+            color={selected ? C.cyan : C.subtle} active={selected}
+            run={() => onSelect(entry.id)} disabled={!entry.supported}>
+            {selected ? <RuneView pin={[0, 8, null, 8]} width={2} radius={1} fill="#22d3ee" /> : null}
+          </EditorRuneButton>
         );
       })}
-    </nav>
+    </RuneView>
   );
 }

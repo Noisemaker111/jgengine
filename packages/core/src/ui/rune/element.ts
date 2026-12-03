@@ -59,6 +59,8 @@ export interface RuneElementProps extends RuneBoundStyle, RuneBoundFont {
   children?: UiNode;
   /** On a surface: its stacking order among the page's Rune surfaces (default 40, a game's UI). */
   layer?: number;
+  /** Put a nonmodal surface in the browser's Tab order without capturing the page. */
+  tabNavigation?: boolean;
   ref?: Ref<RuneElement>;
   id?: string;
   label?: string;

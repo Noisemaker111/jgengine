@@ -2,7 +2,7 @@
 // its own copy - packing the packages, bundling the page, booting Chromium - so a
 // file holds one scenario and the two halves of the old single scenario time separately.
 import { mkdir, readdir, symlink } from "node:fs/promises";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { buildBrowserFixture, chromeGraphicsArgs, findChromeExecutable, killPid } from "./browser-lib";
 import { cleanupBrowserFixture, ownBrowserProcess, type OwnedBrowserProcess } from "./browser-fixture-cleanup";
@@ -12,6 +12,15 @@ import { takeRenderSlot, type RenderSlot } from "./renderSlots";
 
 const repoRoot = resolve(import.meta.dir, "..");
 const editorRoot = resolve(repoRoot, "packages/editor");
+
+export async function runeClick(page: Page, label: string): Promise<void> {
+  const point = await (await page.waitForFunction((name) => window.__jg?.nativeUi?.point(name), label)).jsonValue();
+  await page.mouse.click(point.x, point.y);
+}
+
+export async function runeText(page: Page, text: string, present = true): Promise<void> {
+  await page.waitForFunction(({ text, present }) => (window.__jg?.nativeUi?.text().split("\n").includes(text) ?? false) === present, { text, present });
+}
 
 export interface CreatorAppSession {
   page: Page;
@@ -104,6 +113,10 @@ export function creatorAppFixture(name: string): CreatorAppFixture {
       }
       if (path === "/fixture.js") return new Response(script, { headers: { "content-type": "text/javascript" } });
       if (path === "/fixture.css") return new Response(css, { headers: { "content-type": "text/css" } });
+      if (path.startsWith("/jg-ui/")) {
+        const file = Bun.file(join(repoRoot, "native/wasm/jg-ui", ...path.slice(7).split("/").filter((part) => part !== "" && part !== "..")));
+        return file.size > 0 ? new Response(file) : new Response("missing", { status: 404 });
+      }
       return new Response('<style>html,body,#root{height:100%;margin:0}</style><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script>', { headers: { "content-type": "text/html" } });
     } });
     // The machine's limit on rendering browsers (scripts/renderSlots.ts), like every capture.

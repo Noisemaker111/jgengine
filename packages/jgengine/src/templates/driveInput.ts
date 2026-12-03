@@ -11,9 +11,12 @@ export function parseDriveFill(spec: string | undefined): { label: string; value
 export function driveInputPointExpr(text: string, input = false, focused = false): string {
   return `((needle, input, focused) => {
     if (!needle) return null;
-    if (!input && !focused && globalThis.__jg?.nativeUi) return globalThis.__jg?.nativeUi.point(needle);
+    if (!input && !focused) {
+      const native = globalThis.__jg?.nativeUi?.point(needle);
+      if (native != null) return native;
+    }
     const selector = input ? 'input:not([type=hidden]), textarea' : 'button, [role=button], [role=switch], a';
-    const nodes = Array.from(document.querySelectorAll(input ? selector : selector + ', span, div, h1, h2, h3'));
+    const nodes = Array.from(globalThis.document?.querySelectorAll(input ? selector : selector + ', span, div, h1, h2, h3') ?? []);
     const candidates = nodes.flatMap(node => {
       const labelled = (node.getAttribute('aria-labelledby') || '').split(/\\s+/)
         .map(id => document.getElementById(id)?.textContent || '').join(' ').trim();
