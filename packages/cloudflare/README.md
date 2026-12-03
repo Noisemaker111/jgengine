@@ -6,23 +6,23 @@ Worker and Durable Objects. The game writes functions; the engine generates the 
 [docs/cloudflare-backend.md](../../docs/cloudflare-backend.md).
 
 ```ts
-// backend/schema.ts
-import { defineSchema, defineTable, serverKit, v, type DataModelFromSchema } from "@jgengine/cloudflare/server";
-export const schema = defineSchema({ notes: defineTable({ owner: v.string(), text: v.string() }).index("by_owner", ["owner"]) });
-export type DataModel = DataModelFromSchema<typeof schema>;
-export const { query, mutation, internalMutation, action } = serverKit<DataModel>();
+// A whole backend in one file; a game splits it into schema.ts, one file per module, and index.ts.
+import { BackendError, defineBackend, defineSchema, defineTable, serverKit, v, type DataModelFromSchema } from "@jgengine/cloudflare/server";
 
-// backend/notes.ts
-export const add = mutation({
-  args: { text: v.string() },
-  handler: async (ctx, args) => {
-    const identity = await ctx.auth.getUserIdentity();
-    if (!identity) throw new BackendError("Sign in first");
-    await ctx.db.insert("notes", { owner: identity.subject, text: args.text });
-  },
-});
+const schema = defineSchema({ notes: defineTable({ owner: v.string(), text: v.string() }).index("by_owner", ["owner"]) });
+const { mutation } = serverKit<DataModelFromSchema<typeof schema>>();
 
-// backend/index.ts
+const notes = {
+  add: mutation({
+    args: { text: v.string() },
+    handler: async (ctx, args) => {
+      const identity = await ctx.auth.getUserIdentity();
+      if (!identity) throw new BackendError("Sign in first");
+      await ctx.db.insert("notes", { owner: identity.subject, text: args.text });
+    },
+  }),
+};
+
 export default defineBackend({ schema, functions: { notes } });
 ```
 
