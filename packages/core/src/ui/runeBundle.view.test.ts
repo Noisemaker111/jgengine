@@ -5,7 +5,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright-core";
-import { chromeGraphicsArgs, findChromeExecutable } from "../../../../scripts/browser-lib";
+import { buildBrowserFixture, chromeGraphicsArgs, findChromeExecutable } from "../../../../scripts/browser-lib";
 
 setDefaultTimeout(60_000);
 
@@ -57,15 +57,43 @@ const MULTI_LAYER_AND_REOPEN = `<!doctype html><html><body style="margin:0;backg
   window.__mod = mod;
 </script></body></html>`;
 
+const POINTER_PAGE = `<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body>
+<button id="world" style="position:fixed;inset:0;touch-action:none">World</button>
+<script type="module">
+  import { RuneUi } from "/rune-host.js";
+  const ui = await RuneUi.create({ baseUrl: "" });
+  window.ui = ui;
+  window.worldEvents = [];
+  window.runeEvents = [];
+  window.wheels = [];
+  document.addEventListener("wheel", event => window.wheels.push(event.target.id));
+  for (const type of ["pointerdown", "pointerup", "pointercancel", "touchstart", "click"]) {
+    document.querySelector("#world").addEventListener(type, (event) => window.worldEvents.push(event.type));
+  }
+  ui.on("*", event => window.runeEvents.push(event));
+  window.setModal = modal => ui.setSpec([
+    { k: "native", id: "button", kind: "box", props: { width: 100, height: 50, interactive: true, fill: "#234567" } },
+    { k: "native", id: "drag", kind: "box", props: { width: 100, height: 50, drag: true, fill: "#456789" } },
+    { k: "native", id: "n-scroll", kind: "box", props: { width: 100, height: 100, scroll: true }, children: [
+      { k: "native", id: "n-scroll-first", kind: "box", props: { width: 100, height: 80, minHeight: 80, interactive: true } },
+      { k: "native", id: "n-scroll-last", kind: "box", props: { width: 100, height: 120, minHeight: 120, interactive: true } },
+    ] },
+  ], modal);
+  window.setModal(false);
+</script></body></html>`;
+
 let server: ReturnType<typeof Bun.serve>;
 
 beforeAll(() => {
   server = Bun.serve({
+    hostname: "127.0.0.1",
     port: 0,
     fetch(request) {
       const path = new URL(request.url).pathname;
       if (path === "/") return new Response(PAGE, { headers: { "content-type": "text/html" } });
       if (path === "/two") return new Response(MULTI_LAYER_AND_REOPEN, { headers: { "content-type": "text/html" } });
+      if (path === "/pointer") return new Response(POINTER_PAGE, { headers: { "content-type": "text/html" } });
+      if (path === "/rune-host.js") return new Response(buildBrowserFixture(resolve(import.meta.dir, "runeUi.view.ts")), { headers: { "content-type": "text/javascript" } });
       if (path === "/favicon.ico") return new Response(null, { status: 204 });
       const file = Bun.file(join(bundle, ...path.split("/").filter((part) => part !== "" && part !== "..")));
       return file.size > 0 ? new Response(file) : new Response("missing", { status: 404 });
@@ -101,6 +129,114 @@ function browserArgs(disableWebGpu: boolean): string[] {
   ];
 }
 
+test("real touch targets non-modal Rune first, owns its drag, and leaves the world and modal routing intact", async () => {
+  const browser = await chromium.launch({ executablePath: findChromeExecutable(), args: browserArgs(true) });
+  try {
+    const page = await browser.newPage({ viewport: { width: 377, height: 600 }, hasTouch: true });
+    await page.addInitScript(() => { delete (Navigator.prototype as { gpu?: unknown }).gpu; });
+    await page.goto(new URL("/pointer", server.url).href);
+    type Fixture = {
+      ui: { hitRegions: readonly [number, number, number, number][]; nativeRects: Map<string, [number, number, number, number]>; modal: boolean; destroy(): void };
+      setModal(modal: boolean): void;
+      worldEvents: string[];
+      wheels: string[];
+      runeEvents: { id: string; kind: string; text?: string }[];
+    };
+    await page.waitForFunction(() => (window as unknown as Fixture).ui?.hitRegions.length >= 2);
+    const input = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", ...touchPoints: { x: number; y: number; id: number }[]) =>
+      input.send("Input.dispatchTouchEvent", { type, touchPoints });
+    const world = () => page.evaluate(() => (window as unknown as Fixture).worldEvents);
+    const settle = () => page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    const presses = async (count: number) => {
+      await page.waitForFunction(count => (window as unknown as Fixture).runeEvents.filter(event => event.kind === "press").length >= count, count, { timeout: 5000 });
+      return page.evaluate(() => (window as unknown as Fixture).runeEvents.filter(event => event.kind === "press").map(event => event.id));
+    };
+
+    await page.touchscreen.tap(20, 20);
+    expect(await presses(1)).toEqual(["button"]);
+    expect(await world()).toEqual([]);
+    await page.touchscreen.tap(200, 200);
+    expect(await world()).toEqual(["pointerdown", "touchstart", "pointerup", "click"]);
+
+    const regions = await page.evaluate(() => (window as unknown as Fixture).ui.hitRegions);
+    const [x1, y1, x2, y2] = regions[1]!;
+    await touch("touchStart", { x: (x1 + x2) / 2, y: (y1 + y2) / 2, id: 1 });
+    await touch("touchMove", { x: x2 + 50, y: (y1 + y2) / 2, id: 1 });
+    await page.waitForFunction(() => (window as unknown as Fixture).runeEvents.some(event => event.kind === "drag" && JSON.parse(event.text ?? "{}").phase === "move"));
+    await touch("touchCancel");
+    await page.waitForFunction(() => (window as unknown as Fixture).runeEvents.some(event => event.kind === "drag" && JSON.parse(event.text ?? "{}").cancelled));
+    expect(await world()).toHaveLength(4);
+    await touch("touchStart", { x: 300, y: 300, id: 1 });
+    await touch("touchMove", { x: 20, y: 20, id: 1 });
+    await touch("touchEnd");
+    await settle();
+    expect(await presses(1)).toEqual(["button"]);
+    expect((await world()).slice(4)).toContain("pointerup");
+
+    const beforeTwoTouches = (await world()).length;
+    const first = { x: 20, y: 20, id: 1 };
+    await touch("touchStart", first);
+    await touch("touchStart", first, { x: 200, y: 200, id: 2 });
+    await touch("touchCancel");
+    await settle();
+    expect((await world()).slice(beforeTwoTouches)).toEqual(["pointerdown", "touchstart", "pointercancel"]);
+    expect(await presses(1)).toEqual(["button"]);
+
+    const beforeMouseDrag = (await world()).length;
+    await page.mouse.move(300, 300);
+    await page.mouse.down();
+    await page.mouse.move(20, 20, { steps: 6 });
+    await page.mouse.up();
+    expect((await world()).slice(beforeMouseDrag)).toContain("pointerup");
+    expect(await presses(1)).toEqual(["button"]);
+
+    const [scroll, firstChild] = await page.evaluate(() => {
+      const { nativeRects } = (window as unknown as Fixture).ui;
+      return [nativeRects.get("n-scroll"), nativeRects.get("n-scroll-first")];
+    });
+    const [sx, sy, width, height] = scroll!;
+    const point = { x: sx + width / 2, y: sy + height / 2 };
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.wheel(0, 80);
+    await page.waitForFunction(before => ((window as unknown as Fixture).ui.nativeRects.get("n-scroll-last")?.[1] ?? Infinity) < before, firstChild![1] + 80, { timeout: 5000 });
+    await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.dispatchEvent(new WheelEvent("wheel", {
+      clientX: x, clientY: y, deltaY: 20, bubbles: true, cancelable: false,
+    })), point);
+    await page.mouse.move(200, 220);
+    await page.mouse.wheel(0, 80);
+    await page.waitForFunction(() => (window as unknown as Fixture).wheels.length > 0);
+    expect(await page.evaluate(() => (window as unknown as Fixture).wheels)).toEqual(["world"]);
+
+    await page.mouse.move(20, 20);
+    await page.mouse.click(20, 20);
+    expect(await presses(2)).toEqual(["button", "button"]);
+    await page.mouse.down();
+    await page.evaluate(() => (window as unknown as Fixture).setModal(true));
+    await page.waitForFunction(() => (window as unknown as Fixture).ui.modal);
+    await page.mouse.up();
+    expect(await presses(3)).toEqual(["button", "button", "button"]);
+    const events = await world();
+    await page.touchscreen.tap(200, 200);
+    await page.touchscreen.tap(20, 20);
+    expect(await presses(4)).toEqual(["button", "button", "button", "button"]);
+    expect(await world()).toEqual(events);
+    await page.mouse.move(200, 200);
+    await page.mouse.down();
+    await page.evaluate(() => (window as unknown as Fixture).setModal(false));
+    await page.waitForFunction(() => !(window as unknown as Fixture).ui.modal);
+    await page.mouse.up();
+    expect(await world()).toEqual(events);
+    await page.touchscreen.tap(200, 200);
+    expect((await world()).slice(events.length)).toContain("pointerup");
+    await page.touchscreen.tap(20, 20);
+    expect(await presses(5)).toEqual(["button", "button", "button", "button", "button"]);
+    await page.evaluate(() => (window as unknown as Fixture).ui.destroy());
+  } finally {
+    await browser.close();
+  }
+});
+
 /**
  * Rune's own notice that the browser took its GPU device away (reason "unknown": Chrome's software
  * GPU process restarting under a loaded CI runner, run 44802931142). Rune handled it as designed, and
@@ -126,7 +262,7 @@ async function draws(disableWebGpu: boolean, noAdapter = false): Promise<{ error
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => { if (message.type() === "error" && !message.text().startsWith("Failed to load resource") && !browserLostDevice(message.text())) errors.push(message.text()); });
     page.on("response", (response) => { if (response.status() >= 400) errors.push(`HTTP ${response.status()} ${response.url()}`); });
-    await page.goto(`http://localhost:${server.port}/`);
+    await page.goto(server.url.href);
     let frames = 0;
     for (let waited = 0; waited < 15_000 && frames === 0 && errors.length === 0; waited += 250) {
       await page.waitForTimeout(250);
@@ -181,7 +317,7 @@ test("one shared Rune instance composites multiple z-ordered layers, removes one
     log.push(`${message.type()}: ${message.text()}`);
     if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) errors.push(message.text());
   });
-  await page.goto(`http://localhost:${server.port}/two`);
+  await page.goto(new URL("/two", server.url).href);
   const readState = () => (window as unknown as { __state?: { frames: number; lastRects: [string, number[]][] } }).__state;
   await page.waitForFunction(() => {
     const s = (window as unknown as { __state?: { frames: number; lastRects: [string, number[]][] } }).__state;

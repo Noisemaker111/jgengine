@@ -1,6 +1,6 @@
 # LLMville plan
 
-Brief: LLMville becomes a real game built on the engine, and one of the best-made games in the repo. It used to run on the engine and drifted into its own private engine. The engine carries everything that is not LLMville's own rules, content and look. Tracking issue #2837 (line S6).
+Brief: LLMville is a shared-datacenter economy. Train and evaluate models, serve them, rent compute, or supply other players. Every profession should have something worth selling that another lab would rather buy than make itself. Track the economy work in JON-116.
 
 <!-- suite-score: written by `bun run gen` from proofs/suite-report.json -->
 ## Suite score
@@ -52,30 +52,28 @@ Genres: tycoon, online. 0/20 proven · 20 missing.
 
 ## Direction
 
-The game design stays as the README checklist states it. This plan changes what the game is built on, not what it is.
-
-- **Genre and pillars.** A cosy co-op AI-lab tycoon in one shared world. A plot that grows one placed piece at a time; machines that are always busy on a job you gave them; numbers that compound into the next tier.
-- **Faithfulness.** The current LLMville is the reference. Every price, rate and rule in `packages/game/src` keeps its value. Saved worlds keep loading: the seeds and hashes in `packages/game/src/world/cityHash.ts` are pinned.
-- **Breadth.** Everything in today's game stays: racks, GPUs, data scraping, training, serving, research tiers, bills, the daily market, the frontier, the tutorial, world chat, presence and bots.
-  - Out of scope for this idea: new systems, rebalancing and sound. Sound is a gap in the README; it gets its own idea once the HUD is on the kit.
-- **Players.** One persistent shared world on Convex, with accounts through Better Auth and guests. This does not change.
-- **Platforms.** Desktop and phone. The touch controls stay.
-- **Camera and controls.** First person in the world, plus a tablet that holds the menus. Both stay.
-- **Look.** The owner wants this to be the nicest-looking game in the repo. `src/art-direction.md` describes today's look and offers three directions.
-  - **Chosen: A, "Miniature lab diorama"** (owner, 2026-11-02). Keep today's warm cream, coral and teal palette and push it into tilt-shift, soft-shadowed miniature scenes.
-- **Done.** Every row below marked "game" is the only private code left. All other rows import their engine owner. The game boots and plays the README's minute-5 state:
-  - two Sprout 60s in one rack
-  - one card scraping
-  - one card serving a fine-tuned model at about $200/hr
-  - bills arriving on the engine schedule
-  - the world, the settings and the HUD all on engine parts
-- **Production.** llmville.com and Convex prod `adorable-oriole-506` keep deploying from the old repo through milestone 6. The owner approved switching them to this repo as milestone 7, once the shared world on the engine's Convex parts is done and tested (2026-11-02). No earlier milestone deploys.
+- **World.** Start on the open floor of the shared datacenter. The Commons is a shared lounge. Players grow their lab in place, rack by rack; there is no garage tier. Keep first-person movement, the Rune tablet, fictional hardware and the warm miniature-lab art direction.
+- **Role choice.** A trainer earns on accepted model work without serving; an operator serves compatible models without training them; a host leases useful GPU time without doing either. These are choices, not classes. Add professions when another player needs to buy their work.
+- **Simulation.** Model lineage, evaluation, training work, hardware fit, accepted requests and operating costs explain decisions. Accelerate time and use simulated workloads and money; no real GPUs, model calls, customer data or payment.
+- **Continuity.** Keep owned labs, balances, model IDs and world hashes valid. Retain a modest solo path. Losing an auction, missing an eval or pausing operations should leave a recoverable lab.
+- **Delivery.** Each phase leaves a playable game. Verify at desktop and 377 CSS px in local Chromium, backed by server tests. Production deployment is separate and requires Jon's explicit go.
 
 ## Design brief
 
-To be written once milestone 2 puts the game on the shell game player. That is the first point where a headless from-zero flow can boot it.
+**Core decision:** What should I make, operate or supply next, and is it worth the compute, time and cash? A trainer chooses a recipe and shows what improved; an operator chooses a model and price that fit demand; a host chooses which parts of the rig to lease, sell or keep for a future job.
 
-## Features
+**First session:** Choose Train or Serve, with guidance that can be skipped. Teach one hardware or model decision, show why it worked, and suggest a useful next move. First earnings through either route and shared market handoffs are the first trade phase's acceptance targets, not promises about the existing opening.
+
+**Repeat play:** Review the last receipt, choose the next model run or offer, and queue work without a missed-login penalty. Progress unlocks different options instead of just raising every price. A small specialist can stay small.
+
+## Economy milestones
+
+- [ ] **1. Foundations.** Make training authoritative, record actual job inputs, clarify bills and preserve labs through insolvency. Remove old garage copy and replace the forced two-card tutorial with a choice of Train or Serve.
+- [ ] **2. The first trade.** One trainer sells a pinned checkpoint license, one server buys it and earns from inference, and one host rents out compute. Bounded simulated counterparties sustain a quiet world. Prove that rights, cash and reservations settle once across reconnects.
+- [ ] **3. Scarce equipment and capacity.** Bid on used GPUs, racks and rigs with stated fit and power constraints. Choose interruptible GPU time with checkpoint recovery or a firm reservation. Prevent double-booking, duplicate ownership and self-trade profit.
+- [ ] **4. More professions.** Run RL with an inspectable verifier and independent evaluation. Sell eval work; add data, refurbishment, cooling and colocation when preceding activities create demand. Test small, sparse and mature markets before expanding the catalog.
+
+## Historical engine port: features
 
 `bun run jgengine has` was run for all 44 features in one call, and every partial was read. "Game" means LLMville's own rules, content or presentation; it stays in the game. Line counts are from today's tree.
 
@@ -118,7 +116,7 @@ To be written once milestone 2 puts the game on the shell game player. That is t
 | Shared neighbourhood goal | Five labs build together | `core/world` `createContributionPool` | covered (M6) |
 | Sound | None today | `useUiCue`, `createGameMenuSound` | out of this idea |
 
-## Gaps
+## Historical engine port: gaps
 
 - **Per-section frame profiler.** `src/runtime/runtimePerformanceProfiler.ts` times named sections: movement, rack animation and webgl. The engine's `core/devtools` has `PerfPanel` and `FrameTelemetry` but no named sections. Build `recordProfileSection(name, ms)` and a ring buffer per section in `packages/core/src/devtools/frameSections.ts`, and give `PerfPanel` a sections tab. LLMville is the first adopter in M2; the game keeps it until then.
 - **Recurring bills with grace, late fee and APR.** `createResourceLedger` schedules recurring transactions and `createLoanBook` accrues interest. Nothing yet says that a charge left unpaid past a grace period starts accruing. Add a `dueAfter`/grace policy to `packages/core/src/economy/` beside the ledger and loan book. Do it only when a second game wants bills (Brightway Park's upkeep is the likely one); until then `billing.ts` stays in the game.
@@ -126,7 +124,7 @@ To be written once milestone 2 puts the game on the shell game player. That is t
 - **Schedule part.** `README.md#the-parts` lists Schedule as planned in `time/`. Bills (daily and monthly) and the frontier (per real day) are its adopters. M6 uses `time/pacedSchedule.ts` when the part lands there.
 - **Design brief.** The first loop (rack, GPUs, scraping, a fine-tuned model, serving) is proven headless by `packages/backend/test/firstLoop.test.ts` on the backend's own functions. The shell's headless runner still cannot boot the client, whose rules all run in Convex; the brief is written from the backend loop and the browser flow.
 
-## Milestones
+## Historical engine port: milestones
 
 Each milestone keeps the game playing, deletes the private code it replaces in the same commit, and ticks itself here. They are ordered by risk, lowest first.
 
@@ -167,7 +165,4 @@ Each milestone keeps the game playing, deletes the private code it replaces in t
   - Engine: presence `checkpoint` (lab's last position on sync and leave), presence leave on last unsubscribe and unload, `scene.RemotePlayers`, `helpers.findServer`, `ChatMessage.fromLabel`, each with a test.
   - Deleted `src/multiplayer/*` (76 deleted; the chat UI and neighbourhood card moved to `src/chat` and `src/community`), `movementPresence.ts` and `PresenceSyncController.tsx` (250), `jgengine/world.ts` (31), the inert `presenceSync` glue and `PresenceTransportProvider`; `worldPresence.ts` 398 → 218. `jgengine/runtime.ts` and `worldObjects.ts` moved to `convex/` root so the engine's default `runtime:*` paths apply. About 880 lines deleted, 520 added. The "another session" banner went with the old presence feed.
   - Production switch (M7): no new env vars, no schema or index change, no new migration. Function paths changed: `jgengine/runtime:*` → `runtime:*` (crons follow), new `presence:list/sync/leave` and internal `presence:saveLastWorldPosition`, new `multiplayer/worldChat:messages/sendMessage`; removed `multiplayer/worldPresence:snapshot/tick/leaveHumanPresence`. Deploy Convex, then the Worker right after; open tabs on the old build need a reload. Existing pose rows hold camera yaw for at most the 4-minute reap window. Run `multiplayer/worldChat:migrateLegacyMessages` until `remaining` is false if prod still has `worldChatMessages` rows.
-- [ ] 7. **Production deploys from this repo.**
-  - Point llmville.com and Convex prod `adorable-oriole-506` at this repo, with the same env vars and schema, after milestone 6 plays against a Convex dev deployment.
-  - Owner-approved. Done when the live site serves this repo's build and existing worlds still load.
-  - Ready: `.github/workflows/deploy-llmville.yml` deploys Convex, then builds and deploys the Worker, run by hand only. It needs the `llmville-production` environment with the `LLMVILLE_CONVEX_DEPLOY_KEY` and `CLOUDFLARE_API_TOKEN` secrets and the `LLMVILLE_CONVEX_URL`, `LLMVILLE_CONVEX_SITE_URL` and `CLOUDFLARE_ACCOUNT_ID` variables. Then the old `Noisemaker111/LLMville` repo's push-to-deploy goes and the repo is archived.
+- [ ] 7. **Production deployment remains separate.** The manual workflow is described in the README. These repository milestones do not authorize deployment.

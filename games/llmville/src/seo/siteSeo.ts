@@ -1,18 +1,18 @@
 export const SITE_URL = "https://llmville.com";
 export const SITE_NAME = "LLMville";
-export const SITE_TAGLINE = "Buy GPUs. Train models. Serve tokens.";
+export const SITE_TAGLINE = "Train or serve in a shared datacenter.";
 
 export const DEFAULT_DESCRIPTION =
-  "Buy GPUs, train LLM models, and serve tokens in a cozy co-op 3D world. Play free in your browser with friends and agents — from garage startup to datacenter.";
+  "Build a lab in a shared 3D datacenter. Train language models or earn by serving one. Play free in your browser with friends and agents.";
 
-export const DEFAULT_TITLE = "LLMville — Buy GPUs, Train Models, Serve Tokens";
+export const DEFAULT_TITLE = "LLMville — Train or Serve in a Shared Datacenter";
 
 export const HOME_PAGE_DESCRIPTION =
-  "Continue your world or start fresh. Buy GPUs, train LLM models, and serve tokens in a cozy co-op 3D world.";
+  "Continue your lab or start fresh on the shared datacenter floor. Train models or earn by serving them in a cozy co-op 3D world.";
 
 export const ABOUT_PAGE_TITLE = "About LLMville";
 export const ABOUT_PAGE_DESCRIPTION =
-  "Rack GPUs, train language models, serve inference, and grow from garage to datacenter in a cozy co-op 3D browser game.";
+  "Start on the open floor of a shared datacenter. Set up GPUs, train or serve language models, and grow your lab alongside other players.";
 
 /** What a screen shows in the browser tab, in search results and in link previews. */
 export interface PageHead {

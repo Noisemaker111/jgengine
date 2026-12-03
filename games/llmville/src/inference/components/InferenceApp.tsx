@@ -34,6 +34,7 @@ import RackSlot from "../../infrastructure/components/RackSlot";
 import { RevealedModelCard, UnknownModelCard } from "../../models/components/ModelCard";
 import { ModelDetailView } from "../../models/components/ModelDetailView";
 import type { RevealingModelStats } from "../../models/components/ModelRevealOverlay";
+import { formatModelStat } from "../../models/formatModelStat";
 import { userModelTrainingVolumeLabel, type GameUserModel } from "../../models/models";
 
 interface InferenceAppProps {
@@ -98,7 +99,7 @@ function Token({ text, color }: { text: string; color: string }) {
 function Segments<T extends string>({ items, active, label, detail, runnable = () => true, onSelect }: {
   items: readonly T[]; active: T; label: (id: T) => string; detail: (id: T) => string; runnable?: (id: T) => string | null | true; onSelect: (id: T) => void;
 }) {
-  return <RuneView layout="row" gap={4} width={FULL}>{items.map((id) => {
+  return <RuneView layout="row" responsive={{ phone: { layout: "stack" } }} gap={4} width={FULL}>{items.map((id) => {
     const on = id === active, ready = runnable(id);
     return <Button key={id} tone="chip" grow={1} minHeight={48} radius={10} disabled={on || ready !== true} fill={on ? C.teal : "#ffffff0d"} label={label(id)} onPress={() => onSelect(id)}>
       <RuneView items="center" gap={2}>
@@ -199,9 +200,9 @@ export function InferenceApp({
         const current = jobOf(card);
         return <RuneView key={card.key} gap={6} padding={8} radius={12} fill="#ffffff0d" width={FULL}>
           <Text size={12} weight={700}>{name}</Text>
-          <RuneView layout="row" gap={4} width={FULL}>{jobs.map((job) => <Button key={job.target} tone="chip" grow={1} minHeight={32} disabled={current === job.target}
+          <RuneView layout="row" responsive={{ phone: { layout: "grid", columns: 2 } }} gap={4} width={FULL}>{jobs.map((job) => <Button key={job.target} tone="chip" grow={1} minHeight={32} responsive={{ phone: { minHeight: 44 } }} disabled={current === job.target}
             fill={current === job.target ? C.teal : "#ffffff0d"} label={`${job.name} for ${name}`} onPress={() => assign(card, job.target)}>
-            <Text size={11} weight={800} color={current === job.target ? C.ink : C.cream}>{job.name}</Text>
+            <Text shrink size={11} weight={800} align="center" color={current === job.target ? C.ink : C.cream}>{job.name}</Text>
           </Button>)}</RuneView>
         </RuneView>;
       })}
@@ -217,7 +218,11 @@ export function InferenceApp({
       <Segments items={SCRAPE_TIER_LIST.map((tier) => tier.id)} active={activeScrapeTier}
         label={(id) => getScrapeTierDef(id).label}
         detail={(id) => `+${computeScrapeTokensPerProc(id, scrapeTflops, scrapeSourceTokensPerToken)} / ${SCRAPE_TICK_INTERVAL_MS / 1000}s`}
-        runnable={(id) => isScrapeTierRunnable(id, scrapeTflops) ? true : `Needs ${getScrapeTierDef(id).tflopThreshold} scraping TFLOPS`}
+        runnable={(id) => {
+          if (isScrapeTierRunnable(id, scrapeTflops)) return true;
+          const threshold = getScrapeTierDef(id).tflopThreshold;
+          return threshold === 0 ? "Assign a GPU to collect data" : `Needs ${threshold} scraping TFLOPS`;
+        }}
         onSelect={onSetScrapeTier} />
       <Muted size={10}>{getScrapeTierDef(activeScrapeTier).description}</Muted>
       <DropLane target="lane:scraping" cards={scrapingCards} emptyLabel="Drag a GPU here to scrape data tokens." onDrop={drop} />
@@ -232,10 +237,10 @@ export function InferenceApp({
           return <Stack key={model.id} gap={6} width={FULL}>
             <Row justify="between" width={FULL}>
               <Text size={12} weight={800}>{model.name}</Text>
-              <Row gap={6}><Token text={`${Math.round(tflops)} TFLOPS`} color={C.teal} /><Token text={`${Math.round(vram)}/${Math.round(model.footprintGb)} GB`} color={fits ? C.creamDim : C.coral} /></Row>
+              <Row gap={6}><Token text={`${Math.round(tflops)} TFLOPS`} color={C.teal} /><Token text={`${formatModelStat(vram)}/${formatModelStat(model.footprintGb)} GB`} color={fits ? C.creamDim : C.coral} /></Row>
             </Row>
             <DropLane target={`serving:${model.id}`} cards={servingCardsByModel.get(model.id) ?? []} emptyLabel="Drag a GPU here to serve this model." onDrop={drop} />
-            {fits ? null : <Text size={12} color={C.coral} role="status">{`Needs ${(model.footprintGb - vram).toFixed(1)} GB more GPU memory to earn income. Assign another GPU or choose a supported lower precision.`}</Text>}
+            {fits ? null : <Text size={12} color={C.coral} role="status">{`Needs ${formatModelStat(model.footprintGb - vram)} GB more GPU memory to earn income. Assign another GPU or choose a supported lower precision.`}</Text>}
           </Stack>;
         })}
     </Section>

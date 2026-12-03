@@ -20,7 +20,7 @@ export function HomeMainMenu({ menu }: { menu: MainMenuState }) {
     {isEnteringGame ? <RouteLoadingScreen label="Joining world" overlay /> : null}
     <RuneView items="center" gap={12}>
       <Logo stacked size="lg" />
-      <Muted size={14} align="center" maxWidth={320}>Buy GPUs -&gt; Train LLM models -&gt; serve tokens in an open world with humans and agents.</Muted>
+      <Muted size={14} align="center" maxWidth={320}>Build a lab in a shared datacenter. Train a model or earn by serving one.</Muted>
     </RuneView>
     <RuneView width={FULL} gap={8} label="Main menu">
       {confirmDeleteWorld ? <Panel shell="inset" border={{ width: 1, color: "#e8836b4d" }} fill="#e8836b0d" gap={8}>

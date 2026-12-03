@@ -305,6 +305,7 @@ export interface BuildViewModel {
   placementFacingLabel: string;
   placementClaimHint: ClaimHint | null;
   onRotatePlacement: () => void;
+  onCancelPlacement: () => void;
   buildItemCount: number;
 }
 
@@ -450,9 +451,9 @@ export function useBuildSession({
     selectedBuildItem === null
       ? "N/A"
       : isHardware
-        ? `EST $${storageHardwareResaleValue(selectedBuildItem.id).toLocaleString()}`
+        ? `$${storageHardwareResaleValue(selectedBuildItem.id).toLocaleString()}`
         : ownedCount > 0
-          ? `EST $${estimateBuildResalePrice(buildItemPrice).toLocaleString()}`
+          ? `$${estimateBuildResalePrice(buildItemPrice).toLocaleString()}`
           : placedCount > 0
             ? "Placed in game"
             : `$${buildItemPrice.toLocaleString()}`;
@@ -514,6 +515,7 @@ export function useBuildSession({
     onSetBuildItemIndex: (index: number) => world.engine.dispatch(engineActions.setBuildItemIndex(index)),
     placementFacingLabel,
     placementClaimHint,
+    onCancelPlacement: () => world.engine.dispatch(engineActions.clearPlacementDraft()),
     onRotatePlacement: () => {
       if (buildPlacementModeActive) {
         world.engine.dispatch(engineActions.rotateBuildDraft());

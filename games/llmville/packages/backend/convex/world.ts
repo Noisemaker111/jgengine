@@ -1,6 +1,7 @@
 import { forEachOnlinePlayer } from "@jgengine/convex/server";
 import { v } from "convex/values";
 import { normalizeBuildInventory } from "@llmville/game/build/catalog";
+import { modelDisplayName, modelMoneyPerToken } from "@llmville/game/models/baseModels";
 import { DEFAULT_TIME_SCALE } from "@jgengine/core/time/gameClock";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -16,7 +17,6 @@ import { adjustCurrencyByDelta, currencyBalance, currencyBalances, seedOwnerEcon
 import { seedOwnerStock, STOCK_ID } from "./inventory";
 import { readModelCatalog, seedOwnerUnlocks } from "./unlocks";
 import { readPlayerState, slotsToCounts } from "./playerProfile";
-import { helpers, worldServerRow } from "./runtime";
 import {
   DEFAULT_STARTING_DATA_TOKENS,
   DEFAULT_STARTING_MONEY,
@@ -293,47 +293,6 @@ function enqueueWorldGraphDelete(
   });
 }
 
-/** Child rows a reset world starts without; the game row itself survives so the player keeps their lab id. */
-const INSOLVENCY_RESET_TABLES = ["models", "events", "bills", "hostedModels"] as const;
-
-/**
- * Insolvency of last resort: everything the lab built is sold off and the world restarts from the
- * bootstrap state on the same game id.
- */
-export async function resetWorldForInsolvency(ctx: MutationCtx, gameId: Id<"games">): Promise<boolean> {
-  const game = await ctx.db.get(gameId);
-  if (!game?.createdBy) return false;
-
-  const externalId = game.createdBy;
-  const now = Date.now();
-
-  const user = await ctx.db
-    .query("users")
-    .withIndex("by_external_id", (q) => q.eq("externalId", externalId))
-    .first();
-  if (user) await ctx.db.patch(user._id, { bankruptAt: now, updatedAt: now });
-
-  await deleteGameObjects(ctx, gameId, externalId);
-  for (const tableName of INSOLVENCY_RESET_TABLES) {
-    const rows = await ctx.db.query(tableName).withIndex("by_game_id", (q) => q.eq("gameId", gameId)).collect();
-    await Promise.all(rows.map((row) => ctx.db.delete(row._id)));
-  }
-  await releaseClaimsForGame(ctx, gameId);
-  const server = await worldServerRow(ctx);
-  if (server) await helpers.resetPlayerProfile(ctx, server._id, externalId);
-  await seedStarterInventory(ctx, externalId);
-  await ctx.db.patch(gameId, {
-    lastIncomeTickAt: now,
-    lastServingTickAt: now,
-    lastEventSpawnAt: now,
-    lastBilledGameDay: 0,
-    reputation: 0,
-    updatedAt: now,
-  });
-  await chooseStartingPosition(ctx, gameId, now);
-  return true;
-}
-
 async function bootstrapUserWorld(
   ctx: MutationCtx,
   externalId: string,
@@ -564,7 +523,11 @@ async function loadGameScene(ctx: QueryCtx, gameId: Id<"games">) {
   return {
     racks: selectRacks(objects).map(toSceneRack),
     placedBuildItems: selectDecor(objects).map(toSceneBuildItem),
-    models,
+    models: models.map((model) => ({
+      ...model,
+      name: model.hasCustomName === true ? model.name : modelDisplayName(model),
+      moneyPerToken: modelMoneyPerToken(model),
+    })),
     activeTrainingSessions,
     unresolvedEvents: unresolvedEvents.map((event) => ({ _id: event._id })),
   };

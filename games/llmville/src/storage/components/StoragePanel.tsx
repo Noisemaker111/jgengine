@@ -19,6 +19,7 @@ interface StoragePanelProps {
   buildInventory: Record<string, number>;
   selectedItem: StorageItem | null;
   selectedIndex: number;
+  selectedPriceLabel: string;
   primaryActionLabel: string;
   primaryActionDisabled: boolean;
   trashDisabled: boolean;
@@ -33,7 +34,7 @@ interface StoragePanelProps {
   onTrashAction: () => void;
 }
 
-/** Storage: build tabs, the stored items, and Place/Trash on the selected one. */
+/** Storage tabs, stored gear, and the actions for the selected item. */
 export function StoragePanel({
   tabs,
   activeTab,
@@ -41,6 +42,7 @@ export function StoragePanel({
   buildInventory,
   selectedItem,
   selectedIndex,
+  selectedPriceLabel,
   primaryActionLabel,
   primaryActionDisabled,
   trashDisabled,
@@ -71,13 +73,16 @@ export function StoragePanel({
       </RuneView> : activeBuildItems.map((item, index) => {
         const selected = index === selectedIndex;
         if (isHardwareStorageItem(item)) {
-          return <RuneAction key={item.id} variant="inset" width={FULL} gap={6} label={`Select ${item.name}`} run={() => onItemSelect(index)} border={{ width: 1, color: selected ? "#e8836b66" : C.line }}>
-            <Row justify="between" width={FULL}>
-              <RuneView><Text size={12} weight={800} color={selected ? C.coral : C.cream}>{item.name}</Text><Text size={9} color={C.faint}>{`In stock: ${item.count}`}</Text></RuneView>
-              <Text size={10} color={C.coral}>GPU</Text>
-            </Row>
-            {selected ? <Text size={9} color={C.faint}>{`Configure at rack — press ${keys.interact} near a rack`}</Text> : null}
-          </RuneAction>;
+          return <RuneView key={item.id} width={FULL} gap={6}>
+            <RuneAction variant="inset" width={FULL} gap={6} label={`Select ${item.name}`} run={() => onItemSelect(index)} border={{ width: 1, color: selected ? "#e8836b66" : C.line }}>
+              <Row justify="between" width={FULL}>
+                <RuneView><Text size={12} weight={800} color={selected ? C.coral : C.cream}>{item.name}</Text><Text size={9} color={C.faint}>{`In stock: ${item.count}`}</Text></RuneView>
+              </Row>
+              {selected ? <Text size={9} color={C.faint}>{`Configure at rack — press ${keys.interact} near a rack`}</Text> : null}
+            </RuneAction>
+            {selected && selectedItem?.id === item.id ? <Button tone="secondary" minHeight={36} disabled={trashDisabled}
+              label={`Sell one ${item.name} for ${selectedPriceLabel}`} onPress={onTrashAction}>{`Sell one for ${selectedPriceLabel}`}</Button> : null}
+          </RuneView>;
         }
         const owned = buildInventory[item.id] || 0;
         return <RuneView key={item.id} width={FULL} gap={8}>
@@ -93,7 +98,9 @@ export function StoragePanel({
               {...(pointAtPlace ? { border: { width: 2, color: C.teal } } : {})} onPress={onPrimaryAction}>
               <Text size={11} weight={800} color={C.ink}>{primaryActionLabel}</Text>
             </Button>
-            <Button tone="danger" minHeight={36} disabled={trashDisabled} label={`Trash ${item.name}`} onPress={onTrashAction}><Text size={11} weight={800} color={C.error}>Trash</Text></Button>
+            <Button tone="secondary" minHeight={36} disabled={trashDisabled} label={owned > 0 ? `Sell one ${item.name} for ${selectedPriceLabel}` : `Pick up ${item.name}`} onPress={onTrashAction}>
+              {owned > 0 ? `Sell one for ${selectedPriceLabel}` : "Pick up"}
+            </Button>
           </Row> : null}
         </RuneView>;
       })}

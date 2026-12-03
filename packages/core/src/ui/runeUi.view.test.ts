@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { arrivalMove, RuneUi, type JgUiModule } from "./runeUi.view";
+import { acquireTestDom } from "../frame/testEngineHost.draw";
+import { createRunePointerSurface, RuneUi, type JgUiModule } from "./runeUi.view";
 
 function mockHost() {
   const calls: string[] = [];
@@ -129,13 +130,54 @@ test("the Rune bundle loads under the app base, so the site's /play/ runner find
   }
 });
 
-test("the move that switches the canvas on is copied to the canvas once, without bubbling to the page's listeners", () => {
-  const move = { clientX: 40, clientY: 60, screenX: 40, screenY: 60, pointerId: 1, pointerType: "mouse", isPrimary: true, buttons: 0 };
-  const copy = arrivalMove(move, "none", "auto", false);
-  expect(copy).toMatchObject({ clientX: 40, clientY: 60, bubbles: false, composed: false });
-  // The copy reaches the canvas itself: copying it again would loop and fire twice.
-  expect(arrivalMove(move, "none", "auto", true)).toBeNull();
-  // A canvas already on, or a move that leaves it off, saw the pointer already: nothing to copy.
-  expect(arrivalMove(move, "auto", "auto", false)).toBeNull();
-  expect(arrivalMove(move, "none", "none", false)).toBeNull();
+test("Rune copies pointer phases to the canvas once without creating clicks or duplicate bubbled events", async () => {
+  const release = await acquireTestDom();
+  const listeners = new AbortController();
+  let canvas: HTMLCanvasElement | undefined;
+  let pointer: ReturnType<typeof createRunePointerSurface> | undefined;
+  try {
+    canvas = document.body.appendChild(document.createElement("canvas"));
+    pointer = createRunePointerSurface(canvas, () => "40");
+    const surface = canvas.previousElementSibling as HTMLElement;
+    const seen: PointerEvent[] = [];
+    const bubbled: Event[] = [];
+    const clicks: Event[] = [];
+    for (const type of ["pointermove", "pointerdown", "pointercancel"] as const) {
+      canvas.addEventListener(type, event => { seen.push(event); event.preventDefault(); });
+      document.body.addEventListener(type, event => bubbled.push(event), { signal: listeners.signal });
+    }
+    document.body.addEventListener("click", event => clicks.push(event), { signal: listeners.signal });
+    pointer.update([[10, 20, 80, 50], [60, 30, 100, 70]], false);
+    expect(surface.style.clipPath).toBe('path("M10 20H80V50H10ZM60 30H100V70H60Z")');
+    expect(surface.style.pointerEvents).toBe("auto");
+    expect(canvas.style.pointerEvents).toBe("none");
+
+    const move = new PointerEvent("pointermove", { pointerType: "mouse", clientX: 40, clientY: 60, pointerId: 1, bubbles: true, cancelable: true });
+    const down = new PointerEvent("pointerdown", { pointerType: "touch", clientX: 42, clientY: 62, pointerId: 2, buttons: 1, bubbles: true, cancelable: true });
+    const cancel = new PointerEvent("pointercancel", { pointerType: "touch", pointerId: 2, bubbles: true });
+    for (const event of [move, down, cancel]) surface.dispatchEvent(event);
+    expect(bubbled).toEqual([move, down, cancel]);
+    expect(seen.map(({ type, pointerId, clientX, clientY, bubbles }) => [type, pointerId, clientX, clientY, bubbles])).toEqual([
+      ["pointermove", 1, 40, 60, false], ["pointerdown", 2, 42, 62, false], ["pointercancel", 2, 0, 0, false],
+    ]);
+    expect(down.defaultPrevented).toBe(true);
+    expect(clicks).toEqual([]);
+
+    canvas.style.cssText = "left:12px;top:8px;width:360px;height:600px";
+    pointer.update([], true);
+    expect(surface.style.pointerEvents).toBe("none");
+    expect(canvas.style.pointerEvents).toBe("auto");
+    expect(canvas.style.zIndex).toBe("40");
+    expect(surface.style).toMatchObject({ left: "12px", top: "8px", width: "360px", height: "600px", zIndex: "40" });
+    pointer.update([], false);
+    expect(surface.style.pointerEvents).toBe("none");
+    expect(canvas.style.pointerEvents).toBe("none");
+    pointer.destroy();
+    expect(surface.isConnected).toBe(false);
+  } finally {
+    listeners.abort();
+    pointer?.destroy();
+    canvas?.remove();
+    await release();
+  }
 });

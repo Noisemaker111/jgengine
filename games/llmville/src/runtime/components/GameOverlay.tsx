@@ -38,7 +38,8 @@ interface GameOverlayProps {
   chatFixtureMessages?: readonly ChatMessage[];
   /** World to screen through the live camera, for the interaction prompt. */
   project?: RuneProjection | undefined;
-  /** Shown over the HUD when the account went bankrupt; the dev preview leaves it out. */
+  billWarning?: ReactNode;
+  /** Only for accounts that still carry a legacy liquidation notice. */
   bankrupt?: ReactNode;
 }
 
@@ -61,7 +62,7 @@ function Diagnostics({ diagnostics }: { diagnostics: readonly WorldModelDiagnost
 }
 
 /** The native HUD layer alone (inside a `LlmRoot`). */
-export function GameHud({ world, build, tutorial, isTouch, project, tweet, dismissTweet, diagnostics, goalSelection, chatOpen, chat }: GameOverlayProps & {
+export function GameHud({ world, build, tutorial, isTouch, project, billWarning, tweet, dismissTweet, diagnostics, goalSelection, chatOpen, chat }: GameOverlayProps & {
   tweet: NotificationEntry | null; dismissTweet: (id: string) => void; diagnostics: readonly WorldModelDiagnostic[];
   goalSelection: LabGoalSelection; chatOpen: boolean; chat: ReactNode;
 }) {
@@ -69,6 +70,7 @@ export function GameHud({ world, build, tutorial, isTouch, project, tweet, dismi
   return <>
     <RuneView anchor="top-left" safe inset={12} gap={8}>
       <ResourceHud money={read.money} dataTokens={read.dataTokens} servingIncomeRate={read.income} />
+      {billWarning}
       <Diagnostics diagnostics={diagnostics} />
     </RuneView>
     {tweet === null ? null : <RuneView anchor="bottom" safe inset={16} padding={[0, 0, 64, 0]}><TweetNotification key={tweet.id} tweet={tweet} onDismiss={dismissTweet} /></RuneView>}

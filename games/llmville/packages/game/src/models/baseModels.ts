@@ -43,11 +43,12 @@ export interface BaseModelDefinition {
   paramsB: number;
   /** $ earned per inference token (product-facing “money / token”). */
   moneyPerToken: number;
+  licensedServingRevenueShare?: number;
   /** Throughput per 1 TFLOP allocated (inference tokens / second @ 1 TFLOP). */
   tokensPerSecond: number;
   /** Data tokens gained per inference token served (open path); closed distilling uses this vs distill pool. */
   tokensPerToken: number;
-  /** Marketing family (Llamma, Qwither, DeepSheik, …) for grouping + flavor. */
+  /** Catalog lineage for grouping related models. */
   family?: string;
   /** Context window in thousands of tokens. */
   contextK?: number;
@@ -82,8 +83,8 @@ export function formatBaseModelTrainingVolumeLabel(
 export const BASE_MODELS: readonly BaseModelDefinition[] = [
   {
     id: "alpaca_1",
-    name: "Alpaca 1",
-    creator: "Stanferd AI",
+    name: "Farweld Index",
+    creator: "Marrowglass Bureau",
     description: "License (~$200) a purpose-built scraper: 2.5× the data-per-token of the free starter model on every scraping GPU. Use earned tokens to fine-tune your own closed models (which you serve for money).",
     requiredDataTokens: 0, // bootstrap scraper: license cheaply and allocate TFLOPs to scraping to farm tokens (no data needed initially)
     trainingDurationMs: BASE_MODEL_TRAINING_REFERENCE_DURATION_MS,
@@ -92,6 +93,7 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
     sourceType: "open_source",
     trainingMethod: "fine_tune",
     availability: "available",
+    family: "Farweld",
     benchmarkScore: 50,
     paramsB: 7,
     moneyPerToken: 0.05,
@@ -100,9 +102,9 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
   },
   {
     id: "llamma_3",
-    name: "Llamma 3 Mini",
-    creator: "Meta Mind",
-    description: "A compact 2B starter that fits one entry-level GPU. Train your first model while another GPU gathers data.",
+    name: "Lanternwick Mini",
+    creator: "Glimmerpost Co-op",
+    description: "A compact 2B starter that fits one entry-level GPU. Gather data and then train on the same card, or serve this base directly.",
     requiredDataTokens: 500,
     trainingDurationMs: BASE_MODEL_TRAINING_REFERENCE_DURATION_MS,
     tier: "community",
@@ -110,18 +112,19 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
     sourceType: "open_source",
     trainingMethod: "fine_tune",
     availability: "available",
-    family: "Llamma",
+    family: "Lanternwick",
     contextK: 128,
     benchmarkScore: 62,
     paramsB: 2,
     moneyPerToken: 0.06,
+    licensedServingRevenueShare: 0.45,
     tokensPerSecond: 6,
     tokensPerToken: 0.012,
   },
   {
     id: "alpaca_2",
-    name: "Alpaca 2",
-    creator: "Stanferd AI",
+    name: "Farweld Archive",
+    creator: "Marrowglass Bureau",
     description: "A stronger sequel, but the lab still needs to unlock the research path before using it.",
     requiredDataTokens: 5000,
     trainingDurationMs: BASE_MODEL_TRAINING_REFERENCE_DURATION_MS,
@@ -130,6 +133,7 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
     sourceType: "open_source",
     trainingMethod: "fine_tune",
     availability: "research_locked",
+    family: "Farweld",
     researchUnlockDataTokens: 5000,
     benchmarkScore: 58,
     paramsB: 13,
@@ -139,8 +143,8 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
   },
   {
     id: "qwither_2",
-    name: "Qwither 2 32B",
-    creator: "Alibobo Cloud",
+    name: "Threadspire 32B",
+    creator: "Seamglass Lab",
     description: "Strong open multilingual base. License once, then fine-tune. Heavier to serve than 8B.",
     requiredDataTokens: 8000,
     trainingDurationMs: BASE_MODEL_TRAINING_REFERENCE_DURATION_MS,
@@ -149,7 +153,7 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
     sourceType: "open_source",
     trainingMethod: "fine_tune",
     availability: "available",
-    family: "Qwither",
+    family: "Threadspire",
     contextK: 128,
     benchmarkScore: 71,
     paramsB: 32,
@@ -159,8 +163,8 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
   },
   {
     id: "mistrale_moe",
-    name: "Mistrale 8x22B (MoE)",
-    creator: "Mistrale AI",
+    name: "Plenum Choir (MoE)",
+    creator: "Siltglass Systems",
     description: "Sparse mixture-of-experts: 141B total, ~39B active per token. Big VRAM, strong quality.",
     requiredDataTokens: 15000,
     trainingDurationMs: BASE_MODEL_TRAINING_REFERENCE_DURATION_MS,
@@ -169,7 +173,7 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
     sourceType: "open_source",
     trainingMethod: "fine_tune",
     availability: "available",
-    family: "Mistrale",
+    family: "Plenum Choir",
     contextK: 64,
     benchmarkScore: 75,
     paramsB: 141,
@@ -180,8 +184,8 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
   },
   {
     id: "deepsheik_r1",
-    name: "DeepSheik R1 (reasoning)",
-    creator: "DeepSheik",
+    name: "Gravencairn (reasoning)",
+    creator: "Cairnline Institute",
     description: "671B MoE reasoning model, ~37B active. Open weights, research-locked. Enormous footprint — quantize it.",
     requiredDataTokens: 40000,
     trainingDurationMs: BASE_MODEL_TRAINING_REFERENCE_DURATION_MS,
@@ -191,7 +195,7 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
     trainingMethod: "fine_tune",
     availability: "research_locked",
     researchUnlockDataTokens: 50000,
-    family: "DeepSheik",
+    family: "Gravencairn",
     contextK: 128,
     benchmarkScore: 88,
     isReasoning: true,
@@ -203,8 +207,8 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
   },
   {
     id: "gipitty_1_mini_extra_high_fast",
-    name: "Gipitty 1 Mini Extra High Fast",
-    creator: "Gipitty Labs",
+    name: "Zipquill Sprint (distill)",
+    creator: "Zipquill Works",
     description: "Closed-source fast stack. License access, pay vendor time while distilling, then reveal your copy.",
     requiredDataTokens: 0,
     trainingDurationMs: 90_000,
@@ -213,6 +217,7 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
     sourceType: "closed_source",
     trainingMethod: "distill",
     availability: "available",
+    family: "Zipquill",
     benchmarkScore: 68,
     paramsB: 8,
     moneyPerToken: 0.1,
@@ -223,8 +228,8 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
   },
   {
     id: "claudia_3",
-    name: "Clavia 3.5 (distill)",
-    creator: "Lumenworks",
+    name: "Hushloom Counsel (distill)",
+    creator: "Hushloom Works",
     description: "Closed reasoning frontier. License access, pay vendor time, distill a compact student you own.",
     requiredDataTokens: 0,
     trainingDurationMs: 90_000,
@@ -233,7 +238,7 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
     sourceType: "closed_source",
     trainingMethod: "distill",
     availability: "available",
-    family: "Clavia",
+    family: "Hushloom",
     contextK: 200,
     benchmarkScore: 90,
     isReasoning: true,
@@ -247,8 +252,8 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
   },
   {
     id: "geminiii_2_flashy",
-    name: "Geminiii 2 Flashy (distill)",
-    creator: "Goggle DeepMind",
+    name: "Skyskein Longform (distill)",
+    creator: "Skyskein Systems",
     description: "Closed long-context API. Distill a fast, cheap student with a million-token window.",
     requiredDataTokens: 0,
     trainingDurationMs: 90_000,
@@ -257,7 +262,7 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
     sourceType: "closed_source",
     trainingMethod: "distill",
     availability: "available",
-    family: "Geminiii",
+    family: "Skyskein",
     contextK: 1000,
     benchmarkScore: 89,
     teacherParamsB: 500,
@@ -272,6 +277,42 @@ export const BASE_MODELS: readonly BaseModelDefinition[] = [
 
 export function getBaseModelDefinition(id: string): BaseModelDefinition | undefined {
   return BASE_MODELS.find((model) => model.id === id);
+}
+
+const FORMER_LICENSED_BASE_NAMES: Readonly<Partial<Record<string, string>>> = {
+  alpaca_1: "Alpaca 1",
+  llamma_3: "Llamma 3 Mini",
+  alpaca_2: "Alpaca 2",
+  qwither_2: "Qwither 2 32B",
+  mistrale_moe: "Mistrale 8x22B (MoE)",
+  deepsheik_r1: "DeepSheik R1 (reasoning)",
+};
+
+export function modelDisplayName(model: {
+  name: string;
+  baseModelId?: string | undefined;
+  isLicensedBaseServe?: boolean | undefined;
+}): string {
+  if (model.isLicensedBaseServe !== true || model.baseModelId === undefined) return model.name;
+  const former = FORMER_LICENSED_BASE_NAMES[model.baseModelId];
+  if (former === undefined || model.name !== `${former} (licensed)`) return model.name;
+  const base = getBaseModelDefinition(model.baseModelId);
+  return base === undefined ? model.name : `${base.name} (licensed)`;
+}
+
+export function licensedBaseMoneyPerToken(base: BaseModelDefinition): number {
+  const revenueShare = base.licensedServingRevenueShare ?? 0.08;
+  return Math.max(0.0001, Math.round(base.moneyPerToken * revenueShare * 10000) / 10000);
+}
+
+export function modelMoneyPerToken(model: {
+  baseModelId?: string | undefined;
+  isLicensedBaseServe?: boolean | undefined;
+  moneyPerToken: number;
+}): number {
+  if (model.isLicensedBaseServe !== true || model.baseModelId === undefined) return model.moneyPerToken;
+  const base = getBaseModelDefinition(model.baseModelId);
+  return base?.licensedServingRevenueShare === undefined ? model.moneyPerToken : licensedBaseMoneyPerToken(base);
 }
 
 export function getResearchUnlockDataTokens(model: BaseModelDefinition): number {

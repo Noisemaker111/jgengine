@@ -1,222 +1,118 @@
-import { useEffect, useMemo, useRef, useState } from "@jgengine/core/ui/jsx";
-
-import type { TutorialStage } from "@llmville/game/tutorial/tutorialStages";
-import { wrapMutation } from "../runtime/engineAccess";
-import { engineActions, useGameEngineState } from "../runtime/gameEngine";
-import type { WorldViewModel } from "../runtime/worldState";
-import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+import { useCallback, useEffect, useMemo, useRef, useState } from "@jgengine/core/ui/jsx";
 import { useMutation } from "convex/react";
+
 import { api } from "@llmville/backend/convex/_generated/api";
-import type { TabletAppId, TabletStoreTabId } from "../tablet/tablet";
-import {
-  getTabletTutorialLock,
-  getTutorialEventForTabletAppOpen,
-  getTutorialHint,
-  type TabletTutorialLock,
-  type TutorialHint,
-} from "./tabletTutorial";
-import { resolveTutorialInputMode } from "./tutorialInput";
+import { RACK_CATALOG } from "@llmville/game/infrastructure/catalog";
+import { computeAssignmentStats } from "@llmville/game/infrastructure/infrastructure";
+import { defaultOpeningChoice, openingGuideStep, parseOpeningChoice, type OpeningChoice, type OpeningStep } from "@llmville/game/tutorial/openingGuide";
 import { normalizeTutorialStage } from "@llmville/game/tutorial/tutorialMachine";
+import type { TutorialStage } from "@llmville/game/tutorial/tutorialStages";
 
-export type {
-  TutorialHint,
-  TabletTutorialLock,
-} from "./tabletTutorial";
-export type { TutorialNode, TutorialMachineState, TutorialEvent } from "@llmville/game/tutorial/tutorialMachine";
+import { placedRackAssignmentInputs } from "../infrastructure/infrastructure";
+import { wrapMutation } from "../runtime/engineAccess";
+import { engineActions } from "../runtime/gameEngine";
+import type { WorldViewModel } from "../runtime/worldViewModel";
 
+const HIGHLIGHT: Partial<Record<OpeningStep, TutorialStage>> = {
+  place_rack: "place_rack",
+  install_gpu: "install_gpus",
+  collect_data: "scrape_tokens",
+  start_training: "fine_tune",
+  reveal: "reveal_model",
+};
 
-const EXIT_DURATION_MS = 300;
-
-export interface AnimatedTextState {
-  displayed: string;
-  exiting: string | null;
-  isTransitioning: boolean;
-}
-
-export function useAnimatedText(text: string): AnimatedTextState {
-  const [displayed, setDisplayed] = useState(text);
-  const [exiting, setExiting] = useState<string | null>(null);
-  const prevTextRef = useRef(text);
-
-  useEffect(() => {
-    if (text === prevTextRef.current) return;
-    setExiting(prevTextRef.current);
-    setDisplayed(text);
-    prevTextRef.current = text;
-    const timeoutId = setTimeout(() => setExiting(null), EXIT_DURATION_MS);
-    return () => clearTimeout(timeoutId);
-  }, [text]);
-
-  return {
-    displayed,
-    exiting,
-    isTransitioning: exiting !== null,
-  };
-}
-
-interface TutorialState {
-  _id: Id<"games">;
-  tutorialStage?: TutorialStage;
-  tutorialWords?: number;
-}
-
-interface TutorialRuntimeState {
-  gameId: Id<"games"> | null;
-  tutorialStage: TutorialStage;
-  tutorialWords: number;
-}
-
-interface UseTutorialProgressOptions {
-  engine: TutorialEngine;
-  game: TutorialState | null | undefined;
-  canEditGame: boolean;
-  state: TutorialRuntimeState;
-  setTutorialProgress: (args: {
-    gameId: Id<"games">;
-    tutorialStage: TutorialStage;
-    tutorialWords: number;
-  }) => Promise<unknown>;
-}
-
-interface TutorialEngine {
-  dispatch(action: any): void;
-}
-
-export function useTutorialProgress({
-  engine,
-  game,
-  canEditGame,
-  state,
-  setTutorialProgress,
-}: UseTutorialProgressOptions) {
-  const hydratedTutorialRef = useRef<{ gameId: Id<"games">; engine: TutorialEngine } | null>(null);
-
-  useEffect(() => {
-    if (game == null) return;
-    const alreadyHydrated = hydratedTutorialRef.current?.gameId === game._id && hydratedTutorialRef.current?.engine === engine;
-    if (alreadyHydrated) return;
-
-    const normalizedStage = normalizeTutorialStage(game.tutorialStage);
-    hydratedTutorialRef.current = { gameId: game._id, engine };
-    engine.dispatch(engineActions.hydrateTutorialProgress(normalizedStage, game.tutorialWords ?? 0));
-  }, [engine, game]);
-
-  const lastPersistedTutorialSignatureRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!canEditGame || state.gameId === null) return;
-    const signature = [state.tutorialStage, state.tutorialWords].join("|");
-    if (lastPersistedTutorialSignatureRef.current === signature) return;
-    lastPersistedTutorialSignatureRef.current = signature;
-
-    void wrapMutation(
-      "setTutorialProgress",
-      setTutorialProgress({
-        gameId: state.gameId,
-        tutorialStage: state.tutorialStage,
-        tutorialWords: state.tutorialWords,
-      }),
-    );
-  }, [canEditGame, setTutorialProgress, state]);
-}
-
-interface UseTutorialStateParams {
-  world: Pick<WorldViewModel, "engine" | "game" | "canEditGame" | "playerId" | "buildInventory" | "onPlaceTutorialBench">;
-  isTouch?: boolean;
+interface OpeningPreference {
+  choice: OpeningChoice;
+  served: boolean;
 }
 
 export interface TutorialViewModel {
-  tutorialWords: number;
-  tutorialHint: TutorialHint | null;
+  choice: OpeningChoice;
+  step: OpeningStep | null;
+  select: (choice: OpeningChoice) => void;
+  isTouch: boolean;
   tutorialStarted: boolean;
   tutorialCompleted: boolean;
   tutorialStage: TutorialStage;
-  tutorialActionUntil: number | null;
-  tutorialBenchPlaced: boolean;
-  tabletTutorialLock: TabletTutorialLock | null;
-  onPlaceTutorialBench: () => void;
-  onTabletAppOpened: (tab: TabletAppId) => void;
-  onTabletStoreTabOpened: (tab: TabletStoreTabId) => void;
 }
 
-export function useTutorialState({ world, isTouch = false }: UseTutorialStateParams): TutorialViewModel {
-  const inputMode = resolveTutorialInputMode(isTouch);
-  const setTutorialProgressMutation = useMutation(api.world.setTutorialProgress);
-  const gameplay = useGameEngineState(world.engine, (current) => current.gameplay);
-  const { tutorial, tutorialStage } = gameplay;
-  const {
-    words: tutorialWords,
-    started: tutorialStarted,
-    completed: tutorialCompleted,
-    gpusInstalled: tutorialGpusInstalled,
-    users: tutorialUsers,
-    actionUntil: tutorialActionUntil,
-    rackPlaced: tutorialBenchPlaced,
-  } = tutorial;
-
-  useTutorialProgress({
-    engine: world.engine,
-    game: world.game,
-    canEditGame: world.canEditGame,
-    state: {
-      gameId: world.game?._id ?? null,
-      tutorialStage,
-      tutorialWords,
-    },
-    setTutorialProgress: setTutorialProgressMutation,
+export function openingTutorialView(
+  world: WorldViewModel, preference: OpeningPreference, select: TutorialViewModel["select"], isTouch: boolean,
+): TutorialViewModel {
+  const { choice, served } = preference;
+  const models = world.userModels ?? [];
+  const trained = models.filter((model) => model.isLicensedBaseServe !== true);
+  const bases = models.filter((model) => model.isLicensedBaseServe === true && model.launchState === "serving");
+  const liveBaseIncome = world.servingIncomeRate > 0 && bases.length > 0 && (() => {
+    const { servingByModel } = computeAssignmentStats(placedRackAssignmentInputs(world.racks), world.computeAssignments);
+    return bases.some((model) => {
+      const assigned = servingByModel.get(model.id);
+      return assigned !== undefined && assigned.tflops > 0 && assigned.vramGb + 1e-6 >= model.footprintGb;
+    });
+  })();
+  const path = choice === "train" || choice === "serve" ? choice : null;
+  const step = path === null ? null : openingGuideStep(path, {
+    rackPlaced: world.racks.length > 0,
+    rackInStock: RACK_CATALOG.some((rack) => (world.buildInventory[rack.id] ?? 0) > 0),
+    gpuInStock: Object.values(world.hardwareInventory).some((amount) => amount > 0),
+    gpuInstalled: world.totalGpus > 0,
+    dataTokens: world.dataTokens,
+    trainingGpuAssigned: world.trainingGpus > 0,
+    training: world.isTraining,
+    trainingResult: trained.some((model) => model.isRevealed) ? "revealed" : trained.length > 0 ? "hidden" : null,
+    baseDeployed: bases.some((model) => model.footprintGb <= world.totalVramGb),
+    baseEarning: served || liveBaseIncome,
   });
-
-  const tabletTutorialLock = getTabletTutorialLock({
-    tutorialStarted,
-    tutorialCompleted,
-    tutorialStage,
-    buildInventory: world.buildInventory,
-  });
-
-  const tutorialHint = tutorialCompleted
-    ? null
-    : getTutorialHint(
-      tutorialStage,
-      tutorialGpusInstalled,
-      tutorialUsers,
-      { buildInventory: world.buildInventory },
-      inputMode,
-    );
-
-  /* eslint-disable react-hooks/exhaustive-deps -- tutorial view-model memo; deps list fields read from world */
-  return useMemo(() => ({
-    tutorialWords,
-    tutorialHint,
-    tutorialStarted,
-    tutorialCompleted,
-    tutorialStage,
-    tutorialActionUntil,
-    tutorialBenchPlaced,
-    tabletTutorialLock,
-    onPlaceTutorialBench: () => {
-      if (!world.canEditGame) return;
-      world.onPlaceTutorialBench();
-    },
-    onTabletAppOpened: (tab: TabletAppId) => {
-      const tutorialEvent = getTutorialEventForTabletAppOpen(tab);
-      if (tutorialEvent !== null) {
-        world.engine.dispatch(engineActions.tabletStoreOpened());
-      }
-    },
-    onTabletStoreTabOpened: (_tab: TabletStoreTabId) => undefined,
-  }), [
-    inputMode,
-    tabletTutorialLock,
-    tutorialActionUntil,
-    tutorialBenchPlaced,
-    tutorialCompleted,
-    tutorialHint,
-    tutorialStage,
-    tutorialStarted,
-    tutorialWords,
-    world.canEditGame,
-    world.engine,
-    world.onPlaceTutorialBench,
-  ]);
-  /* eslint-enable react-hooks/exhaustive-deps */
+  return {
+    choice, step, select, isTouch,
+    tutorialStarted: path !== null,
+    tutorialCompleted: choice === "skipped" || step === "complete",
+    tutorialStage: (step === null ? undefined : HIGHLIGHT[step]) ?? "complete",
+  };
 }
 
+export function useTutorialState({ world, isTouch }: { world: WorldViewModel; isTouch: boolean }): TutorialViewModel {
+  const { engine, game, routeGameId, canEditGame, servingIncomeRate } = world;
+  const key = `llmville:opening-guide:${routeGameId}`;
+  const stored = useMemo<OpeningPreference | null>(() => {
+    try {
+      const value = JSON.parse(globalThis.localStorage.getItem(key) ?? "null");
+      return value === null ? null : { choice: parseOpeningChoice(value.choice), served: value.served === true };
+    } catch {
+      return null;
+    }
+  }, [key]);
+  const [current, setCurrent] = useState<{ key: string; preference: OpeningPreference } | null>(null);
+  const preference = current?.key === key
+    ? current.preference
+    : stored ?? { choice: defaultOpeningChoice(game?.tutorialStage), served: false };
+  const save = useCallback((next: OpeningPreference) => {
+    setCurrent({ key, preference: next });
+    try { globalThis.localStorage.setItem(key, JSON.stringify(next)); } catch {}
+  }, [key]);
+  const tutorial = openingTutorialView(world, preference, (choice) => save({ ...preference, choice }), isTouch);
+  useEffect(() => {
+    if (tutorial.choice === "serve" && tutorial.step === "complete" && !preference.served) {
+      save({ ...preference, served: true });
+    }
+  }, [preference, save, tutorial.choice, tutorial.step]);
+
+  const gameId = game?._id;
+  const stage = game?.tutorialStage;
+  const words = game?.tutorialWords ?? 0;
+  const hydrated = useRef<{ engine: typeof engine; gameId: typeof gameId } | null>(null);
+  useEffect(() => {
+    if (gameId == null || (hydrated.current?.engine === engine && hydrated.current.gameId === gameId)) return;
+    hydrated.current = { engine, gameId };
+    engine.dispatch(engineActions.hydrateTutorialProgress(normalizeTutorialStage(stage), words));
+  }, [engine, gameId, stage, words]);
+
+  const setTutorialProgress = useMutation(api.world.setTutorialProgress);
+  const earning = servingIncomeRate > 0;
+  useEffect(() => {
+    if (!canEditGame || gameId == null || stage === "complete" || !earning) return;
+    void wrapMutation("setTutorialProgress", setTutorialProgress({ gameId, tutorialStage: "complete", tutorialWords: words }));
+  }, [canEditGame, earning, gameId, setTutorialProgress, stage, words]);
+
+  return tutorial;
+}

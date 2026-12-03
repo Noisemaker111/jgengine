@@ -11,7 +11,7 @@ import {
   COOLANT_RATE_PER_KW,
   ELECTRICITY_RATE_PER_KW,
 } from "@llmville/game/economy/billingRates";
-import { cellRentForCount } from "@llmville/game/datacenter/claims";
+import { CELL_RENT_PER_GAME_DAY, cellRentForCount } from "@llmville/game/datacenter/claims";
 import { getDailyModifier } from "@llmville/game/economy/dailyMarket";
 import type { BillType } from "@llmville/game/economy/events";
 import { computeRackHardwareStats } from "@llmville/game/infrastructure/infrastructure";
@@ -25,19 +25,13 @@ import {
 } from "@llmville/game/infrastructure/infrastructure";
 
 export const GRACE_PERIOD_DAYS = 5;
+export const MAX_LATE_FEE_DAYS = 5;
 
 export const APR_RATES: Record<BillType, number> = {
   electricity: 0.08,
   water: 0.06,
   rent: 0.12,
 };
-
-const MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-export function formatBillDateLabel(ms: number): string {
-  const d = new Date(ms);
-  return `${MONTH_LABELS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
-}
 
 export interface DailyBillRow {
   billType: BillType;
@@ -53,11 +47,14 @@ export interface DailyBillRow {
   createdAt: number;
 }
 
-export interface DailyBillsInputs {
+interface BillCalendar {
   now: number;
   createdAt: number;
   gameTimeScale: number | null | undefined;
   lastBilledGameDay: number | undefined;
+}
+
+export interface DailyBillsInputs extends BillCalendar {
   racks: readonly RackSnapshot[];
   hasActiveCompute: boolean;
   claimedCellCount: number;
@@ -68,12 +65,7 @@ export type DailyBillsDecision =
   | { kind: "spawn"; gameDay: number; bills: DailyBillRow[] };
 
 /** Bill once per game day (24 game hours). Skips the creation day and already-billed days. */
-export function shouldSpawnDailyBills(args: {
-  now: number;
-  createdAt: number;
-  gameTimeScale: number | null | undefined;
-  lastBilledGameDay: number | undefined;
-}): boolean {
+export function shouldSpawnDailyBills(args: BillCalendar): boolean {
   const timeScale = args.gameTimeScale ?? DEFAULT_TIME_SCALE;
   const createdGameDay = computeGameDay(args.createdAt, args.createdAt, timeScale);
   const billedThrough = Math.floor(Math.max(args.lastBilledGameDay ?? -1, createdGameDay));
@@ -83,14 +75,21 @@ export function shouldSpawnDailyBills(args: {
 }
 
 export function computeDailyBills(inputs: DailyBillsInputs): DailyBillsDecision {
-  const timeScale = inputs.gameTimeScale ?? DEFAULT_TIME_SCALE;
-  const currentGameDay = computeGameDay(inputs.createdAt, inputs.now, timeScale);
-
   if (!shouldSpawnDailyBills(inputs)) return { kind: "skip" };
+  const gameDay = computeGameDay(inputs.createdAt, inputs.now, inputs.gameTimeScale);
+  return { kind: "spawn", gameDay, bills: computeDailyBillSnapshot(inputs, gameDay) };
+}
 
+export function nextDailyBillingPeriod(inputs: BillCalendar): { gameDay: number; startsAt: number; periodMs: number } {
+  const currentDay = computeGameDay(inputs.createdAt, inputs.now, inputs.gameTimeScale);
+  const gameDay = Math.max(currentDay, Math.floor(inputs.lastBilledGameDay ?? 0) + 1, 1);
+  const periodMs = gameDayMs(inputs.gameTimeScale);
+  return { gameDay, startsAt: inputs.createdAt + gameDay * periodMs, periodMs };
+}
+
+export function computeDailyBillSnapshot(inputs: DailyBillsInputs, gameDay: number): DailyBillRow[] {
   const hw = computeRackHardwareStats(inputs.racks);
-  const dueAt = computeBillDueAt(inputs.now, timeScale, GRACE_PERIOD_DAYS);
-  const dateLabel = formatBillDateLabel(inputs.now);
+  const dueAt = computeBillDueAt(inputs.now, inputs.gameTimeScale, GRACE_PERIOD_DAYS);
   const bills: DailyBillRow[] = [];
 
   const addBill = (type: BillType, desc: string, amt: number) => {
@@ -104,7 +103,7 @@ export function computeDailyBills(inputs: DailyBillsInputs): DailyBillsDecision 
       aprRate: APR_RATES[type],
       lateFeeAccrued: 0,
       isOverdue: false,
-      billingPeriod: dateLabel,
+      billingPeriod: `Game day ${gameDay}`,
       createdAt: inputs.now,
     });
   };
@@ -112,32 +111,32 @@ export function computeDailyBills(inputs: DailyBillsInputs): DailyBillsDecision 
   const coolingInputs = rackThermalInputs(inputs.racks);
   const coolingOverheadKw = getRackCoolerOverheadKw(coolingInputs);
   const kW = hw.totalPowerDrawWatts / 1000 + coolingOverheadKw;
-  const dailyModifier = getDailyModifier(new Date(inputs.now));
+  const electricityRate = ELECTRICITY_RATE_PER_KW * getDailyModifier(new Date(inputs.now)).electricityMult;
   if (kW > 0 && inputs.hasActiveCompute) {
     addBill(
       "electricity",
-      `${dateLabel} — Grid power for ${hw.totalInstalledGpus} GPU${hw.totalInstalledGpus !== 1 ? "s" : ""} + cooling (${kW.toFixed(1)} kW)`,
-      kW * ELECTRICITY_RATE_PER_KW * dailyModifier.electricityMult,
+      `Electricity: ${kW.toFixed(3)} kW × $${Math.round(electricityRate * 100) / 100}/kW`,
+      kW * electricityRate,
     );
   }
 
   // Water bill only from cooling units that declare waterConsumption > 0 (bad water tiers + high-demand best tier).
   const waterUnits = getInstalledRackCoolingWaterConsumption(coolingInputs);
-  if (waterUnits > 0) addBill("water", `${dateLabel} — Water for ${waterUnits} units of cooling`, waterUnits * COOLANT_RATE_PER_KW);
+  if (waterUnits > 0) addBill("water", `Water: ${waterUnits} cooling units × $${COOLANT_RATE_PER_KW}/unit`, waterUnits * COOLANT_RATE_PER_KW);
 
   if (inputs.claimedCellCount > 0) {
     addBill(
       "rent",
-      `${dateLabel} — Datacenter rent for ${inputs.claimedCellCount} cell${inputs.claimedCellCount !== 1 ? "s" : ""}`,
+      `Rent: ${inputs.claimedCellCount} cells × $${CELL_RENT_PER_GAME_DAY}/cell`,
       cellRentForCount(inputs.claimedCellCount),
     );
   }
 
-  return { kind: "spawn", gameDay: currentGameDay, bills };
+  return bills;
 }
 
 export function computeBillTotalDue(bill: { amount: number; lateFeeAccrued: number }): number {
-  return bill.amount + bill.lateFeeAccrued;
+  return Math.round((bill.amount + bill.lateFeeAccrued) * 100) / 100;
 }
 
 function gameDayMs(timeScale: number | null | undefined): number {
@@ -156,45 +155,44 @@ export function gameDaysOverdue(
   return Math.max(0, (now - bill.dueAt) / gameDayMs(timeScale));
 }
 
-/** Late fees are recomputed from the overdue window, so re-running a pass never double-charges. */
+/** Late fees use the original invoice amount, never a previous fee. Already assessed fees are retained. */
 export function computeBillLateFee(
-  bill: { amount: number; aprRate: number; dueAt: number },
+  bill: { amount: number; aprRate: number; dueAt: number; lateFeeAccrued?: number },
   now: number,
   timeScale: number | null | undefined,
 ): number {
-  return Math.round(bill.amount * bill.aprRate * gameDaysOverdue(bill, now, timeScale) * 100) / 100;
+  const days = Math.min(MAX_LATE_FEE_DAYS, gameDaysOverdue(bill, now, timeScale));
+  return Math.max(bill.lateFeeAccrued ?? 0, Math.round(bill.amount * bill.aprRate * days * 100) / 100);
 }
 
-export type BillAutoPayDecision =
-  | { kind: "pay"; totalDue: number; lateFeeAccrued: number }
-  | { kind: "defer"; totalDue: number; lateFeeAccrued: number }
-  | { kind: "liquidate"; totalDue: number; lateFeeAccrued: number }
-  | { kind: "insolvent"; totalDue: number; lateFeeAccrued: number };
+export function outstandingBill(
+  bill: { amount: number; aprRate: number; dueAt: number; lateFeeAccrued?: number },
+  now: number,
+  timeScale: number | null | undefined,
+) {
+  const lateFeeAccrued = computeBillLateFee(bill, now, timeScale);
+  return {
+    totalDue: computeBillTotalDue({ amount: bill.amount, lateFeeAccrued }),
+    lateFeeAccrued,
+    isOverdue: isBillOverdue(bill, now),
+  };
+}
 
-/**
- * A bill the lab cannot pay is left unpaid and keeps accruing late fees. Past its grace period the lab
- * sells hardware to cover it, and only a debt that outruns every asset it owns is insolvency.
- */
+/** Collection can transfer cash or leave the invoice open. It never changes a lab's assets. */
 export function decideBillAutoPay(input: {
-  bill: { amount: number; aprRate: number; dueAt: number };
+  bill: Parameters<typeof outstandingBill>[0];
   now: number;
   timeScale: number | null | undefined;
   money: number;
-  liquidationValue: number;
-}): BillAutoPayDecision {
-  const lateFeeAccrued = computeBillLateFee(input.bill, input.now, input.timeScale);
-  const totalDue = input.bill.amount + lateFeeAccrued;
-  if (input.money >= totalDue) return { kind: "pay", totalDue, lateFeeAccrued };
-  if (!isBillOverdue(input.bill, input.now)) return { kind: "defer", totalDue, lateFeeAccrued };
-  if (input.money + input.liquidationValue >= totalDue) {
-    return { kind: "liquidate", totalDue, lateFeeAccrued };
-  }
-  return { kind: "insolvent", totalDue, lateFeeAccrued };
+}) {
+  const invoice = outstandingBill(input.bill, input.now, input.timeScale);
+  const kind = input.money >= invoice.totalDue ? "pay" : invoice.isOverdue ? "past_due" : "defer";
+  return { kind, ...invoice } as const;
 }
 
 /** Oldest-first; unpayable bills are deferred with late fees, not fatal on their own. */
 export function orderBillsForAutoPay<T extends { paidAt?: number; createdAt: number }>(
   bills: readonly T[],
 ): T[] {
-  return bills.filter((bill) => !bill.paidAt).sort((a, b) => a.createdAt - b.createdAt);
+  return bills.filter((bill) => bill.paidAt === undefined).sort((a, b) => a.createdAt - b.createdAt);
 }

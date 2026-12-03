@@ -79,6 +79,7 @@ export default defineSchema({
     tutorialWords: v.optional(v.number()),
     /** Game day (per computeGameDay) of the last time we spawned the 24-game-hour cycle bills. */
     lastBilledGameDay: v.optional(v.number()),
+    billCollectionAfterCreationTime: v.optional(v.number()),
     /** Which scraping job the scraping-lane cards run. */
     activeScrapeTier: v.optional(scrapeTierValidator),
     /** Anchor for tiered-scraping token accrual. */
@@ -138,6 +139,7 @@ export default defineSchema({
   models: defineTable({
     gameId: v.id("games"),
     name: v.string(),
+    hasCustomName: v.optional(v.boolean()),
     qualityTier: buildLiteralUnion(MODEL_QUALITY_TIER_VALUES),
     moneyPerToken: v.number(),
     tokensPerSecond: v.number(),
@@ -189,7 +191,7 @@ export default defineSchema({
     billingPeriod: v.string(),
     paidAt: v.optional(v.number()),
     createdAt: v.number(),
-  }).index("by_game_id", ["gameId"]),
+  }).index("by_game_id", ["gameId"]).index("by_game_id_and_paid_at", ["gameId", "paidAt"]),
   hostedModels: defineTable({
     gameId: v.id("games"),
     revenueShareHost: v.number(),

@@ -7,6 +7,7 @@ import { getQuantizationProfile } from "@llmville/game/models/quantization";
 import { computeBenchmarkDemandMultiplier } from "@llmville/game/models/servingStats";
 import { COMPUTE_PRECISION_VALUES, type ComputePrecision } from "@llmville/game/infrastructure/catalog";
 import { formatTrainingDurationLabel } from "@llmville/game/models/trainingDurationLabel";
+import { formatModelStat } from "../formatModelStat";
 import {
   dataTokenRateToBarValue,
   formatHourlyIncome,
@@ -56,19 +57,19 @@ function BaseModelSection({ baseModel, estimatedTrainingDurationSeconds }: { bas
   return <>
     <Panel shell="inset">
       <Heading name={baseModel.name} subtitle={`${baseModel.tier === "community" ? "Community" : formatModelQualityTierLabel(baseModel.tier)} · ${formatBaseModelTrainingVolumeLabel(baseModel)}`} />
-      <ModelStatRow color="green" value={priceToBarValue(pmt)} label={`$${pmt}/M`} />
-      <ModelStatRow color="yellow" value={tpsToBarValue(baseModel.tokensPerSecond)} label={`${baseModel.tokensPerSecond} TPS`} title="Throughput per 1 TFLOP of inference" />
-      <ModelStatRow color="blue" value={dataTokenRateToBarValue(baseModel.tokensPerToken)} label={`${baseModel.tokensPerToken} data/token`} />
+      <ModelStatRow color="green" value={priceToBarValue(pmt)} label={`$${formatModelStat(pmt)}/M`} />
+      <ModelStatRow color="yellow" value={tpsToBarValue(baseModel.tokensPerSecond)} label={`${formatModelStat(baseModel.tokensPerSecond)} TPS`} title="Throughput per 1 TFLOP of inference" />
+      <ModelStatRow color="blue" value={dataTokenRateToBarValue(baseModel.tokensPerToken)} label={`${formatModelStat(baseModel.tokensPerToken)} data/token`} />
     </Panel>
     <Panel shell="inset" gap={0}>
       <InfoRow label="Creator" value={baseModel.creator} />
       <InfoRow label="Training time" value={durationLabel} />
       <InfoRow label="Source" value={baseModel.sourceType === "closed_source" ? "Closed Source" : "Open Source"} />
       <InfoRow label="Method" value={baseModel.trainingMethod === "distill" ? "Distillation" : "Fine-tuning"} />
-      <InfoRow label="Data tokens required" value={baseModel.requiredDataTokens.toLocaleString()} />
-      {baseModel.licenseCost > 0 ? <InfoRow label="License" value={`$${baseModel.licenseCost.toLocaleString()} (one-time)`} /> : null}
-      {baseModel.distillPoolTokens != null ? <InfoRow label="Distill pool" value={`${baseModel.distillPoolTokens.toLocaleString()} inference tokens`} /> : null}
-      {baseModel.vendorHourlyUsd != null ? <InfoRow label="Vendor access" value={`$${baseModel.vendorHourlyUsd}/hr while distilling`} /> : null}
+      <InfoRow label="Data tokens required" value={formatModelStat(baseModel.requiredDataTokens)} />
+      {baseModel.licenseCost > 0 ? <InfoRow label="License" value={`$${formatModelStat(baseModel.licenseCost)} (one-time)`} /> : null}
+      {baseModel.distillPoolTokens != null ? <InfoRow label="Distill pool" value={`${formatModelStat(baseModel.distillPoolTokens)} inference tokens`} /> : null}
+      {baseModel.vendorHourlyUsd != null ? <InfoRow label="Vendor access" value={`$${formatModelStat(baseModel.vendorHourlyUsd)}/hr while distilling`} /> : null}
       {baseModel.availability === "research_locked" ? <InfoRow label="Status" value="Research locked" /> : null}
       {baseModel.description ? <Muted size={12} padding={[10, 0, 0, 0]}>{baseModel.description}</Muted> : null}
     </Panel>
@@ -98,9 +99,9 @@ function UserModelSection({ model, baseModel, baseModelId, onViewBaseModel, onQu
       </RuneAction> : null}
       <Row justify="between" items="end" width={FULL} gap={16}>
         <RuneView grow={1} shrink gap={4}>
-          <ModelStatRow color="green" value={priceToBarValue(pmt)} label={`$${pmt}/M`} />
-          <ModelStatRow color="yellow" value={tpsToBarValue(tps)} label={`${tps} TPS`} fillOpacity={tpsFillOpacity} title="Per 1 TFLOP of inference" />
-          <ModelStatRow color="blue" value={dataTokenRateToBarValue(model.tokensPerToken)} label={`${model.tokensPerToken} data/token`} />
+          <ModelStatRow color="green" value={priceToBarValue(pmt)} label={`$${formatModelStat(pmt)}/M`} />
+          <ModelStatRow color="yellow" value={tpsToBarValue(tps)} label={`${formatModelStat(tps)} TPS`} fillOpacity={tpsFillOpacity} title="Per 1 TFLOP of inference" />
+          <ModelStatRow color="blue" value={dataTokenRateToBarValue(model.tokensPerToken)} label={`${formatModelStat(model.tokensPerToken)} data/token`} />
         </RuneView>
         <RuneView items="center" gap={4}>
           <Label color={serving ? C.teal : C.amber}>{serving ? "SERVING" : "OWNED"}</Label>
@@ -113,12 +114,12 @@ function UserModelSection({ model, baseModel, baseModelId, onViewBaseModel, onQu
       {baseModel ? <InfoRow label="Creator" value={baseModel.creator} /> : null}
       <InfoRow label="Rarity" value={formatModelQualityTierLabel(model.qualityTier)} />
       <InfoRow label="Hours served" value="—" />
-      {model.trainingDataTokens != null ? <InfoRow label="Tokens used" value={model.trainingDataTokens.toLocaleString()} /> : null}
-      {model.tflopsUsed != null ? <InfoRow label="TFLOPs used" value={String(model.tflopsUsed)} /> : null}
-      <InfoRow label="Size" value={`${model.paramsB}B params`} />
-      <InfoRow label="Benchmark" value={`${model.benchmarkScore} (${computeBenchmarkDemandMultiplier(model.benchmarkScore).toFixed(2)}× demand)`} />
+      {model.trainingDataTokens != null ? <InfoRow label="Tokens used" value={formatModelStat(model.trainingDataTokens)} /> : null}
+      {model.tflopsUsed != null ? <InfoRow label="TFLOPs used" value={formatModelStat(model.tflopsUsed)} /> : null}
+      <InfoRow label="Size" value={`${formatModelStat(model.paramsB)}B params`} />
+      <InfoRow label="Benchmark" value={`${formatModelStat(model.benchmarkScore)} (${formatModelStat(computeBenchmarkDemandMultiplier(model.benchmarkScore))}× demand)`} />
       <InfoRow label="Precision" value={model.precisionLabel} />
-      <InfoRow label="VRAM footprint" value={`${model.footprintGb.toFixed(1)} GB`} />
+      <InfoRow label="VRAM footprint" value={`${formatModelStat(model.footprintGb)} GB`} />
     </Panel>
     {onQuantizeModel ? <Panel shell="inset">
       <Label>QUANTIZE</Label>

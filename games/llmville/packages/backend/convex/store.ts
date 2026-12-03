@@ -1,6 +1,6 @@
 import { readQuantity } from "@llmville/game/engine-local/commands/commandInput";
 import { v } from "convex/values";
-import { getBuildItem, getBuildItemResaleValue, isBuildItemId, normalizeBuildInventory } from "@llmville/game/build/catalog";
+import { getBuildItem, getBuildItemResaleValue, normalizeBuildInventory } from "@llmville/game/build/catalog";
 import type { BuildItemId } from "@llmville/game/build/catalog";
 import { canonicalHardwareId, getHardwareDefinition, type HardwareModelId } from "@llmville/game/infrastructure/catalog";
 import { hardwareResaleValue } from "@llmville/game/store/resale";
@@ -323,39 +323,3 @@ export const sell = mutation({
     return sellBuildItem(ctx, owned.game, args.itemId as BuildItemId);
   },
 });
-
-/** Resale value of everything sitting in storage — what a lab could raise without touching its racks. */
-export async function storageLiquidationValue(ctx: MutationCtx, game: Doc<"games">): Promise<number> {
-  const [hardware, cooling, build] = await Promise.all([
-    readStock(ctx, game, STOCK_ID.hardware),
-    readStock(ctx, game, STOCK_ID.cooling),
-    readStock(ctx, game, STOCK_ID.build),
-  ]);
-  const hardwareInventory = normalizeHardwareInventory(hardware);
-  const coolingInventory = normalizeRackCoolingInventory(cooling);
-  const buildInventory = normalizeBuildInventory(build);
-
-  let total = 0;
-  for (const [itemId, count] of Object.entries(hardwareInventory)) {
-    total += hardwareResaleValue(getHardwareDefinition(itemId).buyPrice) * Math.max(0, count ?? 0);
-  }
-  for (const [itemId, count] of Object.entries(coolingInventory) as [RackCoolingUnitId, number][]) {
-    total += hardwareResaleValue(getRackCoolingUnitDefinition(itemId).buyPrice) * Math.max(0, count ?? 0);
-  }
-  for (const [itemId, count] of Object.entries(buildInventory)) {
-    if (!isBuildItemId(itemId)) continue;
-    total += getBuildItemResaleValue(itemId) * Math.max(0, count ?? 0);
-  }
-  return total;
-}
-
-/** Sells every stored item at the resale rate and credits the proceeds. */
-export async function liquidateStorage(ctx: MutationCtx, game: Doc<"games">): Promise<number> {
-  const proceeds = await storageLiquidationValue(ctx, game);
-  if (proceeds <= 0) return 0;
-  await writeStock(ctx, game.createdBy, STOCK_ID.hardware, normalizeHardwareInventory({}));
-  await writeStock(ctx, game.createdBy, STOCK_ID.cooling, normalizeRackCoolingInventory({}));
-  await writeStock(ctx, game.createdBy, STOCK_ID.build, normalizeBuildInventory({}));
-  await addCurrency(ctx, game._id, "money", proceeds);
-  return proceeds;
-}

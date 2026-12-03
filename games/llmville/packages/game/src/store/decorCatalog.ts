@@ -14,7 +14,7 @@ export const DECOR_CATALOG = [
   {
     id: "llmville_banner",
     label: "LLMville Banner",
-    description: "A fabric drop with the city skyline print. Makes a garage feel like a campus.",
+    description: "A fabric drop with the city skyline print. Gives your datacenter lab a view.",
     price: 110,
     tags: ["wall", "branding"],
   },
