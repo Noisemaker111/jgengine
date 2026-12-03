@@ -71,7 +71,7 @@ Genres: tycoon, online. 0/20 proven · 20 missing.
 - [x] **1. Foundations.** Make training authoritative, record actual job inputs, clarify bills and preserve labs through insolvency. Remove old garage copy and replace the forced two-card tutorial with a choice of Train or Serve. Shipped in [#3298](https://github.com/noisemaker111/jgengine/pull/3298).
 - [x] **2. The first trade.** One trainer sells a pinned checkpoint license, one server buys it and earns from inference, and one host rents out compute. Bounded simulated counterparties sustain a quiet world. Rights, cash and reservations settle once across reconnects. Shipped in [#3317](https://github.com/noisemaker111/jgengine/pull/3317).
 - [x] **3. Scarce equipment and capacity.** Bid on used GPUs, racks and rigs with stated fit and power constraints. Choose interruptible GPU time with portable checkpoints or a firm reservation. Prevent double-booking, duplicate ownership and starter-grant transfers. Shipped in [#3318](https://github.com/noisemaker111/jgengine/pull/3318).
-- [ ] **4. More professions.** Run RL with an inspectable verifier and independent evaluation. Sell eval work; add data, refurbishment, cooling and colocation when preceding activities create demand. Test small, sparse and mature markets before expanding the catalog.
+- [x] **4. Verified work and dataset supply.** Train with inspectable verifiers, sell independent evals, and supply data that another lab can train on. Revisit facilities work once a larger market shows demand.
 
 ### Phase 3: buying equipment and choosing compute risk
 
@@ -82,10 +82,19 @@ Genres: tycoon, online. 0/20 proven · 20 missing.
 
 ### Phase 4: verified model work
 
+Verified training and independent evals shipped in [#3319](https://github.com/noisemaker111/jgengine/pull/3319).
+
 - Keep a trained model as the parent. Choose between a format-only verifier and one that checks the actual answer, then spend lab data and booked local training time on rollouts. Both can improve their training reward; only a separate, paired holdout can tell the trainer whether the child got better. Show the answers that earned a reward despite being wrong. Keep the parent available to serve and license, even when the child regresses.
 - Buy a report on a pinned model version. A different lab can deliver the fixed, blind test suite and earn without training or serving a model. Pay once for the work, even if the model fails; a bounded NPC evaluation order keeps the profession playable in a quiet world.
 - Prove the same trained parent can produce a higher-reward shortcut that loses the holdout, and that the better verifier produces a useful child. Walk a desktop trainer and a 377 CSS px evaluator through their respective lab and Exchange controls; verify the report and the exact buyer/evaluator wallet deltas on the server.
 - Add data supply first if these jobs put a real price on usable data; extend refurbishment, cooling, or rack space only when there is a use and a buyer, rather than adding storefronts with no demand.
+
+### Phase 4: dataset supply
+
+- A desktop trainer collected 900 tokens for a 500-token starter fine-tune and two 200-token verifier runs. Let a supplier collect those inputs on a GPU while the trainer keeps its card on training. Exchange orders are for 200 or 500 usable tokens, never real files.
+- The buyer sets a price and holds earned cash. A different lab delivers the exact tokens from its balance and gets paid in the same transaction. Open requests refund on expiry or lab closure. A small NPC order lets a data-only lab earn in a quiet world; rental-included practice data never enters this market.
+- A 377 px touch lab with no models earned $16 from an NPC and $8 from the desktop buyer without leaving data supply. The buyer went from 0 to 200 tokens at delivery with no second cash debit. A local server run then consumed all 200 on the buyer's existing parent and produced a child.
+- Keep refurbishment, standalone cooling sales and colocation out of this phase. Used-rig auctions already support cooling, and compute bookings sell real GPU-slot time. The small-lab playtest did not establish demand for repair services, a separate cooling market or room rental; look for persistent wear, cooling limits or space pressure in a larger world before adding those jobs.
 
 ## Historical engine port: features
 

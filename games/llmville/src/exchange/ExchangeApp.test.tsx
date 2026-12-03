@@ -5,7 +5,7 @@ import { Root } from "@jgengine/core/ui/jsx/reconciler";
 import { RuneViewport } from "@jgengine/core/ui/rune/elements.view";
 import { RuneNode, nativeEnabled, nativeLabel, nativeTreeHost, visibleNativeNodes } from "@jgengine/core/ui/rune/nativeTree";
 import { LlmRoot } from "../ui/kit";
-import { parseExchangePrice, type EvalBoardView, type EvalOrderView, type ExchangeAdapter, type ExchangeIntent, type ExchangeResult } from "./exchange";
+import { parseExchangePrice, type DatasetBoardView, type DatasetOrderView, type EvalBoardView, type EvalOrderView, type ExchangeAdapter, type ExchangeIntent, type ExchangeResult } from "./exchange";
 import { ExchangeTabletFixture, exchangeFixtureView, phase3ExchangeFixtureView } from "./exchangeFixture";
 import { exactTime } from "./ExchangeViewParts";
 
@@ -131,6 +131,136 @@ test.each([377, 1280])("finds paid eval work and buys and manages blind evals at
     ]);
     await ui.press("Checkpoints");
     expect(ui.sees("NPC CHECKPOINT")).toBe(true);
+  } finally {
+    await ui.unmount();
+  }
+});
+
+test.each([377, 1280])("sells data and manages funded training data requests at %i px", async (width) => {
+  const peerId = "peer-data" as DatasetOrderView["id"];
+  const ownId = "own-data" as DatasetOrderView["id"];
+  const filledId = "filled-data" as DatasetOrderView["id"];
+  const soldId = "sold-data" as DatasetOrderView["id"];
+  const peer = { id: peerId, dataTokens: 500, priceCents: 850, status: "open", side: "market", npc: false } as const;
+  const own = { id: ownId, dataTokens: 500, priceCents: 745, status: "open", side: "buyer", npc: false,
+    expiresAt: 1_870_000_000_000 } as const;
+  let board: DatasetBoardView = {
+    earnedCashCents: 2050, dataTokens: 199, npcAvailable: true, npcPriceCents: 350, npcDataTokens: 200,
+    offers: [peer, own], activity: [],
+  };
+  const intents: ExchangeIntent[] = [];
+  function adapter(): ExchangeAdapter {
+    return {
+      view: { ...phase3ExchangeFixtureView, evals: { kind: "loading" }, data: { kind: "ready", data: board } },
+      onIntent: async (intent) => { intents.push(intent); return { ok: true }; },
+    };
+  }
+  const ui = mount(width, adapter());
+  await ui.start();
+  try {
+    await ui.press("Data");
+    expect(ui.sees("Data balance: 199 tokens")).toBe(true);
+    expect(ui.sees("Collect 1 more data token to sell this lot.")).toBe(true);
+    expect(ui.enabled("Sell to NPC")).toBe(false);
+    expect(ui.enabled("Sell 500 tokens")).toBe(false);
+    expect(ui.sees("$7.45")).toBe(false);
+    board = { ...board, dataTokens: 700 };
+    await ui.render(adapter());
+    await ui.press("Sell to NPC");
+    board = { ...board, dataTokens: 500, npcAvailable: false };
+    await ui.render(adapter());
+    expect(ui.enabled("Sell to NPC")).toBe(false);
+    await ui.press("Sell 500 tokens");
+
+    await ui.press("Buy data");
+    expect(ui.sees("Earned cash: $20.50")).toBe(true);
+    expect(ui.sees("a verifier run uses 200 tokens and a fine-tune uses 500")).toBe(true);
+    await ui.press("500 tokens");
+    await ui.typePrice("20.51", "Offer price in dollars");
+    expect(ui.enabled("Post data request")).toBe(false);
+    await ui.typePrice("7.45", "Offer price in dollars");
+    await ui.press("Post data request");
+    expect(ui.enabled("Post data request")).toBe(false);
+
+    board = { ...board, offers: [], activity: [
+      { ...own, canCancel: true },
+      { ...own, id: filledId, dataTokens: 200, priceCents: 275, status: "completed" },
+      { ...own, id: soldId, dataTokens: 200, priceCents: 350, status: "completed", side: "seller", npc: true },
+    ] };
+    await ui.render(adapter());
+    await ui.press("My requests");
+    expect(ui.sees("OPEN · BUYER")).toBe(true);
+    expect(ui.sees("Held: $7.45")).toBe(true);
+    expect(ui.sees("Cash returns if unfilled by")).toBe(true);
+    expect(ui.sees("FILLED · BUYER")).toBe(true);
+    expect(ui.sees("Paid: $2.75")).toBe(true);
+    expect(ui.sees("FILLED · SELLER · NPC")).toBe(true);
+    expect(ui.sees("Earned: $3.50")).toBe(true);
+    board = { ...board, activity: board.activity.map(order => order.id === ownId ? own : order) };
+    await ui.render(adapter());
+    expect(ui.sees("Cancel data request")).toBe(false);
+    expect(ui.sees("Cancel this request from the lab that posted it.")).toBe(true);
+    board = { ...board, activity: board.activity.map(order => order.id === ownId ? { ...own, canCancel: true } : order) };
+    await ui.render(adapter());
+    await ui.press("Cancel data request");
+    board = { ...board, activity: board.activity.map((order) => order.id === ownId ? { ...order, status: "cancelled" } : order) };
+    await ui.render(adapter());
+    expect(ui.sees("Returned: $7.45")).toBe(true);
+    expect(ui.sees("Cancel data request")).toBe(false);
+    expect(intents).toEqual([
+      { kind: "fulfill-data" },
+      { kind: "fulfill-data", orderId: peerId },
+      { kind: "post-data", dataTokens: 500, priceCents: 745 },
+      { kind: "cancel-data", orderId: ownId },
+    ]);
+
+    await ui.press("Checkpoints");
+    expect(ui.sees("NPC CHECKPOINT")).toBe(true);
+    await ui.press("Compute");
+    expect(ui.sees("Interruptible")).toBe(true);
+    await ui.press("Equipment");
+    expect(ui.sees("Open equipment auctions")).toBe(true);
+    await ui.press("Evals");
+    expect(ui.sees("Loading current exchange terms")).toBe(true);
+    await ui.press("Data");
+    await ui.press("Open GPU Jobs");
+    expect(ui.sees("COLLECT DATA")).toBe(true);
+  } finally {
+    await ui.unmount();
+  }
+});
+
+test.each([377, 1280])("only clears the unchanged confirmed training data draft at %i px", async (width) => {
+  const intents: ExchangeIntent[] = [];
+  let reply: ((result: ExchangeResult) => void) | undefined;
+  const ui = mount(width, {
+    view: { ...exchangeFixtureView, data: { kind: "ready", data: {
+      earnedCashCents: 2050, dataTokens: 0, npcAvailable: false, npcDataTokens: 200, npcPriceCents: 350, offers: [], activity: [],
+    } } },
+    onIntent: (intent) => {
+      intents.push(intent);
+      return new Promise((resolve) => { reply = resolve; });
+    },
+  });
+  await ui.start();
+  try {
+    await ui.press("Data");
+    await ui.press("Buy data");
+    await ui.typePrice("7.45", "Offer price in dollars");
+    await ui.press("Post data request");
+    expect(ui.enabled("Post data request")).toBe(false);
+    await act(async () => reply?.({ ok: false, reason: { code: "connection" } }));
+    expect(ui.sees("Couldn't confirm the request")).toBe(true);
+    await ui.press("Post data request");
+    await ui.typePrice("07.45", "Offer price in dollars");
+    await act(async () => reply?.({ ok: true }));
+    expect(ui.enabled("Post data request")).toBe(true);
+    await ui.press("Post data request");
+    await act(async () => reply?.({ ok: true }));
+    expect(ui.enabled("Post data request")).toBe(false);
+    await ui.typePrice("7.45", "Offer price in dollars");
+    expect(ui.enabled("Post data request")).toBe(true);
+    expect(intents).toEqual(Array.from({ length: 3 }, () => ({ kind: "post-data", dataTokens: 200, priceCents: 745 })));
   } finally {
     await ui.unmount();
   }

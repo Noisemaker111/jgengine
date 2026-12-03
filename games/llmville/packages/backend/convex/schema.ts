@@ -15,6 +15,7 @@ import { checkpointMarketTables, checkpointServingWindowValidator, npcMarketUsag
 import { gpuCapacityBookings, gpuCapacityOffers, gpuComputeEnergy, gpuLeaseOffers } from "./computeSchema";
 import { equipmentAuctionTables } from "./equipmentAuctionSchema";
 import { evalMarketTables, routingPolicyValidator } from "./evalMarketSchema";
+import { datasetMarketTables } from "./datasetMarketSchema";
 import { verifiedTrainingRuns } from "./verifiedTrainingSchema";
 
 
@@ -63,6 +64,7 @@ export default defineSchema({
   ...checkpointMarketTables,
   ...equipmentAuctionTables,
   ...evalMarketTables,
+  ...datasetMarketTables,
   verifiedTrainingRuns,
   gpuLeaseOffers,
   gpuCapacityOffers,
