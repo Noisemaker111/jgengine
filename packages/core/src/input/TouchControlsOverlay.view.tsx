@@ -50,6 +50,11 @@ const JOYSTICK_AXIS_THRESHOLD = 0.42;
 const LOOK_TAP_TUNING = { tapMoveThresholdPx: 12, tapMaxMs: 280, longPressMs: 450 };
 const RAIL_BUTTON_SIZE = DOCK_GEOMETRY.railButton;
 const DOCK_BASE_PADDING = DOCK_GEOMETRY.basePadding;
+const FILL_LAYER = { position: "absolute", inset: 0 } as const;
+const TOUCH_TARGET = { pointerEvents: "auto", touchAction: "none", userSelect: "none" } as const;
+const CENTER_FACE = { display: "flex", alignItems: "center", justifyContent: "center" } as const;
+const ROUND_STICK = { boxSizing: "border-box", borderRadius: "50%" } as const;
+const TOUCH_BUTTON = { ...TOUCH_TARGET, ...CENTER_FACE, boxSizing: "border-box", padding: 0 } as const;
 
 /** width:height footprint of each silhouette; the longer side equals the button size. */
 const SHAPE_ASPECT: Record<TouchButtonShape, { w: number; h: number }> = {
@@ -71,8 +76,8 @@ interface StyleTokens {
   activeFill: string;
   activeStroke: string;
   text: string;
-  wrapper: string;
-  activeWrapper: string;
+  shadow?: string;
+  activeShadow?: string;
   joyBase: CSSProperties;
   joyThumb: CSSProperties;
   chipRest: CSSProperties;
@@ -90,8 +95,8 @@ const STYLE_TOKENS: Record<TouchStyle, StyleTokens> = {
     activeFill: "color-mix(in srgb, var(--jg-accent, #7dd3fc) 55%, transparent)",
     activeStroke: "var(--jg-accent, #7dd3fc)",
     text: "var(--jg-text, rgba(255,255,255,0.94))",
-    wrapper: "drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]",
-    activeWrapper: "drop-shadow-[0_1px_5px_rgba(0,0,0,0.5)]",
+    shadow: "drop-shadow(0 1px 3px rgba(0,0,0,0.45))",
+    activeShadow: "drop-shadow(0 1px 5px rgba(0,0,0,0.5))",
     joyBase: {
       border: "1.5px solid color-mix(in srgb, var(--jg-text, #ffffff) 35%, transparent)",
       background: "color-mix(in srgb, var(--jg-surface-deep, #0b1220) 35%, transparent)",
@@ -121,8 +126,8 @@ const STYLE_TOKENS: Record<TouchStyle, StyleTokens> = {
     activeFill: "rgba(120,224,255,0.9)",
     activeStroke: "rgba(240,255,255,0.95)",
     text: "rgba(190,244,255,0.95)",
-    wrapper: "drop-shadow-[0_0_9px_rgba(80,200,255,0.5)]",
-    activeWrapper: "drop-shadow-[0_0_16px_rgba(120,224,255,0.85)]",
+    shadow: "drop-shadow(0 0 9px rgba(80,200,255,0.5))",
+    activeShadow: "drop-shadow(0 0 16px rgba(120,224,255,0.85))",
     joyBase: { border: "3px solid rgba(120,224,255,0.7)", background: "rgba(9,12,20,0.8)", boxShadow: "0 0 16px rgba(80,200,255,0.4)" },
     joyThumb: { border: "2px solid rgba(240,255,255,0.9)", background: "rgba(120,224,255,0.85)" },
     chipRest: { border: "2px solid rgba(120,224,255,0.6)", background: "rgba(9,12,20,0.85)", color: "rgba(190,244,255,0.95)", fontWeight: 700 },
@@ -136,8 +141,8 @@ const STYLE_TOKENS: Record<TouchStyle, StyleTokens> = {
     activeFill: "rgba(120,126,138,0.95)",
     activeStroke: "rgba(240,242,246,0.7)",
     text: "rgba(232,234,240,0.95)",
-    wrapper: "drop-shadow-[0_2px_4px_rgba(0,0,0,0.55)]",
-    activeWrapper: "drop-shadow-[0_1px_2px_rgba(0,0,0,0.7)]",
+    shadow: "drop-shadow(0 2px 4px rgba(0,0,0,0.55))",
+    activeShadow: "drop-shadow(0 1px 2px rgba(0,0,0,0.7))",
     joyBase: { border: "2px solid rgba(210,214,222,0.35)", background: "linear-gradient(180deg,rgba(78,84,94,0.92),rgba(44,48,56,0.92))", boxShadow: "0 3px 8px rgba(0,0,0,0.5)" },
     joyThumb: { border: "2px solid rgba(240,242,246,0.5)", background: "linear-gradient(180deg,rgba(150,156,166,0.95),rgba(96,102,112,0.95))" },
     chipRest: { border: "1px solid rgba(210,214,222,0.35)", background: "linear-gradient(180deg,rgba(72,78,88,0.92),rgba(40,44,52,0.92))", color: "rgba(232,234,240,0.95)" },
@@ -151,8 +156,6 @@ const STYLE_TOKENS: Record<TouchStyle, StyleTokens> = {
     activeFill: "rgba(255,255,255,0.14)",
     activeStroke: "rgba(255,255,255,0.85)",
     text: "rgba(255,255,255,0.85)",
-    wrapper: "",
-    activeWrapper: "",
     joyBase: { border: "1.5px solid rgba(255,255,255,0.4)", background: "transparent" },
     joyThumb: { border: "1.5px solid rgba(255,255,255,0.6)", background: "rgba(255,255,255,0.1)" },
     chipRest: { border: "1px solid rgba(255,255,255,0.35)", background: "transparent", color: "rgba(255,255,255,0.8)" },
@@ -245,7 +248,7 @@ export function TouchPlaySurface({
 
   return (
     <div
-      className="absolute inset-0 touch-none"
+      style={{ ...FILL_LAYER, touchAction: "none" }}
       onPointerDown={(event) => {
         if (event.pointerType !== "touch" || pointerIdRef.current !== null) return;
         pointerIdRef.current = event.pointerId;
@@ -398,8 +401,7 @@ function VirtualJoystick({
   return (
     <div
       ref={baseRef}
-      className="pointer-events-auto relative flex touch-none select-none items-center justify-center rounded-full"
-      style={{ width: size, height: size, ...tokens.joyBase }}
+      style={{ ...TOUCH_TARGET, ...CENTER_FACE, ...ROUND_STICK, position: "relative", width: size, height: size, ...tokens.joyBase }}
       onPointerDown={(event) => {
         if (pointerIdRef.current !== null) return;
         pointerIdRef.current = event.pointerId;
@@ -418,7 +420,7 @@ function VirtualJoystick({
       }}
       onPointerCancel={() => releaseAll()}
     >
-      <div ref={thumbRef} className="rounded-full" style={{ width: thumbSize, height: thumbSize, ...tokens.joyThumb }} />
+      <div ref={thumbRef} style={{ ...ROUND_STICK, width: thumbSize, height: thumbSize, ...tokens.joyThumb }} />
     </div>
   );
 }
@@ -480,8 +482,7 @@ function FloatingJoystick({
 
   return (
     <div
-      className="pointer-events-auto relative touch-none select-none"
-      style={{ width: FLOATING_ZONE_WIDTH, height: FLOATING_ZONE_HEIGHT }}
+      style={{ ...TOUCH_TARGET, position: "relative", width: FLOATING_ZONE_WIDTH, height: FLOATING_ZONE_HEIGHT }}
       onPointerDown={(event) => {
         if (pointerIdRef.current !== null) return;
         pointerIdRef.current = event.pointerId;
@@ -513,8 +514,11 @@ function FloatingJoystick({
     >
       {/* Resting hint ring in the corner so an idle screen still shows where movement lives. */}
       <div
-        className="pointer-events-none absolute rounded-full transition-opacity"
         style={{
+          ...ROUND_STICK,
+          pointerEvents: "none",
+          position: "absolute",
+          transition: "opacity 150ms cubic-bezier(0.4, 0, 0.2, 1)",
           width: size,
           height: size,
           left: 0,
@@ -525,10 +529,9 @@ function FloatingJoystick({
       />
       <div
         ref={baseRef}
-        className="pointer-events-none absolute flex items-center justify-center rounded-full"
-        style={{ width: size, height: size, visibility: engaged ? "visible" : "hidden", ...tokens.joyBase }}
+        style={{ ...CENTER_FACE, ...ROUND_STICK, pointerEvents: "none", position: "absolute", width: size, height: size, visibility: engaged ? "visible" : "hidden", ...tokens.joyBase }}
       >
-        <div ref={thumbRef} className="rounded-full" style={{ width: thumbSize, height: thumbSize, ...tokens.joyThumb }} />
+        <div ref={thumbRef} style={{ ...ROUND_STICK, width: thumbSize, height: thumbSize, ...tokens.joyThumb }} />
       </div>
     </div>
   );
@@ -587,7 +590,7 @@ function ShapeSilhouette({
   })();
   const viewBox = shape === "tab" ? "0 0 160 56" : "0 0 100 100";
   return (
-    <svg width={width} height={height} viewBox={viewBox} className="pointer-events-none absolute inset-0">
+    <svg width={width} height={height} viewBox={viewBox} style={{ ...FILL_LAYER, pointerEvents: "none" }}>
       {body}
     </svg>
   );
@@ -684,18 +687,26 @@ function TouchActionButton({
       data-touch-action={button.action}
       data-touch-shape={shape}
       data-touch-main={main ? "" : undefined}
-      style={{ width: boxW, height: boxH, transform: pressed ? "scale(0.93)" : "scale(1)", transition: "transform 90ms" }}
-      className={`pointer-events-auto relative flex touch-none select-none items-center justify-center ${pressed ? tokens.activeWrapper : tokens.wrapper}`}
+      style={{
+        ...TOUCH_BUTTON,
+        position: "relative",
+        border: 0,
+        background: "transparent",
+        width: boxW,
+        height: boxH,
+        transform: pressed ? "scale(0.93)" : "scale(1)",
+        transition: "transform 90ms",
+        filter: pressed ? tokens.activeShadow : tokens.shadow,
+      }}
       {...handlers}
     >
-      <div className="relative" style={{ width: svgW, height: svgH }}>
+      <div style={{ position: "relative", width: svgW, height: svgH }}>
         {button.image !== null ? (
           <img
             src={button.image}
             alt=""
             draggable={false}
-            className="pointer-events-none absolute inset-0 h-full w-full select-none object-contain"
-            style={{ filter: pressed ? "brightness(1.25)" : undefined }}
+            style={{ ...FILL_LAYER, pointerEvents: "none", width: "100%", height: "100%", userSelect: "none", objectFit: "contain", filter: pressed ? "brightness(1.25)" : undefined }}
           />
         ) : (
           <ShapeSilhouette
@@ -707,7 +718,7 @@ function TouchActionButton({
             strokeWidth={main ? tokens.strokeWidth * 1.4 : tokens.strokeWidth}
           />
         )}
-        <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        <span style={{ ...FILL_LAYER, ...CENTER_FACE, pointerEvents: "none" }}>
           <ButtonFace button={button} size={iconSize} color={main && !pressed ? tokens.accent : tokens.text} />
         </span>
       </div>
@@ -740,17 +751,14 @@ function TouchChip({
       data-touch-action={action}
       data-touch-chip=""
       style={{
+        ...TOUCH_BUTTON,
         width: size,
         height: size,
         borderRadius: "50%",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
         transform: pressed ? "scale(0.92)" : undefined,
         transition: "transform 90ms",
         ...(pressed ? tokens.chipActive : tokens.chipRest),
       }}
-      className="pointer-events-auto touch-none select-none"
       {...handlers}
     >
       {children}
@@ -823,8 +831,7 @@ function UtilityGroup({
         aria-label="More controls"
         aria-expanded={open}
         title="More controls"
-        style={{ width: size, height: size, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", ...(open ? tokens.chipActive : tokens.chipRest) }}
-        className="pointer-events-auto touch-none select-none"
+        style={{ ...TOUCH_BUTTON, width: size, height: size, borderRadius: "50%", ...(open ? tokens.chipActive : tokens.chipRest) }}
         onClick={() => setOpen((value) => !value)}
       >
         <TouchGlyph name="more" size={Math.round(size * 0.5)} />
@@ -872,9 +879,9 @@ function ThumbArcCluster({
   const height = main === null ? 0 : layout.height;
   const hasAux = slots.length > 0 || utility.length > 0;
   const place = (offset: { right: number; bottom: number }): CSSProperties =>
-    side === "right" ? { right: offset.right, bottom: offset.bottom } : { left: offset.right, bottom: offset.bottom };
+    ({ position: "absolute", bottom: offset.bottom, [side]: offset.right });
   return (
-    <div className="pointer-events-none" style={{ display: "flex", flexDirection: "column", alignItems: side === "right" ? "flex-end" : "flex-start", gap: sizes.gap }}>
+    <div style={{ pointerEvents: "none", display: "flex", flexDirection: "column", alignItems: side === "right" ? "flex-end" : "flex-start", gap: sizes.gap }}>
       {hasAux ? (
         <div style={{ display: "flex", alignItems: "center", flexDirection: side === "right" ? "row" : "row-reverse", gap: sizes.gap }} data-touch-aux="">
           <SlotStrip slots={slots} sink={sink} tokens={tokens} size={sizes.chip} gap={sizes.gap} />
@@ -882,15 +889,15 @@ function ThumbArcCluster({
         </div>
       ) : null}
       {main === null ? null : (
-        <div className="pointer-events-none relative" style={{ width, height }} data-touch-cluster="">
-          <div className="absolute" style={place(layout.main)}>
+        <div style={{ pointerEvents: "none", position: "relative", width, height }} data-touch-cluster="">
+          <div style={place(layout.main)}>
             <TouchActionButton button={main} sink={sink} tokens={tokens} size={sizes.main} fit="box" main />
           </div>
           {secondaries.map((button, index) => {
             const offset = layout.secondaries[index];
             if (offset === undefined) return null;
             return (
-              <div key={button.action} className="absolute" style={place(offset)}>
+              <div key={button.action} style={place(offset)}>
                 <TouchActionButton button={button} sink={sink} tokens={tokens} size={sizes.secondary} fit="box" />
               </div>
             );
@@ -920,7 +927,7 @@ function StackCluster({
   sizes: TouchClusterSizes;
 }) {
   return (
-    <div className={`flex ${column ? "flex-col" : "flex-row flex-wrap"} items-center justify-center gap-3`}>
+    <div style={{ ...CENTER_FACE, flexDirection: column ? "column" : "row", flexWrap: column ? "nowrap" : "wrap", gap: 12 }}>
       {buttons.map((button) => (
         <TouchActionButton key={button.action} button={button} sink={sink} tokens={tokens} size={RAIL_BUTTON_SIZE * scale} fit="natural" />
       ))}
@@ -973,7 +980,7 @@ function AnchoredSlot({
   movement?: boolean;
 }) {
   return (
-    <div className="pointer-events-none absolute" style={{ zIndex: movement ? 10 : 40, ...ANCHOR_POSITION[anchor], ...anchorInset(anchor, useContext(TouchReserveContext)) }}>
+    <div style={{ pointerEvents: "none", position: "absolute", zIndex: movement ? 10 : 40, ...ANCHOR_POSITION[anchor], ...anchorInset(anchor, useContext(TouchReserveContext)) }}>
       <div ref={slotRef}>{children}</div>
     </div>
   );
@@ -1132,5 +1139,5 @@ export function TouchControlsDock({
 }
 
 function ResolvedLayout({ children }: { children: ReactNode }) {
-  return <div className="pointer-events-none absolute inset-0">{children}</div>;
+  return <div style={{ ...FILL_LAYER, pointerEvents: "none" }}>{children}</div>;
 }

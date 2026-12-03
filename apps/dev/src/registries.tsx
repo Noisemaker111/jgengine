@@ -150,7 +150,7 @@ const gameSourceModules = (hasViteGlob ? import.meta.glob<Record<string, unknown
 
 export async function loadGameStyle(gameId: string): Promise<void> {
   if (servedGame?.id === gameId) {
-    await servedModule("src/style.css");
+    if (import.meta.env["VITE_JG_GAME_HAS_STYLE"] === true) await servedModule("src/style.css");
     return;
   }
   await gameStyleModules[`../../../games/${gameId}/src/style.css`]?.();
@@ -355,7 +355,6 @@ export const previewLoaders = {
     ? {}
     : { [servedGame.id]: () => servedModule<{ default: PreviewComponent; states?: Record<string, PreviewComponent> }>("src/preview.tsx") }),
 };
-
 
 
 

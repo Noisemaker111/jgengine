@@ -53,6 +53,7 @@ export function PlayModeBar({
 
   return (
     <header
+      data-jg-editor-chrome=""
       className={`pointer-events-auto relative z-[60] flex h-12 shrink-0 items-center gap-2 border-b ${BORDER} bg-[#111318] px-2.5`}
       role="banner"
       aria-label="Play mode"

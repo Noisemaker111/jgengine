@@ -42,7 +42,7 @@ describe("jgengine sync", () => {
       config.engine = config.engine.filter((name) => name !== "editor");
     });
     const writes = planSync(dir, standalone);
-    expect(writes.map((write) => write.path).sort()).toEqual(["index.html", "package.json", "src/index.css", "src/index.tsx", "src/main.tsx"]);
+    expect(writes.map((write) => write.path).sort()).toEqual(["index.html", "package.json", "src/index.tsx", "src/main.tsx"]);
     applySync(dir, writes);
     expect(readFileSync(join(dir, "index.html"), "utf8")).toContain("<title>Renamed Probe</title>");
     const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { dependencies: Record<string, string> };
@@ -68,6 +68,32 @@ describe("jgengine sync", () => {
     editConfig(dir, (config) => {
       config.owns = ["index.html"];
     });
+    expect(planSync(dir, standalone)).toEqual([]);
+  });
+
+  test("sync keeps a legacy game's stylesheet imports and Tailwind config", async () => {
+    const dir = await createdGame();
+    const css = '@import "tailwindcss";\n@import "./style.css";\n';
+    const custom = 'body { background: navy; }\n';
+    const vite = 'import tailwindcss from "@tailwindcss/vite";\nexport default { plugins: [tailwindcss()] };\n';
+    writeFileSync(join(dir, "src/index.css"), css);
+    writeFileSync(join(dir, "src/style.css"), custom);
+    writeFileSync(join(dir, "src/main.tsx"), [
+      '/*\nimport "./disabled.css";\n*/',
+      'import /* main theme */ "./index.css"; // game styles',
+      'const example = /import "not-an-import.css"/;',
+    ].join("\n"));
+    writeFileSync(join(dir, "vite.config.ts"), vite);
+    const writes = planSync(dir, standalone);
+    expect(writes.map((write) => write.path)).toEqual(["src/main.tsx"]);
+    applySync(dir, writes);
+    expect(readFileSync(join(dir, "src/main.tsx"), "utf8")).toContain('import "./index.css";');
+    expect(readFileSync(join(dir, "src/main.tsx"), "utf8")).not.toContain("disabled.css");
+    expect(readFileSync(join(dir, "src/main.tsx"), "utf8")).not.toContain("not-an-import.css");
+    expect(readFileSync(join(dir, "src/main.tsx"), "utf8")).toContain("<GameHost ");
+    expect(readFileSync(join(dir, "vite.config.ts"), "utf8")).toBe(vite);
+    expect(readFileSync(join(dir, "src/index.css"), "utf8")).toBe(css);
+    expect(readFileSync(join(dir, "src/style.css"), "utf8")).toBe(custom);
     expect(planSync(dir, standalone)).toEqual([]);
   });
 

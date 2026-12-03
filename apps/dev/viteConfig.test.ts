@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfigFromFile, type PluginOption } from "vite";
@@ -29,6 +30,24 @@ describe("the dev runner's vite config", () => {
     const loaded = await loadConfigFromFile({ command: "serve", mode: "development" }, configFile, undefined, "silent");
     expect(loaded).not.toBeNull();
     expect(pluginNames(loaded?.config.plugins as PluginOption[])).toContain("jgengine-dev-save-loader");
+  }, 60_000);
+
+  test("an external game only loads its optional stylesheet when it exists", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "jg-served-style-"));
+    const previous = process.env["VITE_JG_GAME_DIR"];
+    process.env["VITE_JG_GAME_DIR"] = dir;
+    try {
+      const env = { command: "serve", mode: "development" } as const;
+      const cssFlag = "import.meta.env.VITE_JG_GAME_HAS_STYLE";
+      expect((await loadConfigFromFile(env, configFile, undefined, "silent"))?.config.define?.[cssFlag]).toBe("false");
+      mkdirSync(join(dir, "src"));
+      writeFileSync(join(dir, "src/style.css"), "body { color: red; }");
+      expect((await loadConfigFromFile(env, configFile, undefined, "silent"))?.config.define?.[cssFlag]).toBe("true");
+    } finally {
+      if (previous === undefined) delete process.env["VITE_JG_GAME_DIR"];
+      else process.env["VITE_JG_GAME_DIR"] = previous;
+      rmSync(dir, { recursive: true });
+    }
   }, 60_000);
 
   // Without `source(...)` Tailwind scans from the Vite root, and apps/dev's root holds public/ with

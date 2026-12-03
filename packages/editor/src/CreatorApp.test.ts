@@ -25,6 +25,12 @@ test("production menu mounts the actual editor and repeats save/play/return/reop
   await page.getByRole("textbox", { name: "Scene name" }).fill("Cloud course");
   await page.getByRole("button", { name: "Create scene", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).waitFor({ timeout: 20000 });
+  await page.waitForFunction(() => document.documentElement.dataset["jgEditor"] === "1");
+  expect(await page.locator("[data-game-host-sibling]").evaluate((element) => {
+    const style = getComputedStyle(element);
+    return [style.position, style.padding, style.getPropertyValue("--jg-editor-spacing")];
+  })).toEqual(["static", "0px", ""]);
+  expect(await page.locator("[data-jg-editor-surface]").evaluate((element) => getComputedStyle(element).position)).toBe("relative");
   expect(await page.evaluate(() => window.__jg?.editorHost !== undefined)).toBe(false);
   for (let iteration = 0; iteration < 2; iteration += 1) {
     await page.getByRole("treeitem").filter({ hasText: iteration === 0 ? "Start marker" : "Saved start 0" }).last().getByRole("button").first().click();

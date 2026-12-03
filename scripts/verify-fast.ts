@@ -377,6 +377,7 @@ export const CI_ONLY_GATES: Readonly<Record<string, string>> = {
   types: "verify:fast type-checks every package the change reaches instead of the whole repository",
   capabilities: "bun run gen rewrites capabilities.md first in preflight",
   "source-paths": "bun run gen rewrites the tsconfig paths first in preflight",
+  "editor-styles": "bun run gen compiles the editor stylesheet first in preflight",
   "skill-api": "bun run gen rewrites api.md first in preflight",
   "export-manifest": "bun run gen rewrites the export manifest first in preflight",
   "games-ledger": "bun run gen rewrites games/capabilities.json first in preflight",

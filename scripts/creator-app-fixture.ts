@@ -1,5 +1,5 @@
 // Setup shared by the two creator browser tests in packages/editor. Each test file pays
-// its own copy - packing the packages, compiling the stylesheet, booting Chromium - so a
+// its own copy - packing the packages, bundling the page, booting Chromium - so a
 // file holds one scenario and the two halves of the old single scenario time separately.
 import { mkdir, readdir, symlink } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -80,16 +80,11 @@ export function creatorAppFixture(name: string): CreatorAppFixture {
     window.seedCreator=(name,label)=>durable.save({version:1,id:crypto.randomUUID(),name,revision:0,document:normalizeEditorLayers({markers:[{id:'spawn',kind:'player_spawn',label,position:{x:0,y:0,z:0}}]})},null);
     const config={policy,initialDocument,createPlayable,storage:{...durable,save:async(...args)=>{const check=await(await fetch('/save-check')).json();if(!check.ok)throw new Error(check.error);return durable.save(...args)}}};
     const playable=createPlayable(initialDocument());const loader=()=>import('@jgengine/editor');
-    function Fixture(){const[open,setOpen]=useState(false);return <>{!open&&<button onClick={()=>setOpen(true)}>Create or edit</button>}<GameHost playable={playable} editor={loader} creator={config} creatorOpen={open} onCreatorOpenChange={setOpen}/></>}
+    function Fixture(){const[open,setOpen]=useState(false);return <>{!open&&<button onClick={()=>setOpen(true)}>Create or edit</button>}<GameHost playable={playable} editor={loader} creator={config} creatorOpen={open} onCreatorOpenChange={setOpen}/><div data-game-host-sibling="" className="relative p-2" /></>}
     createRoot(document.getElementById('root')).render(<Fixture/>);
   `);
     const script = buildBrowserFixture(`${scratch}/fixture.tsx`);
-    const stylePath = resolve(repoRoot, "apps/dev/src/index.css");
-    const tailwindImporter = Bun.resolveSync("@tailwindcss/vite", resolve(repoRoot, "apps/dev/vite.config.ts"));
-    const { compile } = await import(Bun.resolveSync("@tailwindcss/node", tailwindImporter));
-    const { Scanner } = await import(Bun.resolveSync("@tailwindcss/oxide", tailwindImporter));
-    const compiled = await compile(await Bun.file(stylePath).text(), { base: resolve(stylePath, ".."), from: stylePath, onDependency: () => {} });
-    const css = compiled.build(new Scanner({ sources: compiled.sources }).scan());
+    const css = await Bun.file(resolve(editorRoot, "src/editor.css")).text();
     step("bundling the page and its CSS");
     server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: (request, held) => {
       const path = new URL(request.url).pathname;
@@ -109,7 +104,7 @@ export function creatorAppFixture(name: string): CreatorAppFixture {
       }
       if (path === "/fixture.js") return new Response(script, { headers: { "content-type": "text/javascript" } });
       if (path === "/fixture.css") return new Response(css, { headers: { "content-type": "text/css" } });
-      return new Response('<link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script>', { headers: { "content-type": "text/html" } });
+      return new Response('<style>html,body,#root{height:100%;margin:0}</style><link rel="stylesheet" href="/fixture.css"><div id="root"></div><script type="module" src="/fixture.js"></script>', { headers: { "content-type": "text/html" } });
     } });
     // The machine's limit on rendering browsers (scripts/renderSlots.ts), like every capture.
     slot = takeRenderSlot({ label: `creator-app fixture in ${process.cwd()}` });

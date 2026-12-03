@@ -112,7 +112,6 @@ import { ConvexProvider, ConvexReactClient } from "convex/react";
 import { resolveConvexMultiplayer } from "@jgengine/convex/resolveConvexMultiplayer";
 import { GameHost } from "@jgengine/core/shell/GameHost.draw";
 import { game } from "./game.config";
-import "./index.css";
 const root = createRoot(document.getElementById("root")!);
 const url = import.meta.env.VITE_CONVEX_URL;
 if (!url) {
@@ -120,7 +119,7 @@ if (!url) {
   root.render(
     <>
       <GameHost playable={game} multiplayer={null}${editorProp} />
-      <p className="pointer-events-none fixed right-4 top-4 rounded bg-slate-950/80 px-3 py-1 text-xs text-white">Offline: see README.md to share this world</p>
+      <p style={{ position: "fixed", top: 16, right: 16, padding: "4px 12px", borderRadius: 4, background: "rgba(2,6,23,0.8)", color: "#fff", fontSize: 12, pointerEvents: "none" }}>Offline: see README.md to share this world</p>
     </>,
   );
 } else {

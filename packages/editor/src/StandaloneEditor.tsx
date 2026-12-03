@@ -147,10 +147,10 @@ export function StandaloneEditor({
   );
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full" data-jg-editor-surface="standalone">
       <EditorApp key={rev} gameId={sceneId} playable={playable} layers={loadedScene} save={saveFn} />
       {hidePickers ? null : (
-        <div className="pointer-events-none absolute bottom-3 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-black/70 px-2 py-1.5 text-[11px] text-neutral-200 shadow-lg shadow-black/40 backdrop-blur-md">
+        <div data-jg-editor-chrome="" className="pointer-events-none absolute bottom-3 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-black/70 px-2 py-1.5 text-[11px] text-neutral-200 shadow-lg shadow-black/40 backdrop-blur-md">
           <button
             type="button"
             className="pointer-events-auto rounded-full px-3 py-1 transition-colors hover:bg-white/10"
