@@ -13,6 +13,7 @@ export const publishedPackages = [
   "sql",
   "navbake",
   "convex",
+  "cloudflare",
   "node",
   "editor",
   "assets",

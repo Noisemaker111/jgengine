@@ -375,6 +375,13 @@
         "three": ">=0.187.0",
       },
     },
+    "packages/cloudflare": {
+      "name": "@jgengine/cloudflare",
+      "version": "0.60.0",
+      "dependencies": {
+        "@jgengine/core": "^0.60.0",
+      },
+    },
     "packages/convex": {
       "name": "@jgengine/convex",
       "version": "0.60.0",
@@ -779,6 +786,8 @@
     "@jgengine-examples/tanstack-host": ["@jgengine-examples/tanstack-host@workspace:examples/tanstack-host"],
 
     "@jgengine/assets": ["@jgengine/assets@workspace:packages/assets"],
+
+    "@jgengine/cloudflare": ["@jgengine/cloudflare@workspace:packages/cloudflare"],
 
     "@jgengine/convex": ["@jgengine/convex@workspace:packages/convex"],
 
