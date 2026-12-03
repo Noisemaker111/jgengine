@@ -4,7 +4,7 @@ import { perContext } from "@jgengine/core/runtime/perContext";
 import { SceneCaptureBinding } from "@jgengine/core/scene/sceneCapture.draw";
 import { useSettings } from "@jgengine/core/settings/settings.view";
 import { useWorldProjection } from "@jgengine/core/shell/world/WorldEntityFrames.draw";
-import { useGameStore } from "@jgengine/core/ui/hooks.view";
+import { useGame, useGameStore } from "@jgengine/core/ui/hooks.view";
 import { useGameContext } from "@jgengine/core/ui/provider.view";
 import { bind } from "@jgengine/core/ui/rune/primitives";
 import { useRuneViewport } from "@jgengine/core/ui/rune/elements.view";
@@ -12,8 +12,10 @@ import { RuneAction, RuneLabel, RuneRoot, RuneView, RuneWorldAnchor, type RuneAc
 import { ROADS, SHORE_X } from "../game/world/districts";
 import { BODY, DISPLAY, harborTheme, registerHarborFonts } from "../game/ui/theme";
 import { PhoneSettings } from "../game/ui/PhoneSettings";
+import { useCrewDoor } from "./CrewDoor";
+import { PIZZA_ROOM_SEATS } from "./network/room";
 import { bakeWindow, packPrice, recipes, recoveryDeduction, scooterRental, type PizzaOrder } from "./rules";
-import { atRail, goalFor, inReach, location, locationName, offeredOrder, rideInReach, RIDE, screenStore, selectedOrder, shopStore, transport } from "./runtime";
+import { atRail, canSwapTicket, crewCount, goalFor, inReach, location, locationName, offeredOrder, receiptFor, rideInReach, RIDE, screenStore, selectedOrder, shopStore, transport } from "./runtime";
 
 registerHarborFonts();
 
@@ -46,8 +48,12 @@ export function PizzaOverlay() {
   return <SceneCaptureBinding />;
 }
 
-function Stamp({ command, children, ...style }: RuneActionProps) {
-  return <RuneAction {...(command === undefined ? {} : { command })} minHeight={40} padding={[7, 10, 7, 10]}
+function Stamp({ command, run, children, ...style }: RuneActionProps) {
+  const { commands } = useGame();
+  return <RuneAction run={() => {
+    if (command !== undefined) void commands.run(command.name, command.input ?? {});
+    run?.();
+  }} minHeight={40} padding={[7, 10, 7, 10]}
     label={typeof children === "string" ? children : ""} border={{ color: INK, width: 2 }} radius={2}
     fill={GOLD} hover="#ffd589" press="#cf8638" shadow={{ x: 3, y: 3, blur: 0, color: "#131b16c0" }}
     justify="center" items="center" {...style}>
@@ -71,6 +77,7 @@ function Logo({ width }: { width: number }) {
 function Menu() {
   const ui = useGameStore(screenStore.read);
   const settings = useSettings();
+  const crew = useCrewDoor();
   const { width } = useRuneViewport();
   const title = ui.screen === "title";
   const pause = ui.screen === "pause";
@@ -82,13 +89,15 @@ function Menu() {
         {title ? <>
           <Stamp command={{ name: ui.canContinue ? "pizza.continue" : "game.start" }} width={{ fraction: 1 }} disabled={!ui.loaded}>{primary}</Stamp>
           {ui.canContinue ? <Stamp command={{ name: "game.start" }} fill={PAPER} width={{ fraction: 1 }}>New shop</Stamp> : null}
+          {crew !== null ? <Stamp run={crew.enter} width={{ fraction: 1 }} fill={PAPER}>Join a crew</Stamp> : null}
           <Stamp run={settings.open} fill={PAPER} width={{ fraction: 1 }}>Settings</Stamp>
           <Stamp command={{ name: "pizza.credits" }} fill={PAPER} width={{ fraction: 1 }}>Credits</Stamp>
         </> : pause ? <>
           <RuneLabel value="BACK IN FIVE" family={DISPLAY} color={CREAM} size={36} />
           <Stamp command={{ name: "pizza.pause" }} width={{ fraction: 1 }}>Back to the shift</Stamp>
           <Stamp run={settings.open} fill={PAPER} width={{ fraction: 1 }}>Settings</Stamp>
-          <Stamp command={{ name: "pizza.title" }} width={{ fraction: 1 }} fill={PAPER}>Close for now</Stamp>
+          {crew?.joined === true ? <Stamp run={crew.leave} width={{ fraction: 1 }} fill={PAPER}>Leave crew</Stamp>
+            : <Stamp command={{ name: "pizza.title" }} width={{ fraction: 1 }} fill={PAPER}>Close for now</Stamp>}
         </> : <>
           <RuneLabel value="JGENGINE • HARBOR HEAT TEAM" family={DISPLAY} color={CREAM} size={22} />
           <RuneLabel value="Original shop and fleet art. Licensed city assets by Microsoft Rocketbox, Quaternius, ambientCG and Poly Haven. See the art credits." family={BODY} color={CREAM} size={15} />
@@ -111,7 +120,7 @@ function PrepMark({ order }: { order: PizzaOrder }) {
 function Ticket({ compact }: { compact: boolean }) {
   const ctx = useGameContext();
   const order = useGameStore(selectedOrder, sameOrder);
-  const alternate = useGameStore((c) => shopStore.read(c).orders.filter((o) => o.stage !== "offered" && o.stage !== "delivered" && o.stage !== "failed").length > 1);
+  const alternate = useGameStore(canSwapTicket);
   const goal = goalFor(ctx, order);
   if (order === undefined || goal === null) return null;
   const recipe = recipes[order.recipeId];
@@ -231,7 +240,7 @@ function Chart({ compact }: { compact: boolean }) {
 }
 
 function Slip() {
-  const receipt = useGameStore((ctx) => shopStore.read(ctx).receipt);
+  const receipt = useGameStore(receiptFor);
   const { width } = useRuneViewport();
   if (receipt === null) return null;
   const amount = (label: string, value: string) => <RuneView layout="row" items="center" justify="between" gap={8}>
@@ -252,26 +261,33 @@ function Slip() {
     {amount("Bake / heat / recipe", `${receipt.bake}/${receipt.heat}/${receipt.match}`)}
     {amount("Time left", time(receipt.remaining))}
     <RuneLabel value={receipt.reason} family={BODY} color={INK} size={15} />
-    <Stamp command={{ name: "pizza.use" }}>Fold receipt</Stamp>
+    <Stamp command={{ name: "pizza.receipt.fold", input: { orderId: receipt.orderId } }}>Fold receipt</Stamp>
   </RuneView>;
 }
 
 function Street() {
   const ctx = useGameContext();
+  const door = useCrewDoor();
   const { width, height } = useRuneViewport();
   const ui = useGameStore(screenStore.read);
   const compact = width < 600;
+  const crew = useGameStore(crewCount);
+  const claims = useGameStore((c) => shopStore.read(c).orders
+    .filter((order) => order.stage === "carried" && order.carrierId !== null && order.carrierId !== c.player.userId)
+    .map((order) => `#${order.id.slice(order.id.lastIndexOf("-") + 1)} · ${order.carrierId!.replace(/^seat([1-4])$/, "Seat $1")}`)
+    .join("   "));
   const current = useGameStore((c) => {
     const goal = goalFor(c);
     const shop = shopStore.read(c);
     return {
       goal: goal?.id, cursor: goal === null || !inReach(goal) ? "" : goal.ready ? goal.label : "Watch the oven",
+      orderId: goal?.action.orderId,
       atCounter: atRail(c), offered: offeredOrder(c), many: shop.orders.filter((o) => o.stage === "offered").length > 1,
       needAdvance: shop.cash < packPrice,
       bike: rideInReach(c, "pizza-bike"), scooter: rideInReach(c, "pizza-scooter"),
       ride: transport(c),
     };
-  }, (a, b) => a.goal === b.goal && a.cursor === b.cursor && a.atCounter === b.atCounter && a.offered?.id === b.offered?.id &&
+  }, (a, b) => a.goal === b.goal && a.orderId === b.orderId && a.cursor === b.cursor && a.atCounter === b.atCounter && a.offered?.id === b.offered?.id &&
     a.many === b.many && a.needAdvance === b.needAdvance && a.bike === b.bike && a.scooter === b.scooter && a.ride === b.ride);
   const target = current.goal === undefined ? null : location(current.goal);
   const ground: readonly [number, number, number] | undefined = target === null ? undefined
@@ -282,14 +298,20 @@ function Street() {
     <RuneView anchor="top-left" inset={compact ? 8 : 18} gap={7}>
       <Ticket compact={compact} />
       <Oven compact={compact} />
+      {crew > 1 && claims.length > 0 ? <RuneView padding={[5, 8, 5, 8]} gap={2} fill={CREAM} border={{ color: TEAL, width: 1 }}>
+        <RuneLabel value="OUT WITH THE CREW" family={DISPLAY} size={15} color={TEAL} />
+        <RuneLabel value={claims} family={BODY} size={12} color={INK} />
+      </RuneView> : null}
     </RuneView>
     <RuneView anchor="top-right" inset={compact ? 8 : 18} gap={5} items="end">
       <RuneView padding={[5, 8, 5, 8]} fill={TEAL} shadow={{ x: 2, y: 2, blur: 0, color: "#17281caa" }}>
         <RuneLabel value={bind(() => money(shopStore.read(ctx).cash))} family={DISPLAY} size={20} color={CREAM} />
         <RuneLabel value={bind(() => `${shopStore.read(ctx).rating.toFixed(1)} / 5  •  ${shopStore.read(ctx).stock.dough} DOUGH`)}
           family={BODY} size={compact ? 10 : 12} weight={800} color={PAPER} />
+        {crew > 0 ? <RuneLabel value={`CREW ${crew}/${PIZZA_ROOM_SEATS}`} family={BODY} size={compact ? 10 : 12} weight={800} color={PAPER} /> : null}
       </RuneView>
       <Stamp command={{ name: "pizza.pause" }} fill={PAPER}>Pause</Stamp>
+      {door?.joined === true ? <Stamp run={door.leave} minHeight={36} fill={PAPER}>Leave crew</Stamp> : null}
       {showNav && compact ? <Chart compact /> : null}
     </RuneView>
     {showNav && !compact ? <RuneView anchor="bottom-left" inset={18}><Chart compact={false} /></RuneView> : null}
@@ -305,12 +327,13 @@ function Street() {
       {ui.message.length > 0 ? <RuneView padding={[4, 8, 5, 8]} fill={INK}>
         <RuneLabel value={ui.message} color={CREAM} family={BODY} size={14} />
       </RuneView> : null}
-      {current.cursor.length > 0 ? <Stamp command={{ name: "pizza.use" }} disabled={current.cursor === "Watch the oven"}>{current.cursor}</Stamp> : null}
+      {current.cursor.length > 0 ? <Stamp command={{ name: "pizza.use", input: { orderId: current.orderId, step: current.cursor } }}
+        disabled={current.cursor === "Watch the oven"}>{current.cursor}</Stamp> : null}
       {secondSlip === undefined ? null : <RuneView width={Math.min(width - 26, 262)} gap={4} padding={[6, 9, 6, 9]} fill={CREAM} border={{ width: 1, color: INK }}>
         <RuneLabel value={locationName(secondSlip.destinationId)} family={DISPLAY} size={17} color={TOMATO} />
         <RuneLabel value={`${money(recipes[secondSlip.recipeId].base)}  /  ${time(secondSlip.seconds)}  /  ${recipes[secondSlip.recipeId].toppings.join(" + ")}`}
           family={BODY} size={12} weight={800} color={INK} />
-        <Stamp command={{ name: "pizza.accept" }} fill={PAPER}>{`Take ${recipes[secondSlip.recipeId].label}`}</Stamp>
+        <Stamp command={{ name: "pizza.accept", input: { orderId: secondSlip.id } }} fill={PAPER}>{`Take ${recipes[secondSlip.recipeId].label}`}</Stamp>
       </RuneView>}
       {current.atCounter ? <RuneView layout="row" gap={6}>
         {current.many ? <Stamp command={{ name: "pizza.ticket" }} fill={PAPER}>Next slip</Stamp> : null}
