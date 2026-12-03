@@ -55,6 +55,7 @@ export interface RaceSnapshot {
   finished: boolean;
   /** The player's lap clock this tick, seconds. */
   lapTime: number;
+  lapsCompleted: number;
   /** The player's last completed lap, `null` before it closes. */
   lastLap: number | null;
   /** The player's fastest lap, `null` before the first one closes. */
@@ -118,6 +119,7 @@ export function createStandings(names: Readonly<Record<string, string>>, course:
       })),
       finished: race.finished,
       lapTime: timing.currentLap,
+      lapsCompleted: timing.lapCount,
       lastLap: timing.lastLap,
       bestLap: timing.bestLap,
       splits: player?.splits ?? [],

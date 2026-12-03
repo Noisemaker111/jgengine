@@ -9,6 +9,7 @@ import { DRIFT_SOUNDS } from "./game/audio";
 import { assets } from "./game/assets";
 import { content } from "./game/content";
 import { DEFAULT_DRIVE_CODES } from "@jgengine/core/input/actionBindings";
+import { splitSegments } from "@jgengine/core/game/race";
 import { entityModels, flockModels, objectModels } from "./game/models";
 import { GameUI } from "./game/ui/GameUI";
 import { lifecycle, onInit, onNewPlayer, onTick } from "./loop";
@@ -108,6 +109,7 @@ export const game = defineGame({
       // What the dash shows a driver: the run's phase, its clock and metres down the track, which
       // track, and the kart's heading, speed and whether it is in the air.
       const snap = runSessionStore.peek(ctx)?.snapshot();
+      const splits = snap?.race.splits ?? [];
       const run = {
         phase: snap === undefined ? -1 : RUN_PHASES.indexOf(snap.phase),
         track: snap === undefined ? -1 : TRACKS.findIndex((track) => track.id === snap.track.id),
@@ -116,6 +118,22 @@ export const game = defineGame({
         heading: snap?.pose.heading ?? 0,
         speedKmh: snap?.pose.speedKmh ?? 0,
         airborne: snap?.pose.airborne === true ? 1 : 0,
+        salvage: snap?.salvageAtRisk ?? 0,
+        parts: snap === undefined ? 0 : Object.values(snap.installed).filter((part) => part !== null).length,
+        plow: snap?.installed.front?.id === "plow_blade" ? 1 : 0,
+        collected: snap?.collectedIds.size ?? 0,
+        checkpointTime: snap?.parkedRun?.runTime ?? 0,
+        checkpointZ: snap?.parkedRun?.position[2] ?? 0,
+        clearedGates: snap?.clearedGateIds.size ?? 0,
+        lapTime: snap?.race.lapTime ?? 0,
+        lapsCompleted: snap?.race.lapsCompleted ?? 0,
+        lastLap: snap?.race.lastLap ?? 0,
+        splitCount: splits.length,
+        shortestSegment: splits.length === 0 ? 0 : Math.min(...splitSegments(splits)),
+        finishSplit: splits.at(-1) ?? 0,
+        escapes: snap?.records.escapes ?? 0,
+        banked: snap?.outcome?.banked ?? 0,
+        credits: snap?.career.credits ?? 0,
       };
       if (car === null) return { car: 0, x: 0, y: 0, z: 0, ...run };
       return { car: 1, x: car.position[0], y: car.position[1], z: car.position[2], ...run };

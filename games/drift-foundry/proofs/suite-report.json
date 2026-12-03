@@ -1,5 +1,14 @@
 {
   "game": "drift-foundry",
-  "proofs": [],
+  "proofs": [
+    {
+      "file": "proofs/sim/row-six-escape.proof.ts",
+      "proves": [
+        "save.continue",
+        "racing.lap-timing"
+      ],
+      "ok": true
+    }
+  ],
   "data": []
 }
