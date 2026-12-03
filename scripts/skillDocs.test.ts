@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { Glob } from "bun";
 
 // The skills ship to SDK users (`jgengine skills`, `npx skills`). These hold what breaks for them.
@@ -9,6 +9,43 @@ const skillsRoot = join(root, ".claude", "skills");
 const skillDirs = readdirSync(skillsRoot).filter((name) => existsSync(join(skillsRoot, name, "SKILL.md"))).sort();
 
 describe("skill docs", () => {
+  test("repository-only guidance points to existing root scripts and local links", () => {
+    const rootScripts = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts as Record<string, string>;
+    const guides = [
+      "AGENTS.md",
+      "CLAUDE.md",
+      ...new Glob(".claude/commands/*.md").scanSync({ cwd: root }),
+      ...["improve", "workflow"].map((name) => `.claude/skills/${name}/SKILL.md`),
+    ];
+    const problems = new Set<string>();
+    for (const guide of guides) {
+      const path = join(root, guide);
+      const markdown = readFileSync(path, "utf8");
+      for (const [, script] of markdown.matchAll(/\x60bun run ([\w:-]+)(?=[\s\x60])/g)) {
+        if (script !== undefined && !Object.hasOwn(rootScripts, script)) {
+          problems.add(`${guide}: bun run ${script} is not in the root package.json`);
+        }
+      }
+      const links = [
+        ...markdown.matchAll(/\]\(([^\s()]+)\)/g),
+        ...markdown.matchAll(/^@([^\s]+\.md)$/gm),
+      ];
+      for (const [, link] of links) {
+        if (link === undefined || /^(?:[\w+.-]+:|\/)/.test(link)) continue;
+        const [name, anchor] = link.split("#");
+        const target = name ? join(dirname(path), name) : path;
+        if (!existsSync(target)) {
+          problems.add(`${guide}: missing link target ${link}`);
+        } else if (anchor && target.endsWith(".md")) {
+          const headings = [...readFileSync(target, "utf8").matchAll(/^#{1,6} +(.+?) *#*$/gm)]
+            .map(([, title]) => title?.toLowerCase().replace(/[^\p{L}\p{N}_ -]/gu, "").replaceAll(" ", "-"));
+          if (!headings.includes(anchor)) problems.add(`${guide}: missing link anchor ${link}`);
+        }
+      }
+    }
+    expect([...problems].sort()).toEqual([]);
+  });
+
   // Installers parse frontmatter as strict YAML and silently skip a skill that fails or is misnamed.
   test("every SKILL.md has YAML frontmatter whose name is its folder", () => {
     const problems: string[] = [];
