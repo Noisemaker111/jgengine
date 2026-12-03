@@ -12,8 +12,10 @@ import { RuneAction, RuneLabel, RuneRoot, RuneView, RuneWorldAnchor, type RuneAc
 import { ROADS, SHORE_X } from "../game/world/districts";
 import { BODY, DISPLAY, harborTheme, registerHarborFonts } from "../game/ui/theme";
 import { PhoneSettings } from "../game/ui/PhoneSettings";
+import { useCrewDoor } from "./CrewDoor";
+import { PIZZA_ROOM_SEATS } from "./network/room";
 import { bakeWindow, packPrice, recipes, recoveryDeduction, scooterRental, type PizzaOrder } from "./rules";
-import { atRail, goalFor, inReach, location, locationName, offeredOrder, rideInReach, RIDE, screenStore, selectedOrder, shopStore, transport } from "./runtime";
+import { atRail, crewCount, goalFor, inReach, location, locationName, offeredOrder, receiptFor, rideInReach, RIDE, screenStore, selectedOrder, shopStore, transport } from "./runtime";
 
 registerHarborFonts();
 
@@ -71,6 +73,7 @@ function Logo({ width }: { width: number }) {
 function Menu() {
   const ui = useGameStore(screenStore.read);
   const settings = useSettings();
+  const crew = useCrewDoor();
   const { width } = useRuneViewport();
   const title = ui.screen === "title";
   const pause = ui.screen === "pause";
@@ -82,13 +85,15 @@ function Menu() {
         {title ? <>
           <Stamp command={{ name: ui.canContinue ? "pizza.continue" : "game.start" }} width={{ fraction: 1 }} disabled={!ui.loaded}>{primary}</Stamp>
           {ui.canContinue ? <Stamp command={{ name: "game.start" }} fill={PAPER} width={{ fraction: 1 }}>New shop</Stamp> : null}
+          {crew !== null ? <Stamp run={crew.enter} width={{ fraction: 1 }} fill={PAPER}>Join a crew</Stamp> : null}
           <Stamp run={settings.open} fill={PAPER} width={{ fraction: 1 }}>Settings</Stamp>
           <Stamp command={{ name: "pizza.credits" }} fill={PAPER} width={{ fraction: 1 }}>Credits</Stamp>
         </> : pause ? <>
           <RuneLabel value="BACK IN FIVE" family={DISPLAY} color={CREAM} size={36} />
           <Stamp command={{ name: "pizza.pause" }} width={{ fraction: 1 }}>Back to the shift</Stamp>
           <Stamp run={settings.open} fill={PAPER} width={{ fraction: 1 }}>Settings</Stamp>
-          <Stamp command={{ name: "pizza.title" }} width={{ fraction: 1 }} fill={PAPER}>Close for now</Stamp>
+          {crew?.joined === true ? <Stamp run={crew.leave} width={{ fraction: 1 }} fill={PAPER}>Leave crew</Stamp>
+            : <Stamp command={{ name: "pizza.title" }} width={{ fraction: 1 }} fill={PAPER}>Close for now</Stamp>}
         </> : <>
           <RuneLabel value="JGENGINE • HARBOR HEAT TEAM" family={DISPLAY} color={CREAM} size={22} />
           <RuneLabel value="Original shop and fleet art. Licensed city assets by Microsoft Rocketbox, Quaternius, ambientCG and Poly Haven. See the art credits." family={BODY} color={CREAM} size={15} />
@@ -231,7 +236,7 @@ function Chart({ compact }: { compact: boolean }) {
 }
 
 function Slip() {
-  const receipt = useGameStore((ctx) => shopStore.read(ctx).receipt);
+  const receipt = useGameStore(receiptFor);
   const { width } = useRuneViewport();
   if (receipt === null) return null;
   const amount = (label: string, value: string) => <RuneView layout="row" items="center" justify="between" gap={8}>
@@ -261,6 +266,7 @@ function Street() {
   const { width, height } = useRuneViewport();
   const ui = useGameStore(screenStore.read);
   const compact = width < 600;
+  const crew = useGameStore(crewCount);
   const current = useGameStore((c) => {
     const goal = goalFor(c);
     const shop = shopStore.read(c);
@@ -288,6 +294,7 @@ function Street() {
         <RuneLabel value={bind(() => money(shopStore.read(ctx).cash))} family={DISPLAY} size={20} color={CREAM} />
         <RuneLabel value={bind(() => `${shopStore.read(ctx).rating.toFixed(1)} / 5  •  ${shopStore.read(ctx).stock.dough} DOUGH`)}
           family={BODY} size={compact ? 10 : 12} weight={800} color={PAPER} />
+        {crew > 0 ? <RuneLabel value={`CREW ${crew}/${PIZZA_ROOM_SEATS}`} family={BODY} size={compact ? 10 : 12} weight={800} color={PAPER} /> : null}
       </RuneView>
       <Stamp command={{ name: "pizza.pause" }} fill={PAPER}>Pause</Stamp>
       {showNav && compact ? <Chart compact /> : null}

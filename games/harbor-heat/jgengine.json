@@ -24,7 +24,8 @@
   "suite": {
     "genres": [
       "open-world",
-      "tycoon"
+      "tycoon",
+      "online"
     ]
   },
   "assetBuild": {
