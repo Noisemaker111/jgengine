@@ -47,7 +47,7 @@ const VERIFY_FAST_USAGE = {
   summary: "run only the tests and static gates this branch's diff reaches, in seconds",
   usage: "bun run verify:fast [--full] [--cheap] [--landing] [--plan] [--json] [--base <ref>] [--jobs <n>] [--skill-api] [--no-cache] [--verbose]",
   flags: [
-    { flag: "--full", detail: "all local package, app and tooling test shards plus build and checked gates; not a landing receipt" },
+    { flag: "--full", detail: "rerun all local package, app and tooling test shards plus build and gates; not a landing receipt" },
     { flag: "--cheap", detail: "only the type-checks and gates, no tests or boots; `bun run preflight` runs this" },
     { flag: "--landing", detail: "also build the site and check its bundle budgets when the change reaches them; `bun run lane:close` runs this, and reuses a passing --landing run of the same tree" },
     { flag: "--plan", detail: "print the steps and their commands, run nothing" },
@@ -944,7 +944,7 @@ function splitByCost(files: readonly string[], cost: Readonly<Record<string, num
 export async function fullSteps(root: string, changed: readonly string[]): Promise<Step[]> {
   // Costs are the seconds each step took here at `--jobs 8` (2026-10-23); only start order
   // depends on them. Trivial gates have none.
-  const build = { name: "build", command: ["bun", "run", "build"], cost: 10 };
+  const build = { name: "build", command: ["bun", "run", "build"], cost: 10, needs: ["artifacts"] };
   const steps: Step[] = [build];
   for (const check of jobChecks("quick")) {
     steps.push({
@@ -956,7 +956,7 @@ export async function fullSteps(root: string, changed: readonly string[]): Promi
     });
   }
 
-  steps.push({ name: "types (type-shard)", command: ["bun", "scripts/type-shard.ts"], cost: 40 });
+  steps.push({ name: "types (type-shard)", command: ["bun", "scripts/type-shard.ts"], cost: 40, needs: [build.name] });
 
   const shards = /shard: \[([^\]]+)\]/.exec(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"))?.[1] ?? "";
   for (const shard of shards.split(",").map((entry) => entry.trim()).filter(Boolean)) {

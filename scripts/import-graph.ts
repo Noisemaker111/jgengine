@@ -149,26 +149,24 @@ export function buildImportGraph(
     return found;
   };
 
-  const firstFile = (base: string): string | undefined => {
+  const firstFile = (base: string, withDeleted: boolean): string | undefined => {
     const clean = base.replace(/\/$/, "");
+    const has = (path: string): boolean => all.has(path) || (withDeleted && options.missingTargets?.has(path) === true);
+    for (const ext of EXTENSIONS) if (has(`${clean}${ext}`)) return `${clean}${ext}`;
     // ESM-style `./x.js` names the emitted file; the source beside it is `x.ts` or `x.d.ts`.
     const stem = clean.replace(/\.[cm]?jsx?$/, "");
-    for (const candidates of [all, options.missingTargets]) {
-      if (candidates === undefined) continue;
-      for (const ext of EXTENSIONS) if (candidates.has(`${clean}${ext}`)) return `${clean}${ext}`;
-      if (stem !== clean) for (const ext of [".ts", ".tsx", ".mts", ".cts", ".d.ts"]) if (candidates.has(`${stem}${ext}`)) return `${stem}${ext}`;
-    }
+    if (stem !== clean) for (const ext of [".ts", ".tsx", ".mts", ".cts", ".d.ts"]) if (has(`${stem}${ext}`)) return `${stem}${ext}`;
     return undefined;
   };
 
   /** A `paths` match: the file it names, `null` when the key matches but no file exists, or undefined when no key matches. */
-  const throughAliases = (bare: string, aliases: readonly Alias[]): string | null | undefined => {
+  const throughAliases = (bare: string, aliases: readonly Alias[], withDeleted: boolean): string | null | undefined => {
     for (const alias of aliases) {
       const wildcard = alias.key.endsWith("/*");
       if (wildcard ? !bare.startsWith(alias.key.slice(0, -1)) : alias.key !== bare) continue;
       const rest = wildcard ? bare.slice(alias.key.length - 1) : "";
       for (const target of alias.targets) {
-        const file = firstFile(wildcard ? target.replace("*", rest) : target);
+        const file = firstFile(wildcard ? target.replace("*", rest) : target, withDeleted);
         if (file !== undefined) return file;
       }
       return null;
@@ -190,25 +188,25 @@ export function buildImportGraph(
     return everyAlias;
   };
 
-  const resolveOne = (specifier: string, from: string): { file?: string | undefined; inRepo: boolean } => {
+  const resolveOne = (specifier: string, from: string, withDeleted = false): { file?: string | undefined; inRepo: boolean } => {
     const bare = specifier.replace(/[?#].*$/, "");
     if (bare.startsWith(".")) {
-      const file = firstFile(posixPath.normalize(posixPath.join(posixPath.dirname(from), bare)));
+      const file = firstFile(posixPath.normalize(posixPath.join(posixPath.dirname(from), bare)), withDeleted);
       return { file, inRepo: true };
     }
     const aliases = aliasesFor(posixPath.dirname(from) === "." ? "" : posixPath.dirname(from));
-    const own = throughAliases(bare, aliases);
+    const own = throughAliases(bare, aliases, withDeleted);
     if (typeof own === "string") return { file: own, inRepo: true };
     for (const pkg of packages) {
       if (bare !== pkg.name && !bare.startsWith(`${pkg.name}/`)) continue;
       const rest = bare.slice(pkg.name.length + 1);
       const candidates = rest.length === 0 ? [`${pkg.dir}/src/index`, `${pkg.dir}/index`] : [`${pkg.dir}/src/${rest}`, `${pkg.dir}/${rest}`];
       for (const candidate of candidates) {
-        const file = firstFile(candidate);
+        const file = firstFile(candidate, withDeleted);
         if (file !== undefined) return { file, inRepo: true };
       }
     }
-    const any = throughAliases(bare, allAliases());
+    const any = throughAliases(bare, allAliases(), withDeleted);
     if (typeof any === "string") return { file: any, inRepo: true };
     return { inRepo: own === null || any === null || inRepoBare(bare, packages, aliases) };
   };
@@ -243,6 +241,10 @@ export function buildImportGraph(
     const named = specifiers(text);
     for (const specifier of named) {
       const resolved = resolveOne(specifier, file);
+      if (options.missingTargets !== undefined) {
+        const beforeDeletion = resolveOne(specifier, file, true).file;
+        if (beforeDeletion !== undefined && options.missingTargets.has(beforeDeletion)) targets.add(beforeDeletion);
+      }
       if (resolved.file !== undefined) targets.add(resolved.file);
       else if (resolved.inRepo && !/\.(css|svg|png|jpe?g|webp|gif|glb|gltf|bin|hdr|exr|ktx2|wasm|mp3|ogg|wav|ttf|otf|woff2?|txt|md)$/i.test(specifier.replace(/[?#].*$/, ""))) {
         opaque.set(file, [...(opaque.get(file) ?? []), specifier]);

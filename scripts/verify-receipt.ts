@@ -112,9 +112,9 @@ export function passingReceipt(root: string, key: ReuseKey): { path: string; end
     const scope = receipt["scope"];
     if (receipt["status"] !== "passed" || typeof scope !== "string" || !(scope in SCOPE_RANK)) continue;
     if (receipt["tree"] !== key.tree || receipt["mergeBase"] !== key.mergeBase || receipt["runtime"] !== key.runtime) continue;
-    if ((scope === "full") !== (key.scope === "full")) continue;
+    if (scope === "full") continue;
     if (SCOPE_RANK[scope as VerifyScope] < SCOPE_RANK[key.scope]) continue;
-    if (key.skillApi && receipt["skillApi"] !== true && scope !== "full") continue;
+    if (key.skillApi && receipt["skillApi"] !== true) continue;
     return { path, endedAt: typeof receipt["endedAt"] === "string" ? receipt["endedAt"] : "" };
   }
   return null;
