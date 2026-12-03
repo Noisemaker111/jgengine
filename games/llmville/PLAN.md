@@ -70,7 +70,7 @@ Genres: tycoon, online. 0/20 proven · 20 missing.
 
 - [x] **1. Foundations.** Make training authoritative, record actual job inputs, clarify bills and preserve labs through insolvency. Remove old garage copy and replace the forced two-card tutorial with a choice of Train or Serve. Shipped in [#3298](https://github.com/noisemaker111/jgengine/pull/3298).
 - [x] **2. The first trade.** One trainer sells a pinned checkpoint license, one server buys it and earns from inference, and one host rents out compute. Bounded simulated counterparties sustain a quiet world. Rights, cash and reservations settle once across reconnects. Shipped in [#3317](https://github.com/noisemaker111/jgengine/pull/3317).
-- [ ] **3. Scarce equipment and capacity.** Bid on used GPUs, racks and rigs with stated fit and power constraints. Choose interruptible GPU time with checkpoint recovery or a firm reservation. Prevent double-booking, duplicate ownership and self-trade profit.
+- [x] **3. Scarce equipment and capacity.** Bid on used GPUs, racks and rigs with stated fit and power constraints. Choose interruptible GPU time with portable checkpoints or a firm reservation. Prevent double-booking, duplicate ownership and starter-grant transfers. Shipped in [#3318](https://github.com/noisemaker111/jgengine/pull/3318).
 - [ ] **4. More professions.** Run RL with an inspectable verifier and independent evaluation. Sell eval work; add data, refurbishment, cooling and colocation when preceding activities create demand. Test small, sparse and mature markets before expanding the catalog.
 
 ### Phase 3: buying equipment and choosing compute risk
@@ -79,6 +79,13 @@ Genres: tycoon, online. 0/20 proven · 20 missing.
 - Spend starter cash at the store and on NPC supply. Earn cash for player trades by serving accepted inference work, delivering NPC GPU work, filling an NPC model order with a fine-tune trained on the lab's own data, or selling to players. Starter grants and prepaid starter-data runs can't fund pass-through transfers.
 - A firm booking holds the price for a dated window and reserves a real host slot for the quoted fine-tune. An interruptible bid pays only for slices it wins; a higher bid or a firm window may stop the next slice. If the listing closes, the trainer can move the saved job to an equivalent slot without reserving data again. No finish time is promised for spot work.
 - Prove a contested auction with offline settlement, then use the won equipment to host a spot run. Record an outbid checkpoint, a firm delivery on the same slot, and the resumed job producing one model. Check the live Exchange on desktop and touch, with exact wallet and inventory deltas against Convex.
+
+### Phase 4: verified model work
+
+- Keep a trained model as the parent. Choose between a format-only verifier and one that checks the actual answer, then spend lab data and booked local training time on rollouts. Both can improve their training reward; only a separate, paired holdout can tell the trainer whether the child got better. Show the answers that earned a reward despite being wrong. Keep the parent available to serve and license, even when the child regresses.
+- Buy a report on a pinned model version. A different lab can deliver the fixed, blind test suite and earn without training or serving a model. Pay once for the work, even if the model fails; a bounded NPC evaluation order keeps the profession playable in a quiet world.
+- Prove the same trained parent can produce a higher-reward shortcut that loses the holdout, and that the better verifier produces a useful child. Walk a desktop trainer and a 377 CSS px evaluator through their respective lab and Exchange controls; verify the report and the exact buyer/evaluator wallet deltas on the server.
+- Add data supply first if these jobs put a real price on usable data; extend refurbishment, cooling, or rack space only when there is a use and a buyer, rather than adding storefronts with no demand.
 
 ## Historical engine port: features
 

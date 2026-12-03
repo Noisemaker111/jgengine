@@ -47,6 +47,8 @@ import {
 } from "@llmville/game/datacenter/worldChunks";
 import { placedObjectsNear } from "./worldObjects";
 import { activeTrainingSessionsForGame, readTrainingStateForOwner, writeTrainingStateForOwner } from "./training";
+import { cancelVerifiedTrainingForLab } from "./verifiedTraining";
+import { cancelOpenEvalOrdersForLab } from "./evalMarket";
 import { currentLab, labsByLastUse, leasesBlockingClose, withdrawOpenGpuOffers } from "./computeLeaseState";
 import { releaseCapacityForLab } from "./computeCapacity";
 import { carryUnpaidComputeEnergy } from "./computeEnergy";
@@ -141,12 +143,15 @@ const WORLD_GRAPH_TABLES = [
   "events",
   "bills",
   "hostedModels",
+  "verifiedTrainingRuns",
 ] as const;
 
 export async function closeLabForReset(ctx: MutationCtx, game: Doc<"games">) {
   if (game.closingAt === undefined) {
     await releaseCapacityForLab(ctx, game);
     await carryUnpaidComputeEnergy(ctx, game._id, game.createdBy);
+    await cancelVerifiedTrainingForLab(ctx, game);
+    await cancelOpenEvalOrdersForLab(ctx, game._id);
     await ctx.db.patch(game._id, { closingAt: Date.now() });
     await withdrawOpenGpuOffers(ctx, game.createdBy, { gameId: game._id });
   }
@@ -619,7 +624,8 @@ async function loadGameScene(ctx: QueryCtx, gameId: Id<"games">) {
   return {
     racks: selectRacks(objects).map(toSceneRack),
     placedBuildItems: selectDecor(objects).map(toSceneBuildItem),
-    models: models.map((model) => ({
+    models: models.map(({ routingPolicy: _policy, verificationParentId: _parent, verificationFamilyId: _family,
+      verificationBenchmarkAnchor: _anchor, ...model }) => ({
       ...model,
       name: model.hasCustomName === true ? model.name : modelDisplayName(model),
       moneyPerToken: modelMoneyPerToken(model),

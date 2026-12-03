@@ -1,3 +1,5 @@
+import type { Id } from "@llmville/backend/convex/_generated/dataModel";
+
 export type ExchangeFailure =
   | { code: "not-owner" | "unavailable" | "own-offer" | "price-changed" | "insufficient-funds" | "no-fit" | "quota-reached" | "conflict" | "connection" }
   | { code: "denied"; message: string };
@@ -26,7 +28,10 @@ export type ExchangeIntent =
   | { kind: "bid-spot"; offerId: string; bidCents: number; baseModelId: string; overtrainBracket?: number }
   | { kind: "rebid-spot"; bookingId: string; bidCents: number; expectedRevision: number }
   | { kind: "reattach-spot"; bookingId: string; offerId: string; bidCents: number }
-  | { kind: "cancel-spot"; bookingId: string };
+  | { kind: "cancel-spot"; bookingId: string }
+  | { kind: "post-eval"; modelId: Id<"models">; priceCents: number }
+  | { kind: "take-eval"; orderId?: Id<"evalOrders"> }
+  | { kind: "cancel-eval"; orderId: Id<"evalOrders"> };
 
 export type ExchangeScreen<T> =
   | { kind: "loading" }
@@ -277,10 +282,32 @@ export interface ExchangeReceiptView {
   endsAt?: number;
 }
 
+export interface EvalOrderView {
+  id: Id<"evalOrders">;
+  modelName: string;
+  priceCents: number;
+  status: "open" | "running" | "completed" | "cancelled";
+  side: "buyer" | "evaluator" | "market";
+  npc: boolean;
+  expiresAt?: number | undefined;
+  dueAt?: number | undefined;
+  report?: { accuracyPct: number; correct: number; total: number } | undefined;
+}
+
+export interface EvalBoardView {
+  earnedCashCents: number;
+  npcAvailable: boolean;
+  npcPriceCents: number;
+  models: readonly { id: Id<"models">; name: string }[];
+  offers: readonly EvalOrderView[];
+  activity: readonly EvalOrderView[];
+}
+
 export interface ExchangeViewModel {
   checkpoints: ExchangeScreen<CheckpointsView>;
   compute: ExchangeScreen<ComputeView>;
   equipment?: ExchangeScreen<EquipmentView>;
+  evals?: ExchangeScreen<EvalBoardView>;
 }
 
 export interface ExchangeAdapter {

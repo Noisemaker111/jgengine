@@ -7,6 +7,7 @@ import { getQuantizationProfile } from "@llmville/game/models/quantization";
 import { computeBenchmarkDemandMultiplier } from "@llmville/game/models/servingStats";
 import { COMPUTE_PRECISION_VALUES, type ComputePrecision } from "@llmville/game/infrastructure/catalog";
 import { formatTrainingDurationLabel } from "@llmville/game/models/trainingDurationLabel";
+import type { Id } from "@llmville/backend/convex/_generated/dataModel";
 import { formatModelStat } from "../formatModelStat";
 import {
   dataTokenRateToBarValue,
@@ -22,6 +23,7 @@ import { getBaseModelBaselineStatsById } from "../training";
 import { DISPLAY } from "../../ui/theme";
 import { Button, C, FULL, Label, Muted, Panel, Row, Sheet, Stack, Text } from "../../ui/kit";
 import { getDeltaFillOpacity, ModelStatRow } from "./ModelPresentation";
+import { ConnectedVerifiedTraining } from "./VerifiedTraining";
 
 export type ModelDetailViewMode = "base" | "user";
 
@@ -33,6 +35,11 @@ export interface ModelDetailViewProps {
   onClose: () => void;
   onViewBaseModel?: (baseModelId: string) => void;
   onQuantizeModel?: (modelId: GameUserModel["id"], precision: ComputePrecision) => void | Promise<unknown> | undefined;
+  verifiedTraining?: {
+    gameId: Id<"games">;
+    modelNameFor: (id: Id<"models">) => string | undefined;
+    onOpenChild: (id: Id<"models">) => void;
+  } | undefined;
 }
 
 function InfoRow({ label, value }: { label: string; value: string }) {
@@ -76,12 +83,13 @@ function BaseModelSection({ baseModel, estimatedTrainingDurationSeconds }: { bas
   </>;
 }
 
-function UserModelSection({ model, baseModel, baseModelId, onViewBaseModel, onQuantizeModel }: {
+function UserModelSection({ model, baseModel, baseModelId, onViewBaseModel, onQuantizeModel, onVerifiedTraining }: {
   model: GameUserModel;
   baseModel?: BaseModelDefinition | undefined;
   baseModelId?: string | null | undefined;
   onViewBaseModel?: ((baseModelId: string) => void) | undefined;
   onQuantizeModel?: ((modelId: GameUserModel["id"], precision: ComputePrecision) => void | Promise<unknown> | undefined) | undefined;
+  onVerifiedTraining?: (() => void) | undefined;
 }) {
   const pmt = moneyPerTokenToPmt(model.moneyPerToken);
   const tps = model.tokensPerSecond;
@@ -110,6 +118,9 @@ function UserModelSection({ model, baseModel, baseModelId, onViewBaseModel, onQu
         </RuneView>
       </Row>
     </Panel>
+    {onVerifiedTraining === undefined ? null : <Button id="verified-training-open" minHeight={44} width={FULL} onPress={onVerifiedTraining}>
+      Verified training (RL)
+    </Button>}
     <Panel shell="inset" gap={0}>
       {baseModel ? <InfoRow label="Based on" value={baseModel.name} /> : null}
       {baseModel ? <InfoRow label="Creator" value={baseModel.creator} /> : null}
@@ -140,15 +151,18 @@ function UserModelSection({ model, baseModel, baseModelId, onViewBaseModel, onQu
 }
 
 /** The lab terminal's model page: a base model's catalog entry, or one of your trained models. */
-export function ModelDetailView({ baseModelId, userModel, initialMode, estimatedTrainingDurationSeconds, onClose, onViewBaseModel, onQuantizeModel }: ModelDetailViewProps) {
-  const [mode, setMode] = useState<ModelDetailViewMode>(initialMode);
+export function ModelDetailView({ baseModelId, userModel, initialMode, estimatedTrainingDurationSeconds, onClose, onViewBaseModel, onQuantizeModel, verifiedTraining }: ModelDetailViewProps) {
+  const [mode, setMode] = useState<ModelDetailViewMode | "verified">(initialMode);
   const baseModel = baseModelId ? getBaseModelDefinition(baseModelId) : undefined;
   const viewBase = (id: string) => { if (onViewBaseModel) onViewBaseModel(id); else setMode("base"); };
-  return <Sheet title={mode === "base" ? "Base model" : "Model details"} close={onClose} width={440}>
+  const canVerify = verifiedTraining !== undefined && userModel?.isRevealed && !userModel.isLicensedBaseServe && !userModel.isCheckpointDeployment;
+  return <Sheet title={mode === "base" ? "Base model" : mode === "verified" ? "Verified training" : "Model details"} close={onClose} width={440}>
     <Stack gap={14} width={FULL}>
-      {mode === "base" && baseModel ? <BaseModelSection baseModel={baseModel} estimatedTrainingDurationSeconds={estimatedTrainingDurationSeconds} />
-        : userModel ? <UserModelSection model={userModel} baseModel={baseModel} baseModelId={baseModelId ?? userModel.baseModelId} onViewBaseModel={baseModelId ? viewBase : undefined} onQuantizeModel={onQuantizeModel} />
-          : baseModel ? <BaseModelSection baseModel={baseModel} estimatedTrainingDurationSeconds={estimatedTrainingDurationSeconds} /> : null}
+      {mode === "verified" && canVerify ? <ConnectedVerifiedTraining {...verifiedTraining} modelId={userModel.id} modelName={userModel.name} back={() => setMode("user")} />
+        : mode === "base" && baseModel ? <BaseModelSection baseModel={baseModel} estimatedTrainingDurationSeconds={estimatedTrainingDurationSeconds} />
+          : userModel ? <UserModelSection model={userModel} baseModel={baseModel} baseModelId={baseModelId ?? userModel.baseModelId} onViewBaseModel={baseModelId ? viewBase : undefined}
+            onQuantizeModel={onQuantizeModel} onVerifiedTraining={canVerify ? () => setMode("verified") : undefined} />
+            : baseModel ? <BaseModelSection baseModel={baseModel} estimatedTrainingDurationSeconds={estimatedTrainingDurationSeconds} /> : null}
     </Stack>
   </Sheet>;
 }

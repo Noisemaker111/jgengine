@@ -128,6 +128,7 @@ export function GameTablet({ world, build, tutorial, isTouch, embedded = false, 
     estimateTrainingDurationSeconds={estimateTrainingDurationSeconds} onCommitFineTune={setTrainCommitModel}
     onStartPostTraining={world.onStartPostTraining} onUnlockBaseModel={world.onUnlockBaseModel} onLaunchLicensedBaseServe={world.onLaunchLicensedBaseServe} />;
   else if (activeTab === TABLET_APP_ID.inference) app = <InferenceApp
+    verifiedTrainingGameId={!embedded && world.canEditGame ? world.routeGameId : undefined}
     racks={world.racks} computeAssignments={world.computeAssignments} onAssignCard={world.onAssignCard} onUnassignCard={world.onUnassignCard}
     activeScrapeTier={world.activeScrapeTier} scrapeSourceTokensPerToken={world.scrapeSourceTokensPerToken} onSetScrapeTier={world.onSetScrapeTier}
     servingMode={world.servingMode} onSetServingMode={world.onSetServingMode} userModels={world.userModels} onServeModel={world.onServeModel}

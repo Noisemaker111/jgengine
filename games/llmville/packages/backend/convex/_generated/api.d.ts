@@ -35,6 +35,8 @@ import type * as equipmentAuctionLots from "../equipmentAuctionLots.js";
 import type * as equipmentAuctionSchema from "../equipmentAuctionSchema.js";
 import type * as equipmentAuctionState from "../equipmentAuctionState.js";
 import type * as equipmentAuctions from "../equipmentAuctions.js";
+import type * as evalMarket from "../evalMarket.js";
+import type * as evalMarketSchema from "../evalMarketSchema.js";
 import type * as frontier from "../frontier.js";
 import type * as http from "../http.js";
 import type * as inference from "../inference.js";
@@ -58,6 +60,8 @@ import type * as training from "../training.js";
 import type * as unlocks from "../unlocks.js";
 import type * as upgrades from "../upgrades.js";
 import type * as user from "../user.js";
+import type * as verifiedTraining from "../verifiedTraining.js";
+import type * as verifiedTrainingSchema from "../verifiedTrainingSchema.js";
 import type * as world from "../world.js";
 import type * as worldObjects from "../worldObjects.js";
 
@@ -95,6 +99,8 @@ declare const fullApi: ApiFromModules<{
   equipmentAuctionSchema: typeof equipmentAuctionSchema;
   equipmentAuctionState: typeof equipmentAuctionState;
   equipmentAuctions: typeof equipmentAuctions;
+  evalMarket: typeof evalMarket;
+  evalMarketSchema: typeof evalMarketSchema;
   frontier: typeof frontier;
   http: typeof http;
   inference: typeof inference;
@@ -118,6 +124,8 @@ declare const fullApi: ApiFromModules<{
   unlocks: typeof unlocks;
   upgrades: typeof upgrades;
   user: typeof user;
+  verifiedTraining: typeof verifiedTraining;
+  verifiedTrainingSchema: typeof verifiedTrainingSchema;
   world: typeof world;
   worldObjects: typeof worldObjects;
 }>;
