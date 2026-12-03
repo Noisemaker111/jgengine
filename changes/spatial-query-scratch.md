@@ -8,4 +8,4 @@ Refs #3020
 
 ### Fixed
 
-- Nested radius and arc queries on the same spatial API keep their results separate and preserve traversal order.
+- Nested radius and arc queries during candidate filtering keep their results separate and preserve traversal order.
