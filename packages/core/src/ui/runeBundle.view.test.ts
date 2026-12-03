@@ -97,8 +97,10 @@ beforeAll(() => {
       if (path === "/two") return new Response(MULTI_LAYER_AND_REOPEN, { headers: { "content-type": "text/html" } });
       if (path === "/pointer") return new Response(POINTER_PAGE, { headers: { "content-type": "text/html" } });
       if (path === "/field") return new Response(FIELD_PAGE, { headers: { "content-type": "text/html" } });
+      if (path === "/accessibility") return new Response('<!doctype html><div id="rune-fixture"></div><script type="module" src="/accessibility-host.js"></script>', { headers: { "content-type": "text/html" } });
       if (path === "/rune-host.js") return new Response(buildBrowserFixture(resolve(import.meta.dir, "runeUi.view.ts")), { headers: { "content-type": "text/javascript" } });
       if (path === "/field-host.js") return new Response(buildBrowserFixture(resolve(import.meta.dir, "rune/testFixtures/nativeField.view.ts")), { headers: { "content-type": "text/javascript" } });
+      if (path === "/accessibility-host.js") return new Response(buildBrowserFixture(resolve(import.meta.dir, "rune/testFixtures/nativeAccessibility.view.tsx")), { headers: { "content-type": "text/javascript" } });
       if (path === "/favicon.ico") return new Response(null, { status: 204 });
       const file = Bun.file(join(bundle, ...path.replace(/^\/jg-ui\//, "/").split("/").filter((part) => part !== "" && part !== "..")));
       return file.size > 0 ? new Response(file) : new Response("missing", { status: 404 });
@@ -133,6 +135,86 @@ function browserArgs(disableWebGpu: boolean): string[] {
     "--enable-unsafe-webgpu",
   ];
 }
+
+test("Rune shell semantics reach Chromium's AX tree and operate the native surface", async () => {
+  const browser = await chromium.launch({ executablePath: findChromeExecutable(), args: browserArgs(true) });
+  try {
+    const page = await browser.newPage();
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await page.addInitScript(() => { delete (Navigator.prototype as { gpu?: unknown }).gpu; });
+    await page.goto(new URL("/accessibility", server.url).href);
+    type Fixture = { runeAxFixture: { rename(): void; submitted: string; unmount(): void } };
+    await page.waitForFunction(() => (window.__jg?.nativeUi?.stats() as { frames?: number } | undefined)?.frames);
+    const session = await page.context().newCDPSession(page);
+    await session.send("Accessibility.enable");
+    const tree = async () => (await session.send("Accessibility.getFullAXTree")).nodes.filter(node => !node.ignored);
+    let nodes = await tree();
+    const ax = (role: string, name: string) => {
+      const matches = nodes.filter(node => node.role?.value === role && node.name?.value === name);
+      expect(matches.length).toBeLessThanOrEqual(1);
+      return matches[0];
+    };
+    const focus = (name: string) => session.send("DOM.focus", { backendNodeId: ax("button", name)!.backendDOMNodeId! });
+    const toggle = ax("button", "Toggle grid");
+    expect(toggle?.properties).toContainEqual({ name: "pressed", value: { type: "tristate", value: "false" } });
+    expect(ax("button", "Open palette")).toBeDefined();
+    expect(ax("button", "Other Rune surface")).toBeDefined();
+    expect(ax("button", "Not opted in")).toBeDefined();
+    expect(ax("button", "Grid")).toBeUndefined();
+    expect(ax("button", "Unavailable action")?.properties).toContainEqual({ name: "disabled", value: { type: "boolean", value: true } });
+
+    const live = ax("button", "Live label");
+    expect(live).toBeDefined();
+    await page.evaluate(() => (window as unknown as Fixture).runeAxFixture.rename());
+    await page.locator("button").and(page.getByLabel("Updated live label", { exact: true })).waitFor({ state: "attached" });
+    nodes = await tree();
+    expect(ax("button", "Updated live label")?.backendDOMNodeId).toBe(live?.backendDOMNodeId);
+
+    await focus("Toggle grid");
+    await page.keyboard.press("Space");
+    nodes = await tree();
+    expect(ax("button", "Toggle grid")?.backendDOMNodeId).toBe(toggle?.backendDOMNodeId);
+    expect(ax("button", "Toggle grid")?.properties).toContainEqual({ name: "pressed", value: { type: "tristate", value: "true" } });
+    expect(ax("button", "Updated live label")).toBeUndefined();
+
+    await focus("Open palette");
+    await page.keyboard.press("Enter");
+    nodes = await tree();
+    const dialog = ax("dialog", "Command palette");
+    const input = ax("textbox", "Search commands");
+    expect(dialog?.properties).toContainEqual({ name: "modal", value: { type: "boolean", value: true } });
+    expect(dialog?.childIds).toContain(input?.nodeId);
+    expect(ax("StaticText", "Type to search commands.")).toBeDefined();
+    expect(input?.properties).toContainEqual({ name: "focused", value: { type: "booleanOrUndefined", value: true } });
+    expect(ax("button", "Close palette")).toBeDefined();
+    expect(ax("button", "Open palette")).toBeUndefined();
+    expect(ax("button", "Other Rune surface")).toBeUndefined();
+    expect(ax("button", "Not opted in")).toBeUndefined();
+    await page.keyboard.type("Save scene");
+    expect(await page.evaluate(() => window.__jg?.nativeUi?.tree().focused?.props.value)).toBe("Save scene");
+    nodes = await tree();
+    expect(ax("textbox", "Search commands")?.value?.value).toBe("Save scene");
+    await page.keyboard.press("Enter");
+    expect(await page.evaluate(() => (window as unknown as Fixture).runeAxFixture.submitted)).toBe("Save scene");
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Close palette");
+    await page.keyboard.press("Enter");
+    nodes = await tree();
+    expect(ax("dialog", "Command palette")).toBeUndefined();
+    expect(ax("button", "Other Rune surface")).toBeDefined();
+    expect(ax("button", "Not opted in")).toBeDefined();
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("Open palette");
+
+    await page.evaluate(() => (window as unknown as Fixture).runeAxFixture.unmount());
+    nodes = await tree();
+    expect(ax("button", "Toggle grid")).toBeUndefined();
+    expect(ax("button", "Other Rune surface")).toBeUndefined();
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
 
 test("a real touch tap hands a Rune field to the phone keyboard after native activation", async () => {
   const browser = await chromium.launch({ executablePath: findChromeExecutable(), args: browserArgs(true) });

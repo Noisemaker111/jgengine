@@ -12,6 +12,8 @@ export interface RuneRootProps {
   theme: RuneTheme;
   /** Stacking order among the page's Rune surfaces: above 40 draws over a game's UI, below it under. */
   layer?: number;
+  /** Opt into browser semantics and put a nonmodal surface in the browser's Tab order. */
+  tabNavigation?: boolean;
   context?: GameContext;
   safeArea?: readonly [number, number, number, number];
   project?: RuneProjection;
@@ -27,7 +29,7 @@ function useEnvironment() {
 
 /** One native game surface, with injected game state, look, projection and translation. */
 export function RuneRoot(props: RuneRootProps) {
-  return <Environment value={props}><RuneSurface {...(props.layer === undefined ? {} : { layer: props.layer })}><RuneBox pin={[0,0,0,0]} {...props.theme.text["body"]}>{props.children}</RuneBox></RuneSurface></Environment>;
+  return <Environment value={props}><RuneSurface {...(props.layer === undefined ? {} : { layer: props.layer })} {...(props.tabNavigation === true ? { tabNavigation: true } : {})}><RuneBox pin={[0,0,0,0]} {...props.theme.text["body"]}>{props.children}</RuneBox></RuneSurface></Environment>;
 }
 
 export interface RuneViewProps extends RuneElementProps {

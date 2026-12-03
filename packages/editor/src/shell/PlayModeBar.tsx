@@ -2,12 +2,14 @@
 import { useMemo } from "@jgengine/core/ui/jsx";
 
 import type { RuntimePlayControl } from "@jgengine/core/editor/index";
+import { useRuneViewport } from "@jgengine/core/ui/rune/elements.view";
+import { RuneLabel, RuneRoot, RuneView } from "@jgengine/core/ui/rune/primitives.view";
 
 import type { EditorHostApi } from "../session";
 import { useStoreSelector } from "../useStoreSelector";
-import { Icon } from "./icons";
-import { BORDER, FOCUS_RING } from "./theme";
-import { IconButton, ToolbarDivider } from "./ui";
+import { EditorRuneButton, editorRuneTheme } from "./runeChrome";
+
+const C = editorRuneTheme.colors;
 
 /**
  * Subscribe to the host runtime play-control (pause / pending steps) as an external store.
@@ -41,70 +43,45 @@ export function PlayModeBar({
 }) {
   const play = usePlayControl(api);
 
-  const pause = () => {
-    api.handle({ method: "runtime_pause" });
-  };
-  const resume = () => {
-    api.handle({ method: "runtime_resume" });
-  };
-  const step = () => {
-    api.handle({ method: "runtime_step", frames: 1 });
-  };
+  const { width } = useRuneViewport();
+  const compact = width < 640;
 
   return (
-    <header
-      data-jg-editor-chrome=""
-      className={`pointer-events-auto relative z-[60] flex h-12 shrink-0 items-center gap-2 border-b ${BORDER} bg-[#111318] px-2.5`}
-      role="banner"
-      aria-label="Play mode"
-    >
-      <div className="flex min-w-0 items-center gap-2.5">
-        <div
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] bg-gradient-to-br from-emerald-500/30 to-cyan-500/25 text-[11px] font-bold tracking-wide text-emerald-200 ring-1 ring-inset ring-emerald-400/30"
-          aria-hidden="true"
-        >
-          JG
-        </div>
-        <div className="min-w-0 leading-tight">
-          <div className="truncate text-[13px] font-semibold text-neutral-100">{gameId}</div>
-          <div className="text-[10px] text-neutral-500">Play mode</div>
-        </div>
-        <span
-          className={`ml-1 hidden items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] sm:flex ${
-            play.paused
-              ? "bg-amber-500/15 text-amber-200 ring-1 ring-inset ring-amber-400/25"
-              : "bg-emerald-500/15 text-emerald-200 ring-1 ring-inset ring-emerald-400/25"
-          }`}
-        >
-          <span className={`h-1.5 w-1.5 rounded-full ${play.paused ? "bg-amber-400" : "bg-emerald-400 animate-pulse"}`} />
-          {play.paused ? "Paused" : "Playing"}
-        </span>
-      </div>
-
-      <div className="ml-auto flex shrink-0 items-center gap-1">
-        <IconButton
-          icon={play.paused ? "play" : "pause"}
-          label={play.paused ? "Resume simulation" : "Pause simulation"}
-          onClick={() => (play.paused ? resume() : pause())}
-          active={play.paused}
-        />
-        <IconButton
-          icon="step"
-          label="Step one frame (pause required)"
-          onClick={step}
-          disabled={!play.paused}
-        />
-        <ToolbarDivider />
-        <button
-          type="button"
-          onClick={onExit}
-          title="Return to the editor (F2+E)"
-          className={`flex h-8 items-center gap-1.5 rounded-[6px] border border-white/[0.07] bg-[#191d24] px-3 text-[12px] font-medium text-neutral-200 transition-colors hover:bg-[#1f242d] ${FOCUS_RING}`}
-        >
-          <Icon name="panel" size={12} />
-          {exitLabel}
-        </button>
-      </div>
-    </header>
+    <RuneView pin={[0, 0, 0, null]} variant="appBar" layout="row" items="center" justify="between" drag
+      gap={8} padding={[0, 9, 0, 9]} role="banner" label="Play mode">
+      <RuneView layout="row" items="center" gap={8}>
+        <RuneView width={28} height={28} radius={6} shrink={false} fill="#16483c"
+          border={{ width: 1, color: "#34d3994d" }} items="center" justify="center">
+          <RuneLabel value="JG" color="#a7f3d0" size={11} weight={700} />
+        </RuneView>
+        <RuneView maxWidth={compact ? 104 : 180}>
+          <RuneLabel value={gameId} height={16} clip size={13} weight={650} />
+          <RuneLabel value="Play mode" size={10} color={C.muted} />
+        </RuneView>
+        {compact ? null : (
+          <RuneView layout="row" items="center" gap={5} radius={8} shrink={false} padding={[3, 7, 3, 7]}
+            fill={play.paused ? "#422e1a" : "#153930"}>
+            <RuneView width={6} height={6} radius={3} fill={play.paused ? C.amber : C.green} />
+            <RuneLabel value={play.paused ? "Paused" : "Playing"} size={10}
+              color={play.paused ? "#fde68a" : "#a7f3d0"} />
+          </RuneView>
+        )}
+      </RuneView>
+      <RuneView layout="row" items="center" gap={4} shrink={false}>
+        <EditorRuneButton icon={play.paused ? "play" : "pause"}
+          tooltip={play.paused ? "Resume simulation" : "Pause simulation"} active={play.paused}
+          run={() => api.handle({ method: play.paused ? "runtime_resume" : "runtime_pause" })} />
+        <EditorRuneButton icon="step" tooltip="Step one frame (pause required)" disabled={!play.paused}
+          run={() => api.handle({ method: "runtime_step", frames: 1 })} />
+        <RuneView width={1} height={16} fill={C.line} />
+        <EditorRuneButton variant="button" icon="panel" label={exitLabel}
+          tooltip="Return to the editor (F2+E)" padding={[0, 8, 0, 8]} run={onExit} />
+      </RuneView>
+    </RuneView>
   );
+}
+
+/** Play hosts mount outside the edit shell's Rune surface. @internal */
+export function PlayModeChrome(props: Parameters<typeof PlayModeBar>[0]) {
+  return <RuneRoot theme={editorRuneTheme} layer={60} tabNavigation><PlayModeBar {...props} /></RuneRoot>;
 }

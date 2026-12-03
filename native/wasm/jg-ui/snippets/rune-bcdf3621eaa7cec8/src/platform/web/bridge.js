@@ -65,6 +65,7 @@ export function mount(canvas, callback, embedded, fitHeight, page) {
     }
     const a11y = document.createElement('div');
     a11y.setAttribute('data-rune-a11y', '');
+    a11y.dataset.runeCanvas = canvas.id;
     a11y.setAttribute('role', 'document');
     let band = null;
     if (page) {
@@ -313,6 +314,7 @@ function itemStyle(h, item, origin) {
 export function syncA11y(h, json) {
     if (h.disposed) return;
     const items = JSON.parse(json);
+    const projected = h.page ? undefined : h.canvas.dataset.runeProjectedLayers?.split(' ');
     const seen = new Set();
     const els = [];
     const cursors = new Map([[h.a11y, firstItem(h.a11y)]]);
@@ -323,6 +325,7 @@ export function syncA11y(h, json) {
         let el = h.a11yNodes.get(key);
         if (!el) {
             el = document.createElement(tag);
+            if (projected?.includes(item.p.split('/', 3)[1])) el.inert = true;
             if (tag === 'button') {
                 el.type = 'button';
                 el.tabIndex = h.page ? 0 : -1;

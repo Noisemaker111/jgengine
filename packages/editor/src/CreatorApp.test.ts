@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
 import { mkdir } from "node:fs/promises";
 import { decodePng } from "../../assets/src/imageCodec";
 import { computeShotMetrics } from "../../../scripts/shot-metrics";
-import { creatorAppFixture, type CreatorAppSession } from "../../../scripts/creator-app-fixture";
+import { creatorAppFixture, runeClick, runeText, type CreatorAppSession } from "../../../scripts/creator-app-fixture";
 
 setDefaultTimeout(30_000);
 
@@ -24,7 +24,7 @@ test("production menu mounts the actual editor and repeats save/play/return/reop
   await page.getByRole("button", { name: "Create or edit", exact: true }).click();
   await page.getByRole("textbox", { name: "Scene name" }).fill("Cloud course");
   await page.getByRole("button", { name: "Create scene", exact: true }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).waitFor({ timeout: 20000 });
+  await runeText(page, "Save");
   await page.waitForFunction(() => document.documentElement.dataset["jgEditor"] === "1");
   expect(await page.locator("[data-game-host-sibling]").evaluate((element) => {
     const style = getComputedStyle(element);
@@ -35,10 +35,10 @@ test("production menu mounts the actual editor and repeats save/play/return/reop
   for (let iteration = 0; iteration < 2; iteration += 1) {
     await page.getByRole("treeitem").filter({ hasText: iteration === 0 ? "Start marker" : "Saved start 0" }).last().getByRole("button").first().click();
     await page.getByRole("textbox", { name: "Object name" }).fill(`Saved start ${iteration}`);
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await runeClick(page, "Save");
     await page.waitForFunction((label) => JSON.parse(localStorage.getItem("creator-fixture:v1")!).documents[0].document.markers[0].label === label, `Saved start ${iteration}`);
-    await page.getByRole("button", { name: "Play", exact: true }).click();
-    await page.getByRole("button", { name: "Return to editor", exact: true }).waitFor();
+    await runeClick(page, "Enter Play mode");
+    await runeText(page, "Return to editor");
     expect(await page.locator(VIEW).count()).toBe(1);
     expect(await page.locator(RUNE_CANVAS).count()).toBeLessThanOrEqual(1);
     expect(await page.locator("canvas").count()).toBeLessThanOrEqual(2);
@@ -55,20 +55,68 @@ test("production menu mounts the actual editor and repeats save/play/return/reop
       expect(pixels.dominantColorShare).toBeLessThan(0.97);
     }
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Return to editor", exact: true }).click();
-    await page.getByRole("button", { name: "Return to saved scenes", exact: true }).click();
+    await runeClick(page, "Return to the editor");
+    await runeClick(page, "Return to saved scenes");
     await page.getByRole("button", { name: "Edit Cloud course", exact: true }).click();
-    await page.getByRole("button", { name: "Save", exact: true }).waitFor();
+    await runeText(page, "Save");
   }
   await page.reload();
   await page.getByRole("button", { name: "Create or edit", exact: true }).click();
   await page.getByRole("button", { name: "Edit Cloud course", exact: true }).click();
   await page.getByRole("treeitem").filter({ hasText: "Saved start 1" }).waitFor();
+  await page.waitForFunction(() => window.__jg?.nativeUi?.point("Editor menu"));
+  await page.waitForFunction(() => window.__jg?.loading === undefined);
+  const canvas = page.locator(RUNE_CANVAS);
+  await canvas.focus();
+  const firstFocus = await canvas.getAttribute("aria-label");
+  await page.keyboard.press("Shift+Tab");
+  expect(await canvas.evaluate((element) => document.activeElement === element)).toBe(false);
+  await page.keyboard.press("Tab");
+  expect(await canvas.evaluate((element) => document.activeElement === element)).toBe(true);
+  await page.keyboard.press("Tab");
+  expect(await canvas.getAttribute("aria-label")).not.toBe(firstFocus);
+  for (let i = 0; i < 60 && await canvas.getAttribute("aria-label") !== "Editor menu"; i += 1) {
+    await page.keyboard.press("Tab");
+  }
+  expect(await canvas.getAttribute("aria-label")).toBe("Editor menu");
+  await page.keyboard.press("Enter");
+  await runeText(page, "Export scene JSON");
+  await page.keyboard.press("Escape");
+  await runeText(page, "Export scene JSON", false);
+  await page.getByRole("treeitem").filter({ hasText: "Saved start 1" }).last().getByRole("button").first().click();
+  const objectName = page.getByRole("textbox", { name: "Object name" });
+  await objectName.focus();
+  await page.keyboard.press("End");
+  await page.keyboard.type("!");
+  expect(await objectName.inputValue()).toBe("Saved start 1!");
+  await page.getByRole("treeitem").filter({ hasText: "Saved start 1!" }).last().getByRole("button").first().click({ button: "right" });
+  await page.getByRole("menu").waitFor();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("menu").waitFor({ state: "hidden" });
+  await page.waitForFunction(() => window.__jg?.nativeUi?.point("Search commands and objects"));
+  await page.keyboard.press("Control+s");
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("creator-fixture:v1")!).documents[0].document.markers[0].label === "Saved start 1!");
+  await page.keyboard.press("Escape");
+  await runeText(page, "Save");
+  await objectName.focus();
+  await page.keyboard.press("Control+k");
+  await page.waitForFunction(() => window.__jg?.nativeUi?.point("Search commands and objects"));
+  await page.keyboard.press("Escape");
+  await runeText(page, "Save");
+  expect(await objectName.evaluate((element) => document.activeElement === element)).toBe(true);
   expect(await page.evaluate(() => window.__jg?.editorHost !== undefined)).toBe(false);
   await page.locator(VIEW).waitFor({ state: "visible" });
   expect(await page.locator(VIEW).count()).toBe(1);
   expect(await page.locator(RUNE_CANVAS).count()).toBeLessThanOrEqual(1);
   await mkdir(evidence, { recursive: true });
   await page.screenshot({ path: `${evidence}/editor.png` });
+  await runeClick(page, "Open command palette");
+  await page.keyboard.down("F2");
+  try {
+    await page.keyboard.press("q");
+  } finally {
+    await page.keyboard.up("F2");
+  }
+  await page.getByRole("button", { name: "Edit Cloud course", exact: true }).waitFor();
   expect(session.errors).toEqual([]);
 }, 180000);

@@ -6,7 +6,7 @@ import { useGameContext } from "@jgengine/core/ui/provider.view";
 
 import type { EditorHostApi } from "./session";
 import { MICRO } from "./chromeStyles";
-import { PlayModeBar, usePlayControl } from "./shell/PlayModeBar";
+import { PlayModeChrome, usePlayControl } from "./shell/PlayModeBar";
 import { useFrameTask } from "@jgengine/core/frame/useFrameTask.draw";
 
 const PUBLISH_MS = 100;
@@ -151,8 +151,8 @@ export function RuntimePlayInspectorChrome({
 
   return (
     <div data-jg-editor-chrome="" className="pointer-events-none absolute inset-0 z-50 flex flex-col">
-      <PlayModeBar gameId={gameId} api={api} onExit={onExit} />
-      <aside className="pointer-events-auto ml-auto mt-2 mr-2 flex w-72 max-h-[70vh] flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0d0f13]/95 text-[11px] text-neutral-200 shadow-2xl shadow-black/50 backdrop-blur-md">
+      <PlayModeChrome gameId={gameId} api={api} onExit={onExit} />
+      <aside className="pointer-events-auto ml-auto mt-14 mr-2 flex w-72 max-h-[70vh] flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#0d0f13]/95 text-[11px] text-neutral-200 shadow-2xl shadow-black/50 backdrop-blur-md">
         <div className="flex items-center border-b border-white/[0.06] px-3 py-2">
           <div className={MICRO}>Runtime</div>
           <div className="ml-auto text-neutral-500">{summary?.entityCount ?? 0} entities</div>

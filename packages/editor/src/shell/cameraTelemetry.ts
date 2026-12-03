@@ -1,5 +1,5 @@
 /**
- * Per-frame camera orientation channel between the in-canvas probe and the DOM orientation
+ * Per-frame camera orientation channel between the in-canvas probe and the orientation
  * widget. Deliberately a mutable record, not UI state: the probe writes every frame and the
  * widget reads on its own rAF loop, applying styles directly — zero shell rerenders.
  */

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test";
-import { creatorAppFixture, type CreatorAppSession } from "../../../scripts/creator-app-fixture";
+import { creatorAppFixture, runeClick, runeText, type CreatorAppSession } from "../../../scripts/creator-app-fixture";
 
 setDefaultTimeout(30_000);
 
@@ -12,37 +12,35 @@ beforeAll(async () => {
   await page.evaluate(() => (window as unknown as { seedCreator: (name: string, label: string) => Promise<unknown> }).seedCreator("Cloud course", "Saved start 1"));
   await page.getByRole("button", { name: "Create or edit", exact: true }).click();
   await page.getByRole("button", { name: "Edit Cloud course", exact: true }).click();
-  await page.getByRole("button", { name: "Save", exact: true }).waitFor({ timeout: 20000 });
+  await runeText(page, "Save");
   await page.getByRole("treeitem").filter({ hasText: "Saved start 1" }).waitFor();
 }, 120000);
 
 afterAll(() => fixture.stop());
 
-/**
- * The play HUD's buttons, clicked without Playwright's two-frame stability check and each
- * followed by a wait on the state the click produces. A runner renders this scene at about one
- * frame a second, so that check cost 2-4 s of each click, 20-30 s of this file.
- */
 function press(page: CreatorAppSession["page"], name: string) {
-  return page.getByRole("button", { name, exact: true }).click({ force: true });
+  const labels: Record<string, string> = { Play: "Enter Play mode", Save: "Write the scene to the game's editor.scene.json", "Return to editor": "Return to the editor", "Retry save": "Durable quota rejected" };
+  return runeClick(page, labels[name] ?? name);
 }
 
 function shown(page: CreatorAppSession["page"], name: string) {
-  return page.getByRole("button", { name, exact: true }).waitFor();
+  if (name === "Pause simulation") return page.waitForFunction(() => window.__jg?.nativeUi?.point("Pause simulation"));
+  return runeText(page, name);
 }
 
 test("native export round-trips through validated import and rejects an over-budget file", async () => {
   const { page, scratch } = session;
   const downloaded = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Editor menu", exact: true }).click();
-  await page.getByRole("button", { name: "Export scene JSON", exact: true }).click();
+  await runeClick(page, "Editor menu");
+  await runeClick(page, "Export scene JSON");
+  await runeText(page, "Export scene JSON", false);
   const download = await downloaded;
   const exported = `${scratch}/exported.json`;
   await download.saveAs(exported);
   const document = JSON.parse(await Bun.file(exported).text());
   expect(document.version).toBe(1);
   expect(document.markers[0].label).toBe("Saved start 1");
-  await page.getByRole("button", { name: "Return to saved scenes", exact: true }).click();
+  await runeClick(page, "Return to saved scenes");
   await page.getByRole("textbox", { name: "Scene name" }).fill("Imported course");
   await page.getByLabel("Import scene JSON", { exact: true }).setInputFiles({ name: "oversized.json", mimeType: "application/json", buffer: Buffer.from(" ".repeat(12001)) });
   await page.getByRole("alert").filter({ hasText: "byte budget" }).waitFor();
@@ -76,7 +74,7 @@ test("unsaved and pending failed saves survive native play, pause, resume and re
   const { page } = session;
   await page.getByRole("treeitem").filter({ hasText: "Saved start 1" }).last().getByRole("button").first().click({ force: true });
   await page.getByRole("textbox", { name: "Object name" }).fill("Unsaved pending");
-  await page.getByText("Unsaved changes", { exact: true }).waitFor();
+  await runeText(page, "Unsaved changes");
   await press(page, "Play");
   await shown(page, "Pause simulation");
   await press(page, "Pause simulation");
@@ -93,7 +91,7 @@ test("unsaved and pending failed saves survive native play, pause, resume and re
   await page.waitForFunction((previous) => (window as any).simClock.now() > previous, stepped);
   await page.keyboard.press("Escape");
   await press(page, "Return to editor");
-  await page.getByText("Unsaved changes", { exact: true }).waitFor();
+  await runeText(page, "Unsaved changes");
   await page.request.post(`http://127.0.0.1:${session.server.port}/hold-next-save`);
   await press(page, "Save");
   await shown(page, "Saving…");
@@ -105,10 +103,10 @@ test("unsaved and pending failed saves survive native play, pause, resume and re
   await session.heldSaveArrived();
   await page.request.post(`http://127.0.0.1:${session.server.port}/release-failed-save`);
   await shown(page, "Retry save");
-  expect(await page.getByRole("button", { name: "Retry save", exact: true }).getAttribute("title")).toBe("Durable quota rejected");
+  await page.waitForFunction(() => window.__jg?.nativeUi?.point("Durable quota rejected"));
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("creator-fixture:v1")!).documents[1].document.markers[0].label)).toBe("Saved start 1");
   await press(page, "Retry save");
   await page.waitForFunction(() => JSON.parse(localStorage.getItem("creator-fixture:v1")!).documents[1].document.markers[0].label === "Unsaved pending");
-  expect(await page.getByText("Unsaved changes", { exact: true }).count()).toBe(0);
+  await runeText(page, "Unsaved changes", false);
   expect(session.errors).toEqual([]);
 }, 180000);
