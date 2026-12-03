@@ -10,7 +10,7 @@ import { useSettings, type SettingsRow } from "@jgengine/core/settings/settings.
 import { adjustSettingRow } from "@jgengine/core/settings/settingAdjustment";
 import { DEEPWARD_CREDITS } from "../../credits";
 import { loadRecordSlot, beginRecordSlot, persistRecord, recordOf, withdrawToTitle } from "../../controls";
-import { captureRecordThumb, recordLabel, recordSlots, refreshRecordSlots } from "../../menuRecord";
+import { captureRecordThumb, continueRecentRecord, recordLabel, recordSlots, refreshRecordSlots } from "../../menuRecord";
 import { AMBER, Button, DIM, FULL, Heading, Row, Section, Tag, Text } from "../dock";
 
 export const menuFocus: { id: string | null } = { id: null };
@@ -66,7 +66,7 @@ export function DeepwardMenu() {
       <RuneView scroll maxHeight={height - (phone ? 280 : 330)} gap={10} width={FULL}>
         {entry.kind === "main" ? <RuneView layout="grid" columns={2} responsive={{phone: {columns: 1}}} gap={10}>
           {paused ? <><Button onPress={back}>Back to the dive</Button><Button onPress={() => void work(async () => { await captureRecordThumb(); await persistRecord(ctx); setNotice("Record written."); })}>Save record</Button><Button onPress={() => void work(() => withdrawToTitle(ctx))}>Save & leave to title</Button></> : <>
-            <Button disabled={recent === null} onPress={() => { if (recent !== null) load(recent.id); }}>Continue dive</Button>
+            <Button disabled={recent === null} onPress={() => void work(() => continueRecentRecord(ctx))}>Continue dive</Button>
             <Button onPress={() => { const empty = slots.find(s => s.empty); if (empty !== undefined) start(empty.id); else flow.push("records"); }}>New dive</Button><Button onPress={() => flow.push("records")}>Dives & hauls</Button></>}
           <Button onPress={() => flow.push("settings")}>Settings</Button><Button onPress={() => flow.push("credits")}>Credits</Button>
         </RuneView> : entry.kind === "settings" ? <RecordSettings /> : entry.kind === "credits" ? <>

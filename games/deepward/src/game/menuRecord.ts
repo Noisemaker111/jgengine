@@ -1,11 +1,12 @@
 import type { GameSaveDocument } from "@jgengine/core/save/saveDocument";
+import { gamePhase } from "@jgengine/core/game/gamePhase";
 import { refreshSaveSlots, type SaveSlotSource } from "@jgengine/core/save/saveSlotIndex";
 import { createSaveSlots } from "@jgengine/core/save/saveSlots";
 import { requestSceneThumbnail } from "@jgengine/core/scene/sceneCaptureRequest.draw";
 
 import { depthAt, roomAt } from "../world";
 import { loadOf } from "./haul";
-import { recordOf } from "./controls";
+import { loadRecordSlot, recordOf, whenReady } from "./controls";
 import { recordProfile, RECORD_LABEL, RECORD_SLOTS, type RecordSession, type RunSnapshot } from "./save";
 import type { Home } from "./state";
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
@@ -72,6 +73,20 @@ export async function refreshRecordSlots(ctx: GameContext): Promise<void> {
   const record = recordOf(ctx);
   if (record === null) return;
   await refreshSaveSlots(recordSource(record), recordSlots, { nameOf, metaOf: chipsOf });
+}
+
+export async function continueRecentRecord(ctx: GameContext): Promise<void> {
+  await whenReady(ctx);
+  if (gamePhase(ctx) !== "menu") return;
+  await refreshRecordSlots(ctx);
+  const recent = recordSlots.mostRecent();
+  if (recent !== null) await loadRecordSlot(ctx, recent.id);
+}
+
+export function registerRecordCommands(ctx: GameContext): void {
+  ctx.game.commands.define("deepward.continue", { apply(state) {
+    void continueRecentRecord(state).catch((error: unknown) => state.game.notices.push({ text: String(error), tone: "deny" }));
+  } });
 }
 
 /**

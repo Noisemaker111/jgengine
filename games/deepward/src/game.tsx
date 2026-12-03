@@ -24,6 +24,7 @@ import { ServiceWeapon, serviceWeaponBody, serviceWeaponPose } from "./game/weap
 import { activeRoomLamps, deriveRoomPresentation, isBayWall, lampFlicker, ROOM_LIGHT_BUDGET, ROOM_LIGHT_REACH, ROOM_LIGHT_INTENSITY } from "./game/roomPresentation";
 import { captureProbe, initialize, keybinds, seatPlayer, setAim, tickControls, viewStore, type View } from "./game/controls";
 import { registerCaptureCommands } from "./game/capture";
+import { registerRecordCommands } from "./game/menuRecord";
 import { SceneCaptureBinding } from "@jgengine/core/scene/sceneCapture.draw";
 import { ITEMS, type Dive } from "./game/state";
 import { StationStructure, StationBatch } from "./game/stationArt";
@@ -538,7 +539,7 @@ export const game = defineGame({
   },
   // Marrow's base and story run on the engine's world model: bays, power, galley flows, story facts.
   systems: [marrowSpec.system],
-  loop: { onInit: (ctx) => { initialize(ctx); registerCaptureCommands(ctx); }, onNewPlayer: seatPlayer, onTick: tickControls },
+  loop: { onInit: (ctx) => { initialize(ctx); registerRecordCommands(ctx); registerCaptureCommands(ctx); }, onNewPlayer: seatPlayer, onTick: tickControls },
   GameUI,
   hudTheme: false,
   camera: {

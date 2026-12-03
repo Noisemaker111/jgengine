@@ -3,7 +3,7 @@ import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import { perContext } from "@jgengine/core/runtime/perContext";
 import { defineStore } from "@jgengine/core/store/defineStore";
 import { openTitle } from "@jgengine/core/game/gameFlow";
-import { setGamePhase } from "@jgengine/core/game/gamePhase";
+import { gamePhase, setGamePhase } from "@jgengine/core/game/gamePhase";
 import type { DamageRuntime } from "@jgengine/core/combat/damage/damageRuntime";
 import type { WeaponAmmo, WeaponSystem } from "@jgengine/core/combat/weaponSystem";
 import { createPerception, type PerceptionService } from "@jgengine/core/sensor/perception";
@@ -1244,13 +1244,14 @@ function completeChannel(ctx: GameContext, dive: Dive, deep: Deep, id: string, k
 export function captureProbe(ctx: GameContext) {
   const v = viewStore.read(ctx), at = playerAt(ctx);
   const load = loadOf(v.dive?.cache ?? []);
-  return { x: at?.[0] ?? 0, z: at?.[2] ?? 0, inDive: v.mode === "dive" ? 1 : 0,
+  return { x: at?.[0] ?? 0, z: at?.[2] ?? 0, inDive: v.mode === "dive" ? 1 : 0, atTitle: gamePhase(ctx) === "menu" ? 1 : 0,
     // The session's mode, as its place in the list: 0 home, 1 dive, 2 saving, 3 blocked, 4 reprinting, 5 loading.
     mode: ["home", "dive", "saving", "blocked", "reprinting", "loading"].indexOf(v.mode), paused: v.paused ? 1 : 0,
     reprinting: v.mode === "reprinting" ? 1 : 0, oxygen: v.dive?.oxygen ?? 0,
     tankSeconds: v.dive?.tankSeconds ?? 0, reserve: v.ammo?.reserve ?? 0,
     carried: v.dive?.cache.length ?? 0, stash: v.home.stash.length,
     cacheMass: load.mass, cacheRoom: load.remaining, banked: v.home.bank.banked,
+    cacheValue: v.dive?.cache.reduce((sum, item) => sum + itemValue(item), 0) ?? 0,
     salvaged: Object.keys(v.home.ledger).length, prepared: v.rifleUid === null ? 0 : 1,
     stashValue: v.home.stash.reduce((sum, item) => sum + itemValue(item), 0),
     tankRefit: v.home.refits.includes("tank") ? 1 : 0, reserveRefit: v.home.refits.includes("reserve") ? 1 : 0,
