@@ -117,7 +117,7 @@ export function TowerPanel() {
     </Plank>}
     {fork ? <Tag color={FIRE}>CHOOSE A CAREER — THE OTHER CLOSES</Tag> : null}
     {options.length === 0 ? <Plank disabled>Top of the ladder</Plank> : null}
-    <RuneView layout={fork ? "grid" : "stack"} columns={2} gap={6}>{options.map((option) => {
+    <RuneView {...(fork ? { layout: "grid", columns: 2 } as const : {})} width={FULL} gap={6}>{options.map((option) => {
       const ready = option.refusal === null, cost = -((option.cost["keep.gold"] as number | undefined) ?? 0);
       // A refused step still runs, so its "needs N more cash" reaches the notice feed.
       const run = { name: "beacon.act", input: { action: option.action, target: tower.id } };
@@ -127,8 +127,8 @@ export function TowerPanel() {
           <Text size={12} color="#5a4520">{option.detail ?? option.label}</Text>
           <Text size={12} weight={800} color="#2a6a2a">{`$${cost}`}</Text>
         </Plank>
-        : <Plank key={option.action} command={run} opacity={ready ? 1 : 0.6} label={`${option.label} · ${cost}`} {...(option.detail == null ? {} : { tooltip: option.detail })}>
-          <Glyph name="arrowUp" size={13} /><Text size={14}>{`Promote: ${option.label} · $${cost}`}</Text>{upgradeKey === null ? null : <Tag size={10}>{upgradeKey}</Tag>}
+        : <Plank key={option.action} width={FULL} command={run} opacity={ready ? 1 : 0.6} label={`${option.label} · ${cost}`} {...(option.detail == null ? {} : { tooltip: option.detail })}>
+          <Glyph name="arrowUp" size={13} /><Text size={14} shrink minWidth={0} align="center">{`Promote: ${option.label} · $${cost}`}</Text>{upgradeKey === null ? null : <Tag size={10}>{upgradeKey}</Tag>}
         </Plank>;
     })}</RuneView>
     <Plank tone="enamel" minHeight={36} command={{ name: "beacon.act", input: { action: sellAction(tower.kind), target: tower.id } }} label={`Let go $${refund}`}>

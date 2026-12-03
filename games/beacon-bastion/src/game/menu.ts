@@ -45,4 +45,3 @@ export async function withdrawToTitle(ctx: GameContext, _slot: string): Promise<
   await withdrawKeep(ctx);
   openKeepTitle(ctx);
 }
-
