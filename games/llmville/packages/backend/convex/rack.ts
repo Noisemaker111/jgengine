@@ -12,6 +12,7 @@ import { coolingUnitIdValidator } from "./schema";
 import { hostLeases, SLOT_LEASED, withdrawOpenGpuOffers } from "./computeLeaseState";
 import { capacityHostLocked } from "./computeCapacityState";
 import { clearCheckpointServingWindow } from "./checkpointMarket";
+import { verifiedTrainingSlot, VERIFIED_TRAINING_BUSY } from "./training";
 
 const COMMAND_REASONS: Record<string, string> = {
   unknown_hardware: "Unknown hardware",
@@ -50,6 +51,13 @@ export const moveHardware = mutation({
   },
   handler: async (ctx, args) => {
     const owned = await getEditorAccess(ctx, args.gameId, args.externalId);
+    const booked = await verifiedTrainingSlot(ctx, owned.game.createdBy);
+    if (booked?.rackId === args.rackId && (
+      (args.from.kind === "slot" && booked.slotIndex === Math.floor(args.from.slot))
+      || (args.to.kind === "slot" && args.to.slot !== undefined && booked.slotIndex === Math.floor(args.to.slot))
+    )) {
+      return { moved: false, reason: VERIFIED_TRAINING_BUSY };
+    }
     if (await capacityHostLocked(ctx, owned.game.createdBy) || (await hostLeases(ctx, owned.game.createdBy, "active")).length) {
       return { moved: false, reason: SLOT_LEASED };
     }

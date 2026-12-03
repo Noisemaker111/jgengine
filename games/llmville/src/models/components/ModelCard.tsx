@@ -27,14 +27,14 @@ import { MODEL_CARD_ACTION_VARIANT, ModelCardAction } from "./ModelCardAction";
 import { getDeltaFillOpacity, ModelStatRow, ModelTrainingDurationEstimate } from "./ModelPresentation";
 
 /** The card's frame: a report sheet with the name, the stats and the action column. */
-function ReportCard({ title, subtitle, onTitle, titleColor = C.cream, highlight = false, glow = false, stats, action }: {
-  title: string; subtitle: ReactNode; onTitle?: (() => void) | undefined; titleColor?: string; highlight?: boolean; glow?: boolean; stats: ReactNode; action: ReactNode;
+function ReportCard({ title, subtitle, onTitle, titleActionId, titleColor = C.cream, highlight = false, glow = false, stats, action }: {
+  title: string; subtitle: ReactNode; onTitle?: (() => void) | undefined; titleActionId?: string; titleColor?: string; highlight?: boolean; glow?: boolean; stats: ReactNode; action: ReactNode;
 }) {
   const name = <Text family={DISPLAY} size={24} weight={800} color={titleColor}>{title}</Text>;
   return <RuneView variant="panel" padding={16} gap={10} width={FULL} radius={16} minHeight={145}
     border={{ width: highlight || glow ? 2 : 1, color: highlight ? C.teal : glow ? C.amber : "#f4ecdd26" }}>
     <RuneView gap={4}>
-      {onTitle === undefined ? name : <RuneAction label={`Details for ${title}`} run={onTitle} variant="link">{name}</RuneAction>}
+      {onTitle === undefined ? name : <RuneAction {...(titleActionId === undefined ? {} : { id: titleActionId })} label={`Details for ${title}`} run={onTitle} variant="link">{name}</RuneAction>}
       {subtitle}
     </RuneView>
     <Row justify="between" items="end" gap={16} width={FULL} responsive={{ phone: { layout: "stack", items: "stretch", gap: 8 } }}>
@@ -118,7 +118,7 @@ export function RevealedModelCard({ model, onServe, onViewBaseModel, onViewUserM
   const baseId = model.baseModelId;
   const tier = formatModelQualityTierLabel(model.qualityTier).toUpperCase();
   const volume = userModelTrainingVolumeLabel(model).toUpperCase();
-  return <ReportCard title={model.name} onTitle={onViewUserModel}
+  return <ReportCard title={model.name} onTitle={onViewUserModel} titleActionId={`model-details-${model.id}`}
     subtitle={baseId !== undefined && onViewBaseModel !== undefined
       ? <Row gap={4}><Label size={11}>{`${tier} ·`}</Label><RuneAction variant="link" label={`Base model ${baseLabel}`} run={() => onViewBaseModel(baseId)}><Label size={11} color={C.teal}>{baseLabel.toUpperCase()}</Label></RuneAction><Label size={11}>{`· ${volume}`}</Label></Row>
       : <Label size={11}>{`${tier} · ${baseLabel.toUpperCase()} · ${volume}`}</Label>}

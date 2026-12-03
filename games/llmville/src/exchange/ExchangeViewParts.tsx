@@ -1,5 +1,5 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
-import { useState, type ReactNode } from "@jgengine/core/ui/jsx";
+import { useEffect, useRef, useState, type ReactNode } from "@jgengine/core/ui/jsx";
 import { RuneView } from "@jgengine/core/ui/rune/primitives.view";
 import { Button, C, ErrorText, Field, FULL, Heading, Label, Muted, Panel, Row, Stack, Text } from "../ui/kit";
 import {
@@ -55,15 +55,15 @@ export function Availability({ value }: { value: ExchangeAvailability }) {
   return value.kind === "blocked" ? <Muted width={FULL}>{exchangeFailureText(value.reason)}</Muted> : null;
 }
 
-export function Action({ actions, intent, available, label, disabled = false, primary = false }: {
-  actions: Actions; intent: ExchangeIntent; available: ExchangeAvailability; label: string; disabled?: boolean; primary?: boolean;
+export function Action({ actions, intent, available, label, id, disabled = false, primary = false }: {
+  actions: Actions; intent: ExchangeIntent; available: ExchangeAvailability; label: string; id?: string | undefined; disabled?: boolean; primary?: boolean;
 }) {
   const { activity, run } = actions;
   const here = activity.kind !== "idle" && activity.key === JSON.stringify(intent);
   const matchingQuoteError = activity.kind === "error" && activity.quoteKey !== undefined && activity.quoteKey === exchangeFirmQuoteKey(intent);
   const blocked = disabled || available.kind === "blocked" || activity.kind === "pending";
   return <Stack width={FULL} gap={4}>
-    <Button tone={primary ? "primary" : "secondary"} width={FULL} minHeight={44} busy={here && activity.kind === "pending"} busyLabel="Working…" label={label}
+    <Button {...(id === undefined ? {} : { id })} tone={primary ? "primary" : "secondary"} width={FULL} minHeight={44} busy={here && activity.kind === "pending"} busyLabel="Working…" label={label}
       disabled={blocked} onPress={() => { if (!blocked) run(intent); }}>{label}</Button>
     <Availability value={available} />
     {here && activity.kind === "accepted" ? <Text role="status" size={13} color={C.teal} width={FULL}>Request accepted.</Text> : null}
@@ -71,39 +71,49 @@ export function Action({ actions, intent, available, label, disabled = false, pr
   </Stack>;
 }
 
-export function PriceForm({ actions, label, createIntent, field = "Price in dollars", minimumCents, maximumCents, available = ready, primary }: {
+export function PriceForm({ actions, label, createIntent, id, fieldId, field = "Price in dollars", minimumCents, maximumCents, available = ready, primary, clearOnAccepted }: {
   actions: Actions; label: string; createIntent: (priceCents: number) => ExchangeIntent;
-  field?: string; minimumCents?: number | undefined; maximumCents?: number | undefined; available?: ExchangeAvailability; primary?: boolean;
+  id?: string | undefined; fieldId?: string | undefined;
+  field?: string; minimumCents?: number | undefined; maximumCents?: number | undefined; available?: ExchangeAvailability; primary?: boolean; clearOnAccepted?: boolean;
 }) {
   const [draft, setDraft] = useState("");
+  const lastCleared = useRef(actions.activity);
   const cents = parseExchangePrice(draft);
+  const intent = createIntent(cents ?? 0);
+  const submitted = clearOnAccepted === true && cents !== null && actions.activity.kind === "accepted"
+    && actions.activity !== lastCleared.current && actions.activity.key === JSON.stringify(intent);
+  useEffect(() => {
+    if (!submitted) return;
+    lastCleared.current = actions.activity;
+    setDraft("");
+  }, [actions.activity, submitted]);
   const reason: ExchangeFailure | undefined = available.kind === "blocked" ? available.reason
     : draft !== "" && cents === null ? { code: "denied", message: "Enter a positive price with up to two decimal places." }
     : cents !== null && minimumCents !== undefined && cents < minimumCents ? { code: "denied", message: `Enter at least ${price(minimumCents)}.` }
     : cents !== null && maximumCents !== undefined && cents > maximumCents ? { code: "insufficient-funds" }
     : undefined;
   return <Stack width={FULL} gap={6}>
-    {available.kind === "blocked" ? null : <Field label={field} value={draft} placeholder="12.50" maxLength={20} onChange={setDraft} />}
-    <Action actions={actions} intent={createIntent(cents ?? 0)} label={label} disabled={cents === null} primary={primary === true}
+    {available.kind === "blocked" ? null : <Field {...(fieldId === undefined ? {} : { id: fieldId })} label={field} value={draft} placeholder="12.50" maxLength={20} onChange={setDraft} />}
+    <Action actions={actions} intent={intent} label={label} id={id} disabled={cents === null || submitted} primary={primary === true}
       available={reason === undefined ? ready : { kind: "blocked", reason }} />
   </Stack>;
 }
 
-export function Choice({ label, selected, select, width, grow, disabled }: {
-  label: string; selected: boolean; select: () => void; width?: typeof FULL; grow?: number; disabled?: boolean;
+export function Choice({ label, id, selected, select, width, grow, disabled }: {
+  label: string; id?: string | undefined; selected: boolean; select: () => void; width?: typeof FULL; grow?: number; disabled?: boolean;
 }) {
-  return <Button minHeight={44} padding={[8, 8, 8, 8]} label={label} onPress={select} disabled={disabled === true}
+  return <Button {...(id === undefined ? {} : { id })} minHeight={44} padding={[8, 8, 8, 8]} label={label} onPress={select} disabled={disabled === true}
     {...(width === undefined ? {} : { width })} {...(grow === undefined ? {} : { grow })}
     {...(selected ? { fill: "#5fc2a828", border: { width: 1, color: C.teal } } : {})}>
     <Text size={14} weight={800} color={selected ? C.teal : C.cream}>{label}</Text>
   </Button>;
 }
 
-export function Choices<T extends string>({ options, value, select }: {
-  options: readonly { id: T; label: string }[]; value: T; select: (id: T) => void;
+export function Choices<T extends string>({ options, value, select, idPrefix }: {
+  options: readonly { id: T; label: string }[]; value: T; select: (id: T) => void; idPrefix?: string;
 }) {
   return <Row width={FULL} gap={6}>
-    {options.map(({ id, label }) => <Choice key={id} label={label} selected={value === id} select={() => select(id)} grow={1} />)}
+    {options.map(({ id, label }) => <Choice key={id} id={idPrefix === undefined ? undefined : `${idPrefix}${id}`} label={label} selected={value === id} select={() => select(id)} grow={1} />)}
   </Row>;
 }
 

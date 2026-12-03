@@ -42,6 +42,7 @@ import { computeRackHardwareStats, installedSupportsPrecision } from "@llmville/
 import { computeUpgradeEffects } from "@llmville/game/user/personalUpgrades";
 import { checkpointForSource, clearCheckpointServingWindow } from "./checkpointMarket";
 import { capacityRenter } from "./computeCapacityState";
+import { completeVerifiedTraining } from "./verifiedTraining";
 
 const ERRORS = {
   unauthorized: "Unauthorized",
@@ -104,6 +105,12 @@ async function advanceTrainingQueue(ctx: MutationCtx, game: Doc<"games">, now: n
   if (game.closingAt !== undefined || state.queue.jobs.length === 0 || now <= state.lastTickAtMs
     || state.queue.jobs.some((job) => job.spec.leaseOfferId !== undefined || job.spec.capacityBookingId !== undefined
       || (job.spec.gameId !== undefined && job.spec.gameId !== game._id))) return;
+  const verified = state.queue.jobs[0]?.spec.verification;
+  if (verified) {
+    const runId = ctx.db.normalizeId("verifiedTrainingRuns", verified.runId);
+    if (runId) await completeVerifiedTraining(ctx, runId, now);
+    return;
+  }
 
   const result = tickTraining({
     state: state.queue,
@@ -243,6 +250,8 @@ export async function sellModelInternal(
     if (model.isLicensedBaseServe === true) return { sold: false, reason: "Licensed base deployments cannot be sold" };
     if (model.checkpointLicenseId) return { sold: false, reason: "Licensed checkpoints cannot be sold" };
     if (await checkpointForSource(ctx, model._id)) return { sold: false, reason: "This checkpoint is pinned to the Exchange" };
+    const pending = await ctx.db.query("verifiedTrainingRuns").withIndex("by_parent", q => q.eq("parentModelId", model._id)).take(2);
+    if (pending.some(run => !run.result)) return { sold: false, reason: "A verifier run is using this checkpoint" };
 
     const salePrice = computeModelSalePrice(model);
     const payment = await adjustCurrencyByDelta(ctx, game._id, "money", salePrice);

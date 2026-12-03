@@ -7,6 +7,7 @@ import { RuneNode, nativeLabel, nativeTreeHost, visibleNativeNodes } from "@jgen
 import { RuneRoot } from "@jgengine/core/ui/rune/primitives.view";
 import { STARTER_RACK_CATALOG_ID } from "@llmville/game/infrastructure/catalog";
 import { assignmentKey } from "@llmville/game/infrastructure/infrastructure";
+import type { Id } from "@llmville/backend/convex/_generated/dataModel";
 
 import { InferenceApp } from "../../inference/components/InferenceApp";
 import { llmvilleTheme } from "../../ui/theme";
@@ -69,9 +70,11 @@ test("deployed checkpoints show serve-only terms instead of legacy income, data 
     expect(text(nodes())).toContain("SERVE-ONLY LICENSE");
     expect(text(nodes()).some(value => value.includes("data/token"))).toBe(false);
   });
-  await withModelUi(<ModelDetailView initialMode="user" userModel={licensed} onClose={noop} onQuantizeModel={noop} />, (nodes) => {
+  await withModelUi(<ModelDetailView initialMode="user" userModel={licensed} onClose={noop} onQuantizeModel={noop}
+    verifiedTraining={{ gameId: "test-lab" as Id<"games">, modelNameFor: () => undefined, onOpenChild: noop }} />, (nodes) => {
     expect(text(nodes()).some(value => value.includes("pays per accepted output token"))).toBe(true);
     expect(nodes().some(node => nativeLabel(node).includes("Quantize to"))).toBe(false);
+    expect(nodes().some(node => node.props.id === "verified-training-open")).toBe(false);
   });
 });
 

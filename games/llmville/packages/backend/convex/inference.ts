@@ -16,6 +16,7 @@ import { clearCheckpointServingWindow, licensedCheckpointManifest } from "./chec
 import { getHardwareDefinition } from "@llmville/game/infrastructure/catalog";
 import { placedObjectChunkKeys } from "@llmville/game/datacenter/placedObjects";
 import { placedObjectsInChunks, selectRacks } from "./worldObjects";
+import { verifiedTrainingSlot, VERIFIED_TRAINING_BUSY } from "./training";
 
 export const assignCard = mutation({
   args: {
@@ -29,6 +30,8 @@ export const assignCard = mutation({
   handler: async (ctx, args) => {
     const owned = await getEditorAccess(ctx, args.gameId, args.externalId);
     const slotIndex = Math.floor(args.slotIndex);
+    const booked = await verifiedTrainingSlot(ctx, owned.game.createdBy);
+    if (booked?.rackId === args.rackId && booked.slotIndex === slotIndex) return { ok: false, reason: VERIFIED_TRAINING_BUSY };
     if (Number.isSafeInteger(slotIndex) && (await capacitySlotOffer(ctx, owned.game.createdBy, args.rackId, slotIndex)
       || await slotLease(ctx, owned.game.createdBy, args.rackId, slotIndex, "active"))) {
       return { ok: false, reason: SLOT_LEASED };
@@ -80,6 +83,8 @@ export const unassignCard = mutation({
   handler: async (ctx, args) => {
     const owned = await getEditorAccess(ctx, args.gameId, args.externalId);
     const slotIndex = Math.floor(args.slotIndex);
+    const booked = await verifiedTrainingSlot(ctx, owned.game.createdBy);
+    if (booked?.rackId === args.rackId && booked.slotIndex === slotIndex) return { ok: false, reason: VERIFIED_TRAINING_BUSY };
     if (Number.isSafeInteger(slotIndex) && (await capacitySlotOffer(ctx, owned.game.createdBy, args.rackId, slotIndex)
       || await slotLease(ctx, owned.game.createdBy, args.rackId, slotIndex, "active"))) {
       return { ok: false, reason: SLOT_LEASED };
