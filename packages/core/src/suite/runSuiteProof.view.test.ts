@@ -52,7 +52,7 @@ function fixture(autosaveMs?: number) {
 }
 
 describe("runSuiteProof", () => {
-  test("page saves survive a restart but are not shared with the next proof", async () => {
+  test("page saves survive restart, but overlapping proofs use isolated storage and restore the caller's storage", async () => {
     const game = defineGame({
       name: "Page Save Fixture",
       world: environment({ terrain: terrain() }),
@@ -70,7 +70,7 @@ describe("runSuiteProof", () => {
       },
     });
     const storageBefore = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
-    const proof = defineProof(game, {
+    const proof = (target: number) => defineProof(game, {
       proves: ["save.continue"],
       async play(p) {
         await p.act("continue");
@@ -80,13 +80,21 @@ describe("runSuiteProof", () => {
         await p.restart("title");
         await p.expect((r) => r.progress === 0, "the reopened session has no in-memory progress");
         await p.act("continue");
-        await p.expect((r) => r.progress === 1, "Continue restores progress from page storage");
+        await p.expect((r) => r.progress === target, "Continue restores progress from page storage");
       },
     });
-    for (let run = 0; run < 2; run += 1) {
-      const { report } = await runSuiteProof(proof);
-      expect(report.ok, report.ok ? undefined : report.failure.message).toBe(true);
-      expect(Object.getOwnPropertyDescriptor(globalThis, "localStorage")).toEqual(storageBefore);
+    const ambient = { getItem: () => "7" };
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, value: ambient });
+    try {
+      const [before, failed, after] = await Promise.all([runSuiteProof(proof(1)), runSuiteProof(proof(2)), runSuiteProof(proof(1))]);
+      expect(before.report.ok, before.report.ok ? undefined : before.report.failure.message).toBe(true);
+      expect(after.report.ok, after.report.ok ? undefined : after.report.failure.message).toBe(true);
+      if (failed.report.ok) throw new Error("expected the wrong saved value to fail");
+      expect(failed.report.failure.label).toBe("expect Continue restores progress from page storage");
+      expect(Object.getOwnPropertyDescriptor(globalThis, "localStorage")?.value).toBe(ambient);
+    } finally {
+      if (storageBefore === undefined) Reflect.deleteProperty(globalThis, "localStorage");
+      else Object.defineProperty(globalThis, "localStorage", storageBefore);
     }
   });
 

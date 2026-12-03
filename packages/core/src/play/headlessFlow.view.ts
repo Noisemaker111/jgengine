@@ -44,24 +44,38 @@ export function bootCaptureState(session: PlaySession, capture: GameCaptureConfi
   }
 }
 
+let pageStorageTurn = Promise.resolve();
+
 /**
- * An empty `localStorage` for a headless run that has none, as a fresh browser profile has: a game that
- * keeps its record in the page's storage boots the way a new player's does. Returns the undo.
+ * Scope simulated page storage to a headless run. Calls in one realm take turns owning the global;
+ * suite workers in separate realms still run in parallel.
  * @internal shared with the game suite's proof runner
  */
-export function freshPageStorage(): () => void {
-  if ("localStorage" in globalThis) return () => undefined;
-  const items = new Map<string, string>();
-  const storage = {
-    get length() { return items.size; },
-    key: (index: number) => [...items.keys()][index] ?? null,
-    getItem: (key: string) => items.get(key) ?? null,
-    setItem: (key: string, value: string) => { items.set(key, String(value)); },
-    removeItem: (key: string) => { items.delete(key); },
-    clear: () => { items.clear(); },
-  };
-  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: storage });
-  return () => { Reflect.deleteProperty(globalThis, "localStorage"); };
+export function withHeadlessPageStorage<T>(run: () => Promise<T>, reuseExisting = false): Promise<T> {
+  const result = pageStorageTurn.then(async () => {
+    if (reuseExisting && "localStorage" in globalThis) return run();
+    const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    const items = new Map<string, string>();
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        get length() { return items.size; },
+        key: (index: number) => [...items.keys()][index] ?? null,
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => { items.set(key, String(value)); },
+        removeItem: (key: string) => { items.delete(key); },
+        clear: () => { items.clear(); },
+      },
+    });
+    try {
+      return await run();
+    } finally {
+      if (previous === undefined) Reflect.deleteProperty(globalThis, "localStorage");
+      else Object.defineProperty(globalThis, "localStorage", previous);
+    }
+  });
+  pageStorageTurn = result.then(() => undefined, () => undefined);
+  return result;
 }
 
 /**
@@ -72,12 +86,7 @@ export function freshPageStorage(): () => void {
  * @capability headless-flow play a game's TypeScript proof flow headless in seconds, with typed keys and probe checks
  */
 export async function runFlowHeadless<TProbe extends ProbeReadings>(flow: HeadlessProofFlow<TProbe>, options: HeadlessFlowOptions = {}): Promise<FlowRunReport> {
-  const unstore = freshPageStorage();
-  try {
-    return await playFlowHeadless(flow, options);
-  } finally {
-    unstore();
-  }
+  return withHeadlessPageStorage(() => playFlowHeadless(flow, options), true);
 }
 
 async function playFlowHeadless<TProbe extends ProbeReadings>(flow: HeadlessProofFlow<TProbe>, options: HeadlessFlowOptions): Promise<FlowRunReport> {

@@ -2,7 +2,7 @@ import type { ProbeReadings } from "@jgengine/core/game/playableGame";
 import { teleportPlayer } from "@jgengine/core/movement/teleport";
 import { FLOW_PRESS_MS, FLOW_WAIT_MS, flowKeyList, type FlowCommandResult, type FlowHold, type FlowKeys, type ProbeCheck } from "@jgengine/core/play/flow";
 import { createFlowStepper, runFlowReport, type FlowRunReport } from "@jgengine/core/play/flowSteps";
-import { bootCaptureState, freshPageStorage } from "@jgengine/core/play/headlessFlow.view";
+import { bootCaptureState, withHeadlessPageStorage } from "@jgengine/core/play/headlessFlow.view";
 import { createHeadlessKeys } from "@jgengine/core/play/headlessKeys";
 import { createPlaySession } from "@jgengine/core/play/playSession";
 import { aliasContext } from "@jgengine/core/runtime/contextIdentity";
@@ -44,12 +44,7 @@ const keysLabel = (keys: FlowKeys): string => flowKeyList(keys).join("+");
  * @capability suite-proof-run run a game suite proof headless and refuse a proof whose outcome came from setup or a cheat
  */
 export async function runSuiteProof<TProbe extends ProbeReadings>(proof: SuiteProof<TProbe>, options: SuiteProofRunOptions = {}): Promise<SuiteProofRun> {
-  const unstore = freshPageStorage();
-  try {
-    return await playSuiteProof(proof, options);
-  } finally {
-    unstore();
-  }
+  return withHeadlessPageStorage(() => playSuiteProof(proof, options));
 }
 
 async function playSuiteProof<TProbe extends ProbeReadings>(proof: SuiteProof<TProbe>, options: SuiteProofRunOptions): Promise<SuiteProofRun> {

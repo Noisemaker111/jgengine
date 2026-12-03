@@ -44,6 +44,7 @@ export const proof = (expected: number) => defineProof(defineGame({
       const result = Bun.spawnSync([process.execPath, "test", testFile], {
         cwd: root,
         env: { ...env, [SUITE_RUN_OUT_ENV]: runOut },
+        timeout: 8_000,
       });
       return { code: result.exitCode, output: result.stdout.toString() + result.stderr.toString() };
     };
