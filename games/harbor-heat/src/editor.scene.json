@@ -4858,6 +4858,227 @@
       "meta": {
         "tags": "florist"
       }
+    },
+    {
+      "id": "pizza-counter",
+      "kind": "poi",
+      "position": {
+        "x": -198.75,
+        "y": 0,
+        "z": 36.5
+      },
+      "label": "Vell’s order counter"
+    },
+    {
+      "id": "pizza-counter-fixture",
+      "kind": "prop",
+      "position": {
+        "x": -201.45,
+        "y": 0,
+        "z": 36.5
+      },
+      "rotationY": 1.5707963267948966,
+      "label": "Vell’s order counter • fixture",
+      "catalogId": "obj_pizza_counter"
+    },
+    {
+      "id": "pizza-prep",
+      "kind": "poi",
+      "position": {
+        "x": -198.75,
+        "y": 0,
+        "z": 39.1
+      },
+      "label": "Dough & toppings bench"
+    },
+    {
+      "id": "pizza-prep-fixture",
+      "kind": "prop",
+      "position": {
+        "x": -201.45,
+        "y": 0,
+        "z": 39.1
+      },
+      "rotationY": 1.5707963267948966,
+      "label": "Dough & toppings bench • fixture",
+      "catalogId": "obj_pizza_prep"
+    },
+    {
+      "id": "pizza-oven",
+      "kind": "poi",
+      "position": {
+        "x": -198.75,
+        "y": 0,
+        "z": 41.7
+      },
+      "label": "Brick deck oven"
+    },
+    {
+      "id": "pizza-oven-fixture",
+      "kind": "prop",
+      "position": {
+        "x": -201.45,
+        "y": 0,
+        "z": 41.7
+      },
+      "rotationY": 1.5707963267948966,
+      "label": "Brick deck oven • fixture",
+      "catalogId": "obj_pizza_oven"
+    },
+    {
+      "id": "pizza-pass",
+      "kind": "poi",
+      "position": {
+        "x": -198.75,
+        "y": 0,
+        "z": 44.3
+      },
+      "label": "Boxing pass"
+    },
+    {
+      "id": "pizza-pass-fixture",
+      "kind": "prop",
+      "position": {
+        "x": -201.45,
+        "y": 0,
+        "z": 44.3
+      },
+      "rotationY": 1.5707963267948966,
+      "label": "Boxing pass • fixture",
+      "catalogId": "obj_pizza_pass"
+    },
+    {
+      "id": "pizza-rack",
+      "kind": "poi",
+      "position": {
+        "x": -198.75,
+        "y": 0,
+        "z": 46.9
+      },
+      "label": "Dispatch warming rack"
+    },
+    {
+      "id": "pizza-rack-fixture",
+      "kind": "prop",
+      "position": {
+        "x": -201.45,
+        "y": 0,
+        "z": 46.9
+      },
+      "rotationY": 1.5707963267948966,
+      "label": "Dispatch warming rack • fixture",
+      "catalogId": "obj_pizza_rack"
+    },
+    {
+      "id": "pizza-canopy",
+      "kind": "prop",
+      "position": {
+        "x": -201.45,
+        "y": 0,
+        "z": 41.7
+      },
+      "rotationY": 1.5707963267948966,
+      "label": "Vell’s Boardwalk Pizzeria • canopy",
+      "catalogId": "obj_pizza_canopy"
+    },
+    {
+      "id": "pizza-bike",
+      "kind": "poi",
+      "position": {
+        "x": -199.2,
+        "y": 0,
+        "z": 52.2
+      },
+      "rotationY": 0,
+      "label": "Vell’s delivery bicycle"
+    },
+    {
+      "id": "pizza-scooter",
+      "kind": "poi",
+      "position": {
+        "x": -196.3,
+        "y": 0,
+        "z": 52.2
+      },
+      "rotationY": 0,
+      "label": "Vespetta scooter rental"
+    },
+    {
+      "id": "pizza-drop-boardwalk",
+      "kind": "poi",
+      "position": {
+        "x": -190,
+        "y": 0,
+        "z": 64
+      },
+      "label": "Boardwalk Lifeguards"
+    },
+    {
+      "id": "pizza-drop-boardwalk-landmark",
+      "kind": "prop",
+      "position": {
+        "x": -191.7,
+        "y": 0,
+        "z": 64
+      },
+      "rotationY": 1.5707963267948966,
+      "label": "Boardwalk Lifeguards • handoff sign",
+      "catalogId": "obj_pizza_drop_boardwalk"
+    },
+    {
+      "id": "pizza-drop-pier",
+      "kind": "poi",
+      "position": {
+        "x": -205,
+        "y": 0,
+        "z": 2
+      },
+      "label": "Pier Steps"
+    },
+    {
+      "id": "pizza-drop-pier-landmark",
+      "kind": "prop",
+      "position": {
+        "x": -206.6,
+        "y": 0,
+        "z": 0.9
+      },
+      "rotationY": 0.7853981633974483,
+      "label": "Pier Steps • handoff sign",
+      "catalogId": "obj_pizza_drop_pier"
+    },
+    {
+      "id": "pizza-drop-market",
+      "kind": "poi",
+      "position": {
+        "x": -206,
+        "y": 0,
+        "z": 90
+      },
+      "label": "Boardwalk Market"
+    },
+    {
+      "id": "pizza-drop-market-landmark",
+      "kind": "prop",
+      "position": {
+        "x": -207.7,
+        "y": 0,
+        "z": 91.2
+      },
+      "rotationY": 2.356194490192345,
+      "label": "Boardwalk Market • handoff sign",
+      "catalogId": "obj_pizza_drop_market"
+    },
+    {
+      "id": "pizza-start",
+      "kind": "poi",
+      "position": {
+        "x": -193.2,
+        "y": 0,
+        "z": 32.5
+      },
+      "rotationY": -0.75,
+      "label": "Vell’s opening position"
     }
   ],
   "volumes": [

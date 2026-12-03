@@ -18,25 +18,13 @@
     "probes": {
       "@jgengine/core/audio/audioProbe.view": [
         "window:audio"
-      ],
-      "@jgengine/core/economy/transactionLedger": [
-        "harbor.ledger"
-      ],
-      "@jgengine/core/nav/traffic": [
-        "harbor.traffic"
-      ],
-      "@jgengine/core/save/saveDocument": [
-        "harbor.save"
-      ],
-      "@jgengine/core/sim/offScreen": [
-        "harbor.residents"
       ]
     }
   },
   "suite": {
     "genres": [
       "open-world",
-      "racing"
+      "tycoon"
     ]
   },
   "assetBuild": {

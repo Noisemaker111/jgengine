@@ -23,7 +23,7 @@ owns the discovery, upstream implementation, adoption and verification workflow.
 | Scrap Signal | `scrap-signal` | Looter-shooter |
 | Do Not Disturb | `beacon-bastion` | Humans-vs-technology tower defense |
 | Deepward | `deepward` | First-person extraction slice: salvage, pack, return and bank |
-| Harbor Heat | `harbor-heat` | Coastal courier and crew adventure |
+| Harbor Heat | `harbor-heat` | Boardwalk pizza shop and delivery |
 | Drift Foundry | `drift-foundry` | Physics racer |
 | Wildwire | `fernwild` | Robot-taming survival on a feral machine island |
 | LLMville | `llmville` | Shared-world AI-lab tycoon on a Convex backend (accounts, multiplayer); production still deploys from its old repo |

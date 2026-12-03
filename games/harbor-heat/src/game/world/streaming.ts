@@ -45,7 +45,7 @@ function focus(ctx: GameContext): StreamFocus {
  * the scene (saved, same ids) and the fixed cast there freezes, both coming back a few per tick as
  * the player nears. The renderer draws each away block as its far proxy.
  */
-export function setupStreaming(ctx: GameContext): void {
+export function setupStreaming(ctx: GameContext, warmRadius: number = STREAMING.warmRadius): void {
   disposeStreaming(ctx);
   const objects = createCellContent({ rule: "despawn", adapter: sceneObjectCells(ctx.scene.object), restoresPerStep: RESTORES_PER_STEP });
   const cast = createCellContent({
@@ -56,6 +56,7 @@ export function setupStreaming(ctx: GameContext): void {
   });
   const streaming = createCellStreaming({
     ...STREAMING,
+    warmRadius,
     area: { min: [-WORLD_W / 2, -WORLD_D / 2], max: [WORLD_W / 2, WORLD_D / 2] },
     cellSize: CELL,
     content: [objects, cast],
