@@ -9,8 +9,14 @@ description: Build game-owned Rune UI from native layout, live bindings, interac
 
 Game UI draws through Rune. Use the engine JSX runtime. No React, Solid, game CSS, class names, style strings or DOM
 elements. Start a TSX file with `/** @jsxImportSource @jgengine/core/ui/jsx */`.
-The engine supplies primitives, not finished screens, HUDs, bars or inventories.
+The engine supplies primitives and a themed game UI kit, not finished screens or inventories.
 Games own their composition, words, visual identity and game-specific panels.
+
+Every game HUD and menu composes the Rune game UI kit (`@jgengine/core/ui/game/parts.view`:
+`Plate`, `GameButton`, `FramedMeter`, `Dial`, `Ticket`, `Stamp`, `Banner`, `WorldTag`, ...) under
+`GameSkinRoot` with one game-owned `GameSkin`. Read [docs/game-ui.md](../../../docs/game-ui.md)
+before building or reviewing a screen: no cards, no system fonts, buttons with weight, readouts
+before sentences, world labels in the world, and both desktop and 377 px checked.
 
 Import rendered primitives from `@jgengine/core/ui/rune/primitives.view` and
 models/bindings from `@jgengine/core/ui/rune/primitives`.
