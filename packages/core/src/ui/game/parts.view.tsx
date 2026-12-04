@@ -102,7 +102,7 @@ export function KeyCap({ keyName, size = 20 }: { keyName: string; size?: number 
 
 export type ButtonTone = "primary" | "secondary" | "danger" | "quiet";
 
-export interface GameButtonProps extends Omit<RuneViewProps, "children"> {
+export interface GameButtonProps extends Omit<RuneViewProps, "children" | "size" | "label"> {
   label: Live<string>;
   /** A second line under the label: a cost, a count, why it is locked. */
   detail?: Live<string>;
@@ -135,7 +135,7 @@ export function GameButton({ label, detail, icon, keyName, tone = "secondary", s
   const base = locked ? colors.track : tone === "primary" ? colors.accent : tone === "danger" ? colors.bad : tone === "quiet" ? "#00000000" : colors.button;
   const ink = locked ? colors.inkDim : tone === "primary" ? colors.accentInk : tone === "danger" ? colors.ink : tone === "quiet" ? colors.ink : colors.buttonInk;
   const cap = h * 0.32;
-  return <RuneAction {...view} {...(command === undefined ? {} : locked ? {} : { command })}
+  return <RuneAction {...view} {...(typeof label === "string" ? { label } : {})} {...(command === undefined ? {} : locked ? {} : { command })}
     run={() => { pressed.count = presses + 1; setPresses(pressed.count); play(locked ? "deny" : cue ?? (tone === "primary" ? "confirm" : "click")); if (!locked) run?.(); }}
     onHover={inside => { setHover(inside); if (inside && !locked) play("hover"); }}
     layout="row" gap={8} items="center" justify="center" minHeight={h + lip} padding={[0, cap + 14, lip, cap + 14]} scale={thunk}>
