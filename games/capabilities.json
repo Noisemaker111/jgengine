@@ -4440,6 +4440,16 @@
       "intent": "declare a composable capability with its own schedule and lifecycle"
     },
     {
+      "id": "game-ui-kit",
+      "packages": [
+        "@jgengine/core"
+      ],
+      "module": "@jgengine/core/ui/game/parts.view",
+      "gameFacing": false,
+      "probe": null,
+      "intent": "Rune game HUD parts (cut plates, weighty buttons, framed meters, dials, tickets, stamps, banners, world tags) themed by one GameSkin"
+    },
+    {
       "id": "gamepad-input",
       "packages": [
         "@jgengine/core"

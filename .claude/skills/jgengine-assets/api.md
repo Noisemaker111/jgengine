@@ -180,7 +180,7 @@
 ## @jgengine/assets/catalogs/fontLibrary
 
 - `FONT_DIR` (const): const FONT_DIR: "fonts" — Where a game serves fonts from, relative to `public/`.
-- `FONT_LIBRARY` (const): const FONT_LIBRARY: readonly [{ readonly id: "alegreya"; readonly family: "Alegreya"; readonly role: "body"; readonly moods: readonly ["fantasy", "historical", "cozy"]; readonly author: "Juan Pablo del Peral"; readonly package: "alegreya"; }, { readonly id: "bangers"; readonly family: "Bangers"; rea… — The shipped font families, each a display or a body face.
+- `FONT_LIBRARY` (const): const FONT_LIBRARY: readonly [{ readonly id: "alegreya"; readonly family: "Alegreya"; readonly role: "body"; readonly moods: readonly ["fantasy", "historical", "cozy"]; readonly author: "Juan Pablo del Peral"; readonly package: "alegreya"; }, { readonly id: "baloo-2"; readonly family: "Baloo 2"; rea… — The shipped font families, each a display or a body face.
 - `FONT_LICENSE` (const): const FONT_LICENSE: "OFL-1.1" — Licence of every shipped family.
 - `FONT_PACKAGE_VERSION` (const): const FONT_PACKAGE_VERSION: "5.3.0" — The Fontsource release every file is taken from.
 - `FontEntry` (interface): interface FontEntry — One curated OFL family, shipped as its Latin 400 woff2 file.
@@ -190,7 +190,7 @@
 
 ## @jgengine/assets/catalogs/fonts
 
-- `FONT_LIBRARY` (const): const FONT_LIBRARY: readonly [{ readonly id: "alegreya"; readonly family: "Alegreya"; readonly role: "body"; readonly moods: readonly ["fantasy", "historical", "cozy"]; readonly author: "Juan Pablo del Peral"; readonly package: "alegreya"; }, { readonly id: "bangers"; readonly family: "Bangers"; rea… — The shipped font families, each a display or a body face.
+- `FONT_LIBRARY` (const): const FONT_LIBRARY: readonly [{ readonly id: "alegreya"; readonly family: "Alegreya"; readonly role: "body"; readonly moods: readonly ["fantasy", "historical", "cozy"]; readonly author: "Juan Pablo del Peral"; readonly package: "alegreya"; }, { readonly id: "baloo-2"; readonly family: "Baloo 2"; rea… — The shipped font families, each a display or a body face.
 
 ## @jgengine/assets/catalogs/grades
 
