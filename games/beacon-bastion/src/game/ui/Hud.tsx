@@ -47,8 +47,10 @@ function objective(ctx: GameContext): string {
   if (step === 1 && session.selectedTowerId !== null) return PLACE_GOAL;
   if (step !== 0) return OPENING_GOAL[step - 1]!;
   const alive = activeCreepCount(), cheapest = cheapestHire(ctx, hiredTrades(campaign.read(ctx)));
-  if (alive === 0 && cheapest !== null && num(ctx, "keep.gold") >= cheapest) return "Hire another worker";
+  const releasing = keep.of(ctx).fact("keep.wave_ready") !== true && !session.encounter.view().done;
   if (alive > 0) return `${alive} gadget${alive === 1 ? "" : "s"} left`;
+  if (releasing) return "Tech incoming";
+  if (cheapest !== null && num(ctx, "keep.gold") >= cheapest) return "Hire another worker";
   return "Street clear";
 }
 
