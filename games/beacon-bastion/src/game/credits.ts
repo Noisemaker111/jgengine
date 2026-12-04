@@ -26,7 +26,7 @@ const AUTHORED = {
       ],
     },
   ],
-  notice: "Fonts: Lilita One (Juan Montoreano) and Nunito (Vernon Adams, Jacques Le Bailly), SIL OFL 1.1. Every model pack above is used under the license it is listed with.",
+  notice: "Every model pack above is used under the license it is listed with.",
 };
 
 export const BEACON_CREDITS = mergeCredits(

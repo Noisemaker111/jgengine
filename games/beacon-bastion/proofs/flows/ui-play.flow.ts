@@ -54,7 +54,7 @@ export default defineFlow(game, {
     await f.see(/kept on maple street/i, { timeoutMs: 90000, note: "the door hanger writes the street (its thumbnail render is slow on software GL)" });
     await f.click("Back to work");
     await f.see(/gadgets? left|street clear|tech incoming/i, { timeoutMs: 10000 });
-    await f.click("Pause the day");
+    await f.click("Pause");
     await f.see(/clock out/i, { timeoutMs: 20000, note: "the HUD's pause button opens the door hanger too" });
     await f.click("Clock out to title");
     await f.see(/continue/i, { timeoutMs: 90000, note: "clocking out saves the street (a slow thumbnail on software GL) and returns to the title" });

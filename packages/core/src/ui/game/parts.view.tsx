@@ -69,11 +69,11 @@ export function Plate({ title, tone = "face", padding = 14, gap = 8, children, .
   const face = tone === "accent" ? colors.accent : tone === "paper" ? colors.paper : tone === "dark" ? colors.lip : colors.face;
   const edge = tone === "paper" ? colors.paperInk : colors.edge;
   const lip = tone === "dark" ? 0 : skin.lip, e = skin.edge, c = skin.corner;
-  return <RuneView {...view} layout="row" items="stretch" padding={[padding + e, padding + e, padding + e + lip, padding + e]}>
+  return <RuneView {...view} layout="stack" items="stretch" padding={[padding + e, padding + e, padding + e + lip, padding + e]}>
     {lip > 0 ? <CutFill cut={skin.cut} size={c} color={colors.lip} pin={[0, lip, 0, 0]} /> : null}
     <CutFill cut={skin.cut} size={c} color={edge} pin={[0, 0, 0, lip]} />
     <CutFill cut={skin.cut} size={c - e * 0.6} color={face} pin={[e, e, e, lip + e]} />
-    <RuneView gap={gap} grow={1}>
+    <RuneView gap={gap}>
       {title === undefined ? null : <Tab text={title} />}
       {children}
     </RuneView>
