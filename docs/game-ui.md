@@ -17,7 +17,7 @@ rules that kit follows and the rules each game's composition has to follow too.
    translucent fill. Put lists of choices on `Ticket`s (hire slips, orders, wave tickets), not in
    stacks of identical boxes.
 3. **Buttons have weight.** Use a `GameButton`. It has a shaped face on a lip, lifts when hovered,
-   thunks when pressed, makes a sound for both and shows a `KeyCap` for its key. A locked button
+   thunks when pressed, makes a sound for both and shows a `KeyCap` for the key the game binds to it. A locked button
    stays visible, says why it's locked in its `detail` line, and plays `deny` when pressed.
 4. **Readouts before sentences.** Show a state as a `FramedMeter`, a `Dial`, `Pips` or a `Readout`
    with an icon. Explain it in words only if the shape can't. A HUD line is three to six words.
@@ -75,7 +75,7 @@ export function Hud({ skin, ctx, health }: { skin: GameSkin; ctx: GameContext; h
 
 | Part | Use it for |
 | --- | --- |
-| `Plate` | Any panel: a HUD block, a menu column, a dialog. `title` hangs a `Tab`, and `tone` picks `face`, `accent`, `paper` or `dark`. |
+| `Plate` | Any panel: a HUD block, a menu column, a dialog. `title` opens it with a `Tab`, and `tone` picks `face`, `accent`, `paper` or `dark`. |
 | `Tab` | A section name or a short tag on an accent strip. |
 | `GameButton` | Every press: `primary` (the one verb), `secondary`, `danger`, `quiet` (back, close). Sizes are `sm`, `md` and `lg`. |
 | `KeyCap` | The key or pad button for an action. |
@@ -89,7 +89,7 @@ export function Hud({ skin, ctx, health }: { skin: GameSkin; ctx: GameContext; h
 | `WorldTag` | A label pinned to an entity or a world point through the root's `project`. |
 
 Each part binds to the game's getters at its leaves, so a value change never re-renders a
-component. Bind a part to an existing getter or subscribed slice. Don't copy state into it.
+component (hover and press are the button's own state). Bind a part to an existing getter or subscribed slice. Don't copy state into it.
 
 ## Do and don't
 
