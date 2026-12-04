@@ -106,7 +106,7 @@ function SeasonMap({ target, setTarget }: { target: MapId; setTarget: (id: MapId
   const here = activeMap(), progress = seasonProgress(state);
   return <RuneView gap={6} label="Season map">
     <Row justify="between" gap={8}>
-      <Label color={GOLD}>{progress.held === progress.total ? "Season kept" : `Season · ${progress.held}/${progress.total} held`}</Label>
+      <Label color={GOLD}>{progress.held === progress.total ? "The season is kept" : `The season · ${progress.held}/${progress.total} held`}</Label>
       <Text textStyle="small">Pick tomorrow's district</Text>
     </Row>
     <RuneView layout="grid" columns={MAP_IDS.length} responsive={{ phone: { columns: 1 } }} gap={8}>
