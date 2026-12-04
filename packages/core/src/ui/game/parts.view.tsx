@@ -62,7 +62,7 @@ export type PlateTone = "face" | "accent" | "paper" | "dark";
 
 /**
  * The kit's panel: a cut-cornered plate with an edge and a solid lip, never a rounded card. `title`
- * hangs a tab off its top edge; `tone` swaps the face for the accent, paper, or a darker inset.
+ * opens it with a `Tab`; `tone` swaps the face for the accent, paper, or a darker inset.
  */
 export function Plate({ title, tone = "face", padding = 14, gap = 8, children, ...view }: Omit<RuneViewProps, "padding"> & { title?: string; tone?: PlateTone; padding?: number }) {
   const skin = useGameSkin(), { colors } = skin;
@@ -107,7 +107,7 @@ export interface GameButtonProps extends Omit<RuneViewProps, "children" | "size"
   /** A second line under the label: a cost, a count, why it is locked. */
   detail?: Live<string>;
   icon?: string;
-  /** The key that also presses it, drawn as a keycap. */
+  /** The key the game binds to the same action, drawn as a keycap; the kit draws it, the game's input binds it. */
   keyName?: string;
   tone?: ButtonTone;
   /** `lg` is a menu's main verb; `sm` a HUD chip. */
@@ -126,7 +126,7 @@ export interface GameButtonProps extends Omit<RuneViewProps, "children" | "size"
 export function GameButton({ label, detail, icon, keyName, tone = "secondary", size = "md", run, command, cue, disabled, ...view }: GameButtonProps) {
   const skin = useGameSkin(), { colors } = skin, play = useUiCue();
   const [hover, setHover] = useState(false);
-  const [presses, setPresses] = useState(0);
+  const [, setPresses] = useState(0);
   const pressed = useMemo(() => ({ count: 0 }), []);
   const thunk = useMemo(() => popScale(() => pressed.count, -0.06, 160), [pressed]);
   const locked = disabled === true || (disabled !== undefined && typeof disabled !== "boolean" && readLive(disabled));
@@ -135,8 +135,8 @@ export function GameButton({ label, detail, icon, keyName, tone = "secondary", s
   const base = locked ? colors.track : tone === "primary" ? colors.accent : tone === "danger" ? colors.bad : tone === "quiet" ? "#00000000" : colors.button;
   const ink = locked ? colors.inkDim : tone === "primary" ? colors.accentInk : tone === "danger" ? colors.ink : tone === "quiet" ? colors.ink : colors.buttonInk;
   const cap = h * 0.32;
-  return <RuneAction {...view} {...(typeof label === "string" ? { label } : {})} {...(command === undefined ? {} : locked ? {} : { command })}
-    run={() => { pressed.count = presses + 1; setPresses(pressed.count); play(locked ? "deny" : cue ?? (tone === "primary" ? "confirm" : "click")); if (!locked) run?.(); }}
+  return <RuneAction {...view} label={readLive(label)} {...(command === undefined ? {} : locked ? {} : { command })}
+    run={() => { pressed.count += 1; setPresses(pressed.count); play(locked ? "deny" : cue ?? (tone === "primary" ? "confirm" : "click")); if (!locked) run?.(); }}
     onHover={inside => { setHover(inside); if (inside && !locked) play("hover"); }}
     layout="row" gap={8} items="center" justify="center" minHeight={h + lip} padding={[0, cap + 14, lip, cap + 14]} scale={thunk}>
     {lip > 0 ? <StripFill ends={skin.ends} cap={cap} color={colors.lip} pin={[0, lip, 0, 0]} /> : null}
@@ -183,7 +183,7 @@ export interface FramedMeterProps {
 export function FramedMeter({ value, max, color, label, icon, width = 220, height = 16, segments = 0, numbers = false }: FramedMeterProps) {
   const skin = useGameSkin(), { colors } = skin;
   const fraction = () => fillFraction(value(), max());
-  const lag = useMemo(() => runeTween(fraction, 650), []);
+  const lag = useMemo(() => runeTween(fraction, 650), [value, max]);
   const fill = typeof color === "string" ? color : bind(() => color(fraction()));
   const frame = 3, capSize = height + frame * 2 + 8;
   const text = numbers === false ? undefined : bind(() => typeof numbers === "function" ? numbers(value(), max()) : `${Math.ceil(value())} / ${Math.round(max())}`);
@@ -204,11 +204,9 @@ export function FramedMeter({ value, max, color, label, icon, width = 220, heigh
           {segments > 1 ? <RuneView pin={[0, 0, 0, 0]} layout="row" justify="between">
             {Array.from({ length: segments + 1 }, () => <RuneView width={2} height={height} fill={colors.edge} />)}
           </RuneView> : null}
-          {text === undefined ? null : <RuneView pin={[0, 0, 6, 0]} items="end" justify="center">
-            <RuneLabel value={text} family={skin.fonts.numeric ?? skin.fonts.display} size={Math.max(10, height - 3)} color={colors.ink} />
-          </RuneView>}
         </RuneView>
       </RuneView>
+      {text === undefined ? null : <RuneLabel value={text} family={skin.fonts.numeric ?? skin.fonts.display} size={Math.max(12, height)} color={colors.ink} padding={[0, 0, 0, 6]} />}
     </RuneView>
   </RuneView>;
 }
@@ -271,9 +269,9 @@ export function Ticket({ stub, stamp, children, width, run, disabled, ...view }:
     <RuneView grow={1} gap={4} padding={[8, 10, 8, stub === undefined ? 12 : 8]}>{children}</RuneView>
     {stamp === undefined ? null : <RuneView pin={[null, 4, 6, null]}><Stamp text={stamp.text} {...(stamp.color === undefined ? {} : { color: stamp.color })} /></RuneView>}
   </>;
-  const frame = { ...view, ...(width === undefined ? {} : { width }), layout: "row" as const, items: "stretch" as const, padding: [0, 0, lip, 0] as const, color: colors.paperInk };
-  if (run === undefined) return <RuneView {...frame}>{body}</RuneView>;
   const locked = disabled === true;
+  const frame = { ...view, ...(width === undefined ? {} : { width }), layout: "row" as const, items: "stretch" as const, padding: [0, 0, lip, 0] as const, color: colors.paperInk, ...(locked ? { opacity: 0.72 } : {}) };
+  if (run === undefined) return <RuneView {...frame}>{body}</RuneView>;
   return <RuneAction {...frame} run={() => { play(locked ? "deny" : "click"); if (!locked) run(); }} onHover={inside => { if (inside && !locked) play("hover"); }}
     {...(disabled === undefined ? {} : { disabled })}>{body}</RuneAction>;
 }
@@ -291,8 +289,8 @@ export function Stamp({ text, color, size = 13 }: { text: Live<string>; color?: 
 /** An icon and a big number that counts to its new value and pops when it changes: money, score, ammo. */
 export function Readout({ value, format = n => String(Math.round(n)), icon, iconColor, label, size = 28 }: { value: () => number; format?: (value: number) => string; icon?: string; iconColor?: RuneColor; label?: string; size?: number }) {
   const skin = useGameSkin();
-  const shown = useMemo(() => runeTween(value, 420), []);
-  const scale = useMemo(() => popScale(value), []);
+  const shown = useMemo(() => runeTween(value, 420), [value]);
+  const scale = useMemo(() => popScale(value), [value]);
   return <RuneView layout="row" gap={6} items="center">
     {icon === undefined ? null : <RuneGlyph artwork={icon} size={Math.round(size * 0.9)} color={iconColor ?? skin.colors.accent} scale={scale} />}
     <RuneView gap={0}>
@@ -311,7 +309,7 @@ export function Banner({ text, sub, tone = "accent" }: { text: Live<string>; sub
   const fill = tone === "bad" ? colors.bad : tone === "good" ? colors.good : colors.accent;
   const ink = tone === "accent" ? colors.accentInk : colors.ink;
   const h = 58, lip = Math.max(3, skin.lip), cap = 30;
-  return <RuneView items="center" gap={4}>
+  return <RuneView items="center" gap={4} role="status" label={readLive(text)}>
     <RuneView layout="row" items="center" justify="center" minHeight={h + lip} padding={[0, cap + 18, lip, cap + 18]}>
       <StripFill ends="swallow" cap={cap} color={colors.lip} pin={[0, lip, 0, 0]} />
       <StripFill ends="swallow" cap={cap} color={fill} pin={[0, 0, 0, lip]} />
