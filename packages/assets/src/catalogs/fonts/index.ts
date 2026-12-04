@@ -11,13 +11,11 @@ import cinzel from "./cinzel";
 import crimsonPro from "./crimson-pro";
 import fredoka from "./fredoka";
 import imFellEnglishSc from "./im-fell-english-sc";
-import inter from "./inter";
 import lilitaOne from "./lilita-one";
 import nunito from "./nunito";
 import orbitron from "./orbitron";
 import oswald from "./oswald";
 import rajdhani from "./rajdhani";
-import roboto from "./roboto";
 import russoOne from "./russo-one";
 import sairaCondensed from "./saira-condensed";
 import sairaStencilOne from "./saira-stencil-one";
@@ -39,13 +37,11 @@ export const FONT_LIBRARY = [
   crimsonPro,
   fredoka,
   imFellEnglishSc,
-  inter,
   lilitaOne,
   nunito,
   orbitron,
   oswald,
   rajdhani,
-  roboto,
   russoOne,
   sairaCondensed,
   sairaStencilOne,
