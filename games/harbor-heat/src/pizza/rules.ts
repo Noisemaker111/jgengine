@@ -58,6 +58,7 @@ export interface ShopState {
   reviews: number[];
   nextOrder: number;
   nextRoute: number;
+  crewSeats?: number;
 }
 
 export type ShopAction =
@@ -94,11 +95,17 @@ function offer(state: ShopState, route: (typeof routes)[number], consignment = f
 
 function refillOffers(state: ShopState): void {
   let open = state.orders.filter((order) => !terminal(order)).length;
-  while (open < (state.delivered === 0 ? 1 : 2)) {
+  const slots = state.delivered === 0 ? 1 : (state.crewSeats ?? 1) + 1;
+  while (open < slots) {
     const route = state.delivered === 0 ? routes[0] : routes[state.nextRoute++ % routes.length]!;
     state.orders.push(offer(state, route));
     open++;
   }
+}
+
+export function setShopCrewSize(state: ShopState, seats: number): void {
+  state.crewSeats = Math.max(1, Math.min(4, seats));
+  refillOffers(state);
 }
 
 export function createShop(): ShopState {
