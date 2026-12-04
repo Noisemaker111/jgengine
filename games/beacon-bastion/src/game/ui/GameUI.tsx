@@ -86,7 +86,7 @@ function PlayHud() {
   const open = useGameStore((c) => keep.of(c).fact("keep.wave_started") === true);
   const inspecting = useGameStore(() => session.inspectedTowerId !== null);
   const [hall, setHall] = useState(false);
-  const pause = <GameButton size="sm" tone="quiet" icon={icon("pause")} label="Pause" run={() => pauseRun(ctx)} />;
+  const pause = <GameButton size="sm" tone="secondary" icon={icon("pause")} label="Pause" run={() => pauseRun(ctx)} />;
   if (phone) return <>
     <LandmarkSigns />
     <SpeechBubbles />

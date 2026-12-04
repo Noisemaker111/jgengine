@@ -1,6 +1,5 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
-import { RuneView, RuneWorldAnchor, type RuneProjection } from "@jgengine/core/ui/rune/primitives.view";
-import { bind } from "@jgengine/core/ui/rune/primitives";
+import type { RuneProjection } from "@jgengine/core/ui/rune/primitives.view";
 import { useGameStore } from "@jgengine/core/ui/hooks.view";
 import { useGameContext } from "@jgengine/core/ui/provider.view";
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
@@ -8,14 +7,14 @@ import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import { BUBBLE_RULE, session, type SpeechBubble } from "../session";
 import { WORKER_HEIGHT } from "../models";
 import { WorldTag } from "@jgengine/core/ui/game/parts.view";
-import { DND_SKIN, INK, Text } from "./look";
+import { DND_SKIN, INK, PAPER_INK, Text } from "./look";
 import { BUILDING_MARKERS } from "../../editorLayers";
 
 /**
- * Comic speech bubbles drawn by Rune over the street: a worker's voice line in a cream bubble, a
- * gadget's ping in an electric-blue one. They are UI, so they always draw over the world and never
+ * Speech slips drawn by Rune over the street: a worker's voice line on a paper slip, a gadget's ping
+ * on a hot-pink one. They are UI, so they always draw over the world and never
  * behind a mesh. Each anchors to its speaker through the camera projection the scene shares
- * (`townProjection`), pops in, holds, and fades.
+ * (`townProjection`), holds while the line is said, then clears.
  */
 
 /** The live world→screen projection, handed over by the scene (`world/WorldOverlay.tsx`). */
@@ -44,16 +43,13 @@ function shownBubbles(now: number): SpeechBubble[] {
 }
 
 function Bubble({ bubble, stack }: { bubble: SpeechBubble; stack: number }) {
-  const ctx = useGameContext();
   const voice = bubble.kind === "voice";
-  const age = () => ctx.time.now() - bubble.born;
-  const opacity = bind(() => Math.max(0, Math.min(1, age() / 0.12, (BUBBLE_RULE.seconds - age()) / 0.4)));
-  return <RuneWorldAnchor entity={bubble.at} offset={[0, LIFT[bubble.kind], 0]}>
-    <RuneView x={-24} y={-34 - stack * 34} opacity={opacity} padding={voice ? [5, 10, 6, 10] : [3, 8, 4, 8]} radius={12} maxWidth={voice ? 230 : 180}
-      fill={voice ? "#fff8ea" : "#3a8aff"} border={{ width: 2, color: voice ? "#2a2a34" : "#0f2a5a" }} shadow={{ y: 2, blur: 4, color: "#00000060" }}>
-      <Text size={voice ? 14 : 12} weight={800} color={voice ? "#2a2a34" : "#ffffff"}>{bubble.text}</Text>
-    </RuneView>
-  </RuneWorldAnchor>;
+  const size = voice ? 13 : 12, room = voice ? 210 : 160;
+  const wide = 18 + bubble.text.length * size * 0.56, lines = Math.ceil(wide / room);
+  return <WorldTag entity={bubble.at} offset={[0, LIFT[bubble.kind] + stack * 1.4, 0]} tone={voice ? "paper" : "accent"}
+    width={Math.min(room, Math.ceil(wide)) + 16} height={10 + lines * (size + 5)}>
+    <Text family={DND_SKIN.fonts.body} size={size} align="center" color={voice ? PAPER_INK : DND_SKIN.colors.accentInk}>{bubble.text}</Text>
+  </WorldTag>;
 }
 
 /** Every bubble up right now, re-listed when one is said or expires. */

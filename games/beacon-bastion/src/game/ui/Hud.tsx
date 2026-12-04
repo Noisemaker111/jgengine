@@ -105,16 +105,18 @@ export function WaveCall() {
       {armed ? <Dial size={Math.round(dial * 0.72)} sweep={1} value={() => session.countdown.view().remaining} max={() => Math.max(1, session.countdown.view().total)}
         color={skin.colors.warn} label="Sec" readout={(v) => String(Math.ceil(v))} /> : null}
     </Row>
-    <Tab text={bind(() => objective(ctx))} />
+    <Row gap={0} items="stretch">
+      <Tab text={bind(() => objective(ctx))} />
+      {traits.length === 0 && !flank ? null : <Row gap={5} padding={[0, 8, 0, 6]} fill={skin.colors.lip} label="Next wave">
+        {traits.map((trait) => { const mark = TRAIT_MARK[trait]!; return <RuneView key={trait} tooltip={mark.label} label={mark.label}><Glyph name={mark.glyph} size={14} color={INK} /></RuneView>; })}
+        {flank ? <RuneView tooltip="Some come down the side street" label="Side street"><Glyph name="arrowLeft" size={14} color={INK} /></RuneView> : null}
+      </Row>}
+    </Row>
     {distracted > 0 ? <Row gap={5} label="Distracted workers">
       <Glyph name="phone" size={14} color="#7ab8ff" /><Text textStyle="label" color="#bcdcff">{`${distracted} on phones`}</Text>
     </Row> : null}
     {boss === null ? null : <BossMeter line={boss} />}
     {shown ? <RuneView items="center" gap={4}>
-      {traits.length === 0 && !flank ? null : <Row gap={6} label="Next wave">
-        {traits.map((trait) => { const mark = TRAIT_MARK[trait]!; return <RuneView key={trait} tooltip={mark.label} label={mark.label}><Glyph name={mark.glyph} size={phone ? 15 : 17} color={INK} /></RuneView>; })}
-        {flank ? <RuneView tooltip="Some come down the side street" label="Side street"><Glyph name="arrowLeft" size={phone ? 15 : 17} color={INK} /></RuneView> : null}
-      </Row>}
       <GameButton tone="primary" size={phone ? "md" : "lg"} icon={icon("megaphone")} command={{ name: "wave.send" }}
         label={open ? `Send wave ${nextIndex + 1}` : "Open for business"}
         detail={bind(() => { const bonus = waveOverlapBonus(ctx); return bonus > 0 ? `+$${bonus} early` : ""; })} />
