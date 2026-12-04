@@ -11,6 +11,7 @@ import { SpriteClipPreview } from "@jgengine/core/render/spriteClipPreview.view"
 import { TileLayerPreview } from "@jgengine/core/render/tileLayerPreview.view";
 import { HudSkinPreview } from "@jgengine/core/hud/hudSkinPreview.view";
 import { ScrollRailPreview } from "@jgengine/core/ui/scrollRailPreview.view";
+import { GameUiKitPreview } from "@jgengine/core/ui/game/gameUiPreview.view";
 import { UI_KITS, type UiKitName } from "@jgengine/core/ui/kit/uiKits.view";
 import { UiKitMenuPreview, UiKitPreview, UiKitsPreview } from "@jgengine/core/ui/kit/uiKitsPreview.view";
 
@@ -83,6 +84,8 @@ export const PREVIEW_FIXTURES: Record<string, PreviewFixture> = {
     description: "Game-UI blocks: every frame material and cut, game buttons with each cursor style, and drawn sliders.",
     component: KitFramesPreview,
   },
+  GameUiKit: { name: "GameUiKit", description: "The Rune game UI kit in a warm diner skin: plates, buttons, meters, dials, tickets, stamps, a banner.", component: () => createElement(GameUiKitPreview, { skin: "diner" }) },
+  GameUiKitSalvage: { name: "GameUiKitSalvage", description: "The Rune game UI kit in a machined salvage skin.", component: () => createElement(GameUiKitPreview, { skin: "salvage" }) },
   ...kitFixtures(),
 };
 
