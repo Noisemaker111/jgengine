@@ -7,7 +7,8 @@ import type { GameContext } from "@jgengine/core/runtime/gameContext";
 
 import { BUBBLE_RULE, session, type SpeechBubble } from "../session";
 import { WORKER_HEIGHT } from "../models";
-import { Text } from "./look";
+import { WorldTag } from "@jgengine/core/ui/game/parts.view";
+import { DND_SKIN, INK, Text } from "./look";
 import { BUILDING_MARKERS } from "../../editorLayers";
 
 /**
@@ -66,12 +67,10 @@ export function SpeechBubbles() {
   return <>{shown.map((bubble, index) => <Bubble key={bubble.id} bubble={bubble} stack={stackOf(bubble, index)} />)}</>;
 }
 
-/** The town's landmarks named on painted signs over their roofs: the diner, the school, the library. */
+/** The town's landmarks named on enamel tags pinned over their roofs: the diner, the school, the library. */
 export function LandmarkSigns() {
   return <>{BUILDING_MARKERS.filter((building) => building.sign !== null).map((building) =>
-    <RuneWorldAnchor key={building.id} position={[building.xz[0], 0, building.xz[1]]} offset={[0, 7.2, 0]}>
-      <RuneView x={-40} y={-14} padding={[2, 10, 3, 10]} radius={6} fill="#1f5c5a" border={{ width: 2, color: "#f6e7c1" }}>
-        <Text family="Lilita One" size={13} color="#fff6e6" tracking={1}>{building.sign!}</Text>
-      </RuneView>
-    </RuneWorldAnchor>)}</>;
+    <WorldTag key={building.id} position={[building.xz[0], 0, building.xz[1]]} offset={[0, 7.2, 0]} width={24 + building.sign!.length * 11} height={22}>
+      <Text family={DND_SKIN.fonts.display} size={12} color={INK}>{building.sign!}</Text>
+    </WorldTag>)}</>;
 }

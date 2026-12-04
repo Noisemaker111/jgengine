@@ -24,7 +24,7 @@ import { tickAbilities } from "../combat/cast";
 import { powerDrainNear, sendNotification, spotWorker, workersNear } from "../combat/distraction";
 import { tickHeldPay } from "./heldWavePay";
 import { killBounty } from "./bounty";
-import { tip } from "../tips";
+import { BANNER_KEY, tip } from "../tips";
 
 /** How high a drone (or The Cloud) floats over the street. */
 export const FLIGHT_HEIGHT = 2.4;
@@ -111,6 +111,7 @@ export function sendWave(ctx: GameContext, early = true): void {
   session.updateAt = wave >= UPDATE_RULE.fromWave ? duration * UPDATE_RULE.atShare : null;
   if (bonus > 0) keep.emit(ctx, { kind: "overlap_bonus", scale: bonus });
   deliverMail(ctx);
+  ctx.game.notices.push({ text: `Wave ${wave}\n${session.encounter.waveAt(wave - 1)?.label ?? "Tech incoming"}`, key: BANNER_KEY, ttlMs: 2400, silent: true });
   ctx.game.audio.play("wave");
 }
 

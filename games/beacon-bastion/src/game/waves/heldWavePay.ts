@@ -2,6 +2,7 @@ import type { GameContext } from "@jgengine/core/runtime/gameContext";
 
 import { keep, runEnded } from "../keep";
 import { session } from "../session";
+import { BANNER_KEY } from "../tips";
 
 /**
  * What holding a wave pays, on top of kill bounty. Once a wave has fully arrived and the road is clear,
@@ -41,11 +42,9 @@ export function interestOn(gold: number): number {
   return Math.min(HELD_PAY_RULE.interestMax, Math.floor(Math.max(0, gold) * HELD_PAY_RULE.interestRate));
 }
 
-/** One line for the notice a held wave raises. */
+/** The banner a held wave raises: its headline, then the pay on one short line. */
 export function heldPayLine(wave: number, pay: HeldPay): string {
-  const parts = [`${pay.wages} wages`, `${pay.interest} interest`];
-  if (pay.flawless > 0) parts.push(`${pay.flawless} for full focus`);
-  return `Wave ${wave} held: +${pay.total} cash (${parts.join(", ")})`;
+  return `Wave ${wave} held\n+$${pay.total} pay${pay.flawless > 0 ? " · full focus" : ""}`;
 }
 
 /**
@@ -65,6 +64,6 @@ export function tickHeldPay(ctx: GameContext): void {
   world.set("keep.paid_wave", wave);
   world.set("keep.wave_leaks", 0);
   keep.emit(ctx, { kind: "held_pay", scale: pay.total });
-  ctx.game.notices.push({ text: heldPayLine(wave, pay), ttlMs: 4500 });
+  ctx.game.notices.push({ text: heldPayLine(wave, pay), key: BANNER_KEY, tone: "success", ttlMs: 2600, silent: true });
   ctx.game.audio.play("upgrade");
 }

@@ -60,7 +60,7 @@ export default defineFlow(game, {
     await f.click("Next name");
     await f.click("Double Shift");
     await f.see(/fourth star/i, { note: "the shift's detail line follows the pick" });
-    await f.click("Overtime (endless)");
+    await f.click("Overtime");
     await f.see(/how deep can the town stay present/i, { note: "the run kind's detail line follows the pick" });
     await settle();
     await shot("time-card");
