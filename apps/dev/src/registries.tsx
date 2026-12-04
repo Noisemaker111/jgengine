@@ -13,6 +13,7 @@ import type { CameraRigConfig } from "@jgengine/core/runtime/cameraDirector";
 import type { GameCameraConfig } from "@jgengine/core/game/playableGame";
 import { applyStoredDevtoolsOverrides } from "@jgengine/core/devtools/DevtoolsOverlay.draw";
 import type { UiPreviewScenario } from "@jgengine/core/shell/GameUiPreview.draw";
+import type { GamePlayerShell } from "@jgengine/core/shell/GamePlayerShell.draw";
 import type { GameRegistry, PlayableGame } from "@jgengine/core/shell/registry.draw";
 
 import { CAM, resolvedLook, resolvedLookFrom } from "./appEnv";
@@ -119,19 +120,17 @@ function rigConfigOf(config: GameCameraConfig): CameraRigConfig {
 // (a test or a tool importing this registry) those calls cannot run, so the registry has no Games.
 const hasViteGlob = typeof window !== "undefined";
 
-const gameModules = (hasViteGlob ? import.meta.glob<{
-  game: PlayableGame;
-  uiScenario?: UiPreviewScenario;
-  editorLayers?: import("@jgengine/core/editor/index").EditorLayersInput;
-  editorCatalogs?: import("@jgengine/core/editor/index").EditorCatalogsInput;
-}>("../../../games/*/src/index.tsx") : {});
+export type GameEntry = ComponentType<Pick<Parameters<typeof GamePlayerShell>[0], "playable" | "onContextReady">>;
 
 type GameModule = {
   game: PlayableGame;
+  GameEntry?: GameEntry;
   uiScenario?: UiPreviewScenario;
   editorLayers?: import("@jgengine/core/editor/index").EditorLayersInput;
   editorCatalogs?: import("@jgengine/core/editor/index").EditorCatalogsInput;
 };
+
+const gameModules = (hasViteGlob ? import.meta.glob<GameModule>("../../../games/*/src/index.tsx") : {});
 
 const gameStyleModules = (hasViteGlob ? import.meta.glob<Record<string, unknown>>("../../../games/*/src/style.css") : {});
 
@@ -196,6 +195,10 @@ export const gameLoaders = [
 
 const gameEntries = Object.fromEntries(
   gameLoaders.map(([id, loader]) => [id, () => loader().then((module) => module.game)]),
+);
+
+export const gameEntryRegistry: Partial<Record<string, () => Promise<GameEntry | undefined>>> = Object.fromEntries(
+  gameLoaders.map(([id, load]) => [id, () => load().then((module) => module.GameEntry)]),
 );
 
 const editorSceneModules = (hasViteGlob ? import.meta.glob<{ default: unknown }>(
@@ -355,6 +358,4 @@ export const previewLoaders = {
     ? {}
     : { [servedGame.id]: () => servedModule<{ default: PreviewComponent; states?: Record<string, PreviewComponent> }>("src/preview.tsx") }),
 };
-
-
 

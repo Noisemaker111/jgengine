@@ -6,6 +6,7 @@
     "assets",
     "core",
     "editor",
+    "node",
     "ws"
   ],
   "owns": [
@@ -24,7 +25,8 @@
   "suite": {
     "genres": [
       "open-world",
-      "tycoon"
+      "tycoon",
+      "online"
     ]
   },
   "assetBuild": {

@@ -250,6 +250,7 @@ export function createHostRouter(options: HostRouterOptions): HostRouter {
         scheduleLeave(connection, userId, result.serverId);
         return result;
       }
+      clearPendingLeave(userId, result.serverId);
       connection.joinedServers.add(result.serverId);
       connection.roles.set(result.serverId, role ?? "player");
       if (sessionId !== undefined) getOrCreate(connection.sessions, result.serverId, () => new Set<string>()).add(sessionId);
@@ -711,6 +712,7 @@ export function createHostRouter(options: HostRouterOptions): HostRouter {
         const previous = sessionsByUserId.get(userId);
         if (previous !== undefined && previous !== connection) {
           sessionsByUserId.delete(userId);
+          leaveJoinedServers(previous);
           previous.userId = null;
           previous.transport.close();
         }
@@ -720,14 +722,6 @@ export function createHostRouter(options: HostRouterOptions): HostRouter {
       if (message.codec === "binary") {
         connection.codec = "binary";
         connection.encoder = createWsWireEncoder(options.precision);
-      }
-      if (resumeToken !== undefined && message.token === resumeToken) {
-        for (const key of [...pendingLeaves.keys()]) {
-          if (key.startsWith(`${userId}|`)) {
-            const serverId = key.slice(userId.length + 1);
-            clearPendingLeave(userId, serverId);
-          }
-        }
       }
       reply(connection, message.id, { userId });
       return;

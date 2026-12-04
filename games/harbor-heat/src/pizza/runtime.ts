@@ -1,16 +1,17 @@
 import { editorMarkerPosition, findEditorMarker } from "@jgengine/core/editor/index";
 import { setGamePhase } from "@jgengine/core/game/gamePhase";
 import type { GameLoop, LoopPlayer } from "@jgengine/core/game/defineGame";
-import { playerMovementHeading } from "@jgengine/core/movement/playerMovement";
+import { forgetPlayerMovement, playerMovementHeading } from "@jgengine/core/movement/playerMovement";
 import type { GameContext } from "@jgengine/core/runtime/gameContext";
 import { perContext } from "@jgengine/core/runtime/perContext";
+import type { SnapshotModule } from "@jgengine/core/runtime/worldSnapshot";
 import { createSaveStore, localSaveBackend } from "@jgengine/core/save/saveStore";
 import { defineStore } from "@jgengine/core/store/defineStore";
 import { boardVehicle, createVehicleSeats, leaveVehicle } from "@jgengine/core/scene/vehicleSeat";
 import { editorLayers } from "../editorLayers";
 import { disposeWorld, setupWorld } from "../game/world/setup";
 import { disposeStreaming, setupStreaming, tickStreaming } from "../game/world/streaming";
-import { actShop, bakeWindow, createShop, recipes, tickShop, type PizzaOrder, type ShopAction, type ShopState } from "./rules";
+import { actShop, bakeWindow, createShop, recipes, setShopCrewSize, tickShop, type PizzaOrder, type Receipt, type ShopAction, type ShopState } from "./rules";
 
 type Point = readonly [number, number, number];
 type Pose = { position: Point; rotationY: number };
@@ -18,6 +19,12 @@ type Ride = "pizza-bike" | "pizza-scooter";
 type Mode = "foot" | Ride;
 type Screen = "title" | "play" | "pause" | "credits";
 type ShopCheckpoint = { shop: ShopState; pose: Pose; mounted?: Mode; fleet?: Partial<Record<Ride, Pose>> };
+type LoopMode = "offline" | "host" | "client";
+const CREW_MODELS = new Map([["seat1", "street_runner"], ["seat2", "ped_beach"], ["seat3", "contact_marco"], ["seat4", "ped_city"]]);
+
+export const PIZZA_ROOM_INTENTS = [
+  "pizza.use", "pizza.receipt.fold", "pizza.stock", "pizza.bike", "pizza.scooter", "pizza.dismount", "pizza.ticket", "pizza.accept", "pizza.focus", "pizza.pause",
+] as const;
 
 export const RIDE: Record<Ride, { label: string; speed: number; capacity: number }> = {
   "pizza-bike": { label: "Bicycle", speed: 8.4, capacity: 2 },
@@ -53,7 +60,7 @@ export function locationName(id: string): string {
 }
 
 export const shopStore = defineStore<ShopState>("harbor.pizza.shop", createShop);
-export const screenStore = defineStore("harbor.pizza.screen", (): {
+type ScreenState = {
   screen: Screen;
   loaded: boolean;
   canContinue: boolean;
@@ -61,26 +68,54 @@ export const screenStore = defineStore("harbor.pizza.screen", (): {
   selected: string;
   focus: string;
   message: string;
-} => ({ screen: "title", loaded: false, canContinue: false, receipt: false, selected: "", focus: "", message: "" }));
+};
+const initialScreen: ScreenState = { screen: "title", loaded: false, canContinue: false, receipt: false, selected: "", focus: "", message: "" };
+const offlineScreen = defineStore("harbor.pizza.screen", initialScreen);
+const joinedScreen: ScreenState = { ...initialScreen, screen: "play", loaded: true };
+type HostedView = { ui: ScreenState; receipt: Receipt | null; ride: Mode };
 
 const local = perContext(() => ({
-  save: createSaveStore<ShopCheckpoint>({
-    backend: localSaveBackend(),
-    key: "harbor-heat-pizza",
-    initial: { shop: createShop(), pose: START },
-  }),
+  mode: "offline" as LoopMode,
+  joined: new Map<string, HostedView>(),
+  hasJoined: false,
   seats: createVehicleSeats(),
   dt: 0,
   lastSave: 0,
   disposed: false,
 }));
+const soloSave = perContext(() => createSaveStore<ShopCheckpoint>({
+  backend: localSaveBackend(),
+  key: "harbor-heat-pizza",
+  initial: { shop: createShop(), pose: START },
+}));
 
-function updateScreen(ctx: GameContext, change: Partial<ReturnType<typeof screenStore.read>>) {
-  screenStore.update(ctx, (old) => ({ ...old, ...change }));
+export const screenStore = {
+  read(ctx: GameContext): ScreenState {
+    const session = local(ctx);
+    return session.mode === "offline" ? offlineScreen.read(ctx) : session.joined.get(ctx.player.userId)?.ui ?? joinedScreen;
+  },
+};
+
+export function receiptFor(ctx: GameContext): Receipt | null {
+  const session = local(ctx);
+  return session.mode === "offline" ? shopStore.read(ctx).receipt : session.joined.get(ctx.player.userId)?.receipt ?? null;
+}
+
+function updateScreen(ctx: GameContext, change: Partial<ScreenState>, userId = ctx.player.userId) {
+  const session = local(ctx);
+  if (session.mode === "offline") {
+    offlineScreen.update(ctx, (old) => ({ ...old, ...change }));
+    return;
+  }
+  const view = session.joined.get(userId);
+  if (view === undefined) return;
+  view.ui = { ...view.ui, ...change };
+  ctx.touch();
 }
 
 function screen(ctx: GameContext, value: Screen) {
   updateScreen(ctx, { screen: value });
+  if (local(ctx).mode !== "offline") return;
   setGamePhase(ctx, value === "play" ? "playing" : value === "pause" ? "paused" : "menu");
   if (value === "play") ctx.time.play();
   else ctx.time.pause();
@@ -97,11 +132,15 @@ function range(ctx: GameContext, at: Point): number {
 
 export function transport(ctx: GameContext): Mode {
   const id = ctx.player.possession.active(ctx.player.userId);
-  return id === "pizza-bike" || id === "pizza-scooter" ? id : "foot";
+  return id === rideEntityId(ctx, "pizza-bike") ? "pizza-bike" : id === rideEntityId(ctx, "pizza-scooter") ? "pizza-scooter" : "foot";
+}
+
+function rideEntityId(ctx: GameContext, id: Ride): string {
+  return local(ctx).mode === "offline" ? id : `ride:${id}`;
 }
 
 export function selectedOrder(ctx: GameContext): PizzaOrder | undefined {
-  const orders = shopStore.read(ctx).orders;
+  const orders = actionableOrders(ctx);
   const ui = screenStore.read(ctx);
   return orders.find((o) => o.id === ui.focus && o.stage !== "delivered" && o.stage !== "failed" && o.stage !== "offered")
     ?? orders.find((o) => o.stage === "carried" && o.carrierId === ctx.player.userId)
@@ -119,12 +158,26 @@ export function atRail(ctx: GameContext): boolean {
   return at !== null && range(ctx, at) <= REACH && transport(ctx) === "foot";
 }
 
+function actionableOrders(ctx: GameContext): readonly PizzaOrder[] {
+  const orders = shopStore.read(ctx).orders;
+  if (local(ctx).mode === "offline") return orders;
+  return orders.filter((order) => order.stage !== "carried" || order.carrierId === ctx.player.userId);
+}
+
+function focusChoices(ctx: GameContext) {
+  return actionableOrders(ctx).filter((order) => order.stage !== "offered" && order.stage !== "delivered" && order.stage !== "failed");
+}
+
+export function canSwapTicket(ctx: GameContext): boolean {
+  return focusChoices(ctx).length > 1;
+}
+
 export type Goal = {
   id: string;
   at: Point;
   distance: number;
   label: string;
-  action: ShopAction;
+  action: Extract<ShopAction, { orderId: string }>;
   ready: boolean;
 };
 
@@ -166,24 +219,35 @@ export function inReach(goal: Goal) {
 }
 
 export function rideInReach(ctx: GameContext, id: Ride): boolean {
-  const body = ctx.scene.entity.get(id);
-  return body !== null && range(ctx, body.position) <= REACH;
+  const entityId = rideEntityId(ctx, id);
+  const body = ctx.scene.entity.get(entityId);
+  return body !== null && (local(ctx).mode === "offline" || body.role === "prop") && range(ctx, body.position) <= REACH;
 }
 
-function interact(ctx: GameContext): string | null {
+function ticketId(input: unknown): string | undefined {
+  return input !== null && typeof input === "object" && "orderId" in input && typeof input.orderId === "string" ? input.orderId : undefined;
+}
+
+function interact(ctx: GameContext, input: unknown): string | null {
   const ui = screenStore.read(ctx);
   if (ui.screen !== "play") return null;
-  if (ui.receipt) { updateScreen(ctx, { receipt: false }); return null; }
+  const id = ticketId(input);
+  if (ui.receipt && id === undefined) { updateScreen(ctx, { receipt: false }); return null; }
   const goal = goalFor(ctx);
+  if (id !== undefined && (ui.receipt || goal?.action.orderId !== id ||
+    (typeof input === "object" && input !== null && "step" in input && input.step !== goal.label))) {
+    return "That ticket moved. Check the next station.";
+  }
   if (goal === null || !inReach(goal)) return goal === null ? "Check the ticket rail for an order." : `Go to ${locationName(goal.id)}.`;
   if (!goal.ready) return "Watch the needle. The dough’s still pale.";
   return perform(ctx, goal.action);
 }
 
 function save(ctx: GameContext) {
+  if (local(ctx).mode !== "offline") return;
   const body = actor(ctx);
   if (body === null) return;
-  const checkpoint = local(ctx).save;
+  const checkpoint = soloSave(ctx);
   const fleet: Partial<Record<Ride, Pose>> = {};
   for (const ride of ["pizza-bike", "pizza-scooter"] as const) {
     const entity = ctx.scene.entity.get(ride);
@@ -206,40 +270,52 @@ function rideHome(ctx: GameContext, id: Ride): Pose | null {
 
 function putRide(ctx: GameContext, id: Ride) {
   const pose = rideHome(ctx, id);
-  if (pose === null || ctx.scene.entity.get(id) !== null) return;
+  const entityId = rideEntityId(ctx, id);
+  if (pose === null || ctx.scene.entity.get(entityId) !== null) return;
   ctx.scene.entity.spawn(id, {
-    id, role: "prop", ...pose, movement: { walkSpeed: RIDE[id].speed, runMultiplier: 1 },
+    id: entityId, role: "prop", ...pose, movement: { walkSpeed: RIDE[id].speed, runMultiplier: 1 },
   });
-  local(ctx).seats.register({ id, kit: { kind: "ground" } });
+  local(ctx).seats.register({ id: entityId, kit: { kind: "ground" } });
 }
 
-function leaveRide(ctx: GameContext) {
-  const user = ctx.player.userId;
-  const ride = transport(ctx);
+function leaveRide(ctx: GameContext, user = ctx.player.userId) {
+  const session = local(ctx);
+  const view = session.joined.get(user);
+  const ride = session.mode === "offline" ? transport(ctx) : view?.ride ?? "foot";
   if (ride === "foot") return;
-  leaveVehicle(ctx, local(ctx).seats, user, { distance: 1.25 });
+  const entityId = rideEntityId(ctx, ride);
+  leaveVehicle(ctx, session.seats, user, { distance: 1.25, camera: session.mode === "offline" });
   ctx.player.possession.possess(user, user);
-  ctx.player.possession.disown(user, ride);
-  ctx.scene.entity.update(ride, { role: "prop" });
-  ctx.scene.entity.setVelocity(ride, [0, 0, 0]);
+  ctx.player.possession.disown(user, entityId);
+  const body = ctx.scene.entity.get(entityId);
+  if (body !== null) ctx.scene.entity.update(entityId, { role: "prop", movement: { ...body.movement, frozen: false } });
+  ctx.scene.entity.setVelocity(entityId, [0, 0, 0]);
+  if (view !== undefined) view.ride = "foot";
 }
 
 function switchRide(ctx: GameContext, id: Ride, restored = false) {
   if (screenStore.read(ctx).screen !== "play" || transport(ctx) !== "foot") return null;
+  const session = local(ctx);
+  const entityId = rideEntityId(ctx, id);
+  if (session.seats.driverOf(entityId) !== null) return "That ride is occupied.";
   if (!restored && !rideInReach(ctx, id)) return `Step up to the ${RIDE[id].label.toLowerCase()} first.`;
   const user = ctx.player.userId;
   if (!restored && id === "pizza-scooter") {
     const reason = perform(ctx, { type: "rent" });
     if (reason !== null) return reason;
   }
-  if (!boardVehicle(ctx, local(ctx).seats, user, id).ok) return "That ride is occupied.";
-  ctx.player.possession.own(user, id);
-  ctx.player.possession.possess(user, id);
+  if (!boardVehicle(ctx, session.seats, user, entityId, { camera: session.mode === "offline" }).ok) return "That ride is occupied.";
+  ctx.player.possession.own(user, entityId);
+  ctx.player.possession.possess(user, entityId);
+  const view = session.joined.get(user);
+  if (view !== undefined) view.ride = id;
   if (!restored) save(ctx);
   return null;
 }
 
 export function perform(ctx: GameContext, action: ShopAction): string | null {
+  const session = local(ctx);
+  if (session.mode === "client" || (session.mode === "host" && !session.joined.has(ctx.player.userId))) return "Join the shop first.";
   if (screenStore.read(ctx).screen !== "play") return "Open the shop first.";
   const prior = shopStore.read(ctx);
   if ("orderId" in action) {
@@ -264,12 +340,19 @@ export function perform(ctx: GameContext, action: ShopAction): string | null {
   const refusal = actShop(next, ctx.player.userId, action);
   if (refusal !== null) return refusal;
   shopStore.write(ctx, next);
-  updateScreen(ctx, { message: "", ...(next.receipt?.orderId !== prior.receipt?.orderId ? { receipt: true } : {}) });
+  if (next.receipt !== null && next.receipt.orderId !== prior.receipt?.orderId) showReceipt(ctx, next.receipt, ctx.player.userId);
+  else updateScreen(ctx, { message: "" });
   if (action.type === "accept") ctx.game.audio.play("parcel_take");
   else if (action.type === "deliver") ctx.game.audio.play(next.receipt?.total === 0 ? "delivery_fail" : "delivery_chime");
   else if (action.type === "load" || action.type === "box") ctx.game.audio.play("prop_thunk");
   save(ctx);
   return null;
+}
+
+function showReceipt(ctx: GameContext, receipt: Receipt, userId: string) {
+  const view = local(ctx).joined.get(userId);
+  if (view !== undefined) view.receipt = receipt;
+  updateScreen(ctx, { receipt: true, message: "" }, userId);
 }
 
 function announce(ctx: GameContext, message: string | null) {
@@ -280,7 +363,7 @@ function start(ctx: GameContext, keep: boolean) {
   if (screenStore.read(ctx).screen !== "title") return;
   const session = local(ctx);
   if (!screenStore.read(ctx).loaded && keep) return;
-  const saved = session.save.value();
+  const saved = soloSave(ctx).value();
   const id = ctx.player.userId;
   leaveRide(ctx);
   const shop = keep ? saved.shop : createShop();
@@ -301,26 +384,71 @@ function start(ctx: GameContext, keep: boolean) {
   save(ctx);
 }
 
-function onInit(ctx: GameContext) {
+function onInit(ctx: GameContext, mode: LoopMode) {
+  const session = local(ctx);
+  session.mode = mode;
   setupWorld(ctx, false);
-  putRide(ctx, "pizza-bike");
-  putRide(ctx, "pizza-scooter");
-  setupStreaming(ctx, 220);
-  screen(ctx, "title");
-  void local(ctx).save.load().then((result) => {
-    if (local(ctx).disposed) return;
-    updateScreen(ctx, { loaded: true, canContinue: result.kind === "loaded" || screenStore.read(ctx).canContinue });
-  });
+  if (mode !== "offline") disposeWorld(ctx);
+  if (mode !== "client") {
+    putRide(ctx, "pizza-bike");
+    putRide(ctx, "pizza-scooter");
+  }
   const define = ctx.game.commands.define;
-  define("game.start", { apply: (c) => start(c, false) });
-  define("pizza.continue", { apply: (c) => start(c, true) });
-  define("pizza.credits", { apply: (c) => screen(c, "credits") });
-  define("pizza.title", { apply: (c) => screen(c, "title") });
-  define("pizza.use", { apply: (c) => announce(c, interact(c)) });
-  define("pizza.stock", { apply: (c) => announce(c, perform(c, { type: "restock" })) });
-  define("pizza.bike", { apply: (c) => announce(c, switchRide(c, "pizza-bike")) });
-  define("pizza.scooter", { apply: (c) => announce(c, switchRide(c, "pizza-scooter")) });
-  define("pizza.dismount", { apply: (c) => {
+  if (mode === "offline") {
+    setupStreaming(ctx, 220);
+    screen(ctx, "title");
+    void soloSave(ctx).load().then((result) => {
+      if (session.disposed) return;
+      updateScreen(ctx, { loaded: true, canContinue: result.kind === "loaded" || screenStore.read(ctx).canContinue });
+    });
+    define("game.start", { apply: (c) => start(c, false) });
+    define("pizza.continue", { apply: (c) => start(c, true) });
+    define("pizza.credits", { apply: (c) => screen(c, "credits") });
+    define("pizza.title", { apply: (c) => screen(c, "title") });
+  } else {
+    setGamePhase(ctx, "playing");
+    const module: SnapshotModule<[string, HostedView][]> = {
+      key: "harbor.pizza.seat",
+      snapshot: () => [...session.joined].map(([userId, view]) => [userId, { ...view }]),
+      project: (data, viewer) => data.filter(([userId]) => userId === viewer.userId),
+      hydrate(data) {
+        session.joined.clear();
+        for (const [id, view] of data) session.joined.set(id, view);
+        if (mode === "host") {
+          session.seats.reset();
+          for (const [id, { ride }] of session.joined) {
+            if (ride !== "foot") session.seats.enter(id, rideEntityId(ctx, ride));
+            if (!session.hasJoined) onPlayerLeave(ctx, { userId: id, isNew: false });
+          }
+          return;
+        }
+        const user = ctx.player.userId;
+        const ride = session.joined.get(user)?.ride ?? "foot";
+        const target = ride === "foot" ? user : rideEntityId(ctx, ride);
+        if (ctx.player.possession.active(user) === target) return;
+        ctx.player.possession.hydrateAll({
+          owned: { [user]: target === user ? [user] : [user, target] },
+          active: { [user]: target },
+        });
+        forgetPlayerMovement(ctx, user);
+        ctx.camera.follow(target);
+      },
+    };
+    ctx.game.registerReplicate?.(module as SnapshotModule);
+  }
+  const intent = (name: (typeof PIZZA_ROOM_INTENTS)[number], apply: (c: GameContext, input: unknown) => void) => define(name, {
+    validate: (c) => mode === "host" && !session.joined.has(c.player.userId) ? { reason: "join-the-shop-first" } : null,
+    apply: (c, input) => { if (mode !== "client") apply(c, input); },
+  });
+  intent("pizza.use", (c, input) => announce(c, interact(c, input)));
+  intent("pizza.receipt.fold", (c, input) => {
+    const receipt = receiptFor(c);
+    if (receipt !== null && receipt.orderId === ticketId(input)) updateScreen(c, { receipt: false });
+  });
+  intent("pizza.stock", (c) => announce(c, perform(c, { type: "restock" })));
+  intent("pizza.bike", (c) => announce(c, switchRide(c, "pizza-bike")));
+  intent("pizza.scooter", (c) => announce(c, switchRide(c, "pizza-scooter")));
+  intent("pizza.dismount", (c) => {
     if (screenStore.read(c).screen !== "play" || transport(c) === "foot") return;
     const body = actor(c);
     if (body !== null && Math.hypot(body.velocity[0], body.velocity[2]) > 1) return announce(c, "Stop before parking.");
@@ -334,42 +462,85 @@ function onInit(ctx: GameContext) {
     }
     leaveRide(c);
     save(c);
-  } });
-  define("pizza.ticket", { apply: (c) => {
+  });
+  intent("pizza.ticket", (c) => {
     const offers = shopStore.read(c).orders.filter((o) => o.stage === "offered");
     if (offers.length < 2) return;
     const selected = offers.findIndex((o) => o.id === screenStore.read(c).selected);
     updateScreen(c, { selected: offers[(Math.max(selected, 0) + 1) % offers.length]!.id });
-  } });
-  define("pizza.accept", { apply: (c) => {
-    const next = offeredOrder(c);
-    if (next !== undefined) announce(c, perform(c, { type: "accept", orderId: next.id }));
-  } });
-  define("pizza.focus", { apply: (c) => {
-    const active = shopStore.read(c).orders.filter((o) => o.stage !== "offered" && o.stage !== "delivered" && o.stage !== "failed");
+  });
+  intent("pizza.accept", (c, input) => {
+    const id = ticketId(input) ?? offeredOrder(c)?.id;
+    if (id === undefined) return;
+    const next = shopStore.read(c).orders.find((order) => order.id === id);
+    if (next?.stage !== "offered") return announce(c, "That offer was already taken.");
+    announce(c, perform(c, { type: "accept", orderId: id }));
+  });
+  intent("pizza.focus", (c) => {
+    const active = focusChoices(c);
     if (active.length < 2) return;
     const current = active.findIndex((o) => o.id === selectedOrder(c)?.id);
     updateScreen(c, { focus: active[(current + 1) % active.length]!.id });
-  } });
-  define("pizza.pause", { apply: (c) => {
+  });
+  intent("pizza.pause", (c) => {
     const current = screenStore.read(c).screen;
-    if (current === "play") { save(c); screen(c, "pause"); }
-    else if (current === "pause") screen(c, "play");
-  } });
+    if (current !== "play" && current !== "pause") return;
+    const pause = current === "play";
+    if (pause) save(c);
+    screen(c, pause ? "pause" : "play");
+    if (mode !== "host") return;
+    const body = actor(c);
+    if (body === null) return;
+    c.scene.entity.update(body.id, { movement: { ...body.movement, frozen: pause } });
+    c.scene.entity.setVelocity(body.id, [0, 0, 0]);
+    forgetPlayerMovement(c, c.player.userId);
+  });
 }
 
 function onNewPlayer(ctx: GameContext, player?: LoopPlayer) {
+  const session = local(ctx);
+  if (session.mode === "host" && player === undefined) return;
   const id = player?.userId ?? ctx.player.userId;
-  ctx.scene.entity.spawn("street_runner", {
-    id, role: "player", ...startPose(ctx), movement: { walkSpeed: FOOT_SPEED },
+  if (session.mode === "host") {
+    session.hasJoined = true;
+    session.joined.set(id, { ui: joinedScreen, receipt: null, ride: "foot" });
+    const prior = shopStore.read(ctx);
+    const shop = { ...prior, orders: [...prior.orders] };
+    setShopCrewSize(shop, session.joined.size);
+    shopStore.write(ctx, shop);
+  }
+  const hosted = session.mode !== "offline";
+  const model = hosted ? CREW_MODELS.get(id) : undefined;
+  const seat = model === undefined ? null : location(`pizza-crew-${id}`);
+  const pose = seat === null ? startPose(ctx) : { position: [seat[0], ctx.world.groundHeightAt(seat[0], seat[2]) + seat[1], seat[2]] as const, rotationY: 0 };
+  ctx.scene.entity.spawn(model ?? "street_runner", {
+    id, role: "player", ...pose, movement: { walkSpeed: FOOT_SPEED },
   });
-  if (id === ctx.player.userId) ctx.camera.follow(id);
+  if (session.mode !== "host" && id === ctx.player.userId) ctx.camera.follow(id);
+}
+
+function onPlayerLeave(ctx: GameContext, { userId }: LoopPlayer) {
+  const session = local(ctx);
+  if (session.mode !== "host" || !session.joined.has(userId)) return;
+  leaveRide(ctx, userId);
+  forgetPlayerMovement(ctx, userId);
+  ctx.player.motionFor(userId).takePending();
+  ctx.scene.entity.despawn(userId);
+  session.joined.delete(userId);
+  const shop = shopStore.read(ctx);
+  const next: ShopState = { ...shop, orders: shop.orders.map((order) => order.stage === "carried" && order.carrierId === userId
+    ? { ...order, stage: "boxed", carrierId: null } : order) };
+  setShopCrewSize(next, session.joined.size);
+  shopStore.write(ctx, next);
 }
 
 function onTick(ctx: GameContext, dt: number) {
-  if (screenStore.read(ctx).screen !== "play" || !(dt > 0)) return;
-  tickStreaming(ctx);
   const session = local(ctx);
+  if (!(dt > 0) || session.mode === "client") return;
+  if (session.mode === "offline") {
+    if (screenStore.read(ctx).screen !== "play") return;
+    tickStreaming(ctx);
+  } else if (session.joined.size === 0) return;
   session.dt += dt;
   if (session.dt < 0.1) return;
   const prior = shopStore.read(ctx);
@@ -377,31 +548,45 @@ function onTick(ctx: GameContext, dt: number) {
   tickShop(next, session.dt);
   session.dt = 0;
   shopStore.write(ctx, next);
-  if (next.receipt?.orderId !== prior.receipt?.orderId) {
-    updateScreen(ctx, { receipt: true, message: "" });
+  if (next.receipt !== null && next.receipt.orderId !== prior.receipt?.orderId) {
+    const recipient = session.mode === "offline" ? ctx.player.userId
+      : prior.orders.find((order) => order.id === next.receipt?.orderId)?.carrierId;
+    if (recipient != null) showReceipt(ctx, next.receipt, recipient);
     ctx.game.audio.play("delivery_fail");
     save(ctx);
   }
-  if (next.now - session.lastSave >= 5) { session.lastSave = next.now; save(ctx); }
+  if (session.mode === "offline" && next.now - session.lastSave >= 5) { session.lastSave = next.now; save(ctx); }
 }
 
-export const pizzaLoop: GameLoop<GameContext> = {
-  onInit, onNewPlayer, onTick,
-  onDispose(ctx) {
-    local(ctx).disposed = true;
-    local(ctx).save.dispose();
-    disposeStreaming(ctx);
-    disposeWorld(ctx);
-  },
-};
+export function createPizzaLoop({ hosted = false }: { hosted?: boolean | "client" } = {}): GameLoop<GameContext> {
+  const mode = hosted === true ? "host" : hosted === "client" ? "client" : "offline";
+  return {
+    onInit: (ctx) => onInit(ctx, mode), onNewPlayer, onTick, onPlayerLeave,
+    onDispose(ctx) {
+      local(ctx).disposed = true;
+      if (mode === "offline") {
+        soloSave(ctx).dispose();
+        disposeStreaming(ctx);
+      }
+      disposeWorld(ctx);
+    },
+  };
+}
+
+export const pizzaLoop = createPizzaLoop();
+
+export function crewCount(ctx: GameContext) {
+  if (local(ctx).mode === "offline") return 0;
+  return ctx.scene.entity.ids().filter((id) => ctx.scene.entity.get(id)?.role === "player").length;
+}
 
 export function pizzaProbe(ctx: GameContext) {
   const state = shopStore.read(ctx);
   const body = actor(ctx);
   const order = selectedOrder(ctx);
   const goal = goalFor(ctx, order);
-  const bike = ctx.scene.entity.get("pizza-bike");
-  const scooter = ctx.scene.entity.get("pizza-scooter");
+  const bike = ctx.scene.entity.get(rideEntityId(ctx, "pizza-bike"));
+  const scooter = ctx.scene.entity.get(rideEntityId(ctx, "pizza-scooter"));
   return {
     atTitle: screenStore.read(ctx).screen === "title" ? 1 : 0,
     playing: screenStore.read(ctx).screen === "play" ? 1 : 0,
@@ -425,6 +610,7 @@ export function pizzaProbe(ctx: GameContext) {
     paid: state.receipt?.total ?? 0,
     tip: state.receipt?.tip ?? 0,
     receipt: screenStore.read(ctx).receipt ? 1 : 0,
+    crew: crewCount(ctx),
     remaining: order?.deadline == null ? 0 : Math.max(0, order.deadline - state.now),
     riding: transport(ctx) === "foot" ? 0 : transport(ctx) === "pizza-bike" ? 1 : 2,
     bikeX: bike?.position[0] ?? 0,

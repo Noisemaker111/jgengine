@@ -9,12 +9,15 @@
     "check-types": "tsgo --noEmit -p tsconfig.json",
     "test": "bun test --preload ../../scripts/test-globals-preload.ts src",
     "drive": "jgengine drive",
-    "shoot": "jgengine shoot"
+    "shoot": "jgengine shoot",
+    "host:room": "bun scripts/host-pizza.ts",
+    "proof:crew-room": "bun proofs/crew-room.fixture.ts"
   },
   "dependencies": {
     "@jgengine/assets": "workspace:*",
     "@jgengine/core": "workspace:*",
     "@jgengine/editor": "workspace:*",
+    "@jgengine/node": "workspace:*",
     "@jgengine/ws": "workspace:*",
     "three": "catalog:"
   },
