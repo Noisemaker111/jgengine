@@ -1,6 +1,6 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
 import { useEffect, useMemo, useState, type ReactNode } from "@jgengine/core/ui/jsx";
-import { RuneLayers, RuneView } from "@jgengine/core/ui/rune/primitives.view";
+import { RuneLabel, RuneLayers, RuneView } from "@jgengine/core/ui/rune/primitives.view";
 import { createRuneFlow, type RuneFlow } from "@jgengine/core/ui/rune/primitives";
 import { useRuneViewport } from "@jgengine/core/ui/rune/elements.view";
 import { useSaveSlots, relativeSavedAt } from "@jgengine/core/save/saveSlots.view";
@@ -17,7 +17,8 @@ import { currentWaveNumber, session } from "../../session";
 import { keepProfile } from "../../thumbs";
 import { waveTotal } from "../../waves/mode";
 import type { RunMode } from "../../waves/mode";
-import { BLOOD, AttentionMug, DIM, FIRE, GOLD, Glyph, Heading, INK, Plank, Row, Tag, Text, usePhone } from "../look";
+import { GameButton, Pips, Plate, Stamp, Tab, Ticket, useGameSkin } from "@jgengine/core/ui/game/parts.view";
+import { AttentionMug, BLOOD, DIM, GOLD, Glyph, Heading, icon, INK, Label, PAPER_INK, Row, Text, usePhone } from "../look";
 import { StoneSettings } from "./StoneSettings";
 import { MAP_IDS, MAPS, type MapId } from "../../../maps";
 import { newDayStarting, openKeep } from "../../travel";
@@ -48,7 +49,7 @@ const titleCase = (name: string) => name.replace(/(^|\s)([a-z])/g, (_, gap: stri
 
 type Busy = (label: string, work: () => Promise<unknown>) => Promise<void>;
 
-/** The front-end: the title is the town's diner sign and red buttons; the pause is a DO NOT DISTURB door hanger. */
+/** The front-end: the title is the town's enamel sign over a column of weighty buttons; the pause is a DO NOT DISTURB door hanger. */
 export function BeaconMenu() {
   const ctx = useGameContext(), phase = useOptionalGamePhase();
   const [busy, setBusy] = useState<string | null>(null);
@@ -79,16 +80,21 @@ function useFlow(routes: readonly string[], initial: (flow: RuneFlow) => void): 
   return flow;
 }
 
-/** One menu screen: a dark wash, a header line and the screen's own column, Back on Escape. */
+/** One menu screen: a dark wash and the screen's own column, Back on Escape. */
 function Screen({ children, back, width = 760 }: { children: ReactNode; back?: () => void; width?: number }) {
   const viewport = useRuneViewport(), phone = viewport.width < 600;
-  return <RuneView anchor="fill" gradient={{ angle: 180, stops: [[0, "#0b1218f0"], [0.6, "#10202ad8"], [1, "#1a2a30b0"]] }} padding={phone ? [20, 16, 20, 16] : [32, 40, 32, 40]} {...(back === undefined ? {} : { onBack: back })}>
-    <RuneView anchor="center" width={Math.min(width, viewport.width - (phone ? 24 : 64))} maxHeight={viewport.height - 32} gap={phone ? 12 : 16}>{children}</RuneView>
+  return <RuneView anchor="fill" gradient={{ angle: 180, stops: [[0, "#0b1218e8"], [0.6, "#10202ad0"], [1, "#1a2a30a8"]] }} padding={phone ? [16, 10, 16, 10] : [32, 40, 32, 40]} {...(back === undefined ? {} : { onBack: back })}>
+    <RuneView anchor="center" width={Math.min(width, viewport.width - (phone ? 20 : 64))} maxHeight={viewport.height - 32} gap={phone ? 10 : 14}>{children}</RuneView>
   </RuneView>;
 }
 
+/** A menu button: every press on the front-end answers with the confirm cue. */
+function MenuButton({ wide = true, ...props }: Parameters<typeof GameButton>[0] & { wide?: boolean }) {
+  return <GameButton cue="confirm" {...(wide ? { width: { fraction: 1 } } : {})} {...props} />;
+}
+
 function TitleMenu({ run }: { run: Busy }) {
-  const ctx = useGameContext(), phone = usePhone(), { height } = useRuneViewport();
+  const ctx = useGameContext(), phone = usePhone(), { height } = useRuneViewport(), skin = useGameSkin();
   const keeps = useSaveSlots(beaconSlots), recent = newestKeepSlot(), newKeep = keepForNewRun();
   const [commander, setCommander] = useState(keepProfile.commander ?? ""), [difficulty, setDifficultyChoice] = useState<DifficultyId>("fulltime");
   const [mode, setMode] = useState<RunMode>("day");
@@ -101,29 +107,31 @@ function TitleMenu({ run }: { run: Busy }) {
     return newDayStarting();
   });
   const held = keeps.filter((slot) => !slot.empty).length;
+  const backButton = <MenuButton tone="quiet" size="md" label="Back" run={back} />;
   return <RuneLayers flow={flow}>{(entry) => {
-    if (entry.kind === "main") return <Screen>
-      <RuneView items="center" gap={6}>
-        <AttentionMug size={phone ? 56 : 72} strength={1} />
-        <RuneView variant="stone" items="center" gap={0} padding={phone ? [10, 22, 10, 22] : [14, 40, 14, 40]}>
-          <Text family="Lilita One" weight={400} size={phone ? 36 : 58} tracking={phone ? 2 : 4} color={INK} align="center">DO NOT</Text>
-          <Text family="Lilita One" weight={400} size={phone ? 36 : 58} tracking={phone ? 2 : 4} color="#ff5a8a" align="center">DISTURB</Text>
-        </RuneView>
-        <Text size={phone ? 14 : 17} color={DIM} align="center">The last analog town. The technology is marching. Clock in.</Text>
+    if (entry.kind === "main") return <Screen width={460}>
+      <RuneView items="center" gap={phone ? 4 : 8}>
+        <AttentionMug size={phone ? 48 : 64} strength={1} />
+        <Plate padding={phone ? 10 : 16} gap={0} items="center">
+          <RuneLabel value="DO NOT" textStyle="title" size={phone ? 34 : 54} align="center" />
+          <RuneLabel value="DISTURB" textStyle="title" size={phone ? 34 : 54} color={skin.colors.accent} align="center" />
+        </Plate>
+        <Tab text="The last analog town" />
       </RuneView>
-      <RuneView items="center" width={{ fraction: 1 }}><RuneView gap={8} width={phone ? { fraction: 1 } : 380} maxHeight={height - (phone ? 300 : 360)} scroll>
-        <Verb label="Continue" hint={recent === null ? "No street kept yet" : `${recent.name ?? KEEP_LABEL[recent.id] ?? recent.id}`} disabled={recent === null} run={() => { if (recent !== null) void open(recent.id); }} />
-        <Verb label="New Day" hint={newKeep === null ? "No street free" : `Open ${KEEP_LABEL[newKeep] ?? newKeep}`} disabled={newKeep === null} run={() => ctx.game.commands.run("menu.pane", { pane: "new" })} />
-        <Verb label="Streets" hint={`${held} of ${keeps.length} kept`} run={() => { flow.push("keeps"); void refreshBeaconSlots(ctx); }} />
-        <Verb label="Overtime Board" hint={overtimeHint(keeps)} run={() => { flow.push("board"); void refreshBeaconSlots(ctx); }} />
-        <Verb label="Settings" run={() => ctx.game.commands.run("menu.pane", { pane: "settings" })} />
-        <Verb label="Credits" run={() => ctx.game.commands.run("menu.pane", { pane: "credits" })} />
-      </RuneView></RuneView>
-      <Tag align="center">ARROWS CHOOSE · ENTER TAKES · ESC BACK</Tag>
+      <RuneView gap={8} width={{ fraction: 1 }} maxHeight={height - (phone ? 260 : 330)} scroll>
+        {newKeep === null ? null : <MenuButton tone="primary" size="lg" label="New Day" detail={`Open ${KEEP_LABEL[newKeep] ?? newKeep}`} run={() => ctx.game.commands.run("menu.pane", { pane: "new" })} />}
+        {recent === null ? null : <MenuButton tone={newKeep === null ? "primary" : "secondary"} label="Continue" detail={recent.name ?? KEEP_LABEL[recent.id] ?? recent.id} run={() => void open(recent.id)} />}
+        <MenuButton label="Streets" detail={`${held} of ${keeps.length} kept`} run={() => { flow.push("keeps"); void refreshBeaconSlots(ctx); }} />
+        <MenuButton label="Overtime Board" detail={overtimeHint(keeps)} run={() => { flow.push("board"); void refreshBeaconSlots(ctx); }} />
+        <Row gap={8}>
+          <MenuButton size="sm" label="Settings" run={() => ctx.game.commands.run("menu.pane", { pane: "settings" })} wide={false} grow={1} />
+          <MenuButton size="sm" label="Credits" run={() => ctx.game.commands.run("menu.pane", { pane: "credits" })} wide={false} grow={1} />
+        </Row>
+      </RuneView>
     </Screen>;
-    if (entry.kind === "new") return <Screen back={back} width={560}>
+    if (entry.kind === "new") return <Screen back={back} width={520}>
       <Commission slot={newKeep} commander={commander} setCommander={setCommander} difficulty={difficulty} setDifficulty={setDifficultyChoice} mode={mode} setMode={setMode} onBegin={() => { if (newKeep !== null) void raise(newKeep); }} />
-      <Plank run={back}>Back</Plank>
+      {backButton}
     </Screen>;
     if (entry.kind === "keeps") return <Screen back={back} width={900}>
       <Heading align="center">Streets</Heading>
@@ -132,53 +140,46 @@ function TitleMenu({ run }: { run: Busy }) {
           {keeps.map((slot) => <KeepNiche key={slot.id} slot={slot} recent={slot.id === recent?.id} onTake={() => void (slot.empty ? raise(slot.id) : open(slot.id))} />)}
         </RuneView>
       </RuneView>
-      <Plank run={back}>Back</Plank>
+      {backButton}
     </Screen>;
     if (entry.kind === "settings") return <Screen back={back} width={640}>
       <Heading align="center">Settings</Heading>
-      <RuneView variant="stone" scroll maxHeight={height - 170}><StoneSettings /></RuneView>
-      <Plank run={back}>Back</Plank>
+      <Plate padding={phone ? 8 : 12}><RuneView scroll maxHeight={height - 190}><StoneSettings /></RuneView></Plate>
+      {backButton}
     </Screen>;
-    if (entry.kind === "board") return <Screen back={back} width={560}><OvertimeBoard keeps={keeps} /><Plank run={back}>Back</Plank></Screen>;
-    return <Screen back={back} width={640}><Credits height={height} /><Plank run={back}>Back</Plank></Screen>;
+    if (entry.kind === "board") return <Screen back={back} width={520}><OvertimeBoard keeps={keeps} />{backButton}</Screen>;
+    return <Screen back={back} width={640}><Credits height={height} />{backButton}</Screen>;
   }}</RuneLayers>;
 }
 
 /** The deepest Overtime night any kept career has worked. */
 function overtimeHint(keeps: readonly SaveSlotMeta[]): string {
   const best = Math.max(0, ...keeps.map((slot) => slotNumber(slot, "overtime") ?? 0));
-  return best > 0 ? `Deepest night: wave ${best}` : "Endless: dial-up, smartphones, then AI";
+  return best > 0 ? `Deepest night: wave ${best}` : "Endless night";
 }
 
-/** Every kept career's deepest Overtime night, deepest first. */
+/** Every kept career's deepest Overtime night, deepest first, as a board of slips. */
 function OvertimeBoard({ keeps }: { keeps: readonly SaveSlotMeta[] }) {
+  const skin = useGameSkin();
   const rows = keeps
     .filter((slot) => !slot.empty && (slotNumber(slot, "overtime") ?? 0) > 0)
     .map((slot) => ({ id: slot.id, wave: slotNumber(slot, "overtime") ?? 0, who: slotText(slot, "character") ?? KEEP_LABEL[slot.id] ?? slot.id }))
     .sort((a, b) => b.wave - a.wave);
-  return <RuneView variant="parchment" gap={8} label="Overtime board">
-    <Heading color="#3a2a12" align="center">Overtime Board</Heading>
-    <Text size={13} color="#4a3520" align="center">Overtime never ends: technology marches from dial-up to smartphones to AI until the town looks at its screens. Start one from New Day or from the end-of-day board.</Text>
-    {rows.length === 0 ? <Text size={14} color="#6a4a2a" align="center">No night worked yet</Text> : rows.map((row, index) => <Row key={row.id} justify="between" gap={10} padding={[4, 8, 4, 8]} fill={index === 0 ? "#f6dc8a" : "#fff0c8"} radius={4}>
-      <Text size={15} weight={700} color="#3a2a12">{`${index + 1}. ${row.who}`}</Text>
-      <Text size={15} color="#8a2414">{`Wave ${row.wave}`}</Text>
-    </Row>)}
-  </RuneView>;
+  return <Plate title="Overtime board" gap={8} label="Overtime board">
+    <Text textStyle="small">Dial-up, smartphones, then AI. No end.</Text>
+    {rows.length === 0 ? <Ticket><Text family={skin.fonts.display} size={14} color={PAPER_INK}>No night worked yet</Text></Ticket> : rows.map((row, index) =>
+      <Ticket key={row.id} stub={<Text family={skin.fonts.display} size={16} color={PAPER_INK}>{`#${index + 1}`}</Text>}>
+        <Row justify="between"><Text family={skin.fonts.display} size={14} color={PAPER_INK}>{row.who}</Text><Text family={skin.fonts.display} size={14} color="#8a2414">{`Wave ${row.wave}`}</Text></Row>
+      </Ticket>)}
+  </Plate>;
 }
 
-/** A red diner button on the title: label in Lilita One and its hint under it. */
-function Verb({ label, hint, disabled, run }: { label: string; hint?: string; disabled?: boolean; run: () => void }) {
-  return <Plank label={label} disabled={disabled === true} run={run} layout="stack" gap={0} minHeight={46}>
-    <Text family="Lilita One" weight={400} size={18} color={INK}>{label}</Text>
-    {hint === undefined ? null : <Text size={12} color={DIM}>{hint}</Text>}
-  </Plank>;
-}
-
-/** The New Day time card on a sticky note: who manages the shift, the shift itself and which street opens. */
+/** The New Day time card: a paper slip with the shift manager's name punched in, the shift, the work and which street opens. */
 function Commission({ slot, commander, setCommander, difficulty, setDifficulty: choose, mode, setMode, onBegin }: {
   slot: string | null; commander: string; setCommander: (name: string) => void; difficulty: DifficultyId; setDifficulty: (id: DifficultyId) => void;
   mode: RunMode; setMode: (mode: RunMode) => void; onBegin: () => void;
 }) {
+  const skin = useGameSkin();
   const [signing, setSigning] = useState(false);
   const label = slot === null ? "No street available" : (KEEP_LABEL[slot] ?? slot);
   const nextName = () => { const at = ROSTER.indexOf(commander); setCommander(ROSTER[(at + 1) % ROSTER.length] ?? ""); };
@@ -188,74 +189,71 @@ function Commission({ slot, commander, setCommander, difficulty, setDifficulty: 
     const letter = typed(code);
     if (letter !== null && commander.length < 24) setCommander(titleCase(commander + letter));
   };
-  return <RuneView variant="parchment" gap={10} label="Time card">
-    <Heading color="#3a2a12" align="center">Time Card</Heading>
-    <Tag color="#6a4a2a">SHIFT MANAGER</Tag>
+  return <Plate title="Time Card" gap={8} label="Time Card">
+    <Label>Shift manager</Label>
     <RuneView layout="row" gap={6} items="center" {...(signing ? { onKey: sign } : {})}>
-      <Plank grow={1} variant="parchment" fill="#fff6e0" padding={[8, 10, 8, 10]} items="start" border={{ width: signing ? 2 : 1, color: signing ? "#8a2414" : "#9c7f4c" }}
-        label="Shift manager name" run={() => setSigning(!signing)}>
-        <Text size={16} color={commander === "" ? "#8a7454" : "#2e1f12"}>{commander === "" ? (signing ? "Type your name, Enter to punch in" : "Sign your name") : signing ? `${commander}|` : commander}</Text>
-      </Plank>
-      <Plank minHeight={36} padding={[4, 10, 4, 10]} label="Next name" run={nextName}>Next name</Plank>
+      <Ticket grow={1} label="Shift manager name" run={() => setSigning(!signing)} {...(signing ? { stamp: { text: "Typing", color: "#2a6a2a" } } : {})}>
+        <Text family={skin.fonts.display} size={15} color={commander === "" ? "#8a7454" : PAPER_INK}>{commander === "" ? (signing ? "Type your name, Enter to punch in" : "Sign your name") : signing ? `${commander}|` : commander}</Text>
+      </Ticket>
+      <GameButton size="sm" label="Next name" run={nextName} />
     </RuneView>
-    <Tag color="#6a4a2a">SHIFT</Tag>
-    <RuneView layout="grid" columns={3} gap={6} label="Difficulty">
-      {DIFFICULTY_IDS.map((id) => <Plank key={id} tone={difficulty === id ? "enamel" : "plank"} minHeight={36} padding={[4, 8, 4, 8]} run={() => choose(id)}>{DIFFICULTIES[id].label}</Plank>)}
+    <Label>Shift</Label>
+    <RuneView layout="grid" columns={3} responsive={{ phone: { columns: 1 } }} gap={6} label="Difficulty">
+      {DIFFICULTY_IDS.map((id) => <GameButton key={id} size="sm" tone={difficulty === id ? "primary" : "secondary"} label={DIFFICULTIES[id].label} run={() => choose(id)} tooltip={DIFFICULTIES[id].detail} />)}
     </RuneView>
-    <Text size={13} color="#4a3520">{DIFFICULTIES[difficulty].detail}</Text>
-    <Tag color="#6a4a2a">WORK</Tag>
+    <Text textStyle="small">{DIFFICULTIES[difficulty].detail}</Text>
+    <Label>Work</Label>
     <RuneView layout="grid" columns={2} gap={6} label="Run kind">
-      <Plank tone={mode === "day" ? "enamel" : "plank"} minHeight={36} padding={[4, 8, 4, 8]} run={() => setMode("day")}>A day (12 waves)</Plank>
-      <Plank tone={mode === "overtime" ? "enamel" : "plank"} minHeight={36} padding={[4, 8, 4, 8]} run={() => setMode("overtime")}>Overtime (endless)</Plank>
+      <GameButton size="sm" tone={mode === "day" ? "primary" : "secondary"} label="A day" detail="12 waves" run={() => setMode("day")} />
+      <GameButton size="sm" tone={mode === "overtime" ? "primary" : "secondary"} label="Overtime" detail="Endless" run={() => setMode("overtime")} />
     </RuneView>
-    <Text size={13} color="#4a3520">{mode === "day" ? "Hold the street for twelve waves; each held district opens the next" : "No end: the tech marches through dial-up, smartphones and AI. How deep can the town stay present?"}</Text>
-    <Row gap={10} justify="center">
+    <Text textStyle="small">{mode === "day" ? "Twelve waves; each held street opens the next" : "No end. How deep can the town stay present?"}</Text>
+    <Row gap={10} justify="center" label="Streets">
       {beaconSlots.list().map((entry) => <Row key={entry.id} gap={4}>
-        <RuneView width={10} height={10} radius={5} fill={entry.id === slot ? "#8a2414" : entry.empty ? "#d8c393" : "#6a4a2a"} border={{ width: 1, color: "#5a3a12" }} />
-        <Text size={12} color={entry.id === slot ? "#8a2414" : "#4a3520"}>{KEEP_LABEL[entry.id] ?? entry.id}</Text>
+        <Pips count={1} filled={() => (entry.id === slot ? 1 : 0)} size={10} />
+        <Text family={skin.fonts.display} size={11} color={entry.id === slot ? skin.colors.ink : DIM}>{KEEP_LABEL[entry.id] ?? entry.id}</Text>
       </Row>)}
     </Row>
-    <Plank tone="enamel" disabled={slot === null} run={onBegin}>{`Open ${label}`}</Plank>
-  </RuneView>;
+    <GameButton tone="primary" size="lg" cue="confirm" icon={icon("megaphone")} label={`Open ${label}`} disabled={slot === null} run={onBegin} />
+  </Plate>;
 }
 
-/** One kept street on its card: last capture or a cold mug, manager, wave, cash, attention. */
+/** One kept street on its plate: last capture or a cold mug, manager, wave, cash, attention. */
 function KeepNiche({ slot, recent, onTake }: { slot: SaveSlotMeta; recent: boolean; onTake: () => void }) {
   const label = KEEP_LABEL[slot.id] ?? slot.id, thumb = slotText(slot, "thumbnail");
   const wave = slotNumber(slot, "wave"), gold = slotNumber(slot, "gold"), lives = slotNumber(slot, "lives");
-  return <RuneView variant="stone" gap={6} items="center" border={{ width: 2, color: recent ? FIRE : "#c99a5a" }} label={label}>
+  return <Plate title={label} gap={6} items="center" tone={recent ? "accent" : "face"} label={label}>
     {thumb === null
-      ? <RuneView height={90} width={{ fraction: 1 }} fill="#1b2226" radius={3} items="center" justify="center"><AttentionMug size={44} strength={slot.empty ? 0 : 0.55} /></RuneView>
-      : <RuneView height={90} width={{ fraction: 1 }} radius={3} image={thumb} fit="cover" clip />}
-    <Heading size={18}>{label}</Heading>
-    <Text size={14} color={DIM}>{slot.empty ? "Closed for business" : (slotText(slot, "character") ?? slot.name ?? label)}</Text>
-    {slot.empty ? <Text size={12} color={DIM}>No day kept here</Text> : <Row gap={10}>
-      {wave === null ? null : <Row gap={3}><Glyph name="megaphone" size={13} /><Text size={13}>{`Wave ${wave}`}</Text></Row>}
-      {gold === null ? null : <Row gap={3}><Text size={13} color={GOLD}>{`$${gold}`}</Text></Row>}
-      {lives === null ? null : <Row gap={3}><Glyph name="coffee" size={13} color={BLOOD} /><Text size={13}>{String(lives)}</Text></Row>}
+      ? <RuneView height={90} width={{ fraction: 1 }} fill="#0e2a29" items="center" justify="center"><AttentionMug size={44} strength={slot.empty ? 0 : 0.55} /></RuneView>
+      : <RuneView height={90} width={{ fraction: 1 }} image={thumb} fit="cover" clip />}
+    {slot.empty ? <RuneView label="Closed for business"><Stamp text="Closed for business" color={DIM} size={11} /></RuneView> : <Text textStyle="small">{slotText(slot, "character") ?? slot.name ?? label}</Text>}
+    {slot.empty ? null : <Row gap={10}>
+      {wave === null ? null : <Row gap={3}><Glyph name="megaphone" size={13} /><Text family="Bungee" size={13}>{`W${wave}`}</Text></Row>}
+      {gold === null ? null : <Text family="Bungee" size={13} color={GOLD}>{`$${gold}`}</Text>}
+      {lives === null ? null : <Row gap={3}><Glyph name="coffee" size={13} color={BLOOD} /><Text family="Bungee" size={13}>{String(lives)}</Text></Row>}
     </Row>}
-    {slot.empty || keepOpens(slot) ? null : <Text size={12} color={DIM}>An older build kept this street: it can't open here</Text>}
-    {!keepOpens(slot) ? null : <Text size={12} color={DIM}>{`${MAPS[(slotText(slot, "map") as MapId | null) ?? "main-street"]?.label ?? "Main Street"} · season ${slotNumber(slot, "season") ?? 0}/${MAP_IDS.length}`}</Text>}
-    {!keepOpens(slot) || (slotNumber(slot, "overtime") ?? 0) === 0 ? null : <Text size={12} color={DIM}>{`Overtime best: wave ${slotNumber(slot, "overtime")}`}</Text>}
-    {slot.empty || slot.savedAt === undefined ? null : <Text size={12} color={DIM}>{`Kept ${relativeSavedAt(slot.savedAt)}`}</Text>}
-    <Plank tone={slot.empty ? "plank" : "enamel"} width={{ fraction: 1 }} label={slot.empty ? `Open ${label}` : `Return to ${label}`} disabled={!slot.empty && !keepOpens(slot)} run={onTake}>{slot.empty ? "Open" : "Return"}</Plank>
-  </RuneView>;
+    {slot.empty || keepOpens(slot) ? null : <Text textStyle="small">An older build kept this street</Text>}
+    {!keepOpens(slot) ? null : <Text textStyle="small">{`${MAPS[(slotText(slot, "map") as MapId | null) ?? "main-street"]?.label ?? "Main Street"} · season ${slotNumber(slot, "season") ?? 0}/${MAP_IDS.length}`}</Text>}
+    {slot.empty || slot.savedAt === undefined ? null : <Text textStyle="small">{`Kept ${relativeSavedAt(slot.savedAt)}`}</Text>}
+    <GameButton tone={slot.empty ? "secondary" : "primary"} width={{ fraction: 1 }} size="sm" label={slot.empty ? `Open ${label}` : `Return to ${label}`} disabled={!slot.empty && !keepOpens(slot)} run={onTake} />
+  </Plate>;
 }
 
 function Credits({ height }: { height: number }) {
-  return <RuneView variant="parchment" scroll maxHeight={height - 130} gap={8} label="Credits">
-    <Heading color="#3a2a12" align="center">Credits</Heading>
-    {BEACON_CREDITS.sections.map((section) => <RuneView key={section.heading} gap={3}>
-      <Text family="Lilita One" weight={400} size={15} color="#7a2a12">{section.heading}</Text>
-      {section.entries.map((entry) => <Text key={entry.label} size={13} color="#3a2a12">{[entry.label, entry.detail, entry.href].filter(Boolean).join(" · ")}</Text>)}
-    </RuneView>)}
-    {BEACON_CREDITS.notice === undefined ? null : <Text size={12} color="#4a3520">{BEACON_CREDITS.notice}</Text>}
-  </RuneView>;
+  return <Plate title="Credits" gap={8} label="Credits">
+    <RuneView scroll maxHeight={height - 160} gap={8}>
+      {BEACON_CREDITS.sections.map((section) => <RuneView key={section.heading} gap={3}>
+        <Label>{section.heading}</Label>
+        {section.entries.map((entry) => <Text key={entry.label} textStyle="small" color={INK}>{[entry.label, entry.detail, entry.href].filter(Boolean).join(" · ")}</Text>)}
+      </RuneView>)}
+      {BEACON_CREDITS.notice === undefined ? null : <Text textStyle="small">{BEACON_CREDITS.notice}</Text>}
+    </RuneView>
+  </Plate>;
 }
 
 /** The pause: a DO NOT DISTURB door hanger with the wave printed in Roman numerals and the verbs under it. */
 function PauseBanner({ ctx, run }: { ctx: GameContext; run: Busy }) {
-  const phone = usePhone(), { height } = useRuneViewport();
+  const phone = usePhone(), { height } = useRuneViewport(), skin = useGameSkin();
   const [notice, setNotice] = useState<string | null>(null), [confirming, setConfirming] = useState(false);
   const flow = useFlow(["main", "settings", "credits"], (f) => { if (menuFocus.id === "settings" || menuFocus.id === "credits") f.push(menuFocus.id); });
   const back = () => { if (flow.read().length > 1) { flow.pop(); menuFocus.id = null; } else resumeRun(ctx); };
@@ -264,27 +262,28 @@ function PauseBanner({ ctx, run }: { ctx: GameContext; run: Busy }) {
   const save = () => { if (!keepCanCheckpoint(ctx) && beaconSlots.get(slot)?.empty === false) setConfirming(true); else write(); };
   const wave = Math.min(currentWaveNumber(), waveTotal()), standing = session.creeps.size;
   return <RuneLayers flow={flow}>{(entry) => {
-    if (entry.kind === "settings") return <Screen back={back} width={640}><Heading align="center">Settings</Heading><RuneView variant="stone" scroll maxHeight={height - 170}><StoneSettings /></RuneView><Plank run={back}>Back</Plank></Screen>;
-    if (entry.kind === "credits") return <Screen back={back} width={640}><Credits height={height} /><Plank run={back}>Back</Plank></Screen>;
-    return <Screen back={back} width={phone ? 360 : 420}>
-      <RuneView items="center" gap={8} padding={phone ? [18, 16, 26, 16] : [22, 28, 32, 28]} gradient={{ angle: 90, stops: [[0, "#e8336b"], [1, "#a01848"]] }} border={{ width: 3, color: "#ffe08a" }}
+    if (entry.kind === "settings") return <Screen back={back} width={640}><Heading align="center">Settings</Heading><Plate padding={phone ? 8 : 12}><RuneView scroll maxHeight={height - 190}><StoneSettings /></RuneView></Plate><MenuButton tone="quiet" label="Back" run={back} /></Screen>;
+    if (entry.kind === "credits") return <Screen back={back} width={640}><Credits height={height} /><MenuButton tone="quiet" label="Back" run={back} /></Screen>;
+    return <Screen back={back} width={phone ? 340 : 400}>
+      <RuneView items="center" gap={8} padding={phone ? [18, 14, 22, 14] : [22, 24, 28, 24]} fill={skin.colors.accent} border={{ width: 3, color: skin.colors.edge }}
         shape={{ points: [[0, 6], [38, 6], [40, 0], [60, 0], [62, 6], [100, 6], [100, 100], [0, 100]], viewBox: [100, 100] }} label="Day paused">
-        <AttentionMug size={48} strength={1} />
-        <Text family="Lilita One" weight={400} size={phone ? 30 : 40} tracking={2} color="#fff4e0" align="center">DO NOT DISTURB</Text>
-        <Tag color="#ffe0ea">{`WAVE ${roman(wave)} · ${standing} GADGET${standing === 1 ? "" : "S"} ON THE STREET`}</Tag>
+        <AttentionMug size={44} strength={1} />
+        <RuneLabel value="DO NOT DISTURB" textStyle="title" size={phone ? 26 : 32} align="center" color={skin.colors.accentInk} />
+        <Text textStyle="label" color="#ffe0ea">{`WAVE ${roman(wave)} · ${standing} GADGET${standing === 1 ? "" : "S"} ON THE STREET`}</Text>
         <RuneView gap={6} width={{ fraction: 1 }} padding={[8, 0, 0, 0]}>
-          <Plank tone="enamel" run={() => ctx.game.commands.run("run.resume", {})}>Back to work</Plank>
+          <MenuButton tone="secondary" size="lg" label="Back to work" run={() => ctx.game.commands.run("run.resume", {})} />
           {confirming
-            ? <RuneView gap={6}><Text size={13} color="#fff4e0" align="center">{`Replace the saved day on ${keepName}?`}</Text>
-              <Row gap={6}><Plank grow={1} run={write}>Replace</Plank><Plank grow={1} run={() => setConfirming(false)}>Keep it</Plank></Row></RuneView>
-            : <Plank run={save}>{`Save ${keepName}`}</Plank>}
-          <Plank run={() => ctx.game.commands.run("menu.pane", { pane: "settings" })}>Settings</Plank>
-          <Plank run={() => ctx.game.commands.run("menu.pane", { pane: "credits" })}>Credits</Plank>
-          <Plank run={() => void run("Saving the street", () => withdrawToTitle(ctx, slot))}>{keepCanCheckpoint(ctx) ? "Clock out to title" : "Clock out without saving"}</Plank>
+            ? <RuneView gap={6}><Text textStyle="small" color="#fff4e0" align="center">{`Replace the saved day on ${keepName}?`}</Text>
+              <Row gap={6}><MenuButton size="sm" label="Replace" run={write} wide={false} grow={1} /><MenuButton size="sm" label="Keep it" run={() => setConfirming(false)} wide={false} grow={1} /></Row></RuneView>
+            : <MenuButton size="sm" label={`Save ${keepName}`} run={save} />}
+          <Row gap={6}>
+            <MenuButton size="sm" label="Settings" run={() => ctx.game.commands.run("menu.pane", { pane: "settings" })} wide={false} grow={1} />
+            <MenuButton size="sm" label="Credits" run={() => ctx.game.commands.run("menu.pane", { pane: "credits" })} wide={false} grow={1} />
+          </Row>
+          <MenuButton size="sm" tone="danger" label={keepCanCheckpoint(ctx) ? "Clock out to title" : "Clock out without saving"} run={() => void run("Saving the street", () => withdrawToTitle(ctx, slot))} />
         </RuneView>
-        <Text size={13} color="#ffe0ea" role="status" align="center">{notice ?? "Esc to get back to work"}</Text>
+        <Text textStyle="small" color="#ffe0ea" role="status" align="center">{notice ?? "Esc to get back to work"}</Text>
       </RuneView>
     </Screen>;
   }}</RuneLayers>;
 }
-

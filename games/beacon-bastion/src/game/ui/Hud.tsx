@@ -1,6 +1,9 @@
 /** @jsxImportSource @jgengine/core/ui/jsx */
-import { RuneAction, RuneView } from "@jgengine/core/ui/rune/primitives.view";
+import { useState } from "@jgengine/core/ui/jsx";
+import { RuneView } from "@jgengine/core/ui/rune/primitives.view";
 import { bind } from "@jgengine/core/ui/rune/primitives";
+import { Dial, FramedMeter, GameButton, KeyCap, Plate, Readout, Stamp, Tab, Ticket, useGameSkin } from "@jgengine/core/ui/game/parts.view";
+import { useRuneViewport } from "@jgengine/core/ui/rune/elements.view";
 import { campaign } from "../campaign";
 import { hiredTrades } from "../union";
 import { useActionBindings } from "@jgengine/core/input/actionBindings.view";
@@ -15,218 +18,190 @@ import { distractedCount } from "../combat/distraction";
 import { creepDef, creepTraits } from "../entities/enemies/catalog";
 import { TOWER_IDS, towerDef } from "../entities/towers/catalog";
 import { editorLayers } from "../../editorLayers";
-import { buildPrompt } from "../build/prompt";
 import { buildCost, keep, MEND_RULE } from "../keep";
-import { keepIsUnsaved } from "../save";
 import { activeCreepCount, currentWaveNumber, session } from "../session";
-import { bountyScale } from "../waves/bounty";
 import { canSendWave, waveOverlapBonus } from "../waves/director";
-import { HELD_PAY_RULE, interestOn } from "../waves/heldWavePay";
-import { carriedRelic, legacy, relicBountyScale } from "../waves/legacy";
 import { eraOf } from "../waves/endless";
 import { isOvertime, waveTotal } from "../waves/mode";
-import { bossLine, tierLabel, wavePreviewLine, waveStatusLine } from "../waves/status";
+import { bossLine } from "../waves/status";
 import { FLANK_POINT_KEY } from "../world/path";
-import { OPENING_GOAL, openingStep } from "../tips";
-import { AttentionMug, BLOOD, Caption, DIM, FIRE, GOLD, Glyph, INK, Plank, Row, Tag, Text, usePhone } from "./look";
+import { OPENING_GOAL, openingStep, PLACE_GOAL } from "../tips";
+import { GOLD, Glyph, icon, INK, Row, Text, usePhone } from "./look";
 import type { GlyphName } from "./glyphs";
 
 const num = (ctx: GameContext, stat: string) => keep.of(ctx).num(stat);
+const started = (ctx: GameContext) => keep.of(ctx).fact("keep.wave_started") === true;
 
+/** The cheapest trade on the crew the till can pay for right now, or null. */
+function cheapestHire(ctx: GameContext, hired: readonly string[]): number | null {
+  const costs = hired.map((id) => buildCost(id));
+  return costs.length === 0 ? null : Math.min(...costs);
+}
 
 /**
- * The town's own signage, top-left: the attention mug steams as long as the town is focused, the
- * till hangs beside it, and under them the scrap pay, the interest, the coffee break and any perk.
+ * The one thing to do next, as a verb: hire, place, open for business; then the street's own state,
+ * and "Hire another worker" whenever the till can pay for one between waves.
  */
-export function KeepSigns() {
-  const ctx = useGameContext(), phone = usePhone();
-  const unsaved = useGameStore((c) => keepIsUnsaved(c));
-  const relic = useGameStore((c) => carriedRelic(legacy.read(c))?.label ?? null);
-  const ratio = () => { const max = num(ctx, "keep.lives_max"); return max > 0 ? num(ctx, "keep.lives") / max : 0; };
-  return <RuneView gap={6} maxWidth={phone ? 196 : 320}>
-    {unsaved ? <Caption role="status" size={12} color={FIRE}>Unsaved day — save the street before leaving</Caption> : null}
-    <Row gap={8}>
-      <RuneView variant="sign" layout="row" items="center" gap={4} label="Attention span" tooltip="The town's attention span: every gadget that gets through costs some">
-        <AttentionMug size={phone ? 30 : 38} strength={bind(ratio)} />
-        <Text family="Lilita One" weight={400} size={phone ? 20 : 24} color={bind(() => (ratio() <= 0.3 ? BLOOD : INK))} text={bind(() => String(num(ctx, "keep.lives")))} />
-        <Text size={13} color={DIM} text={bind(() => `/${num(ctx, "keep.lives_max")}`)} />
-      </RuneView>
-      <RuneView variant="sign" layout="row" items="center" gap={6} label="Cash">
-        <Text family="Lilita One" weight={400} size={phone ? 18 : 22} color={GOLD}>$</Text>
-        <Text family="Lilita One" weight={400} size={phone ? 18 : 22} text={bind(() => String(num(ctx, "keep.gold")))} />
-      </RuneView>
+function objective(ctx: GameContext): string {
+  const step = openingStep(ctx);
+  if (step === 1 && session.selectedTowerId !== null) return PLACE_GOAL;
+  if (step !== 0) return OPENING_GOAL[step - 1]!;
+  const alive = activeCreepCount(), cheapest = cheapestHire(ctx, hiredTrades(campaign.read(ctx)));
+  const releasing = keep.of(ctx).fact("keep.wave_ready") !== true && !session.encounter.view().done;
+  if (alive > 0) return `${alive} gadget${alive === 1 ? "" : "s"} left`;
+  if (releasing) return "Tech incoming";
+  if (cheapest !== null && num(ctx, "keep.gold") >= cheapest) return "Hire another worker";
+  return "Street clear";
+}
+
+/** The town's own readouts: attention as a framed meter with the mug on its cap, the till as a counting number. */
+export function TownSigns() {
+  const ctx = useGameContext(), phone = usePhone(), skin = useGameSkin();
+  const breached = useGameStore((c) => num(c, "keep.breaches") > 0);
+  const keys = useActionBindings(), mendKey = actionLabel(keys, "mendWalls");
+  return <Plate padding={phone ? 6 : 8} gap={6} label="Town">
+    <FramedMeter label="Attention" icon={icon("mug")} value={() => num(ctx, "keep.lives")} max={() => num(ctx, "keep.lives_max")}
+      color={(f) => (f <= 0.3 ? skin.colors.bad : skin.colors.good)} numbers={(v, m) => `${Math.ceil(v)}/${Math.round(m)}`} width={phone ? 150 : 200} height={phone ? 12 : 14} />
+    <Readout icon={icon("coin")} iconColor={GOLD} value={() => num(ctx, "keep.gold")} format={(n) => `$${Math.round(n)}`} size={phone ? 20 : 26} />
+    {breached ? <GameButton size="sm" label="Coffee break" detail={`$${MEND_RULE.gold} · +1 attention`} icon={icon("coffee")} {...(mendKey === null || phone ? {} : { keyName: mendKey })}
+      command={{ name: "mendWalls" }} tooltip={`Win back one attention for ${MEND_RULE.gold} cash once the street is clear`} /> : null}
+  </Plate>;
+}
+
+const TRAIT_MARK: Record<string, { glyph: GlyphName; label: string }> = {
+  flying: { glyph: "wing", label: "Flyers" },
+  armored: { glyph: "shield", label: "Armored" },
+  notifies: { glyph: "phone", label: "Pings workers" },
+  spots: { glyph: "camera", label: "Lookout cam" },
+  overheats: { glyph: "thermometer", label: "Runs hot" },
+  shielded: { glyph: "shield", label: "Shielded" },
+  boosts: { glyph: "wifi", label: "Boosts tech" },
+  splits: { glyph: "swap", label: "Splits" },
+  powered: { glyph: "plug", label: "Mains power" },
+};
+
+/**
+ * The street's clock: the wave on a dial, the seconds until the next one rolls in on a ring, the one
+ * objective line, and the wave call as the screen's one primary button.
+ */
+export function WaveCall() {
+  const ctx = useGameContext(), phone = usePhone(), skin = useGameSkin();
+  const shown = useGameStore((c) => canSendWave(c) && !session.encounter.view().done);
+  const open = useGameStore((c) => started(c));
+  const nextIndex = useGameStore((c) => (started(c) ? currentWaveNumber() : 0));
+  const armed = useGameStore(() => session.countdown.view().armed);
+  const boss = useGameStore(() => bossLine(session.boss));
+  const distracted = useGameStore((c) => distractedCount(c));
+  const next = shown ? session.encounter.waveAt(nextIndex) : null;
+  const summary = next === null ? null : summarizeWave(next, { traitsOf: creepTraits });
+  const traits = summary === null ? [] : Object.keys(summary.traits).filter((trait) => TRAIT_MARK[trait] !== undefined);
+  const flank = summary?.entries.includes(FLANK_POINT_KEY) === true;
+  const overtime = isOvertime();
+  const dial = phone ? 62 : 78;
+  return <RuneView items="center" gap={6}>
+    <Row gap={8} items="center">
+      <Dial size={dial} value={() => (overtime ? Math.max(1, currentWaveNumber()) : Math.min(currentWaveNumber(), waveTotal()))} max={() => (overtime ? Math.max(1, currentWaveNumber()) : waveTotal())}
+        color={skin.colors.accent} label={overtime ? eraOf(Math.max(1, currentWaveNumber())).label : "Wave"} readout={(v, m) => (overtime ? String(v) : `${v}/${m}`)} />
+      {armed ? <Dial size={Math.round(dial * 0.72)} sweep={1} value={() => session.countdown.view().remaining} max={() => Math.max(1, session.countdown.view().total)}
+        color={skin.colors.warn} label="Sec" readout={(v) => String(Math.ceil(v))} /> : null}
     </Row>
-    <Caption size={12} color={DIM} tooltip={`Kill pay this wave; a clear street pays ${HELD_PAY_RULE.interestRate * 100}% interest on the till, up to ${HELD_PAY_RULE.interestMax}`}
-      text={bind(() => `×${bountyScale(Math.min(currentWaveNumber(), waveTotal()), relicBountyScale(legacy.read(ctx))).toFixed(2)} cash per kill · +$${interestOn(num(ctx, "keep.gold"))} interest`)} />
-    <CoffeeBreak />
-    {relic === null ? null : <Row gap={4}><Glyph name="star" size={13} color={FIRE} /><Tag color={FIRE}>{relic}</Tag></Row>}
+    <Row gap={0} items="stretch">
+      <Tab text={bind(() => objective(ctx))} />
+      {traits.length === 0 && !flank ? null : <Row gap={5} padding={[0, 8, 0, 6]} fill={skin.colors.lip} label="Next wave">
+        {traits.map((trait) => { const mark = TRAIT_MARK[trait]!; return <RuneView key={trait} tooltip={mark.label} label={mark.label}><Glyph name={mark.glyph} size={14} color={INK} /></RuneView>; })}
+        {flank ? <RuneView tooltip="Some come down the side street" label="Side street"><Glyph name="arrowLeft" size={14} color={INK} /></RuneView> : null}
+      </Row>}
+    </Row>
+    {distracted > 0 ? <Row gap={5} label="Distracted workers">
+      <Glyph name="phone" size={14} color="#7ab8ff" /><Text textStyle="label" color="#bcdcff">{`${distracted} on phones`}</Text>
+    </Row> : null}
+    {boss === null ? null : <BossMeter line={boss} />}
+    {shown ? <RuneView items="center" gap={4}>
+      <GameButton tone="primary" size={phone ? "md" : "lg"} icon={icon("megaphone")} command={{ name: "wave.send" }}
+        label={open ? `Send wave ${nextIndex + 1}` : "Open for business"}
+        detail={bind(() => { const bonus = waveOverlapBonus(ctx); return bonus > 0 ? `+$${bonus} early` : ""; })} />
+    </RuneView> : null}
   </RuneView>;
 }
 
-/** The coffee break: shown once the town has lost focus; dim while tech is still on the street. */
-function CoffeeBreak() {
-  const ctx = useGameContext(), keys = useActionBindings();
-  const breached = useGameStore((c) => num(c, "keep.breaches") > 0);
-  if (!breached) return null;
-  const key = actionLabel(keys, "mendWalls");
-  const open = () => keep.of(ctx).canAct("mend") === null;
-  return <Plank minHeight={30} padding={[4, 10, 4, 10]} command={{ name: "mendWalls" }} label="Coffee break"
-    opacity={bind(() => (open() ? 1 : 0.55))} tooltip={`Win back one attention for ${MEND_RULE.gold} cash once the street is clear`}>
-    <Glyph name="coffee" size={13} /><Text size={13}>{`Coffee break $${MEND_RULE.gold}`}</Text>{key === null ? null : <Tag size={10}>{key}</Tag>}
-  </Plank>;
-}
-
-/** The wave count on the diner sign at the top edge, the street's one line, and the boss banner. */
-export function WaveBoard() {
-  const ctx = useGameContext(), phone = usePhone();
-  const boss = useGameStore(() => bossLine(session.boss));
-  const bossPowered = useGameStore(() => {
-    const creep = session.boss === null ? undefined : session.creeps.get(session.boss.instanceId);
-    return creep?.power !== null && creep?.power !== undefined && creep.power > 0;
-  });
-  const bossPower = () => {
+/** The boss's name and, while it is on mains power, how much an Electrician still has to drain. */
+function BossMeter({ line }: { line: string }) {
+  const skin = useGameSkin(), phone = usePhone();
+  const power = () => {
     const creep = session.boss === null ? undefined : session.creeps.get(session.boss.instanceId);
     const max = creep === undefined ? undefined : creepDef(creep.catalogId).power?.max;
     return creep?.power === null || creep?.power === undefined || max === undefined ? 0 : Math.max(0, creep.power / max);
   };
-  const status = () => waveStatusLine({
-    started: keep.of(ctx).fact("keep.wave_started") === true,
-    releasing: keep.of(ctx).fact("keep.wave_ready") !== true && !session.encounter.view().done,
-    wave: Math.min(currentWaveNumber(), waveTotal()),
-    alive: activeCreepCount(),
-  });
-  const distracted = () => distractedCount(ctx);
+  const powered = useGameStore(() => power() > 0);
   return <RuneView items="center" gap={4}>
-    <RuneView variant="sign" items="center" gap={0} padding={phone ? [4, 14, 6, 14] : [6, 22, 8, 22]}>
-      <Tag size={10} text={bind(() => (isOvertime() ? `OVERTIME · ${eraOf(Math.max(1, currentWaveNumber())).label.toUpperCase()}` : "WAVE"))} />
-      <Text family="Lilita One" weight={400} size={phone ? 22 : 28} text={bind(() => (isOvertime() ? `Wave ${Math.max(1, currentWaveNumber())}` : `${Math.min(currentWaveNumber(), waveTotal())}/${waveTotal()}`))} />
-    </RuneView>
-    <Caption align="center" maxWidth={phone ? 150 : 320} text={bind(status)} />
-    <Row fill="#3a6aff" radius={10} padding={[2, 10, 2, 10]} gap={5} opacity={bind(() => (distracted() > 0 ? 1 : 0))} label="Distracted workers">
-      <Glyph name="phone" size={13} color="#ffffff" /><Text size={12} color="#ffffff" text={bind(() => `${distracted()} on their phone${distracted() === 1 ? "" : "s"}`)} />
-    </Row>
-    {boss === null ? null : <RuneView items="center" gap={3}>
-      <Row fill="#b01f52" border={{ width: 2, color: "#ffe08a" }} radius={10} padding={[3, 10, 3, 10]} gap={6}><Glyph name="plug" size={14} /><Text size={13}>{boss}</Text></Row>
-      {bossPowered ? <RuneView width={phone ? 150 : 220} gap={2} label="Mains power" tooltip="Electricians standing near it drain its power; until it is cut it takes only 30% damage">
-        <Row justify="between" gap={6}><Tag size={10} color="#ffe08a">MAINS POWER</Tag><Text size={11} text={bind(() => `${Math.round(bossPower() * 100)}%`)} /></Row>
-        <RuneView height={8} width={{ fraction: 1 }} fill="#1b2420" radius={4}><RuneView height={8} radius={4} fill="#3ab0ff" width={bind(() => ({ fraction: bossPower() }))} /></RuneView>
-      </RuneView> : null}
-    </RuneView>}
+    <Tab text={line} color={skin.colors.bad} />
+    {powered ? <FramedMeter label="Mains power" icon={icon("plug")} value={power} max={() => 1} color={skin.colors.warn} width={phone ? 170 : 230} height={10} /> : null}
   </RuneView>;
 }
 
-const TRAIT_MARK: Record<string, { glyph: GlyphName; label: string }> = {
-  flying: { glyph: "wing", label: "Flyers: baristas and jackhammers can't reach them" },
-  armored: { glyph: "shield", label: "Heavy armor: crush it, or bring legal and analog" },
-  notifies: { glyph: "phone", label: "Notifications: they distract workers. Teachers, Librarians and Monks answer them" },
-  spots: { glyph: "camera", label: "Lookout cam: it spots a worker for every notification. Kill it first" },
-  overheats: { glyph: "thermometer", label: "Runs hot: workers near it slow down. Firefighters hose it" },
-  shielded: { glyph: "shield", label: "Frost-free shield that grows back" },
-  boosts: { glyph: "wifi", label: "A router boosts and patches the tech around it" },
-  splits: { glyph: "swap", label: "Splits or spawns more tech" },
-  powered: { glyph: "plug", label: "On mains power: an Electrician has to cut it off" },
-};
-
-/**
- * The wave call: what rolls in next and what about it matters, the clock until it rolls in on its
- * own, and the button that calls it early for cash.
- */
-export function ReleaseHorn() {
-  const ctx = useGameContext(), phone = usePhone();
-  const shown = useGameStore((c) => canSendWave(c) && !session.encounter.view().done);
-  const started = useGameStore((c) => keep.of(c).fact("keep.wave_started") === true);
-  const nextIndex = useGameStore((c) => (keep.of(c).fact("keep.wave_started") === true ? currentWaveNumber() : 0));
-  const armed = useGameStore(() => session.countdown.view().armed);
-  if (!shown) return null;
-  const next = session.encounter.waveAt(nextIndex);
-  const summary = next === null ? null : summarizeWave(next, { traitsOf: creepTraits });
-  const flank = summary?.entries.includes(FLANK_POINT_KEY) === true;
-  const traits = summary === null ? [] : Object.keys(summary.traits).filter((trait) => TRAIT_MARK[trait] !== undefined);
-  return <RuneView gap={6} maxWidth={phone ? 196 : 300}>
-    <RuneView variant="parchment" padding={[8, 12, 10, 12]} gap={4}>
-      <Text size={13} color="#3a2a12">{wavePreviewLine(next, nextIndex + 1).replace(/^Next · /, "")}</Text>
-      {traits.length === 0 && !flank ? null : <Row gap={6}>
-        {traits.map((trait) => { const mark = TRAIT_MARK[trait]!; return <RuneView key={trait} tooltip={mark.label} label={mark.label}><Glyph name={mark.glyph} size={15} color="#7a2a12" /></RuneView>; })}
-        {flank ? <Row gap={3} tooltip="Some come down the side street"><Glyph name="arrowLeft" size={13} color="#7a2a12" /><Text size={12} color="#7a2a12">Side street</Text></Row> : null}
-      </Row>}
-      <Text size={12} color="#6a4a2a" text={bind(() => { const step = openingStep(ctx); return step === 0 ? `Director ${tierLabel(session.pressure.tier)}` : OPENING_GOAL[step - 1]!; })} />
-    </RuneView>
-    <Row gap={8}>
-      <Plank tone="enamel" layout="row" command={{ name: "wave.send" }} label={started ? `Send wave ${nextIndex + 1}` : "Open for business"} grow={1}>
-        <Glyph name="megaphone" size={16} color="#fff4e0" />
-        <Text size={15} weight={800} color="#fff4e0">{started ? `Send wave ${nextIndex + 1}` : "Open for business"}</Text>
-        <Text size={12} color={GOLD} text={bind(() => { const bonus = waveOverlapBonus(ctx); return bonus > 0 ? `+$${bonus}` : ""; })} />
-      </Plank>
-      {armed ? <RuneView variant="sign" items="center" gap={2} padding={[4, 8, 4, 8]} label="Rolls in">
-        <Glyph name="hourglass" size={12} color={FIRE} />
-        <Text family="Lilita One" weight={400} size={15} text={bind(() => String(Math.ceil(session.countdown.view().remaining)))} />
-      </RuneView> : null}
-    </Row>
-  </RuneView>;
-}
-
-/** The hiring board along the foot: one button per worker, their trade's glyph, wage and key. */
-export function BuildBar() {
-  const ctx = useGameContext(), keys = useActionBindings(), phone = usePhone();
+/** Hire slips along the foot: the wage on the stub, the trade and what it does, a UNION stamp until the union has it. */
+export function HireTray() {
+  const ctx = useGameContext(), keys = useActionBindings(), phone = usePhone(), { width } = useRuneViewport(), skin = useGameSkin();
+  const hired = useGameStore((c) => hiredTrades(campaign.read(c)).join(",")).split(",").filter(Boolean);
+  const selected = useGameStore(() => session.selectedTowerId);
+  const [union, setUnion] = useState(false);
   const gold = () => num(ctx, "keep.gold");
-  const prompt = () => {
-    const building = keep.of(ctx).orders("build").map((order) => `${order.label} ${Math.round(order.progress * 100)}%`).join(" · ");
-    const selected = session.selectedTowerId;
-    if (building.length > 0) return `Clocking in: ${building}`;
-    if (selected !== null) return `${towerDef(selected, editorLayers).label}: ${towerDef(selected, editorLayers).description}`;
-    return buildPrompt(false, false);
-  };
-  const columns = phone ? 5 : 7;
-  // The trades in the union change only between days, so the bar re-renders on the career's list.
-  const hiredList = useGameStore((c) => hiredTrades(campaign.read(c)).join(","));
-  return <RuneView items="center" gap={6}>
-    <Caption align="center" maxWidth={phone ? 360 : 640} text={bind(prompt)} />
-    <RuneView layout="grid" columns={columns} gap={phone ? 3 : 5}>
-      {TOWER_IDS.map((id, index) => {
-        const def = towerDef(id, editorLayers), cost = buildCost(id), key = actionLabel(keys, `buildTower${index + 1}`);
-        const hired = () => hiredList.split(",").includes(id);
-        const affordable = () => hired() && gold() >= cost, chosen = () => session.selectedTowerId === id;
-        return <Plank key={id} label={hired() ? `${def.label}, ${cost} cash` : `${def.label}, not in the union yet`} tooltip={hired() ? `${def.label} — ${def.role}` : `${def.label} — hire this trade at the union hall between days`} width={phone ? 70 : 92} minHeight={phone ? 56 : 64} padding={[4, 3, 4, 3]} gap={1}
-          layout="stack" opacity={bind(() => (affordable() ? 1 : 0.55))}
-          border={bind(() => (chosen() ? { width: 3, color: "#ffe08a" } : { width: 2, color: "#ffd9b0" }))}
-          run={() => { ctx.game.commands.run(`buildTower${index + 1}`, {}); if (!affordable()) ctx.game.audio.play("denied"); }}>
-          <Row gap={3}>
-            <Glyph name={def.icon} size={phone ? 16 : 20} color={bind(() => (affordable() ? "#fff4e0" : "#e0b8a8"))} />
-            {key === null ? null : <Tag size={9} color="#ffe0c8">{key}</Tag>}
-          </Row>
-          <Text size={phone ? 10 : 11} weight={800} align="center">{def.label}</Text>
-          <Text size={11} weight={700} color={bind(() => (affordable() ? GOLD : hired() ? "#ffd0d0" : "#d8c8c0"))} text={bind(() => (hired() ? `$${cost}` : "Union"))} />
-        </Plank>;
-      })}
+  const slip = phone ? 172 : 200, gap = 6;
+  const locked = TOWER_IDS.filter((id) => !hired.includes(id));
+  const shown = TOWER_IDS.map((id, index) => ({ id, index })).filter(({ id }) => union || hired.includes(id))
+    .sort((a, b) => Number(!hired.includes(a.id)) - Number(!hired.includes(b.id)));
+  const columns = phone ? 2 : Math.max(2, Math.min(shown.length, 6, Math.floor((width - 2 * 290) / (slip + gap))));
+  return <RuneView gap={4} items="center" label="Hiring board">
+    {locked.length === 0 ? null : <GameButton size="sm" tone="quiet" label={union ? "Hide union trades" : `${locked.length} more in the union`} run={() => setUnion(!union)} />}
+    <RuneView scroll maxHeight={phone ? 128 : 136} width={columns * slip + (columns - 1) * gap + 4}>
+      <RuneView layout="grid" columns={columns} gap={gap}>
+        {shown.map(({ id, index }) => {
+          const def = towerDef(id, editorLayers), cost = buildCost(id), key = actionLabel(keys, `buildTower${index + 1}`);
+          const onCrew = hired.includes(id), chosen = selected === id;
+          const affordable = () => onCrew && gold() >= cost;
+          return <Ticket key={id} width={slip} label={onCrew ? `${def.label}, ${cost} cash` : `${def.label}, not in the union yet`}
+            tooltip={onCrew ? `${def.label}: ${def.role}` : `${def.label}: hire this trade at the union hall between days`}
+            opacity={bind(() => (!onCrew ? 0.8 : affordable() ? 1 : 0.6))} disabled={!onCrew}
+            stub={<Text family={skin.fonts.display} size={phone ? 15 : 16} color={bind(() => (affordable() ? "#2a6a2a" : onCrew ? "#9a3a2a" : "#8a7454"))}>{`$${cost}`}</Text>}
+            run={() => { ctx.game.commands.run(`buildTower${index + 1}`, {}); if (!affordable()) ctx.game.audio.play("denied"); }}>
+            <Row gap={4} justify="between">
+              <Row gap={4} shrink minWidth={0}><Glyph name={def.icon} size={14} color={skin.colors.paperInk} /><Text family={skin.fonts.display} size={phone ? 11 : 12} color={skin.colors.paperInk} shrink>{def.label}</Text></Row>
+              {key === null || phone || !onCrew ? null : <KeyCap keyName={key} size={14} />}
+            </Row>
+            {!onCrew ? <Row><Stamp text="Union" size={10} /></Row>
+              : chosen ? <Row><Stamp text="Hiring" color="#2a8a3a" size={10} /></Row>
+              : <Text family={skin.fonts.body} size={11} color="#6a5038">{def.role}</Text>}
+          </Ticket>;
+        })}
+      </RuneView>
     </RuneView>
   </RuneView>;
 }
 
-/** How far a button has recharged: its tile fills back up from the bottom. */
-function riteFill(id: string): number {
+/** How far a button has recharged, 0 to 1. */
+function recharge(id: string): number {
   const slot = session.abilities.snapshot().find((entry) => entry.id === id);
   return slot === undefined ? 1 : 1 - slot.cooldownFraction;
 }
 
-/** The town's two big buttons as rounded tiles: key, name or seconds left, and the recharge fill. */
-export function AbilityStones() {
-  const keys = useActionBindings(), phone = usePhone();
+/** The town's two big buttons: key, name, seconds left, and a bar that fills back up as they recharge. */
+export function TownButtons() {
+  const keys = useActionBindings(), phone = usePhone(), skin = useGameSkin();
   const ids = useGameStore(() => session.abilities.snapshot().map((slot) => slot.id).join(","));
-  return <RuneView layout={phone ? "row" : "stack"} gap={8}>
+  const armed = useGameStore(() => session.armedAbility);
+  return <RuneView layout={phone ? "row" : "stack"} gap={8} label="Town buttons">
     {ids.split(",").filter(Boolean).map((id) => {
       const def = abilityDef(id);
       if (def === null) return null;
       const key = actionLabel(keys, def.action);
       const slot = () => session.abilities.snapshot().find((entry) => entry.id === id);
-      return <RuneAction key={id} variant="keystone" command={{ name: `ability.${id}` }} label={def.label} tooltip={def.detail} width={phone ? 78 : 92} height={phone ? 64 : 72}
-        border={bind(() => (session.armedAbility === id ? { width: 3, color: FIRE } : { width: 2, color: def.tint }))}>
-        <RuneView pin={[0, null, 0, 0]} height={bind(() => ({ fraction: riteFill(id) }))} fill={`${def.tint}cc`} />
-        <RuneView items="center" gap={2}>
-          <Glyph name={def.icon} size={22} color={bind(() => (slot()?.ready === false ? DIM : INK))} />
-          <Text size={11} weight={800} align="center" text={bind(() => { const s = slot(); return s === undefined || s.ready ? def.label : `${Math.ceil(s.cooldownRemainingMs / 1000)}s`; })} />
-          {key === null ? null : <Tag size={10}>{key}</Tag>}
-        </RuneView>
-      </RuneAction>;
+      return <RuneView key={id} gap={3} items="center" {...(phone ? { grow: 1 } : {})}>
+        <GameButton tone={armed === id ? "primary" : "secondary"} size={phone ? "sm" : "md"} icon={icon(def.icon)} label={def.label} tooltip={def.detail}
+          {...(key === null || phone ? {} : { keyName: key })} command={{ name: `ability.${id}` }}
+          detail={bind(() => { const s = slot(); return s === undefined || s.ready ? (armed === id ? "Click the street" : "Ready") : `${Math.ceil(s.cooldownRemainingMs / 1000)}s`; })} />
+        <FramedMeter value={() => recharge(id)} max={() => 1} color={(f) => (f >= 1 ? skin.colors.good : skin.colors.warn)} width={phone ? 130 : 170} height={5} />
+      </RuneView>;
     })}
   </RuneView>;
 }
+

@@ -11,7 +11,8 @@ import { bountyReadout } from "../waves/bounty";
 import { boonDef, carriedRelic, legacy, relicBountyScale } from "../waves/legacy";
 import { eraOf } from "../waves/endless";
 import { isOvertime, waveTotal } from "../waves/mode";
-import { AttentionMug, DIM, FIRE, Glyph, GOLD, Heading, INK, Plank, Row, Sheet, Tag, Text, usePhone } from "./look";
+import { GameButton, Tab, Ticket } from "@jgengine/core/ui/game/parts.view";
+import { AttentionMug, Glyph, GOLD, Heading, icon, Label, Overlay, PAPER_INK, Row, Text, usePhone } from "./look";
 import { activeMap, MAP_IDS, MAPS, type MapId } from "../../maps";
 import { districtOpen, districtStars, nextDistrict, seasonProgress } from "../season";
 import { travelTo } from "../travel";
@@ -60,41 +61,40 @@ function MemorialStone({ victory }: { victory: boolean }) {
   const [board, setBoard] = useState<"union" | "council">("union");
   const difficulty = DIFFICULTIES[view.difficulty];
   const title = overtime ? "Overtime's Over" : victory ? "The Street Held" : "Total Distraction";
-  return <Sheet label={title} width={720}>
+  const clockIn = target === here ? (view.nextMode === "overtime" ? "Work Overtime" : "Clock in again") : `Clock in at ${MAPS[target].label}`;
+  return <Overlay label={title} width={720}>
     <RuneView items="center" gap={4}>
-      <AttentionMug size={phone ? 36 : 40} strength={victory ? 1 : 0} />
-      <Heading size={phone ? 24 : 30} align="center">{title}</Heading>
-      <Text size={14} color={DIM} align="center">{overtime ? `The town held out until wave ${wave}, deep into the ${eraOf(wave).label}.` : victory ? "The town stayed present. Nobody even checked their phone." : "The whole town is staring at a screen. Try again tomorrow."}</Text>
-      {overtime ? null : <Row gap={4} label={`${view.stars} stars on ${difficulty.label}`}>
-        {Array.from({ length: 3 + difficulty.bonusStar }, (_, index) => <Glyph key={index} name="star" size={24} color={index < view.stars ? "#ffd84a" : "#1b2420"} />)}
-        <Tag>{difficulty.label.toUpperCase()}</Tag>
+      <AttentionMug size={phone ? 36 : 44} strength={victory ? 1 : 0} />
+      <Heading size={phone ? 24 : 32} align="center">{title}</Heading>
+      {overtime ? <Tab text={`Wave ${wave} · ${eraOf(wave).label}`} /> : <Row gap={4} label={`${view.stars} stars on ${difficulty.label}`}>
+        {Array.from({ length: 3 + difficulty.bonusStar }, (_, index) => <Glyph key={index} name="star" size={26} color={index < view.stars ? "#ffd84a" : "#0e2a29"} />)}
       </Row>}
     </RuneView>
-    <RuneView layout="grid" columns={2} responsive={{ phone: { columns: 1 } }} gap={6}>
-      {lines.map(([label, value]) => <Row key={label} justify="between" gap={10} padding={[2, 10, 2, 0]}><Tag>{label.toUpperCase()}</Tag><Text size={14}>{value}</Text></Row>)}
+    <GameButton tone="primary" size="lg" icon={icon("megaphone")} label={clockIn} run={() => choose(null)} />
+    <RuneView layout="grid" columns={2} responsive={{ phone: { columns: 1 } }} gap={4}>
+      {lines.map(([label, value]) => <Row key={label} justify="between" gap={10} padding={[2, 10, 2, 0]}><Label>{label}</Label><Text family="Bungee" size={13}>{value}</Text></Row>)}
     </RuneView>
-    <SeasonMap target={target} setTarget={setTarget} />
-    <Row gap={6} label="Between days">
-      <Plank tone={board === "union" ? "enamel" : "plank"} minHeight={30} padding={[3, 12, 3, 12]} run={() => setBoard("union")}>Union Hall</Plank>
-      <Plank tone={board === "council" ? "enamel" : "plank"} minHeight={30} padding={[3, 12, 3, 12]} run={() => setBoard("council")}>Town Council</Plank>
-    </Row>
-    {board === "union" ? <UnionHall /> : <WarCouncil />}
-    <Tag color={FIRE}>TAKE ONE PERK INTO TOMORROW</Tag>
+    <Label color={GOLD}>Take one perk into tomorrow</Label>
     <RuneView layout="grid" columns={3} responsive={{ phone: { columns: 1 } }} gap={8}>
       {view.account.offer.map((id) => {
         const boon = boonDef(id);
-        return <Plank key={id} variant="parchment" layout="stack" items="start" gap={3} label={boon?.label ?? id} run={() => choose(id)}>
-          <Row gap={5}><Glyph name="star" size={13} color="#c8245a" /><Text size={14} weight={700} color="#3a2a12">{boon?.label ?? id}</Text></Row>
-          <Text size={12} color="#5a4520">{boon?.detail ?? ""}</Text>
-        </Plank>;
+        return <Ticket key={id} label={boon?.label ?? id} run={() => choose(id)} stub={<Glyph name="star" size={18} color="#c8245a" />}>
+          <Text family="Bungee" size={12} color={PAPER_INK}>{boon?.label ?? id}</Text>
+          <Text family="Baloo 2" size={11} color="#6a5038">{boon?.detail ?? ""}</Text>
+        </Ticket>;
       })}
     </RuneView>
-    <Row gap={6} label="Next run">
-      <Plank grow={1} tone={view.nextMode === "day" ? "enamel" : "plank"} minHeight={30} command={{ name: "campaign.mode", input: { mode: "day" } }}>Next: a day (12 waves)</Plank>
-      <Plank grow={1} tone={view.nextMode === "overtime" ? "enamel" : "plank"} minHeight={30} command={{ name: "campaign.mode", input: { mode: "overtime" } }}>Next: Overtime (endless)</Plank>
+    <SeasonMap target={target} setTarget={setTarget} />
+    <Row gap={6} label="Between days">
+      <GameButton size="sm" tone={board === "union" ? "primary" : "secondary"} label="Union Hall" run={() => setBoard("union")} />
+      <GameButton size="sm" tone={board === "council" ? "primary" : "secondary"} label="Town Council" run={() => setBoard("council")} />
     </Row>
-    <Plank tone="enamel" run={() => choose(null)}>{target === here ? (view.nextMode === "overtime" ? "Work Overtime" : "Clock in again") : `Clock in at ${MAPS[target].label}`}</Plank>
-  </Sheet>;
+    {board === "union" ? <UnionHall /> : <WarCouncil />}
+    <Row gap={6} label="Next run">
+      <GameButton grow={1} size="sm" tone={view.nextMode === "day" ? "primary" : "secondary"} label="Next: a day" detail="12 waves" command={{ name: "campaign.mode", input: { mode: "day" } }} />
+      <GameButton grow={1} size="sm" tone={view.nextMode === "overtime" ? "primary" : "secondary"} label="Next: Overtime" detail="Endless" command={{ name: "campaign.mode", input: { mode: "overtime" } }} />
+    </Row>
+  </Overlay>;
 }
 
 /**
@@ -106,23 +106,19 @@ function SeasonMap({ target, setTarget }: { target: MapId; setTarget: (id: MapId
   const here = activeMap(), progress = seasonProgress(state);
   return <RuneView gap={6} label="Season map">
     <Row justify="between" gap={8}>
-      <Tag color={FIRE}>{progress.held === progress.total ? "SEASON KEPT: EVERY DISTRICT HELD" : `THE SEASON · ${progress.held} OF ${progress.total} DISTRICTS HELD`}</Tag>
-      <Text size={12} color={DIM}>Next day opens on the district you pick</Text>
+      <Label color={GOLD}>{progress.held === progress.total ? "The season is kept" : `The season · ${progress.held}/${progress.total} held`}</Label>
+      <Text textStyle="small">Pick tomorrow's district</Text>
     </Row>
     <RuneView layout="grid" columns={MAP_IDS.length} responsive={{ phone: { columns: 1 } }} gap={8}>
       {MAP_IDS.map((id, index) => {
         const open = districtOpen(state, id), stars = districtStars(state, id), picked = target === id;
-        return <Plank key={id} variant="parchment" layout="stack" items="start" gap={2} disabled={!open} opacity={open ? 1 : 0.55}
-          border={{ width: picked ? 3 : 1, color: picked ? "#c8245a" : "#9c7f4c" }} label={`${MAPS[id].label}${open ? "" : ", locked"}`}
-          tooltip={open ? MAPS[id].detail : `Hold ${MAPS[MAP_IDS[index - 1]!].label} for two stars to open it`} run={() => { if (open) setTarget(id); }}>
-          <Row gap={4} justify="between" width={{ fraction: 1 }}>
-            <Text size={14} weight={700} color="#3a2a12">{`${index + 1}. ${MAPS[id].label}`}</Text>
-            {id === here ? <Tag color="#8a2414">HERE</Tag> : null}
-          </Row>
-          {open
-            ? <Row gap={2}>{Array.from({ length: 3 }, (_, star) => <Glyph key={star} name="star" size={13} color={star < stars ? "#d9a514" : "#cbb98f"} />)}</Row>
-            : <Text size={12} color="#6a4a2a">{`Locked: two stars on ${MAPS[MAP_IDS[index - 1]!].label}`}</Text>}
-        </Plank>;
+        return <Ticket key={id} disabled={!open} opacity={open ? 1 : 0.7} label={`${MAPS[id].label}${open ? "" : ", locked"}`}
+          tooltip={open ? MAPS[id].detail : `Hold ${MAPS[MAP_IDS[index - 1]!].label} for two stars to open it`} run={() => setTarget(id)}
+          {...(!open ? { stamp: { text: "Locked" } } : picked ? { stamp: { text: id === here ? "Here" : "Next", color: "#2a6a2a" } } : {})}
+          stub={<Text family="Bungee" size={16} color={PAPER_INK}>{String(index + 1)}</Text>}>
+          <Text family="Bungee" size={12} color={PAPER_INK}>{MAPS[id].label}</Text>
+          <Row gap={2}>{Array.from({ length: 3 }, (_, star) => <Glyph key={star} name="star" size={13} color={star < stars ? "#d9a514" : "#cbb98f"} />)}</Row>
+        </Ticket>;
       })}
     </RuneView>
   </RuneView>;
@@ -142,25 +138,22 @@ function WarCouncil() {
   const branches = [{ id: "union", label: "Labor Union" }, { id: "budget", label: "Town Budget" }, { id: "rituals", label: "Town Rituals" }];
   return <RuneView gap={8} padding={[10, 0, 4, 0]} label="Town council">
     <Row justify="between" gap={8}>
-      <Row gap={5}><Glyph name="star" size={14} color={GOLD} /><Text size={15} weight={700}>{`Town Council · ${view.free} of ${view.points} free`}</Text></Row>
+      <Row gap={5}><Glyph name="star" size={14} color={GOLD} /><Text family="Bungee" size={13}>{`Town Council · ${view.free}/${view.points} free`}</Text></Row>
       <Row gap={4} label="Next day shift">{DIFFICULTY_IDS.map((id) =>
-        <Plank key={id} tone={view.difficulty === id ? "enamel" : "plank"} minHeight={30} padding={[3, 9, 3, 9]} tooltip={DIFFICULTIES[id].detail}
-          command={{ name: "campaign.difficulty", input: { difficulty: id } }}>{DIFFICULTIES[id].label}</Plank>)}</Row>
+        <GameButton key={id} size="sm" tone={view.difficulty === id ? "primary" : "secondary"} tooltip={DIFFICULTIES[id].detail}
+          command={{ name: "campaign.difficulty", input: { difficulty: id } }} label={DIFFICULTIES[id].label} />)}</Row>
     </Row>
     <RuneView layout="grid" columns={3} responsive={{ phone: { columns: 1 } }} gap={8}>
       {branches.map((branch) => <RuneView key={branch.id} gap={4}>
-        <Tag>{branch.label.toUpperCase()}</Tag>
+        <Label>{branch.label}</Label>
         {COUNCIL_NODES.filter((node) => node.branch === branch.id).map((node) => {
           const rank = tree.rank(node.id), open = tree.canSpend(node.id);
-          return <Plank key={node.id} variant="keystone" minHeight={26} padding={[2, 8, 2, 8]} layout="row" justify="between"
-            fill={rank > 0 ? "#2f7a5a" : "#2a2f3a"} opacity={open.ok || rank > 0 ? 1 : 0.6}
-            tooltip={`${node.detail}${open.ok ? "" : ` — ${open.reason}`}`} label={node.label}
-            command={{ name: "council.rank", input: { node: node.id } }}>
-            <Text size={12} color={INK}>{node.label}</Text><Text size={12} color={rank > 0 ? GOLD : DIM}>{`${rank}/${node.maxRank ?? 1}`}</Text>
-          </Plank>;
+          return <GameButton key={node.id} size="sm" tone={rank > 0 ? "primary" : "secondary"} opacity={open.ok || rank > 0 ? 1 : 0.6}
+            tooltip={`${node.detail}${open.ok ? "" : ` — ${open.reason}`}`} label={node.label} detail={`${rank}/${node.maxRank ?? 1}`}
+            command={{ name: "council.rank", input: { node: node.id } }} />;
         })}
       </RuneView>)}
     </RuneView>
-    {view.points > view.free ? <Plank minHeight={30} command={{ name: "council.reset" }}>Vacate every seat</Plank> : null}
+    {view.points > view.free ? <GameButton size="sm" tone="quiet" command={{ name: "council.reset" }} label="Vacate every seat" /> : null}
   </RuneView>;
 }

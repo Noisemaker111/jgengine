@@ -21,7 +21,7 @@ export default defineFlow(game, {
     // The board's button remounts when the wave has arrived; Rune places it on its next (slow, software) frame.
     await f.waitForPage("window.__jg?.nativeUi?.point('Send wave 2') != null", { timeoutMs: 120000, note: "the send button is laid out" });
     await f.click("Send wave 2");
-    await f.see(/wave 2[^]*\d+ gadgets? left/i, { timeoutMs: 60000 });
+    await f.see(/2\/12\s+wave[^]*\d+ gadgets? left/i, { timeoutMs: 60000 });
     await f.waitFor((p) => p.wave === 2 && p.creeps > 0, { timeoutMs: 60000, note: "arrival: wave 2 is on the street from the game's own session, so a day is a repeating loop and not one authored wave" });
   },
 });
