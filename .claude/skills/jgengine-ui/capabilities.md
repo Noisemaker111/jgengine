@@ -248,6 +248,10 @@ Reach for these before hand-rolling. Each row is *the thing you need* → *the p
 
 - `GameSlider` (const) · `import { GameSlider } from "@jgengine/core/ui.view"`
 
+## game-ui-kit — Rune game HUD parts (cut plates, weighty buttons, framed meters, dials, tickets, stamps, banners, world tags) themed by one GameSkin
+
+- `GameSkinRoot` (function) · `import { GameSkinRoot } from "@jgengine/core/ui/game/parts.view"`
+
 ## group-credits — turn a flat list of credited things into ordered credit sections
 
 - `groupCredits` (function) · `import { groupCredits } from "@jgengine/core/menu/credits"`
