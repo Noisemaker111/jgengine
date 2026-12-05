@@ -1,0 +1,35 @@
+{
+  "name": "@jgengine/cloudflare",
+  "private": true,
+  "version": "0.60.0",
+  "description": "Cloudflare backend for JGengine games: tables, queries, mutations, scheduled jobs, accounts and realtime subscriptions on a Worker and Durable Objects.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Noisemaker111/jgengine.git",
+    "directory": "packages/cloudflare"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsgo -p tsconfig.build.json && bun ../../scripts/fix-extensions.ts dist",
+    "check-types": "tsgo --noEmit -p tsconfig.json",
+    "test": "bun test --preload ../../scripts/test-globals-preload.ts src"
+  },
+  "dependencies": {
+    "@jgengine/core": "^0.60.0"
+  }
+}
