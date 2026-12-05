@@ -111,7 +111,7 @@ function plainText(text: string): string {
 export function lockstepBullet(sdk: string, cli: string): string {
   return (
     `**Bump lockstep SDK packages to \`^${sdk}\`:** ` +
-    `\`@jgengine/{core,rapier,ws,node,sql,convex,editor,assets,navbake}\`. ` +
+    `\`@jgengine/{core,rapier,ws,node,sql,agents,convex,editor,assets,navbake}\`. ` +
     `CLI \`jgengine\` is \`${cli}\`.`
   );
 }

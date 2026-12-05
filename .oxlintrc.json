@@ -49,7 +49,7 @@
                 "message": "UI is JSX on the engine's own runtime, not React. Import hooks and types from @jgengine/core/ui/jsx (bun scripts/port-react-ui.ts rewrites a file)."
               },
               {
-                "regex": "^(@jgengine/(assets|convex|editor|navbake|node|rapier|simulations|sql|ws)|jgengine)(/|$)",
+                "regex": "^(@jgengine/(agents|assets|convex|editor|navbake|node|rapier|simulations|sql|ws)|jgengine)(/|$)",
                 "message": "@jgengine/core is the bottom package: every other package imports it, so it imports none of them. Move what both need into core, or put this file in the package it depends on. Only core's *.draw files may load @jgengine/ws (the player's transport). See docs/architecture.md."
               },
               {
@@ -78,7 +78,7 @@
                 "message": "UI is JSX on the engine's own runtime, not React. Import hooks and types from @jgengine/core/ui/jsx (bun scripts/port-react-ui.ts rewrites a file)."
               },
               {
-                "regex": "^(@jgengine/(assets|convex|editor|navbake|node|rapier|simulations|sql)|jgengine)(/|$)",
+                "regex": "^(@jgengine/(agents|assets|convex|editor|navbake|node|rapier|simulations|sql)|jgengine)(/|$)",
                 "message": "@jgengine/core is the bottom package: every other package imports it, so it imports none of them. Move what both need into core, or put this file in the package it depends on. Only core's *.draw files may load @jgengine/ws (the player's transport). See docs/architecture.md."
               },
               {
@@ -92,6 +92,7 @@
     },
     {
       "files": [
+        "packages/agents/src/**",
         "packages/assets/src/**",
         "packages/convex/src/**",
         "packages/navbake/src/**",
@@ -110,7 +111,7 @@
                 "message": "UI is JSX on the engine's own runtime, not React. Import hooks and types from @jgengine/core/ui/jsx (bun scripts/port-react-ui.ts rewrites a file)."
               },
               {
-                "regex": "^(@jgengine/(assets|convex|editor|navbake|node|rapier|simulations|sql|ws)|jgengine)/",
+                "regex": "^(@jgengine/(agents|assets|convex|editor|navbake|node|rapier|simulations|sql|ws)|jgengine)/",
                 "message": "This package sits one step above @jgengine/core and imports only core (and itself, by relative path). What two of these packages share lives in core. See docs/architecture.md."
               },
               {
@@ -132,7 +133,7 @@
           {
             "patterns": [
               {
-                "regex": "^(@jgengine/(convex|editor|navbake|rapier|simulations)|jgengine)(/|$)",
+                "regex": "^(@jgengine/(agents|convex|editor|navbake|rapier|simulations)|jgengine)(/|$)",
                 "message": "@jgengine/node is the Node host: it imports core, ws, sql and assets, nothing above them. See docs/architecture.md."
               },
               {
@@ -158,7 +159,7 @@
                 "message": "UI is JSX on the engine's own runtime, not React. Import hooks and types from @jgengine/core/ui/jsx (bun scripts/port-react-ui.ts rewrites a file)."
               },
               {
-                "regex": "^(@jgengine/(convex|node|rapier|simulations|sql|ws)|jgengine)(/|$)",
+                "regex": "^(@jgengine/(agents|convex|node|rapier|simulations|sql|ws)|jgengine)(/|$)",
                 "message": "@jgengine/editor imports core, assets and navbake, nothing above them. See docs/architecture.md."
               },
               {
@@ -206,7 +207,7 @@
                 "message": "UI is JSX on the engine's own runtime, not React. Import hooks and types from @jgengine/core/ui/jsx (bun scripts/port-react-ui.ts rewrites a file)."
               },
               {
-                "regex": "^(@jgengine/(assets|convex|editor|navbake|node|rapier|simulations|sql|ws)|jgengine)(/|$)",
+                "regex": "^(@jgengine/(agents|assets|convex|editor|navbake|node|rapier|simulations|sql|ws)|jgengine)(/|$)",
                 "message": "A registry component is copied into a game by `jgengine add`, so it imports only @jgengine/core and its sibling components (@/components/ui/*). See docs/architecture.md."
               },
               {

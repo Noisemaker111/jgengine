@@ -1546,6 +1546,22 @@
     "./sqlPersistence",
     "./sqlWorldStore"
   ],
+  "@jgengine/agents": [
+    ".",
+    "./adapters/claudeCode",
+    "./adapters/codex",
+    "./adapters/opencode",
+    "./adapters/t3Code",
+    "./adapters/webhook",
+    "./client",
+    "./feed",
+    "./index",
+    "./local",
+    "./nodeHost",
+    "./redact",
+    "./schema",
+    "./vite"
+  ],
   "@jgengine/navbake": [
     ".",
     "./index"
