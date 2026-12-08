@@ -25,6 +25,7 @@ const LLMVILLE_CONVEX = {
 const root = import.meta.dirname;
 const site = join(root, "apps", "web", "dist");
 
+/** @public The Alchemy CLI loads this stack (scripts/cloudflare.ts runs it). */
 export default Alchemy.Stack(
   "JGEngine",
   {
