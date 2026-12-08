@@ -136,17 +136,15 @@ jobs:
             exit 0
           fi
           [[ $CLOUDFLARE_ACCOUNT_ID =~ ^[a-f0-9]{32}$ ]]
+          # The project and its isolation (Direct Upload, no production branch, no custom domain) are declared in
+          # alchemy.run.ts and created by `bun run cloudflare deploy`; this job never creates or edits it, but refuses to
+          # upload unless Cloudflare confirms that isolation, so a domain or Git source added by hand stops every preview.
           project=jgengine-preview
-          projects="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
           response="$RUNNER_TEMP/pages-project.json"
-          auth="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
-          status=$(curl --silent --show-error --max-time 20 --header "$auth" --output "$response" --write-out '%{http_code}' "$projects/$project")
-          if [[ $status == 404 && $BRANCH == main ]] && jq -e 'any(.errors[]?; .code == 8000007)' "$response" >/dev/null; then
-            status=$(curl --silent --show-error --max-time 20 --header "$auth" --header 'Content-Type: application/json' \
-              --output "$response" --write-out '%{http_code}' --data '{"name":"jgengine-preview","production_branch":"no-production"}' "$projects")
-          fi
-          if [[ ! $status =~ ^20[01]$ ]] || ! jq -e '.success and .result.name == "jgengine-preview" and .result.subdomain == "jgengine-preview.pages.dev" and .result.production_branch == "no-production" and (.result.domains == ["jgengine-preview.pages.dev"]) and (.result.source == null)' "$response" >/dev/null; then
-            printf '::error::Cloudflare did not confirm the isolated Pages preview project (HTTP %s).\n' "$status"
+          status=$(curl --silent --show-error --max-time 20 --header "Authorization: Bearer $CLOUDFLARE_API_TOKEN" --output "$response" --write-out '%{http_code}' \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/$project")
+          if [[ $status != 200 ]] || ! jq -e '.success and .result.name == "jgengine-preview" and .result.subdomain == "jgengine-preview.pages.dev" and .result.production_branch == "no-production" and (.result.domains == ["jgengine-preview.pages.dev"]) and (.result.source == null)' "$response" >/dev/null; then
+            printf '::error::Cloudflare did not confirm the isolated Pages preview project (HTTP %s); `bun run cloudflare plan` shows the drift and `bun run cloudflare deploy` creates it.\n' "$status"
             exit 1
           fi
           wrangler="$GITHUB_WORKSPACE/apps/web/node_modules/wrangler/bin/wrangler.js"

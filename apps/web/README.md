@@ -42,13 +42,9 @@ bun dev
 
 ## Deploy to Cloudflare
 
-The Worker configuration is [`wrangler.jsonc`](wrangler.jsonc). Build and deploy from the repository root:
+The Worker's name and runtime settings are in [`worker.settings.ts`](worker.settings.ts), read by both `vite.config.ts` and the repository's Cloudflare stack ([`alchemy.run.ts`](../../alchemy.run.ts)), which also routes `jgengine.com` and `www.jgengine.com` to it. Deploy from the repository root with `bun run deploy:site` (a fresh worktree at HEAD: provision assets, build, check, then `bun run cloudflare deploy`). `bun run cloudflare plan` shows what a deploy would change; `bun run cloudflare deploy <name>` puts a throwaway copy at its own `workers.dev` address and `bun run cloudflare destroy <name>` removes it.
 
-```sh
-bun --cwd=apps/web run deploy:cloudflare
-```
-
-The build emits the prerendered pages and static files under `dist/client` and the Worker under `dist/server`. Wrangler follows the generated deployment configuration automatically.
+The build emits the prerendered pages and static files under `dist/client` and the Worker under `dist/server`; the deploy uploads both as built.
 
 Between the build and the upload, `scripts/check-site-assets.ts` checks every file and pack each game names is in the built runner; one missing file stops the deploy (and so the release).
 
