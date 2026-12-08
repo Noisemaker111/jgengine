@@ -25,6 +25,7 @@
   "workspaces": {
     ".": {
       "entry": [
+        "alchemy.run.ts",
         "scripts/*.{ts,mjs}",
         "scripts/**/*.test.ts",
         "scripts/species-import/{plantsCommand,fitWorker}.ts",
@@ -101,6 +102,7 @@
     "apps/web": {
       "entry": [
         "src/client.tsx",
+        "src/worker.ts",
         "src/previewWorker.ts",
         "src/styles.css",
         "src/site/render.tsx",
