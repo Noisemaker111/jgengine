@@ -77,3 +77,6 @@ apps/web/.wrangler/
 
 # Curated fonts are linked by games:provision from the shared asset store
 **/public/fonts/
+
+# Alchemy CLI run logs and version cache (stack state lives in the Cloudflare account)
+.alchemy/

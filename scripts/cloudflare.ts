@@ -41,6 +41,14 @@ export function alchemyArgs({ action, stage, extra }: CloudflareCommand): string
   return [action, "--stage", stage, "--no-input", ...(action === "plan" ? [] : ["--yes"]), ...extra];
 }
 
+/**
+ * The asset check every site upload runs first, the way wrangler ran it from the built wrangler.json: a build with
+ * missing models, LUTs or HDRIs never goes live (2026-11-10, issue #3114). Only a deploy uploads.
+ */
+export function checkBeforeUpload({ action }: CloudflareCommand): string[] | undefined {
+  return action === "deploy" ? ["scripts/check-site-assets.ts", "--before-upload"] : undefined;
+}
+
 /** CI sets CLOUDFLARE_API_TOKEN; a PC borrows wrangler's login (Alchemy's own profile holds none). */
 function cloudflareToken(root: string): string {
   if (process.env["CLOUDFLARE_API_TOKEN"]) return process.env["CLOUDFLARE_API_TOKEN"];
@@ -60,6 +68,8 @@ if (import.meta.main) {
     console.error("cloudflare: apps/web/dist is not built. Run `bun run deploy:site` for production, or `bun --cwd=apps/web run build:checked` first. Nothing was changed.");
     process.exit(1);
   }
+  const check = checkBeforeUpload(command);
+  if (check && spawnSync(process.execPath, check, { cwd: root, stdio: "inherit" }).status !== 0) process.exit(1);
   const env = { ...process.env, CLOUDFLARE_ACCOUNT_ID: CLOUDFLARE_ACCOUNT, CLOUDFLARE_API_TOKEN: cloudflareToken(root) };
   const cli = join(root, "node_modules", "alchemy", "bin", "cli.js");
   const result = spawnSync(process.execPath, [cli, ...alchemyArgs(command)], { cwd: root, env, stdio: "inherit" });
