@@ -19,12 +19,11 @@ open PRs only; old preview deployments are subject to
    `JGENGINE_PREVIEW_CF_API_TOKEN`. The token needs **Account → Cloudflare Pages → Edit** restricted
    to the configured account. That permission is account-wide; prefer a dedicated preview account.
    Do not add the token at repository or organization scope, and do not reuse the production Worker token.
-2. Push to main or run **Build playable preview** on main. The first publish creates the separate
-   **Direct Upload** Pages project `jgengine-preview` if it doesn't exist, with the reserved production
-   branch `no-production` (which is never deployed). It won't edit an existing project's settings.
+2. The **Direct Upload** Pages project `jgengine-preview` is declared in `alchemy.run.ts` with the
+   reserved production branch `no-production` (which is never deployed) and no custom domain;
+   `bun run cloudflare deploy` creates it, and `bun run cloudflare plan` shows any drift from that.
    Don't connect Git, attach a custom domain, set runtime secrets or add database/service bindings.
-   The publisher checks the project's identity, branch and domain, uploads to the preview branch,
-   then checks the stable URL against the commit it uploaded.
+   The publisher uploads to the preview branch, then checks the stable URL against the commit it uploaded.
 
 To backfill existing PRs (or build a conflicted PR or a fork waiting on Actions approval) from a
 shell authenticated to GitHub. The build uses GitHub's test merge of the requested head with main

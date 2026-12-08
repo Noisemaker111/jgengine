@@ -10,6 +10,7 @@ import { restoreFromCache, saveToCache } from "../../scripts/games-player-cache"
 import { devServerMarkerPlugin } from "../../scripts/devServerMarker";
 import { devReportPlugin } from "../dev/devReportPlugin";
 import { gamesIndexPlugin, siteAliases } from "./vite.site";
+import { SITE_WORKER } from "./worker.settings";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 const devAppRoot = fileURLToPath(new URL("../dev", import.meta.url));
@@ -210,6 +211,20 @@ const sitePagesDevPlugin = (): Plugin => ({
   },
 });
 
+/**
+ * The Worker the Cloudflare plugin runs in dev and builds into `dist/server`. Prerendered pages and built
+ * files are served first; the Worker answers the rest (src/worker.ts). The deploy reads the same settings
+ * (alchemy.run.ts), so there is no wrangler.jsonc.
+ */
+const siteWorkerConfig = {
+  name: SITE_WORKER.name,
+  main: "./src/worker.ts",
+  compatibility_date: SITE_WORKER.compatibilityDate,
+  compatibility_flags: [...SITE_WORKER.compatibilityFlags],
+  assets: { binding: "ASSETS" },
+  observability: { enabled: true },
+};
+
 export default defineConfig(({ command }) => ({
   server: { port: 3000, fs: { allow: shared
     ? [fileURLToPath(new URL(".", import.meta.url)), fileURLToPath(new URL("../../node_modules", import.meta.url)), fileURLToPath(new URL("../../packages/core", import.meta.url))]
@@ -227,7 +242,7 @@ export default defineConfig(({ command }) => ({
     worker: { build: { outDir: "dist/server" } },
   },
   plugins: [
-    ...(command === "serve" && shared ? [] : [cloudflare({ viteEnvironment: { name: "worker" } })]),
+    ...(command === "serve" && shared ? [] : [cloudflare({ viteEnvironment: { name: "worker" }, config: siteWorkerConfig })]),
     checkAssetsBeforeUploadPlugin(),
     tailwindcss(),
     // Dev only: publish this server (so `bun run perf live <game>` finds it) and accept the
