@@ -107,10 +107,12 @@ the game by pressing actions; `proofs/runeUiFixture.tsx` samples any screen's na
 
 ## Deployment
 
-Production is llmville.com on Cloudflare Workers with Convex `adorable-oriole-506`. This
-repository carries a manual deploy procedure, `.github/workflows/deploy-llmville.yml`
-(`workflow_dispatch` only: Convex first, then the Worker built from `wrangler.jsonc`). Nothing
-here runs it automatically, and a production run from this repository has not been verified.
+llmville.com today runs an older Worker (D1, Durable Objects, crons) that this repository never
+deployed. This client is declared in the repository's Cloudflare stack (`alchemy.run.ts`, Convex
+`adorable-oriole-506`): `bun run cloudflare deploy <name>` builds it and serves it on a throwaway
+`workers.dev` address. Production stays on the older Worker until `LLMVILLE_TAKEOVER` in
+`alchemy.run.ts` is turned on; deploy the Convex backend first (`bunx convex deploy` in
+`packages/backend`), then `bun run cloudflare deploy`.
 
 ## Shared-world storage upgrade
 

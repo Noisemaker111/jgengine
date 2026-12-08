@@ -23,6 +23,8 @@ Games run package source from the same commit, not npm releases.
   Gate `bun run verify:fast --landing`.
 - After public API or file changes: `bun run gen` (checks fail on drifted generated files).
 - `bun run find <words>` finds a feature's owner. Site: `bun run dev:site`.
+- Cloudflare (jgengine.com, llmville, previews) is one stack, `alchemy.run.ts`: `bun run cloudflare plan|deploy [stage]`;
+  production site deploys go through `bun run deploy:site`.
 - Package scripts: `bun --cwd=packages/<pkg> run <script>`; other cwd forms can run the wrong script.
 - Tests, types and generators use source; build only for packing or the Node CLI.
 

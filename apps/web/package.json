@@ -7,9 +7,9 @@
     "dev": "vite dev",
     "build": "bun --cwd=../.. run build && vite build && bun scripts/prerender.ts",
     "build:checked": "bun run build && bun ../../scripts/check-site-assets.ts",
-    "deploy:cloudflare": "bun run build:checked && wrangler deploy",
+    "deploy:cloudflare": "bun run build:checked && bun ../../scripts/cloudflare.ts deploy",
     "check-types": "tsgo --noEmit -p tsconfig.json",
-    "start": "wrangler dev"
+    "start": "vite preview"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.2.8",
