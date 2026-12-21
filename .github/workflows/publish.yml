@@ -1,7 +1,7 @@
 name: Publish
 
-# A release is a `v<version>` tag on a main commit whose CI is already green: `bun run release`
-# (Jon's go only) pushes the tag only after that verdict, so this workflow reads it instead of running the 10,574
+# A release is a `v<version>` tag on a main commit, and every main commit passed the door: `bun run release`
+# (Jon's go only) pushes the tag, so this workflow does not run the 10,574
 # tests again (one environment-sensitive test used to block a release the PR had passed, #2279).
 # Re-run a release with `gh workflow run publish.yml --ref v<version>`.
 #
@@ -50,13 +50,6 @@ jobs:
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
           restore-keys: bun-${{ runner.os }}-
       - run: bun install --frozen-lockfile
-      # The whole duplicate suite that used to run here is answered by this one question: did this
-      # exact commit pass CI? A red, missing or still-running verdict stops the release.
-      - name: Refuse a commit CI has not passed
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: bun scripts/check-release-ci.ts --sha "$(git rev-parse HEAD)"
       - name: Refuse to publish a commit that is not on main
         # A release commit on main landed through it; main moving on since is not a stale cut.
         run: bun scripts/check-release-ancestor.ts --landed

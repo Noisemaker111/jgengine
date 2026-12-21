@@ -1,4 +1,4 @@
-// The wait half of a release: wait for main's CI on the release commit, then for the Publish run its
+// The wait half of a release: wait for the Publish run its
 // `v<version>` tag starts, and answer with the version it published. `bun run release` calls this after
 // it pushes the cut, and `bun run release --wait <version>` for a version already cut. The flags, the tag
 // and the deploy after the wait live in release.ts.
@@ -9,7 +9,6 @@
 import { spawnSync } from "node:child_process";
 
 import { checkLiveRelease, unservedLockstep } from "./check-release-artifacts";
-import { decideCiRuns, parseCiRuns } from "./check-release-ci";
 
 interface ProcResult {
   status: number;
@@ -42,12 +41,8 @@ interface JobStep {
 }
 
 const PUBLISH_WORKFLOW = "publish.yml";
-/** The workflow whose verdict on the release commit gates the tag. */
-const CI_WORKFLOW = "ci.yml";
 /** A publish run is build + pack/install/compile + 13 publishes + verify: ~11 min measured. */
 const PUBLISH_TIMEOUT_MS = 45 * 60_000;
-/** main's CI on one commit: ~8 min measured, longer when runners queue. */
-const CI_TIMEOUT_MS = 60 * 60_000;
 /** Long enough not to hammer the API, short enough that a lane never wonders if it is alive. */
 const POLL_INTERVAL_MS = 10_000;
 /** How long a run may take to appear after the push that starts it. */
@@ -61,51 +56,6 @@ export function pickRun(runs: readonly PublishRun[], sha: string): PublishRun | 
     if (newest === null || run.databaseId > newest.databaseId) newest = run;
   }
   return newest;
-}
-
-/**
- * Wait until main's CI has a verdict on `sha`. The release tags a commit only once that verdict is
- * green, so publish.yml never starts on a commit CI has not proved.
- */
-export async function awaitCi(options: {
-  sha: string;
-  gh?: RunGh;
-  timeoutMs?: number;
-  graceMs?: number;
-  intervalMs?: number;
-  now?: () => number;
-  sleep?: (ms: number) => Promise<void>;
-  log?: (line: string) => void;
-}): Promise<{ ok: boolean; line: string }> {
-  const gh = options.gh ?? defaultGh;
-  const now = options.now ?? Date.now;
-  const sleep = options.sleep ?? ((ms: number) => Bun.sleep(ms));
-  const timeout = options.timeoutMs ?? CI_TIMEOUT_MS;
-  const grace = options.graceMs ?? START_GRACE_MS;
-  const started = now();
-  const short = options.sha.slice(0, 8);
-  let logged = false;
-  for (;;) {
-    const read = gh(["api", `repos/{owner}/{repo}/actions/workflows/${CI_WORKFLOW}/runs?head_sha=${options.sha}&per_page=50`]);
-    const runs = read.status === 0 ? parseCiRuns(read.stdout) : [];
-    const verdict = decideCiRuns(runs, options.sha);
-    if (verdict.ok) return { ok: true, line: `release: ${verdict.message}` };
-    const pending = runs.some((run) => run.status !== "completed");
-    if (runs.length > 0 && !pending) return { ok: false, line: `release: ${verdict.message}; nothing was tagged or published` };
-    const waited = now() - started;
-    if (runs.length === 0 && waited >= grace) {
-      return { ok: false, line: `release: no ${CI_WORKFLOW} run for ${short} ${Math.round(grace / 1000)}s after it reached main; nothing was tagged` };
-    }
-    if (waited >= timeout) {
-      return { ok: false, line: `release: CI on ${short} still running after ${Math.round(timeout / 60_000)} minutes; finish with \`bun run release --wait <version>\`` };
-    }
-    if (!logged && runs.length > 0) {
-      options.log?.(`release: waiting on main's CI for ${short} (${runs[0]?.url ?? CI_WORKFLOW})`);
-      logged = true;
-    }
-    // CI on main takes minutes; bounded by the timeout above
-    await sleep(options.intervalMs ?? POLL_INTERVAL_MS);
-  }
 }
 
 /** The jobs that failed, in the order the run ran them; the first is the cause to name. */

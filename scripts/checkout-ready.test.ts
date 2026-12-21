@@ -89,30 +89,10 @@ describe("commands in a checkout that cannot run them", () => {
     }
   });
 
-  test("land and lane:close say the same thing instead of failing inside git", () => {
-    const { root, cleanup } = bareCheckout();
-    try {
-      for (const [script, line] of [
-        ["land.ts", "land: this checkout cannot run that yet"],
-        ["lane-close.ts", "lane:close: this checkout cannot run that yet"],
-      ] as const) {
-        const result = run(script, [], root);
-        expect(result.status).toBe(EXIT_NOT_SET_UP);
-        expect(result.stderr).toContain(line);
-        expect(result.stderr).toContain("Fix: bun install");
-      }
-    } finally {
-      cleanup();
-    }
-  });
-
   test("--help still answers in a checkout with no node_modules", () => {
     const { root, cleanup } = bareCheckout();
     try {
       for (const [script, first] of [
-        ["land.ts", "land: "],
-        ["lane-close.ts", "lane-close: "],
-        ["ci-status.ts", "ci-status: "],
         ["lane-audit.ts", "lane-audit: "],
         ["verify-fast.ts", "verify-fast: "],
       ] as const) {

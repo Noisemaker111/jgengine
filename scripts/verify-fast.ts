@@ -40,7 +40,7 @@ import { printHelpIfAsked } from "./script-help";
 import { isVerbose, takeVerboseFlag } from "./verbosity";
 import { siteGames } from "./siteGames";
 import { runSteps, type ScheduledStep, type StepResult } from "./stepScheduler";
-import { TEST_ROOTS, walkTestFiles } from "./test-shard";
+import { SHARDS, TEST_ROOTS, walkTestFiles } from "./test-shard";
 import { createVerifyReceipt, passingReceipt, workingTree, type ReuseKey } from "./verify-receipt";
 
 const VERIFY_FAST_USAGE = {
@@ -958,8 +958,7 @@ export async function fullSteps(root: string, changed: readonly string[]): Promi
 
   steps.push({ name: "types (type-shard)", command: ["bun", "scripts/type-shard.ts"], cost: 40, needs: [build.name] });
 
-  const shards = /shard: \[([^\]]+)\]/.exec(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"))?.[1] ?? "";
-  for (const shard of shards.split(",").map((entry) => entry.trim()).filter(Boolean)) {
+  for (const shard of SHARDS.map((entry) => entry.name)) {
     if (shard === "i") {
       steps.push(...shardISteps(root));
       continue;

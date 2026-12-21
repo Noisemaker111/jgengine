@@ -34,10 +34,7 @@
   "scripts": {
     "agent:bootstrap": "bun scripts/agent-bootstrap.ts",
     "worktree": "bun scripts/worktree.ts",
-    "preflight": "bun scripts/agent-preflight.ts",
     "verify:fast": "bun scripts/verify-fast.ts",
-    "lane:close": "bun scripts/lane-close.ts",
-    "ci:status": "bun scripts/ci-status.ts",
     "background": "bun scripts/background.ts",
     "find": "bun packages/jgengine/src/cli/index.ts find",
     "idea-clock": "bun scripts/idea-clock.ts",

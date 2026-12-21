@@ -42,7 +42,7 @@ Core compiles each layer on its own, so a model file that imports a view is a ty
 | A HUD component a game copies in | `registry/jgengine/` |
 | A check or a generator | one row in `scripts/run-stages.ts` |
 | Browser and timing helpers for tests | `scripts/` (`browser-lib.ts`, `sharedChromium.ts`, `timing-budget.ts`) |
-| What a change did | `changes/<branch>.md`, written by `lane:close`; the release folds them into the changelog |
+| What a change did | `changes/<branch>.md`, written with the change; the release folds them into the changelog |
 | A generated file | its generator (`bun run gen --list`); never edited by hand |
 
 Before writing a helper, `bun run find <words>`. A second way of doing a job is the bug: move both
@@ -50,7 +50,7 @@ callers to one home and delete the other.
 
 ## What holds it
 
-`bun run check` runs three tools with everything else, in CI and in `verify:fast`:
+`bun run check` runs three tools with everything else, after every landing and in `verify:fast`:
 
 - `lint` (oxlint, `.oxlintrc.json`): the import order above, the React ban, and unused variables and
   imports.

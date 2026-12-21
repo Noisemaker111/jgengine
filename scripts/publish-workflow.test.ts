@@ -3,11 +3,9 @@ import { parseCheckArgs } from "./run-stages";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { decideCiRuns, type CiRun } from "./check-release-ci";
-
 /**
- * A release publishes a commit `main` already proved: the publish job runs on the release tag and
- * reads that commit's CI verdict, instead of running the whole suite a second time (#2279).
+ * A release publishes a commit `main` already proved: every main commit passed the door, so the publish job
+ * on the release tag does not run the whole suite a second time (#2279).
  * One environment-sensitive test used to block a release the PR had passed. These read the
  * workflow, so the duplicate suite cannot come back and no release-only check can quietly leave.
  */
@@ -27,8 +25,7 @@ describe("publish workflow", () => {
     expect(/^ {6}- run: bun test/m.test(workflow)).toBe(false);
   });
 
-  test("reads CI's verdict for the tagged commit, and refuses a tag that names another version", () => {
-    expect(workflow).toContain('bun scripts/check-release-ci.ts --sha "$(git rev-parse HEAD)"');
+  test("refuses a tag that names another version", () => {
     expect(workflow).toContain('if [ "$GITHUB_REF_NAME" != "v$version" ]; then');
   });
 
@@ -45,40 +42,5 @@ describe("publish workflow", () => {
     // `check --sdk` builds the packages before the checks that read dist.
     const sdk = parseCheckArgs(["--sdk"]);
     expect(sdk.kind === "plan" && sdk.stages.some((stage) => stage.name === "build")).toBe(true);
-  });
-});
-
-describe("the release's CI gate", () => {
-  const sha = "b7d93b325552a17685a392dc76f511f8e46b07be";
-  const run = (over: Partial<CiRun> = {}): CiRun => ({
-    id: 1,
-    headSha: sha,
-    status: "completed",
-    conclusion: "success",
-    event: "push",
-    ...over,
-  });
-
-  test("a green CI run on the release commit passes", () => {
-    expect(decideCiRuns([run()], sha).ok).toBe(true);
-  });
-
-  test("a red CI run on the release commit is refused, naming what it saw", () => {
-    const verdict = decideCiRuns([run({ conclusion: "failure" })], sha);
-    expect(verdict.ok).toBe(false);
-    expect(verdict.message).toContain("not green");
-    expect(verdict.message).toContain(sha.slice(0, 8));
-  });
-
-  test("a run still in progress is not a green run", () => {
-    const verdict = decideCiRuns([run({ status: "in_progress", conclusion: null })], sha);
-    expect(verdict.ok).toBe(false);
-    expect(verdict.message).toContain("in_progress");
-  });
-
-  test("another commit's green run is not evidence for this one", () => {
-    const verdict = decideCiRuns([run({ headSha: "a".repeat(40) })], sha);
-    expect(verdict.ok).toBe(false);
-    expect(verdict.message).toContain("no CI run found");
   });
 });

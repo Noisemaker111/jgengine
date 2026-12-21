@@ -22,8 +22,8 @@ if (branch && branch !== "HEAD" && branch !== "main") {
   const unpushed = Number(git("rev-list", "--count", "HEAD", "--not", "--remotes")) || 0;
   if (unpushed > 0) notes.push(`"${branch}" has ${unpushed} commit(s) not pushed yet.`);
   // A lane resumed days later reads the rules as they were when it branched: one such lane still followed
-  // the landing queue removed on Nov 7. lane:close already runs main's landing code; this tells the agent
-  // the rules moved too. It reads the last fetched origin/main, so it never waits on the network.
+  // the landing queue removed on Nov 7. This tells the agent
+  // the rules moved. It reads the last fetched origin/main, so it never waits on the network.
   const forked = git("merge-base", "HEAD", "origin/main");
   const rules = ["AGENTS.md", "games/AGENTS.md"];
   if (forked && git("diff", "--quiet", forked, "origin/main", "--", ...rules) === null) {

@@ -23,38 +23,6 @@ try {
 }
 if (input.stop_hook_active) process.exit(0);
 
-// A landing still in flight in this checkout: agents ended the turn while lane:close was running,
-// and Jon had to say "keep going". One nudge per stop; the second stop is let through.
-const alive = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-};
-const readJson = (file) => {
-  try {
-    return JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return null;
-  }
-};
-const top = git("rev-parse", "--show-toplevel");
-if (top !== null) {
-  const closing = readJson(path.join(top, ".scratch", "lane-close.json"));
-  const landing = closing !== null && Number.isInteger(closing.pid) && alive(closing.pid) ? "bun run lane:close is still running" : null;
-  if (landing !== null) {
-    process.stdout.write(
-      JSON.stringify({
-        decision: "block",
-        reason: `The landing is not finished: ${landing}. Its result is the merge to report, or a failure to fix on this branch.`,
-      }),
-    );
-    process.exit(0);
-  }
-}
-
 const branch = git("rev-parse", "--abbrev-ref", "HEAD");
 if (!branch || branch === "HEAD") process.exit(0);
 
@@ -106,7 +74,7 @@ if (lastWarnFile !== null) {
 const reason =
   `${count} commit${count === 1 ? "" : "s"} on branch "${branch}" ` +
   `are not on any remote, so no PR, queue or other checkout can see them.\n\n` +
-  `Push before ending:  git push -u origin ${branch}\n` +
+  `Land it with \`door\`, or push before ending:  git push -u origin ${branch}\n` +
   `If that branch name is already taken on the remote with different history, back it up instead:  ` +
   `git push origin ${branch}:backup/${branch}`;
 

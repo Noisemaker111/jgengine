@@ -20,7 +20,6 @@ Games run package source from the same commit, not npm releases.
 
 - Setup `bun run agent:bootstrap` (docs-only edits need none). Tests `bun run test [path]`.
 - Iterate `bun run verify:fast` (checks what your branch changed, stops at first failure).
-  Gate `bun run verify:fast --landing`.
 - After public API or file changes: `bun run gen` (checks fail on drifted generated files).
 - `bun run find <words>` finds a feature's owner. Site: `bun run dev:site`.
 - Package scripts: `bun --cwd=packages/<pkg> run <script>`; other cwd forms can run the wrong script.
@@ -28,13 +27,14 @@ Games run package source from the same commit, not npm releases.
 
 ## Landing
 
-`main` is the only long-lived branch. Branch from `origin/main`. `bun run lane:close -m "<what changed>"` (harness background) is not a dry run: it runs
-setup, generation and the gate, then commits, pushes, opens the PR, merges into main and deletes the
-branch. It reuses a passing gate of the same tree; one run per worktree.
+`main` is the only long-lived branch. Branch from `origin/main`, commit, then run `door`: the one gate.
+It rebases onto main, checks what the change touches on the runner in under 60 s, and fast-forwards
+main. The full `bun run check` and `bun run test` run after landing; a failure opens an issue.
+A change a release should list adds `changes/<branch>.md` (`### Added`/`Changed`/`Fixed` bullets).
 
 A release is a `v<version>` tag on main (tags can't be moved or deleted) and happens only on Jon's
-own words for that one release: `bun run release --go "<when>: <his words>"` commits the cut to main,
-waits for CI and pushes the tag, which publishes.
+own words for that one release: `bun run release --go "<when>: <his words>"` commits the cut to main
+and pushes the tag, which publishes.
 
 ## Where to start
 

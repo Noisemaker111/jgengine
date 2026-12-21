@@ -1,8 +1,7 @@
 /**
  * Repo tooling reaches GitHub through gh only: its commands, else `gh api`. This scan names every
- * other route (a direct API URL, an SDK, a token read) and every landing script that composes its own
- * gh call instead of going through scripts/github.ts. `check path-portability`, which reads the whole
- * tree on every verify:fast and in CI, runs it over the files git lists.
+ * other route (a direct API URL, an SDK, a token read). `check path-portability`, which reads the whole
+ * tree, runs it over the files git lists.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,15 +13,6 @@ const GITHUB_ROUTES: readonly { rule: string; pattern: RegExp; why: string }[] =
   { rule: "token", pattern: /env(?:\.|\[\s*["'])(?:GITHUB_TOKEN|GH_TOKEN)\b/, why: "reads a GitHub token itself; gh holds the credentials" },
 ];
 
-/** The landing scripts reach GitHub only through scripts/github.ts, never with a gh command of their own. */
-const LANDING_SCRIPTS = [
-  "scripts/lane-close.ts",
-  "scripts/land.ts",
-  "scripts/land-batch.ts",
-  "scripts/ci-status.ts",
-];
-/** `["gh", "pr", ...]`, or gh's argv alone (`["pr", ...]`, `["api", ...]`); `["run", ...]` alone is bun's. */
-const OWN_GH_CALL = /\[\s*["']gh["']\s*,\s*["'][\w-]+["']|\[\s*["'](?:pr|api|issue|label|repo)["']\s*,/g;
 
 /**
  * Product features that serve their users through GitHub, exempt from the gh-only rule for tooling,
@@ -73,12 +63,6 @@ export function scanForGitHubAccess(root: string, paths: readonly string[]): str
         if (route.pattern.test(line) && !githubWaiver(path, route.rule)) found.push({ line: index + 1, why: route.why });
       }
     });
-    if (LANDING_SCRIPTS.includes(path)) {
-      // A gh argv often spans lines (`[\n  "pr",`), so the landing rule reads the whole file.
-      for (const call of text.matchAll(OWN_GH_CALL)) {
-        found.push({ line: text.slice(0, call.index).split("\n").length, why: "builds its own gh call; landing scripts go through scripts/github.ts" });
-      }
-    }
     found.sort((a, b) => a.line - b.line);
     for (const hit of found) offending.push(`${path}:${hit.line} ${hit.why}`);
   }

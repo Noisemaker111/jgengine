@@ -73,7 +73,7 @@ stash, fabricator and cache keep their game commands and persistence.
 - [ ] PC acceptance: run the real controls and settings, confirm idle draw submissions
   stop, and measure production UI CPU/GPU cost. No cost claim before this step.
 - [x] Rebase onto beta after #3108 merged (base `9705d9352`).
-- [ ] Land once through `bun run lane:close` after PC acceptance.
+- [ ] Land once through `door` after PC acceptance.
 
 ## Evidence
 
@@ -112,7 +112,7 @@ Use `--device desktop --width 1280 --height 720` and
 Measure one production round of UI CPU/GPU cost against the React baseline
 `d7fdf21a5f0f62c4f13747e253cf1d59149fdc07` using the existing perf harness. Attribute
 UI work separately; a total frame-time number is insufficient. No pixel matching.
-Record the numbers and method in #3117, then run `lane:close` after acceptance.
+Record the numbers and method in #3117, then run `door` after acceptance.
 
 ## Linux verification state
 

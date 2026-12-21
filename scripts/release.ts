@@ -1,10 +1,10 @@
 // One command for a whole release. `main` is the only branch: the cut is one commit on it, and a
 // `v<version>` tag on that commit is the release point that publishes (tags can't be moved or deleted).
 // Only Jon starts a release, and his words go in --go.
-//   bun run release --go "<when>: <his words>"   # 0.17.0 -> 0.18.0: cut, commit to main, wait for CI, tag, publish, deploy
+//   bun run release --go "<when>: <his words>"   # 0.17.0 -> 0.18.0: cut, commit to main, tag, publish, deploy
 //   bun run release --patch --go "..."           # 0.17.0 -> 0.17.1, for a fixes-only release
 //   bun run release --dry-run                    # print the plan, write nothing
-//   bun run release --wait 0.38.4 --go "..."             # finish a release already cut: CI, tag, publish, deploy
+//   bun run release --wait 0.38.4 --go "..."             # finish a release already cut: tag, publish, deploy
 //   bun run release --wait 0.38.4 --sha <c> --go "..."   # the same, releasing a later main commit (a fix forward)
 //
 // A release is a milestone, not a step after each change: publish at most about once a day,
@@ -16,8 +16,7 @@
 // new version, prepends the lockstep Migrate bullet, leaves a fresh empty [Unreleased], and mirrors
 // the same notes into the typed CHANGELOG export in packages/core/src/meta/changelog.ts.
 //
-// The tag is pushed only once main's CI is green on the commit, so publish.yml (which runs on the
-// tag) never starts on an unproved commit. Before this, a release was a release/<version> branch,
+// Every main commit came through the door, so the tag needs no CI wait. Before this, a release was a release/<version> branch,
 // a PR into beta, a fast-forward of a second branch `main`, a second full CI run there, and a
 // Publish run chained to that CI: 17 release PRs in three weeks, and Publish failed 14 of 40 runs,
 // several because beta moved while main's CI ran.
@@ -26,7 +25,7 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { foldFragments, readFragments } from "./changelog-fragments";
 import { deploySite, publishThenDeploy, runStep } from "./deploy-site";
-import { awaitCi, awaitPublish, type RunGh } from "./release-await";
+import { awaitPublish, type RunGh } from "./release-await";
 
 export interface ChangelogSections {
   migrate: string[];
@@ -501,7 +500,7 @@ async function resumeRelease(root: string, version: string, sha: string | undefi
 }
 
 /**
- * Wait for main's CI on `sha`, tag it `v<version>` with Jon's go (the tag
+ * Tag `sha` `v<version>` with Jon's go (the tag
  * starts publish.yml), wait for npm to serve the release, then deploy jgengine.com from the same commit. The site deploy runs here, not in CI,
  * because its build needs game models.
  */
@@ -526,9 +525,6 @@ async function finishRelease(root: string, version: string, sha: string, go: str
     return 1;
   }
   if (existing === "") {
-    const ci = await awaitCi({ sha, gh, log });
-    console.log(ci.line);
-    if (!ci.ok) return 1;
     const made = git(["tag", "--annotate", tag, sha, "--message", `Release ${version}\n\nGo: ${go}`]);
     if (made.status !== 0) {
       console.error(`release: tagging ${sha.slice(0, 8)} failed: ${made.stderr.trim()}`);

@@ -43,25 +43,12 @@ describe("tooling reaches GitHub only through gh", () => {
     ]);
   });
 
-  test("a landing script that builds its own gh call is named, and one going through scripts/github.ts is not", () => {
-    expect(
-      scan({
-        "scripts/land.ts": 'const listed = io.gh(["pr", "list", "--head", branch]);\n',
-        "scripts/ci-status.ts": 'const view = run("gh", ["api", `repos/${repo}/pulls/1`]);\nconst listed = ghRun(io, [\n  "pr",\n  "list",\n]);\n',
-        "scripts/land-batch.ts": "const listed = io.github.listPulls({ base, state: \"open\" });\n",
-        "scripts/lane-close.ts": 'io.sh(["run", "preflight"], true);\nio.sh(["gh", "run", "rerun", id], false);\n',
-        "scripts/release.ts": 'gh(["pr", "list"]);\n',
-      }),
-    ).toEqual(["scripts/ci-status.ts:1", "scripts/ci-status.ts:2", "scripts/land.ts:1", "scripts/lane-close.ts:2"]);
-  });
-
   test("product features that serve users through GitHub, tests and build output are waived", () => {
     expect(
       scan({
         "apps/web/src/api/github/server.ts": "await fetch(`https://api.github.com/repos/${repo}`);\n",
         "packages/assets/src/rocketboxPull.ts": 'const ROCKETBOX_API = "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/contents";\n',
         "apps/web/src/api/github.ts": 'const token = process.env["GITHUB_TOKEN"] || undefined;\n',
-        "scripts/land.test.ts": 'gh(["pr", "merge"]);\n',
         "apps/web/.output/server/index.ts": "fetch(`https://api.github.com/x`);\n",
       }),
     ).toEqual([]);

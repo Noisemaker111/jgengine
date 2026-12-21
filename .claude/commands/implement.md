@@ -25,7 +25,7 @@ end (`workflow` skill, "Scope and issue").
 3. Take the issues in dependency order on the one branch, committing each when
    it works with a message line that ends `Closes #N`. Only an issue unrelated to
    the others in every file and seam gets a branch and PR of its own.
-4. Land once with `bun run lane:close` and wait for the merge.
+4. Land once with `door`.
 
 ## Report
 

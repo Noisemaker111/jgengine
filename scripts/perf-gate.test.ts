@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import type { PerfRecord } from "./perf-play";
 import { checkBudget, gateSummary, gateVerdicts, loadBudget, parseGateArgs, type PerfBudget } from "./perf-gate";
@@ -254,14 +253,6 @@ describe("parseGateArgs", () => {
     expect(() => parseGateArgs(["--games", "harbor-heat", "--set", "colorblind=grayscale"])).toThrow(
       /--set measures a setting on top of the defaults; budgets describe the default build/,
     );
-  });
-});
-
-describe("ci matrix", () => {
-  const workflow = readFileSync(fileURLToPath(new URL("../.github/workflows/ci.yml", import.meta.url)), "utf8");
-
-  test("frame budgets are measured on the lane's machine, never on a CI runner", () => {
-    expect(workflow).not.toContain("perf:gate");
   });
 });
 

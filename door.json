@@ -1,0 +1,47 @@
+{
+  "install": [
+    { "dir": ".", "lock": "bun.lock", "run": "bun install --frozen-lockfile" }
+  ],
+  "format": [
+    { "name": "whitespace and conflict markers", "run": "git diff --check {base} {sha}" }
+  ],
+  "lint": [
+    {
+      "name": "oxlint (changed files)",
+      "files": "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}",
+      "run": "node_modules/oxlint/bin/oxlint --quiet {files}"
+    }
+  ],
+  "typecheck": [
+    {
+      "name": "tsgo (workspaces owning a changed file)",
+      "files": "**/*.{ts,tsx,mts,cts,json}",
+      "run": "dirs=''; for f in {files}; do d=$(dirname \"$f\"); while [ \"$d\" != . ]; do if [ -f \"$d/package.json\" ] && grep -q '\"check-types\"' \"$d/package.json\"; then dirs=\"$dirs $d\"; break; fi; d=$(dirname \"$d\"); done; done; [ -z \"$dirs\" ] && exit 0; bun scripts/check-types-all.ts $(printf '%s\\n' $dirs | sort -u)"
+    }
+  ],
+  "tests": [
+    {
+      "name": "bun tests (packages, apps, scripts)",
+      "tests": ["packages/**/*.{test,spec}.{ts,tsx,mts,js,mjs}", "apps/**/*.{test,spec}.{ts,tsx,mts,js,mjs}", "scripts/**/*.{test,spec}.{ts,tsx,mts,js,mjs}"],
+      "skip": ["**/*.perf.test.ts", "**/*.measure.test.ts", "**/*.browser.test.ts", "**/*.browser.*.test.ts", "packages/editor/src/CreatorApp*.test.ts"],
+      "env": { "TZ": "UTC" },
+      "run": "bun test --parallel=6 --timeout 20000 {tests}"
+    },
+    {
+      "name": "bun tests (each reached game in its own process)",
+      "tests": "games/**/*.{test,spec}.{ts,tsx,mts,js,mjs}",
+      "skip": ["**/*.perf.test.ts", "**/*.measure.test.ts", "**/*.browser.test.ts"],
+      "env": { "TZ": "UTC" },
+      "run": "set -- {tests}; fail=0; for g in $(printf '%s\\n' \"$@\" | cut -d/ -f1-2 | sort -u); do printf '\\n--- %s ---\\n' \"$g\"; bun test --timeout 20000 $(printf '%s\\n' \"$@\" | grep \"^$g/\") || fail=1; done; exit $fail"
+    }
+  ],
+  "leak": {
+    "public": true,
+    "ignore": ["Noisemaker111/jgengine"]
+  },
+  "after": [
+    { "run": "bun run check", "okExit": [0], "maxMinutes": 30 },
+    { "run": "bun run test", "okExit": [0], "maxMinutes": 40 },
+    { "run": "bun --cwd=apps/web run build && bun run check site-bundles", "okExit": [0], "maxMinutes": 20 }
+  ]
+}

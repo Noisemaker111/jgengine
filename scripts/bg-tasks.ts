@@ -67,3 +67,13 @@ export function readAwaiter(dir: string): number | null {
   const pid = Number((readText(join(dir, AWAITER)) ?? "").trim());
   return Number.isInteger(pid) && pid > 0 ? pid : null;
 }
+
+/** Whether `pid` still runs (EPERM means it runs as another user). */
+export function pidIsAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}

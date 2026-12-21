@@ -15,12 +15,12 @@ import { execFileSync } from "node:child_process";
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { landingRoot } from "./landing-code";
+import { fileURLToPath } from "node:url";
 
 const LIMIT_BYTES = 1024 * 1024;
 const ALLOW_REL = "scripts/large-files-allow.txt";
 
-const root = landingRoot(import.meta.url);
+const root = fileURLToPath(new URL("..", import.meta.url));
 
 function git(args: string[], input?: string): string {
   return execFileSync("git", args, { cwd: root, encoding: "utf8", input, maxBuffer: 256 * 1024 * 1024 });

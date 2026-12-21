@@ -1,5 +1,5 @@
 // Tests that read a game's downloaded models from `public/`. CI never downloads models (Jon, 25 Oct),
-// so these run only on a machine with the shared asset store: verify:fast and lane:close run them
+// so these run only on a machine with the shared asset store: verify:fast runs them
 // there, and a worktree links the packs at creation. On a machine without them they fail naming
 // every missing file and the one command that fixes it, instead of a bare `false`.
 import { existsSync } from "node:fs";

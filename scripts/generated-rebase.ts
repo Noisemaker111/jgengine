@@ -19,7 +19,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { Run } from "./land";
+/** A finished command: its exit status and output. */
+export interface Run {
+  status: number;
+  stdout: string;
+  stderr: string;
+}
 import { GEN_TARGETS, type GeneratedBlock } from "./run-stages";
 
 /**

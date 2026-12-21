@@ -14,8 +14,7 @@ import { existsSync, rmSync, watch, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { AWAITER, readCommand, readExit, readOutput, readRunner, readText, taskDir, TASK_ID } from "./bg-tasks";
-import { pidIsAlive } from "./land";
+import { AWAITER, pidIsAlive, readCommand, readExit, readOutput, readRunner, readText, taskDir, TASK_ID } from "./bg-tasks";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 

@@ -149,7 +149,7 @@ Game changes:
 
 Verify:
   focused package tests and types (from source; no build needed); bun run gen when required
-  bun run preflight: the cheap checks lane:close runs first (gen, type-checks, gates); CI runs the full gate
+  door: the one landing gate (affected checks on the runner, then main); the full suites run after landing
   visual: bun run shoot daemon + shoot <game> only for pixel claims
   arbitrary --url pages declare readiness after an honest frame, never by forcing a ready flag
 `);

@@ -43,9 +43,7 @@ const EXCLUSIVE = new Set(["types"]);
 
 /**
  * Stages the `quick` job already proves on the same commit, so this job does not pay them a
- * second time. Each one names the command `quick` must still run; `scripts/type-shard.test.ts`
- * reads `.github/workflows/ci.yml` and fails if that job stops running it, so the work cannot
- * leave the gate by being skipped here.
+ * second time. Each one names the command that still runs it (the door's after-land `bun run check`).
  */
 export const PROVEN_IN_QUICK: Readonly<Record<string, string>> = {
   "skill-api": "bun run check skill-api",

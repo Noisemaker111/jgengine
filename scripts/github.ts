@@ -3,7 +3,21 @@
 // in the cloud alike. `lane:close` merges its own PR through `mergePull` once its local receipt passed.
 import { spawnSync } from "node:child_process";
 
-import type { RollupEntry } from "./ci-status";
+/** One check on a commit, as GitHub reports it. */
+export interface RollupEntry {
+  __typename?: string;
+  name?: string;
+  context?: string;
+  status?: string;
+  conclusion?: string | null;
+  state?: string;
+  startedAt?: string | null;
+  detailsUrl?: string;
+  targetUrl?: string;
+  /** Only the check-runs API names the commit; a PR rollup is already the head commit's. */
+  headSha?: string | null;
+  head_sha?: string | null;
+}
 
 export interface GhRun {
   status: number;

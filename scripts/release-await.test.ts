@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  awaitCi,
   awaitPublish,
   failureLine,
   failedJobs,
@@ -42,55 +41,6 @@ describe("which run is this release's", () => {
 
   test("a commit with no publish run is null, not the newest run of anything", () => {
     expect(pickRun([run({ headSha: "b".repeat(40) })], "a".repeat(40))).toBeNull();
-  });
-});
-
-describe("waiting on main's CI before the tag", () => {
-  const ciRuns = (...runs: { status: string; conclusion: string | null }[]) =>
-    JSON.stringify({ workflow_runs: runs.map((entry, i) => ({ id: i + 1, head_sha: "a".repeat(40), event: "push", html_url: `u${i}`, ...entry })) });
-
-  test("a run still going is waited on until it is green", async () => {
-    let reads = 0;
-    const result = await awaitCi({
-      sha: "a".repeat(40),
-      gh: () => {
-        reads += 1;
-        return { status: 0, stdout: reads < 3 ? ciRuns({ status: "in_progress", conclusion: null }) : ciRuns({ status: "completed", conclusion: "success" }), stderr: "" };
-      },
-      sleep: async () => {},
-    });
-    expect(result.ok).toBe(true);
-    expect(reads).toBe(3);
-  });
-
-  test("a red run stops the release before anything is tagged", async () => {
-    let slept = 0;
-    const result = await awaitCi({
-      sha: "a".repeat(40),
-      gh: () => ({ status: 0, stdout: ciRuns({ status: "completed", conclusion: "failure" }), stderr: "" }),
-      sleep: async () => {
-        slept += 1;
-      },
-    });
-    expect(result.ok).toBe(false);
-    expect(result.line).toContain("nothing was tagged");
-    expect(slept).toBe(0);
-  });
-
-  test("a commit CI never picked up is reported once the grace window passes", async () => {
-    let clock = 0;
-    const result = await awaitCi({
-      sha: "a".repeat(40),
-      gh: () => ({ status: 0, stdout: ciRuns(), stderr: "" }),
-      graceMs: 60_000,
-      intervalMs: 10_000,
-      now: () => clock,
-      sleep: async (ms) => {
-        clock += ms;
-      },
-    });
-    expect(result.ok).toBe(false);
-    expect(result.line).toContain("no ci.yml run for aaaaaaaa 60s after it reached main");
   });
 });
 

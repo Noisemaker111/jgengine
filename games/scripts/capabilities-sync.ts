@@ -41,5 +41,5 @@ if (drift.length === 0) {
 console.error(`games-ledger FAIL - ${LEDGER_FILE} is behind the engine source:`);
 for (const line of drift) console.error(`  ${line}`);
 console.error("");
-console.error("Run: bun run gen games-ledger (lane:close runs it)");
+console.error("Run: bun run gen games-ledger");
 process.exit(1);

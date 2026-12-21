@@ -97,7 +97,7 @@ ships first: a gap only this game needs stays in the game with an issue naming t
 improve the framework"). A milestone is committed when it plays, and ticks itself in `PLAN.md` in that
 commit. When the build teaches
 something that changes the direction, brief, features or order, edit `PLAN.md` in the same commit.
-The branch lands once, with `bun run lane:close`, when the milestones asked for are done; a
+The branch lands once, with `door`, when the milestones asked for are done; a
 milestone is never a PR of its own.
 
 Declare the genres in `jgengine.json` (`"suite": { "genres": [...] }`) at create, add
