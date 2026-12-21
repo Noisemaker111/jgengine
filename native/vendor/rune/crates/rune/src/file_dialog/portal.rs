@@ -140,18 +140,18 @@ mod tests {
     }
     #[test]
     fn options_carry_token_filters_folder_and_save_name() {
-        let options = FileDialogOptions { title: "Import".into(), directory: Some("/home/a/Downloads".into()),
+        let options = FileDialogOptions { title: "Import".into(), directory: Some("/home/user/Downloads".into()),
             file_name: Some("export.csv".into()), filters: vec![] }.filter("Exports", &["csv"]);
         let open = request_options(FileDialogKind::Open, &options, "t1");
         assert_eq!(open.get("handle_token"), Some(&Variant::from("t1")));
         assert_eq!(open.get("filters"), Some(&Variant::from(vec![("Exports".to_string(), vec![(0u32, "*.csv".to_string())])])));
-        assert_eq!(open.get("current_folder"), Some(&Variant::from(b"/home/a/Downloads\0".to_vec())));
+        assert_eq!(open.get("current_folder"), Some(&Variant::from(b"/home/user/Downloads\0".to_vec())));
         assert!(!open.contains_key("current_name"));
         assert!(!open.contains_key("directory"));
         let folder = request_options(FileDialogKind::Folder, &options, "t4");
         assert_eq!(folder.get("directory"), Some(&Variant::from(true)));
         assert!(!folder.contains_key("filters"));
-        assert_eq!(folder.get("current_folder"), Some(&Variant::from(b"/home/a/Downloads\0".to_vec())));
+        assert_eq!(folder.get("current_folder"), Some(&Variant::from(b"/home/user/Downloads\0".to_vec())));
         let save = request_options(FileDialogKind::Save, &options, "t2");
         assert_eq!(save.get("current_name"), Some(&Variant::from("export.csv")));
         let empty = FileDialogOptions { directory: Some(PathBuf::new()), file_name: Some(String::new()), ..Default::default() }

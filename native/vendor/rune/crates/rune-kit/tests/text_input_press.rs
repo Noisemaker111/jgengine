@@ -581,7 +581,7 @@ fn secure_text_area_masks_multiline_secrets_wraps_long_tokens_when_revealed_and_
 
     let line_blob = "AAAAB3NzaC1yc2EAAAADAQABAAABAQDfakebase64keymaterialwithoutspaces0123456789ABCDEF==";
     let pem = format!(
-        "-----BEGIN FAKE PRIVATE KEY-----\r\n{line_blob}\r\n{line_blob}\r\n{line_blob}"
+        "-----BEGIN FAKE PRIVATE KEY-----\r\n{line_blob}\r\n{line_blob}\r\n{line_blob}" // public-leak: ok (fake key fixture)
     );
     rt.paste(&pem);
     rt.frame(0.0);

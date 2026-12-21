@@ -79,8 +79,8 @@ mod tests {
     fn uris(list: &[&str]) -> Vec<String> { list.iter().map(|s| (*s).into()).collect() }
     #[test]
     fn chosen_uris_become_percent_decoded_paths() {
-        assert_eq!(outcome(0, &uris(&["file:///home/a/My%20Export%20%E5%BD%95.csv"])).unwrap(),
-            Some(PathBuf::from("/home/a/My Export 录.csv")));
+        assert_eq!(outcome(0, &uris(&["file:///home/user/My%20Export%20%E5%BD%95.csv"])).unwrap(),
+            Some(PathBuf::from("/home/user/My Export 录.csv")));
         assert_eq!(outcome(0, &uris(&["file://localhost/tmp/a%2fb", "file:///tmp/second"])).unwrap(),
             Some(PathBuf::from("/tmp/a/b")));
         assert_eq!(outcome(0, &uris(&["file://LOCALHOST/tmp/a"])).unwrap(), Some(PathBuf::from("/tmp/a")));
@@ -112,7 +112,7 @@ mod tests {
             ("*.wav".to_string(), vec![(0, "*.wav".to_string())]),
             ("All files".to_string(), vec![(0, "*".to_string())]),
         ]);
-        assert_eq!(path_bytes(Path::new("/home/a/Downloads")).as_deref(), Some(&b"/home/a/Downloads\0"[..]));
+        assert_eq!(path_bytes(Path::new("/home/user/Downloads")).as_deref(), Some(&b"/home/user/Downloads\0"[..]));
         assert_eq!(path_bytes(Path::new("")), None);
         assert_eq!(path_bytes(Path::new("/tmp/a\0b")), None);
         assert_eq!(parent_window(0), "");

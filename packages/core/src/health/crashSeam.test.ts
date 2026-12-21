@@ -29,7 +29,7 @@ describe("crash seam", () => {
   });
 
   test("scrubs emails, url queries and home paths", () => {
-    expect(scrubCrashText("hi a.b@c.com at https://x.io/p?token=1#h /home/jon/app C:\\Users\\jon\\app")).toBe(
+    expect(scrubCrashText("hi a.b@c.com at https://x.io/p?token=1#h /home/jon/app C:\\Users\\jon\\app")).toBe( // public-leak: ok (scrubber input fixture)
       "hi <email> at https://x.io/p /<home>/app C:\\Users\\<home>\\app",
     );
     const { seam } = rig();

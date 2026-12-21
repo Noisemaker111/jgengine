@@ -1,7 +1,7 @@
 {
   "v": 1,
   "capturedAt": "2026-12-02T22:21:51.440Z",
-  "command": "bun run drive beacon-bastion --timeout 240 --width 1280 --height 720 --settle 4000 --param state=title --wait 14000 --shot /home/capy/.capy/worktrees/jam_01M8WA42XW9H7NV5Z0DWFSC0KE/jgengine/games/beacon-bastion/proofs/rune-native/title-desktop.png",
+  "command": "bun run drive beacon-bastion --timeout 240 --width 1280 --height 720 --settle 4000 --param state=title --wait 14000 --shot ~/.capy/worktrees/jam_01M8WA42XW9H7NV5Z0DWFSC0KE/jgengine/games/beacon-bastion/proofs/rune-native/title-desktop.png",
   "sha": "4ee7a5771c281a51c4c93fe995409b79518740989dca0d88d2c0a90986f902a0",
   "width": 1280,
   "height": 720,
@@ -10,7 +10,7 @@
     "version": "0.60.0",
     "commit": "2d811c5b",
     "dirty": true,
-    "path": "/home/capy/.capy/worktrees/jam_01M8WA42XW9H7NV5Z0DWFSC0KE/jgengine/"
+    "path": "~/.capy/worktrees/jam_01M8WA42XW9H7NV5Z0DWFSC0KE/jgengine/"
   },
   "signature": [
     58,

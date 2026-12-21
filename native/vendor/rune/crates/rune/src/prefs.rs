@@ -251,7 +251,7 @@ mod tests {
     #[test]
     fn the_config_directory_follows_the_platform_and_the_override() {
         let env = |pairs: &'static [(&str, &str)]| move |k: &str| pairs.iter().find(|p| p.0 == k).map(|p| p.1.into());
-        assert_eq!(config_dir(env(&[("RUNE_PREFS_DIR", "/scratch"), ("HOME", "/home/x")])), Some(PathBuf::from("/scratch")));
+        assert_eq!(config_dir(env(&[("RUNE_PREFS_DIR", "/scratch"), ("HOME", "/home/user")])), Some(PathBuf::from("/scratch")));
         assert_eq!(config_dir(env(&[])), None);
         #[cfg(any(target_os = "macos", target_os = "ios"))]
         assert_eq!(config_dir(env(&[("HOME", "/h")])), Some(PathBuf::from("/h/Library/Application Support")));

@@ -1,7 +1,7 @@
 {
   "v": 1,
   "capturedAt": "2026-10-23T23:19:13.761Z",
-  "command": "bun run drive --url http://127.0.0.1:4610/ --click Free play --wait 20000 --key ArrowRight:180 --key ArrowUp:80 --wait 800 --click-at 350,457 --wait 1200 --click Lower ride ticket --click Lower ride ticket --click Lower ride ticket --click Lower ride ticket --click Lower ride ticket --wait 26000 --shot C:\\Users\\you\\Projects\\jgengine-games\\.claude\\worktrees\\lane-coaster\\brightway-park\\docs\\lap-a.png --wait 4000 --shot C:\\Users\\you\\Projects\\jgengine-games\\.claude\\worktrees\\lane-coaster\\brightway-park\\docs\\lap-b.png --wait 4000 --shot C:\\Users\\you\\Projects\\jgengine-games\\.claude\\worktrees\\lane-coaster\\brightway-park\\docs\\lap-c.png --timeout 200",
+  "command": "bun run drive --url http://127.0.0.1:4610/ --click Free play --wait 20000 --key ArrowRight:180 --key ArrowUp:80 --wait 800 --click-at 350,457 --wait 1200 --click Lower ride ticket --click Lower ride ticket --click Lower ride ticket --click Lower ride ticket --click Lower ride ticket --wait 26000 --shot ~\\Projects\\jgengine-games\\.claude\\worktrees\\lane-coaster\\brightway-park\\docs\\lap-a.png --wait 4000 --shot ~\\Projects\\jgengine-games\\.claude\\worktrees\\lane-coaster\\brightway-park\\docs\\lap-b.png --wait 4000 --shot ~\\Projects\\jgengine-games\\.claude\\worktrees\\lane-coaster\\brightway-park\\docs\\lap-c.png --timeout 200",
   "sha": "cf231887540f692b09b0d03d656cb071426629d282f3012d136f5e63581e3756",
   "width": 1600,
   "height": 900,
