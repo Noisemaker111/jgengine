@@ -454,7 +454,10 @@ class NativeSurface {
         const rect = this.ui?.nativeRects.get(node.id);
         const point = rect === undefined ? undefined : { clientX: rect[0] + gesture.x, clientY: rect[1] + gesture.y };
         if (gesture.phase === "down") {
-          node.focus();
+          // This lands a Rune frame after the press, behind any key pressed since. A node the page
+          // activates on click took focus from that click, in order with those keys; focusing it again
+          // here would undo them (a tree's End landed on the clicked row, CI run 50885088874).
+          if (node.props.onPointerActivate === undefined) node.focus();
           this.activation.begin(node.id,node.props.holdMs);
           this.drag = point !== undefined && node.props.dragValue !== undefined ? { node, ...point, moved: false } : null;
         }

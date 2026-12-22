@@ -48,7 +48,7 @@ test("production menu mounts the actual editor and repeats save/play/return/reop
       // The play surface paints a loading cover over the canvas until the scene's shaders compile.
       // The simulation clock ticks behind that cover, so screenshot before it clears captures one
       // flat colour and the pixel check below reads it as a dead 3D view.
-      await page.waitForFunction(() => (window as unknown as { __jg?: { loading?: unknown } }).__jg?.loading === undefined, undefined, { timeout: 20000 });
+      await page.waitForFunction(() => (window as unknown as { __jg?: { loading?: unknown } }).__jg?.loading === undefined, undefined, { timeout: 90_000 });
       await mkdir(evidence, { recursive: true });
       const image = decodePng(await page.locator(VIEW).screenshot({ path: `${evidence}/play.png` }));
       const pixels = computeShotMetrics(image.width, image.height, image.data, { region: { x: 0, y: 100, width: image.width, height: image.height - 100 } });
@@ -66,7 +66,9 @@ test("production menu mounts the actual editor and repeats save/play/return/reop
   await page.getByRole("button", { name: "Edit Cloud course", exact: true }).click();
   await page.getByRole("treeitem", { name: "Saved start 1" }).waitFor();
   await page.waitForFunction(() => window.__jg?.nativeUi?.point("Editor menu"));
-  await page.waitForFunction(() => window.__jg?.loading === undefined);
+  // After reload, SwiftShader software WebGL compiles ~16 editor shaders from scratch (~15 s locally, >30 s on 4-core CI),
+  // which exceeds Playwright's default 30 s waitForFunction limit.
+  await page.waitForFunction(() => window.__jg?.loading === undefined, undefined, { timeout: 90_000 });
   const canvas = page.locator(RUNE_CANVAS);
   await canvas.focus();
   const firstFocus = await canvas.getAttribute("aria-label");
@@ -120,4 +122,4 @@ test("production menu mounts the actual editor and repeats save/play/return/reop
   }
   await page.getByRole("button", { name: "Edit Cloud course", exact: true }).waitFor();
   expect(session.errors).toEqual([]);
-}, 180000);
+}, 300_000);

@@ -7,7 +7,7 @@ import { join } from "node:path";
 function fleetEmit(event: string, note = ""): void {
   try {
     const store =
-      process.env.FLEET_TELEMETRY_STORE || join(homedir(), ".local", "share", "fleet-telemetry", "events.jsonl");
+      process.env["FLEET_TELEMETRY_STORE"] || join(homedir(), ".local", "share", "fleet-telemetry", "events.jsonl");
     mkdirSync(join(store, ".."), { recursive: true });
     appendFileSync(
       store,
