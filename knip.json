@@ -29,14 +29,12 @@
         "scripts/**/*.test.ts",
         "scripts/species-import/{plantsCommand,fitWorker}.ts",
         "games/scripts/*.ts",
-        "games/shared/*.test.ts",
-        ".claude/hooks/*.mjs"
+        "games/shared/*.test.ts"
       ],
       "project": [
         "scripts/**/*.{ts,tsx,mjs}",
         "games/scripts/**/*.ts",
-        "games/shared/**/*.ts",
-        ".claude/hooks/**/*.mjs"
+        "games/shared/**/*.ts"
       ],
       "includeEntryExports": true
     },

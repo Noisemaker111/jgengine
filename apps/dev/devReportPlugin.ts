@@ -1,4 +1,20 @@
+import { appendFileSync, mkdirSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+// fleet-telemetry: append one event to the local fleet store; never throws into the dev server.
+function fleetEmit(event: string, note = ""): void {
+  try {
+    const store =
+      process.env["FLEET_TELEMETRY_STORE"] || join(homedir(), ".local", "share", "fleet-telemetry", "events.jsonl");
+    mkdirSync(join(store, ".."), { recursive: true });
+    appendFileSync(
+      store,
+      `${JSON.stringify({ v: 1, ts: new Date().toISOString(), project: "jgengine", event, note: note.slice(0, 200) })}\n`,
+    );
+  } catch {}
+}
 
 import {
   DEV_REPORT_COOKIE,
@@ -161,10 +177,12 @@ export function devReportPlugin(options: { store?: ReportStore } = {}): {
   }): void;
 } {
   const store = options.store ?? createReportStore();
+  const seenGames = new Set<string>();
   return {
     name: "jgengine-dev-report",
     apply: "serve",
     configureServer(server) {
+      fleetEmit("devserver.start", "jgengine dev (apps/dev)");
       // Pages this server serves learn the report route exists without a request that 404s elsewhere.
       server.middlewares.use("/", (req, res, next) => {
         if ((req.headers.accept ?? "").includes("text/html")) res.setHeader("Set-Cookie", `${DEV_REPORT_COOKIE}=1; Path=/; SameSite=Lax`);
@@ -176,6 +194,17 @@ export function devReportPlugin(options: { store?: ReportStore } = {}): {
           void readBody(req)
             .then((body) => {
               const result = handleReportPush(store, body);
+              // Pages push ~1/s: only the first push per game and failures are fleet events.
+              let gameId = "";
+              try {
+                gameId = String((JSON.parse(body) as { gameId?: unknown }).gameId ?? "");
+              } catch {}
+              if (result.status !== 200) {
+                fleetEmit("dev.reportError", `game=${gameId || "-"} status=${result.status}`);
+              } else if (gameId && !seenGames.has(gameId)) {
+                seenGames.add(gameId);
+                fleetEmit("dev.report", `game=${gameId} first`);
+              }
               send(res, result.status, result.body);
             })
             .catch((error: unknown) => {
@@ -194,6 +223,7 @@ export function devReportPlugin(options: { store?: ReportStore } = {}): {
         }
         const waitMs = Number(url.searchParams.get("wait") ?? 0);
         void store.next(gameId, Number.isFinite(waitMs) ? Math.max(0, waitMs) : 0).then((stored) => {
+          if (stored !== null) fleetEmit("dev.reportRead", `game=${gameId}`);
           if (stored === null) {
             send(res, 404, {
               error: `no report for "${gameId}" yet — open it in the browser and play for a second`,

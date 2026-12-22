@@ -261,6 +261,15 @@ test("Rune pointer activation preserves browser click metadata and drops only on
     expect((await records()).slice(4)).toEqual([{ name: "drop first", value: "source" }]);
     await drag(30, 105);
     expect((await records()).slice(5)).toEqual([{ name: "drop last", value: "source" }]);
+    // A drag's press reaches the page a Rune frame late. On a node the page activates on click it
+    // moves no focus, so what the page focused since (here a click on the first row) stays.
+    const focused = () => page.evaluate(() => window.__jg?.nativeUi?.tree().focused?.props.label);
+    await page.mouse.click(30, 70);
+    expect((await records()).at(-1)).toMatchObject({ name: "first", activation: { clickCount: 1 } });
+    expect(await focused()).toBe("First row");
+    await drag(30, 70);
+    expect((await records()).at(-1)).toEqual({ name: "drop first", value: "source" });
+    expect(await focused()).toBe("First row");
     await page.touchscreen.tap(30, 70);
     expect((await records()).at(-1)).toMatchObject({ name: "first", activation: { button: 0, clickCount: 1 } });
   } finally {

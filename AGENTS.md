@@ -28,9 +28,9 @@ Games run package source from the same commit, not npm releases.
 
 ## Landing
 
-`main` is the only long-lived branch. Branch from `origin/main`. `bun run lane:close -m "<what changed>"` (harness background) is not a dry run: it runs
-setup, generation and the gate, then commits, pushes, opens the PR, merges into main and deletes the
-branch. It reuses a passing gate of the same tree; one run per worktree.
+`main` is the trunk. Land verified commits on `main` with `door` (`door.json`: fast affected checks on
+the runner inside 60 s, diff scan, plain fast-forward to `main`, full `bun run check` after landing).
+Reserve pull requests for outside contributions or requested review.
 
 A release is a `v<version>` tag on main (tags can't be moved or deleted) and happens only on Jon's
 own words for that one release: `bun run release --go "<when>: <his words>"` commits the cut to main,

@@ -1,0 +1,125 @@
+{
+  "install": [
+    {
+      "dir": ".",
+      "lock": "bun.lock",
+      "run": "bun install --frozen-lockfile"
+    }
+  ],
+  "format": [
+    {
+      "name": "whitespace and conflict markers",
+      "run": "git diff --check {base} {sha}"
+    }
+  ],
+  "lint": [
+    {
+      "name": "oxlint (changed files)",
+      "files": [
+        "packages/**/*.{ts,tsx,js,mjs}",
+        "apps/**/*.{ts,tsx,js,mjs}",
+        "games/**/*.{ts,tsx,js,mjs}",
+        "registry/**/*.{ts,tsx,js,mjs}",
+        "examples/**/*.{ts,tsx,js,mjs}"
+      ],
+      "run": "node_modules/.bin/oxlint {files}"
+    }
+  ],
+  "tests": [
+    {
+      "name": "bun tests (packages, apps, games)",
+      "tests": [
+        "packages/**/*.test.{ts,tsx}",
+        "apps/**/*.test.{ts,tsx}",
+        "games/**/*.test.{ts,tsx}"
+      ],
+      "skip": [
+        "**/*.perf*.test.*",
+        "**/*.browser*.test.*",
+        "**/*.draw.test.*",
+        "**/*.view.test.*",
+        "**/*.games.test.*",
+        "**/e2e/**",
+        "packages/core/src/shell/GamePlayerShell.lifecycle.test.ts",
+        "packages/core/src/shell/settingsBoundary.test.ts",
+        "packages/core/src/ui/voiceCaptureLifecycle.test.ts",
+        "packages/core/src/ui/voicePointer.test.ts",
+        "packages/core/src/ui/windowPointer.test.ts",
+        "packages/editor/src/CreatorApp*.test.ts",
+        "packages/editor/src/StandaloneEditor.test.ts",
+        "packages/jgengine/src/templates/captureArgs.test.ts",
+        "scripts/browser-lib.test.ts",
+        "scripts/captureCliParity.test.ts",
+        "scripts/check-release-artifacts.test.ts",
+        "scripts/create-output.test.ts",
+        "scripts/deploy-site.test.ts",
+        "scripts/distStaleness.test.ts",
+        "scripts/exportManifest.test.ts",
+        "scripts/land-batch.test.ts",
+        "scripts/lane-close.test.ts",
+        "scripts/perf-*.test.ts",
+        "scripts/playtest.test.ts",
+        "scripts/scaffold-*.test.ts",
+        "scripts/servedGame.test.ts",
+        "scripts/shoot*.test.ts",
+        "scripts/smoke-games.test.ts",
+        "scripts/tarballInstall.test.ts",
+        "scripts/verify-fast.test.ts",
+        "scripts/renderSlots.test.ts"
+      ],
+      "run": "bun test --parallel=6 --timeout 20000 {tests}"
+    },
+    {
+      "name": "bun tests (scripts)",
+      "tests": "scripts/**/*.test.ts",
+      "skip": [
+        "**/*.perf*.test.*",
+        "**/*.browser*.test.*",
+        "**/*.draw.test.*",
+        "**/*.view.test.*",
+        "**/*.games.test.*",
+        "**/e2e/**",
+        "packages/core/src/shell/GamePlayerShell.lifecycle.test.ts",
+        "packages/core/src/shell/settingsBoundary.test.ts",
+        "packages/core/src/ui/voiceCaptureLifecycle.test.ts",
+        "packages/core/src/ui/voicePointer.test.ts",
+        "packages/core/src/ui/windowPointer.test.ts",
+        "packages/editor/src/CreatorApp*.test.ts",
+        "packages/editor/src/StandaloneEditor.test.ts",
+        "packages/jgengine/src/templates/captureArgs.test.ts",
+        "scripts/browser-lib.test.ts",
+        "scripts/captureCliParity.test.ts",
+        "scripts/check-release-artifacts.test.ts",
+        "scripts/create-output.test.ts",
+        "scripts/deploy-site.test.ts",
+        "scripts/distStaleness.test.ts",
+        "scripts/exportManifest.test.ts",
+        "scripts/land-batch.test.ts",
+        "scripts/lane-close.test.ts",
+        "scripts/perf-*.test.ts",
+        "scripts/playtest.test.ts",
+        "scripts/scaffold-*.test.ts",
+        "scripts/servedGame.test.ts",
+        "scripts/shoot*.test.ts",
+        "scripts/smoke-games.test.ts",
+        "scripts/tarballInstall.test.ts",
+        "scripts/verify-fast.test.ts",
+        "scripts/renderSlots.test.ts"
+      ],
+      "run": "bun test --parallel=6 --timeout 20000 {tests}"
+    }
+  ],
+  "leak": {
+    "public": true
+  },
+  "after": [
+    {
+      "run": "bun run check",
+      "okExit": [
+        0
+      ],
+      "maxMinutes": 25
+    }
+  ],
+  "live": "~/jgengine"
+}
