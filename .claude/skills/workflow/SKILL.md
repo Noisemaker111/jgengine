@@ -13,14 +13,12 @@ When this session's context must survive a model/harness switch or a tear-down, 
 
 ## Scope and issue
 
-Search open issues before creating one. An issue the user or a parent session handed you is already yours; for one you picked yourself, post `Working on this in <branch>` on its thread once before implementing so parallel sessions do not collide. Put `Closes #N` for each fixed issue directly in the PR body.
+Search open issues before creating one. An issue the user or a parent session handed you is already yours; for one you picked yourself, post `Working on this in <branch>` on its thread once before implementing so parallel sessions do not collide.
 
-One idea is one branch and one PR (the global rules). The idea is what the session was asked for in one go: every milestone, issue, engine seam, game adoption and cleanup it implies goes on the same branch as commits, and lands once at the end.
+One idea lands as small commits on `main` through `door` (`door.json`). PRs are only for milestones or when asked.
 
-- a PR closes every issue the idea covers, one `Closes #N` line each
-- issue, milestone and package count never determine PR count
-- only an unrelated finding leaves the branch: file it as an issue rather than opening a second PR
-- a session given several unrelated asks ships one PR per ask, each branched fresh from `origin/main`
+- unrelated findings go into an issue rather than widening the change
+- separate asks each start fresh from `origin/main`
 
 ## Change
 
@@ -28,7 +26,7 @@ Follow [the repository’s ownership rule](../../../AGENTS.md#where-code-lives):
 
 For a shared capability, the engine change and every in-repo consumer's adoption land in one PR: games run the engine source from the same commit, so no version gates them. Coordinate other consumer owners rather than patching their files independently.
 
-A change to published-SDK source (`packages/<pkg>/src`) lands with a [change fragment](../../../changes/README.md). Write it for the PR; the automated landing command can write it from its `-m` lines and diff. Never edit `CHANGELOG.md` directly.
+A change to published-SDK source (`packages/<pkg>/src`) lands with a [change fragment](../../../changes/README.md). Never edit `CHANGELOG.md` directly.
 
 ## Verify
 
@@ -44,9 +42,7 @@ A bugfix ships a regression test when one is cheap; `verify:fast --plan` lists a
 
 ## Ship
 
-Open the reviewable PR against current `main`, using the PR workflow required for your session. If your team requires green CI, review, or an independent critique, complete those checks before an authorized merge. Do not use `lane:close` in place of that process.
-
-`bun run lane:close` is automated landing, not a dry run. Use it only when expressly authorized for this change. It reuses a passing receipt for the same tree or runs `bun run preflight --no-verify` and `bun run verify:fast --landing`, which check the affected code and run reached boots and site builds. It commits, pushes, opens or reuses a PR, and asks GitHub to merge the verified head; it may rebase and verify again when the base conflicts. On success it attempts remote branch cleanup. Confirm the branch is not another PR’s base before permitting cleanup. See the [root landing rules](../../../AGENTS.md#landing).
+Commit small changes and land directly on `main` through `door` (`door.json`). Open a PR only for a milestone or when asked.
 
 Releases need the user's authorization to publish and deploy under the global rules. Publishing is a milestone, not a step after each change: at most about one a day, or when a game ships to someone outside this machine. Games in `games/` run engine source from the same commit, so no games change waits on a publish. A release is one command, run as a harness background command only after Jon said to release this one: `bun run release --go "<when>: <his words>"` (`--patch` for a fixes-only release; `--dry-run` to preview without a go). It checks the site builds, cuts on origin/main's tip (bumps every package, folds `changes/*.md` into the new version section with the lockstep Migrate bullet, mirrors the notes into the typed `CHANGELOG` export, regenerates `api.md`), pushes that one `Release <version>` commit straight to main, waits for main's CI on it, then pushes the `v<version>` tag. The tag is the release: `publish.yml` runs on it, publishes npm and writes the GitHub release; the command waits until npm serves it and deploys jgengine.com from the same commit. A release point is its tag, which a ruleset keeps from being moved or deleted. There is no release branch or release PR. If it stops part-way, `bun run release --wait <version> --go "..."` finishes it; if the release commit's CI is red, land the fix and run `bun run release --wait <version> --sha <the fixed main commit> --go "..."`. A hotfix is a normal lane, then `bun run release --patch --go "..."`.
 
