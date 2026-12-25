@@ -3,7 +3,7 @@
 This records verification before the original-game identity migration; game names
 below reflect their current identities. PRs #2 (Field Station hazard health) and
 #3 (Scrap Signal chest/vignette) were integrated on main. PR #1 stays separate: its facade material objects require the
-engine change in [jgengine #1749](https://github.com/Noisemaker111/jgengine/pull/1749).
+engine change in [jgengine 01f6e7f](https://github.com/Noisemaker111/jgengine/commit/01f6e7f0f73c166b4a10097299f42678499eb230).
 That change is merged upstream but is absent from installed published core 0.18.1,
 whose building palette values are strings. No facade API casts or source aliases
 are used here, and #1's head is not part of this integration's ancestry.
