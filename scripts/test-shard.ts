@@ -1,35 +1,11 @@
-// The CI `test` job runs this once per shard. One bun process over `packages apps scripts`
-// (apps/dev, web, desktop) took 5m37s of test time on a runner, so the same files are
-// split by measured cost into nine jobs. Every test file under those roots lands in
-// exactly one shard - the last entry covers the rest - and `--check` fails if
-// the split ever stops covering everything, so a new directory cannot drop its
-// tests silently.
+// The package, app and script tests split by measured cost into groups, for `bun run test` and
+// `verify:fast --full`. CI does not use the split: it runs what a change reaches (ci.yml). Every test
+// file under those roots lands in exactly one shard - the last entry covers the rest - and `--check`
+// fails if the split ever stops covering everything, so a new directory cannot drop its tests silently.
 //
 //   bun scripts/test-shard.ts a
 //   bun scripts/test-shard.ts --check     # file counts per shard, no tests run
 //   bun scripts/test-shard.ts --print a   # this shard's file paths, one per line
-//
-// The names are the nine letters in the ci.yml matrix, and the matrix is the only
-// shard fact that file holds: which files each letter runs and what it prepares first
-// lives here, so rebalancing never edits the workflow. `scripts/test-shard.test.ts`
-// fails when the two lists disagree.
-//
-// Balance is measured, not guessed: the numbers below are what each shard's tests took on a
-// runner (2026-10-23, runs 39892384209, 39900500138, 39901449536 and 39901783484 - docs-only
-// pull requests, some with a full gate running beside them; one browser scenario moves 31-75 s
-// between them, and that spread is the variance to plan against). Ten jobs against the
-// account's 20-job cap queued a PR's shards into a second wave whenever another run was in
-// flight. Eight fits the cap but measured +15-24 s on the deepest job, because merging core
-// (6246 tests) with scripts put 6976 tests in one job whose own time swung 48-79 s across four
-// runs. Nine keeps those two apart and still runs three jobs fewer than ten did.
-//
-// The floor is one file per shard: the editor round trip (a) and the editor scene io run (f)
-// are single browser scenarios, and the harness pair (b, c) each waits out the harness's own
-// 10 s give-up. Merging two shards adds their times, so a merged shard only goes where the job
-// is already waiting on Chrome: the small packages fill a, shell rides behind c's browser file,
-// and apps/dev joins e. React (41 s) cannot fold into anything without clearing 60 s, so it
-// carries the editor's unit tests and nothing else. Moving a directory means re-timing the
-// shard and updating these numbers in the same commit.
 import { appendFileSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -181,7 +157,7 @@ export function splitLanes(units: readonly string[], lanes: number, cost: Readon
   return groups.map((group) => group.units.sort());
 }
 
-/** Eight shards by measured cost; the CI matrix runs one job per entry, in this order. */
+/** The shards by measured cost, in the order `verify:fast --full` lists them. */
 export const SHARDS: readonly Shard[] = [
   {
     name: "a",

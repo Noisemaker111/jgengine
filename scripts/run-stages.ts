@@ -11,7 +11,7 @@ import { runSteps } from "./stepScheduler";
 
 /**
  * The one home of every repository check and every generator: `bun run check [<name>...]` and
- * `bun run gen [<target>...]` read the tables below, and CI, `verify:fast` and the type-shard job
+ * `bun run gen [<target>...]` read the tables below, and CI (`verify:fast --ci`) and `verify:fast`
  * read the same tables, so a check exists in one place and is run by one name.
  *
  * Every selected stage runs unless a stage it explicitly `needs` failed, and the run ends with one

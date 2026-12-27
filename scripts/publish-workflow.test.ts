@@ -21,10 +21,11 @@ describe("publish workflow", () => {
     expect(workflow).not.toContain("workflow_run");
   });
 
-  test("no test shard runs in the release, so no environment-sensitive test can block it", () => {
-    expect(/shard: \[/.test(workflow)).toBe(false);
-    expect(workflow).not.toContain("scripts/test-shard.ts");
-    expect(/^ {6}- run: bun test/m.test(workflow)).toBe(false);
+  test("runs the slow tests and the Windows suite, which no push runs, before publishing", () => {
+    expect(workflow).toMatch(/^ {4}needs: \[slow, windows\]$/m);
+    expect(workflow).toContain("CreatorApp");
+    expect(workflow).toContain("bun --cwd=packages/jgengine run test");
+    expect(workflow).toContain("runs-on: windows-latest");
   });
 
   test("reads CI's verdict for the tagged commit, and refuses a tag that names another version", () => {

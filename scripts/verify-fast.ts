@@ -40,12 +40,12 @@ import { printHelpIfAsked } from "./script-help";
 import { isVerbose, takeVerboseFlag } from "./verbosity";
 import { siteGames } from "./siteGames";
 import { runSteps, type ScheduledStep, type StepResult } from "./stepScheduler";
-import { TEST_ROOTS, walkTestFiles } from "./test-shard";
+import { assignShards, SHARDS, TEST_ROOTS, walkTestFiles } from "./test-shard";
 import { createVerifyReceipt, passingReceipt, workingTree, type ReuseKey } from "./verify-receipt";
 
 const VERIFY_FAST_USAGE = {
   summary: "run only the tests and static gates this branch's diff reaches, in seconds",
-  usage: "bun run verify:fast [--full] [--cheap] [--landing] [--plan] [--json] [--base <ref>] [--jobs <n>] [--skill-api] [--no-cache] [--verbose]",
+  usage: "bun run verify:fast [--full] [--cheap] [--landing] [--ci] [--plan] [--json] [--base <ref>] [--jobs <n>] [--skill-api] [--no-cache] [--verbose]",
   flags: [
     { flag: "--full", detail: "rerun all local package, app and tooling test shards plus build and gates; not a landing receipt" },
     { flag: "--cheap", detail: "only the type-checks and gates, no tests or boots; `bun run preflight` runs this" },
@@ -81,6 +81,7 @@ const ROOT_CONFIG = /^(package\.json|bun\.lock|bunfig\.toml|tsconfig(\.[^/]+)?\.
 const WORKSPACE_CONFIG = /^(package\.json|bunfig\.toml|tsconfig(\.[^/]+)?\.json)$/;
 /** Prose: read by people and by the gates that plan by path, never compiled or imported by a test. */
 const DOC_FILE = /\.(md|mdx|txt)$/i;
+const WORKFLOW_FILE = /^\.github\/workflows\/[^/]+\.ya?ml$/;
 /** Demo scenes exist to be looked at; a test of one would be filler, so they never need one. */
 const DEMO = /(^|\/)demos?\//;
 
@@ -374,6 +375,28 @@ export const CI_ONLY_GATES: Readonly<Record<string, string>> = {
   "games-ledger": "bun run gen rewrites games/capabilities.json first in preflight",
 };
 
+/**
+ * Every check in the table whose reads the diff reaches; `types` is the per-workspace type-checks. The two
+ * API-doc comparisons (90 core-seconds of a push) run on a release instead: publish.yml's `check --sdk`.
+ */
+const RELEASE_ONLY_GATES: ReadonlySet<string> = new Set(["skill-api", "capabilities"]);
+
+/**
+ * On a push a game's tests run when that game, or what every game shares, changed. An engine change
+ * type-checks every game and runs the engine's own tests; the games' playthroughs run on a release.
+ */
+function ownGameChanged(test: string, changed: readonly string[]): boolean {
+  const game = /^games\/([^/]+)\//.exec(test)?.[1];
+  if (game === undefined) return true;
+  const shared = game === "scripts" || game === "shared";
+  return changed.some((path) => path.startsWith(shared ? "games/" : `games/${game}/`) || path.startsWith("games/shared/"));
+}
+
+function ciGates(changed: readonly string[]): string[] {
+  const table = [...jobChecks("quick"), ...jobChecks("types"), ...jobChecks("games")];
+  return [...new Set(table.map((check) => check.name))].filter((name) => name !== "types" && !RELEASE_ONLY_GATES.has(name) && reachedBy(findCheck(name)!, changed));
+}
+
 const CODE_PATH = /^(packages|games|scripts|apps|examples|registry)\/.+\.(?:[cm]?[jt]sx?|json)$/;
 
 /**
@@ -464,6 +487,11 @@ export function recorderEnv(dir: string): Record<string, string> {
 
 /** A test that measures a whole model against published data; see `verifyPlan`. */
 const MEASURE_TEST = /\.measure\.test\.[cm]?[jt]sx?$/;
+/**
+ * Whole simulations and real-Chrome drives, minutes each. A push runs one only when its own file changed;
+ * a release runs them all (publish.yml).
+ */
+const SLOW_TEST = /\.(?:measure|browser)\.(?:[\w]+\.)*test\.[cm]?[jt]sx?$|(?:^|\/)CreatorApp[\w.]*\.test\.ts$/;
 
 /** The feature a test belongs to: its package's top folder under `src/`, its game, or its folder. */
 export function featureRoot(test: string): string {
@@ -487,6 +515,8 @@ export function verifyPlan(input: {
   exempt?: readonly string[];
   /** What `lane:close` runs: also the site build and its bundle budgets when the change reaches them. */
   landing?: boolean;
+  /** The push check: no site build (the preview workflow builds it and checks its bundle sizes), no game boots, and `SLOW_TEST`s only when their own file changed. */
+  ci?: boolean;
   /** Changed prose file -> the tests that read it from disk by name (`docReaderTests`). */
   docReaders?: ReadonlyMap<string, readonly string[]>;
   /** Test file -> what it loaded when it last passed, for the tests whose record is current (`currentLoads`). */
@@ -632,7 +662,7 @@ export function verifyPlan(input: {
   const reached = new Set(reachedBy.keys());
   // Only a game the load check can boot: llmville and folders without a web entry have none.
   const loadable = new Set(siteGames());
-  const boots = bootsFor(changed, reached).filter((game) => loadable.has(game));
+  const boots = input.ci === true ? [] : bootsFor(changed, reached).filter((game) => loadable.has(game));
 
   const inputs: Record<string, string[]> = {};
   for (const test of tests) inputs[`test:${test}`] = unitInputs(input.graph, [test], workspaceOf(test, input.workspaces)?.dir ?? null);
@@ -642,14 +672,19 @@ export function verifyPlan(input: {
   // A measurement runs a whole model against published data (a century of tree growth, a rock's lab
   // tests, a scenario played to its end): its own feature's change runs it, and so does every full run
   // (`--full`, CI on main, the release). A change elsewhere is held by the feature's own small tests.
-  const measured = fallback.length > 0 ? [...tests] : [...tests].filter((test) => !MEASURE_TEST.test(test) || touchedPaths.some((path) => path.startsWith(featureRoot(test))));
+  const measured =
+    input.ci === true
+      ? [...tests].filter((test) => (!SLOW_TEST.test(test) || touchedSet.has(test)) && ownGameChanged(test, touchedPaths))
+      : fallback.length > 0
+        ? [...tests]
+        : [...tests].filter((test) => !MEASURE_TEST.test(test) || touchedPaths.some((path) => path.startsWith(featureRoot(test))));
 
   return {
     changed,
     deleted,
     typechecks: typechecks.sort(),
     tests: measured.sort(),
-    gates: gatesFor(changed),
+    gates: input.ci === true ? ciGates(touchedPaths) : gatesFor(changed),
     unattributed,
     fallback,
     suites: suites.sort(),
@@ -742,6 +777,8 @@ export interface FastOptions {
   reportDir?: string;
   /** Every file in the checkout, so a gate's pass is keyed on the files its row reads; absent, on the whole tree. */
   tree?: readonly string[];
+  /** The tests share the machine with the checks: a CI runner's wall time is what counts there. */
+  shareMachine?: boolean;
   /** Test files that read downloaded models (`modelTestFiles`): they get a step of their own, after the models are linked. */
   modelTests?: ReadonlySet<string>;
 }
@@ -770,7 +807,8 @@ export function fastSteps(plan: Plan, options: FastOptions = {}): Step[] {
     // and without this `pick.test.ts` sat in a chunk that never ran while the red named a loot table.
     const readers = files.filter((file) => options.modelTests?.has(file) === true);
     const plain = files.filter((file) => options.modelTests?.has(file) !== true);
-    const own = new Set(plan.changed.flatMap((file) => ownTests(file, plain)));
+    // A push reports every failure, so one step holds them all: two test steps side by side ran eight workers on four cores.
+    const own = new Set(options.shareMachine === true ? [] : plan.changed.flatMap((file) => ownTests(file, plain)));
     const rest = plain.filter((file) => !own.has(file));
     // The runner spreads a step's files over its own workers, slowest first by the timings it keeps.
     const testStep = (group: readonly string[], name: string, index: number, first: boolean, updateTimings = false): Step => ({
@@ -779,6 +817,7 @@ export function fastSteps(plan: Plan, options: FastOptions = {}): Step[] {
         "bun",
         "test",
         `--parallel=${lanes}`,
+        ...(options.shareMachine === true ? ["--no-isolate"] : []),
         "--timeout",
         "20000",
         ...(options.timingsFile === undefined ? [] : [`--timings=${options.timingsFile}`, ...(updateTimings ? ["--update-timings"] : [])]),
@@ -787,8 +826,9 @@ export function fastSteps(plan: Plan, options: FastOptions = {}): Step[] {
       ],
       ...(options.loadsDir === undefined ? {} : { env: recorderEnv(options.loadsDir) }),
       cost: group.length,
-      exclusive: true,
-      ...(first ? { first: true } : {}),
+      // Beside the checks from the start: left to its turn, the tests began only once a minute of checks had ended.
+      ...(options.shareMachine === true ? {} : { exclusive: true }),
+      ...(first || options.shareMachine === true ? { first: true } : {}),
       units: tests.filter((settles) => group.includes(settles.id.slice("test:".length))),
     });
     if (own.size > 0) steps.push(testStep([...own], `test ${own.size} own file(s)`, 0, true));
@@ -804,7 +844,8 @@ export function fastSteps(plan: Plan, options: FastOptions = {}): Step[] {
       steps.push({ ...testStep(readers, `test ${readers.length} file(s) that read downloaded models`, 999, isOwn), needs: [provisionStep] });
     }
     if (rest.length > 0) {
-      const groups = commandLineGroups(rest);
+      // Only Windows caps a command line; a runner takes every file in one.
+      const groups = options.shareMachine === true ? [rest] : commandLineGroups(rest);
       groups.forEach((group, index) => {
         const label = groups.length === 1 ? `test ${group.length} file(s)` : `test ${group.length} file(s) (${index + 1}/${groups.length})`;
         steps.push(testStep(group, label, index + 1, false, true));
@@ -887,7 +928,7 @@ const SHARD_COST: Readonly<Record<string, number>> = {
  * Shard i is the one `test` job that prepares a build before its
  * tests, and on Windows its 74 files take 136 s alone - longer than any other step and
  * past the two minutes this command is meant to stay under. `scripts/test-shard.ts`
- * still owns which files shard i runs (this asks it with `--print i`), and the list runs
+ * still owns which files shard i runs, and the list runs
  * as two halves with the build as its own step.
  *
  * Measured alone on this PC (2026-10-23): land.test.ts 30 s, tarballInstall 22 s,
@@ -902,14 +943,7 @@ const SHARD_I_MEASURED_COST: Readonly<Record<string, number>> = {
 };
 
 function shardISteps(root: string): Step[] {
-  const printed = spawnSync("bun", ["scripts/test-shard.ts", "--print", "i"], { cwd: root, encoding: "utf8", timeout: 60_000 });
-  const files = (printed.stdout ?? "")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-  if (printed.status !== 0 || files.length === 0) {
-    throw new Error(`verify:fast: \`bun scripts/test-shard.ts --print i\` listed no files (exit ${printed.status})`);
-  }
+  const files = assignShards(walkTestFiles(root), SHARDS).get("i")!;
   const halves = splitByCost(files, SHARD_I_MEASURED_COST);
   return [
     ...halves.map((half, index) => ({
@@ -935,11 +969,9 @@ function splitByCost(files: readonly string[], cost: Readonly<Record<string, num
 
 
 /**
- * Exactly the commands CI runs: the `quick` job, `types`, every `test` shard,
- * `web-build`, and the smoke boots when a changed path can reach them. CI runs these as parallel jobs on fresh runners;
- * here they run a few at a time in this checkout, so the wall clock approaches the
- * slowest step instead of the sum. `needs` keeps the ordering that matters: the
- * steps that read a built `dist`, and shard i's tests, wait for `build`.
+ * Every test file and check, a few at a time in this checkout: the build, the quick gates, the types
+ * gates, every test shard, the site build and the smoke boots when a changed path can reach them.
+ * `needs` keeps the ordering that matters: the steps that read a built `dist` wait for `build`.
  */
 export async function fullSteps(root: string, changed: readonly string[]): Promise<Step[]> {
   // Costs are the seconds each step took here at `--jobs 8` (2026-10-23); only start order
@@ -958,8 +990,7 @@ export async function fullSteps(root: string, changed: readonly string[]): Promi
 
   steps.push({ name: "types (type-shard)", command: ["bun", "scripts/type-shard.ts"], cost: 40, needs: [build.name] });
 
-  const shards = /shard: \[([^\]]+)\]/.exec(readFileSync(join(root, ".github/workflows/ci.yml"), "utf8"))?.[1] ?? "";
-  for (const shard of shards.split(",").map((entry) => entry.trim()).filter(Boolean)) {
+  for (const { name: shard } of SHARDS) {
     if (shard === "i") {
       steps.push(...shardISteps(root));
       continue;
@@ -969,11 +1000,6 @@ export async function fullSteps(root: string, changed: readonly string[]): Promi
 
   steps.push({ name: "web-build", command: ["bun", "--cwd=apps/web", "run", "build"], cost: 40 });
   steps.push({ name: "site-bundles", command: ["bun", "run", "check", "site-bundles"], needs: ["web-build"] });
-  // `windows-tests` (`bun --cwd=packages/jgengine run test`) is not a step here. That job
-  // exists in CI because the `test` shards run on ubuntu and cannot see a Windows-only
-  // failure; on this machine shard e already runs all 30 of its files, so repeating it cost
-  // 150 s of a local run for no extra coverage. `scripts/test-shard.test.ts` keeps a test
-  // file under those roots from falling outside every shard.
 
   if (changed.some((path) => heavyPaths(root).test(path))) {
     const { SMOKE_GAMES } = (await import("./smoke-games")) as { SMOKE_GAMES: readonly string[] };
@@ -1034,7 +1060,13 @@ export async function jsonRun(
   return checks.every((check) => check.ok) ? EXIT_VERIFIED : EXIT_FAILED;
 }
 
-async function spawnStep(command: readonly string[], root: string, env?: Record<string, string>): Promise<{ ok: boolean; output: string }> {
+async function spawnStep(command: readonly string[], root: string, env?: Record<string, string>, live = false): Promise<{ ok: boolean; output: string }> {
+  // A runner's log is the only record of a run, so its tests print as they go: held back until the end, a
+  // hung or failed test left nothing naming it.
+  if (live) {
+    const child = Bun.spawn([...command], { cwd: root, stdout: "inherit", stderr: "inherit", ...(env === undefined ? {} : { env: { ...process.env, ...env } }) });
+    return { ok: (await child.exited) === 0, output: "" };
+  }
   // Bun.spawn's default environment is the one this process started with, not later writes to process.env.
   const proc = Bun.spawn([...command], { cwd: root, stdout: "pipe", stderr: "pipe", ...(env === undefined ? {} : { env: { ...process.env, ...env } }) });
   const [stdout, stderr, code] = await Promise.all([
@@ -1068,9 +1100,9 @@ export function timedOutFiles(output: string): string[] | null {
   return failures > 0 ? [...files] : null;
 }
 
-async function run(step: Step, root: string): Promise<StepResult> {
+async function run(step: Step, root: string, liveTests = false): Promise<StepResult> {
   const started = Date.now();
-  const first = await spawnStep(step.command, root, step.env);
+  const first = await spawnStep(step.command, root, step.env, liveTests && step.command[1] === "test");
   const timedOut = !first.ok && step.command[1] === "test" ? timedOutFiles(first.output) : null;
   const output = timedOut === null ? first.output : `${first.output}\n${timedOutNote(step.name, timedOut)}`;
   return { name: step.name, ok: first.ok, ms: Date.now() - started, output };
@@ -1159,7 +1191,7 @@ function receiptPlan(root: string, base: string, argv: readonly string[], change
  * basename matches only a root file, so a game README edit does not pull in every README reader.
  */
 export function docReaderTests(changed: readonly string[], testFiles: readonly string[], read: (path: string) => string): Map<string, string[]> {
-  const docs = changed.filter((path) => DOC_FILE.test(path));
+  const docs = changed.filter((path) => DOC_FILE.test(path) || WORKFLOW_FILE.test(path));
   const readers = new Map<string, string[]>();
   if (docs.length === 0) return readers;
   for (const test of testFiles) {
@@ -1170,7 +1202,9 @@ export function docReaderTests(changed: readonly string[], testFiles: readonly s
       continue;
     }
     for (const doc of docs) {
-      if (source.includes(`"${doc}"`) || source.includes(`'${doc}'`)) readers.set(doc, [...(readers.get(doc) ?? []), test]);
+      // A test joins a workflow's path from parts, so its file name alone names it.
+      const name = WORKFLOW_FILE.test(doc) ? basename(doc) : doc;
+      if (source.includes(`"${name}"`) || source.includes(`'${name}'`)) readers.set(doc, [...(readers.get(doc) ?? []), test]);
     }
   }
   return readers;
@@ -1194,7 +1228,7 @@ export function modelTestFiles(root: string, files: readonly string[], read: (pa
 
 export function parseVerifyArgs(argv: readonly string[]) {
   const parsed = parseArgs({ args: [...argv], strict: true, options: {
-    full: { type: "boolean" }, cheap: { type: "boolean" }, landing: { type: "boolean" }, plan: { type: "boolean" }, json: { type: "boolean" },
+    full: { type: "boolean" }, cheap: { type: "boolean" }, landing: { type: "boolean" }, ci: { type: "boolean" }, plan: { type: "boolean" }, json: { type: "boolean" },
     base: { type: "string" }, jobs: { type: "string" }, "skill-api": { type: "boolean" }, "no-cache": { type: "boolean" },
     help: { type: "boolean", short: "h" },
   } });
@@ -1202,15 +1236,15 @@ export function parseVerifyArgs(argv: readonly string[]) {
   if (!base.trim() || base.startsWith("-")) throw new Error("--base needs a ref");
   const jobs = parsed.values.jobs === undefined ? DEFAULT_JOBS : Number(parsed.values.jobs);
   if (!/^\d+$/.test(parsed.values.jobs ?? String(DEFAULT_JOBS)) || !Number.isSafeInteger(jobs) || jobs < 1) throw new Error("--jobs needs a whole number at least 1");
-  const { full = false, plan: planOnly = false, json = false, cheap = false, landing = false } = parsed.values;
+  const { full = false, plan: planOnly = false, json = false, cheap = false, landing = false, ci = false } = parsed.values;
   if (full && cheap) throw new Error("--full and --cheap cannot be combined");
   if (landing && (full || cheap)) throw new Error("--landing cannot be combined with --full or --cheap");
   if (planOnly && json) throw new Error("--plan and --json cannot be combined");
-  return { base, jobs, full, planOnly, json, cheap, landing, skillApi: parsed.values["skill-api"] === true };
+  return { base, jobs, full, planOnly, json, cheap, landing, ci, skillApi: parsed.values["skill-api"] === true };
 }
 
 export async function runVerifyFast(argv: readonly string[], root = fileURLToPath(new URL("..", import.meta.url))): Promise<number> {
-  const { base, jobs, full, planOnly, json, cheap, landing, skillApi } = parseVerifyArgs(argv);
+  const { base, jobs, full, planOnly, json, cheap, landing, ci, skillApi } = parseVerifyArgs(argv);
   if (!planOnly) assertCheckoutReady("verify:fast", root);
   const started = Date.now();
   const runDir = `.scratch/verify-fast/runs/${crypto.randomUUID()}`;
@@ -1222,7 +1256,7 @@ export async function runVerifyFast(argv: readonly string[], root = fileURLToPat
   const note = planOnly || isVerbose() ? say : (): void => {};
   const execute = async (steps: Step[], failFast: boolean, print: boolean): Promise<StepResult[]> => {
     if (receipt === null) throw new Error("missing run receipt");
-    return runSteps(steps, jobs, (step) => run(step, root), {
+    return runSteps(steps, jobs, (step) => run(step, root, ci), {
       failFast,
       onStart: (step) => receipt.start(step),
       onSettle: (result) => {
@@ -1239,7 +1273,7 @@ export async function runVerifyFast(argv: readonly string[], root = fileURLToPat
   // a reused run costs a git write-tree and nothing else.
   const key: ReuseKey | null = planOnly
     ? null
-    : { tree: workingTree(root).tree, mergeBase: git(root, ["merge-base", "HEAD", base]).trim(), runtime: `bun ${Bun.version}`, scope: full ? "full" : cheap ? "cheap" : landing ? "landing" : "fast", skillApi };
+    : { tree: workingTree(root).tree, mergeBase: git(root, ["merge-base", "HEAD", base]).trim(), runtime: `bun ${Bun.version}`, scope: full ? "full" : cheap ? "cheap" : ci ? "ci" : landing ? "landing" : "fast", skillApi };
   /** Settle the receipt; a pass keeps its tree only when the files did not change while it ran. */
   const finish = (ok: boolean): void => {
     if (receipt === null) return;
@@ -1340,6 +1374,7 @@ export async function runVerifyFast(argv: readonly string[], root = fileURLToPat
   const planned = verifyPlan({
     changed,
     deleted,
+    ci,
     loads: currentLoads(readTestLoads(loadsFile), digest, new Set([...changed, ...deleted])),
     testFiles,
     workspaces: allWorkspaces,
@@ -1350,7 +1385,7 @@ export async function runVerifyFast(argv: readonly string[], root = fileURLToPat
   });
   // Every CI gate the change reaches, not the iteration subset: a passing hand run is then all a landing
   // needs, and lane:close reuses it instead of running it again.
-  const plan = { ...planned, gates: landingGates([...planned.changed, ...planned.deleted]) };
+  const plan = ci ? planned : { ...planned, gates: landingGates([...planned.changed, ...planned.deleted]) };
   const cache = argv.includes("--no-cache") ? null : openPassCache({ file: join(shared, "passed.json"), digest, tree: () => tree });
   const skipped: string[] = [];
   // The plan uses a placeholder and never creates or clears evidence.
@@ -1360,11 +1395,13 @@ export async function runVerifyFast(argv: readonly string[], root = fileURLToPat
     skillApi,
     cheap,
     lanes: jobs,
-    timingsFile: join(shared, "test-timings.json"),
-    loadsDir: join(root, loadsDir),
-    reportDir,
+    // A runner starts empty, so nothing reads a CI run's timings, load records or reports, and recording
+    // loads slows every process a test starts.
+    ...(ci ? {} : { timingsFile: join(shared, "test-timings.json"), loadsDir: join(root, loadsDir), reportDir }),
     tree,
-    modelTests: modelTestFiles(root, planned.tests),
+    shareMachine: ci,
+    // CI downloads no model: tests that need one skip themselves there.
+    modelTests: ci ? new Set() : modelTestFiles(root, planned.tests),
     fresh: (unit, inputs) => {
       const hit = cache?.fresh(unit, inputs) === true;
       if (hit) skipped.push(unit);
@@ -1423,7 +1460,8 @@ export async function runVerifyFast(argv: readonly string[], root = fileURLToPat
   // already running finish, so the next run reuses their passes. Each result prints the moment
   // it is known. `--cheap` runs only those seconds-long steps, so it runs every one: a landing
   // that fixed one gate only to meet the next cost a close per gate.
-  const results = await execute(steps, !cheap, true);
+  // A push reports every failure at once: a second run to meet the next one costs more than finishing.
+  const results = await execute(steps, !cheap && !ci, true);
   remember(results);
   finish(results.every((result) => result.ok));
   const failures = results.filter((result) => !result.ok && result.blockedBy === undefined).map((result) => result.name);

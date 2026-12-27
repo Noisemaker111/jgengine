@@ -97,6 +97,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bun run games:provision
       - run: bun --cwd=apps/web run build:checked
+      # Download size before merge: the engine every game loads once, each game's own part against its bundleKb.
+      # Here because this is the one build of the site a pull request makes.
+      - run: bun run check site-bundles
       - uses: actions/upload-artifact@v4
         with:
           name: preview-client
