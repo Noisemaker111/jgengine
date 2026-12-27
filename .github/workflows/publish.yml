@@ -1,8 +1,8 @@
 name: Publish
 
 # A release is a `v<version>` tag on a main commit whose CI is already green: `bun run release`
-# (Jon's go only) pushes the tag only after that verdict, so this workflow reads it instead of running the 10,574
-# tests again (one environment-sensitive test used to block a release the PR had passed, #2279).
+# (Jon's go only) pushes the tag only after that verdict, so this workflow reads it and runs only what no
+# push does (the `slow` and `windows` jobs below).
 # Re-run a release with `gh workflow run publish.yml --ref v<version>`.
 #
 # What a release still proves, and CI cannot: the packages build from this exact tree
@@ -23,7 +23,41 @@ permissions:
   id-token: write
 
 jobs:
+  # What no push runs (ci.yml checks only what a change reaches, and keeps these for their own file):
+  # whole simulations measured against published data, the editor and harness driven in real Chrome, and
+  # every game's tests (a push runs a game's tests only when that game changed).
+  slow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: simulations, real-Chrome drives and every game
+        run: |
+          bun test --parallel=2 --timeout 20000 $(git ls-files '*.measure.test.ts' '*.browser.test.ts' '*.browser.*.test.ts' 'packages/editor/src/CreatorApp*.test.ts' 'games/*.test.ts' 'games/*.test.tsx' | sort -u | sed 's|^|./|')
+
+  # Windows-only failures of the published CLI (#2119: symlink cases, and `Bun.build` returning EINVAL).
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - run: bun --cwd=packages/jgengine run test
+
   publish:
+    needs: [slow, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

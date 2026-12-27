@@ -1,6 +1,4 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { type Stage } from "./run-stages";
 import { CONCURRENCY, ordered, PLAN, planStages, PROVEN_IN_QUICK, runPool, runTypes, typesPlan, WEIGHT } from "./type-shard";
 
@@ -70,21 +68,6 @@ test("the plan is the types job of the check table and nothing is dropped from i
   expect(stages[0]!.name).toBe("ensure-ready");
   expect(stages.at(-1)!.name).toBe("types");
   expect(CONCURRENCY).toBeGreaterThan(1);
-});
-
-/** The commands the `quick` job runs, one per line of its steps. */
-function quickJob(): string {
-  const workflow = readFileSync(fileURLToPath(new URL("../.github/workflows/ci.yml", import.meta.url)), "utf8");
-  return /^ {2}quick:\n([\s\S]*?)(?=^ {2}\S)/m.exec(workflow)?.[1] ?? "";
-}
-
-test("a stage this job skips is still run by the quick job, so it cannot leave the gate", () => {
-  const quick = quickJob();
-  expect(quick).toContain("bun run build");
-  for (const [name, command] of Object.entries(PROVEN_IN_QUICK)) {
-    expect(quick).toContain(command);
-    expect(typesPlan().some((stage) => stage.name === name)).toBe(true);
-  }
 });
 
 test("the stages this job runs are the plan minus what quick proved, and none of them vanish", () => {

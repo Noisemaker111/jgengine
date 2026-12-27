@@ -1,6 +1,4 @@
-// Which game checks and which test shards a pull request's diff has to pay for. CI's
-// `changes` job calls this and the `smoke`, `perf` and `games` verdicts read the answer, so
-// a skip can never stand in for a pass. `scripts/ci-scope.test.ts` holds the map.
+// How far a diff reaches a booted game: `lane:close` and `verify:fast` pick their boots by it. `scripts/ci-scope.test.ts` holds the map.
 //
 //   bun scripts/ci-scope.ts --base origin/main
 //   bun scripts/ci-scope.ts --files packages/core/src/menu/gameMenu.view.tsx

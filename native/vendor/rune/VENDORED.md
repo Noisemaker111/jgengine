@@ -50,7 +50,7 @@ premultiplied colour on present, which washes every translucent pixel light.
 wasm32-unknown-unknown ("time not implemented on this platform") the first time a
 launch mark is recorded, so every page's UI crashed with `RuntimeError: unreachable`.
 They use `crate::time::Instant`, the page clock in a browser and std's natively.
-`packages/core/src/ui/runeBundle.view.test.ts` mounts the built bundle in Chrome.
+`packages/core/src/ui/runeBundle.browser.test.ts` mounts the built bundle in Chrome.
 
 `crates/rune/src/platform/web.rs` and `crates/rune/Cargo.toml` — WOFF fonts. `App::font_url`
 hands fetched bytes straight to the text stack, which reads TrueType/OpenType only, while the

@@ -137,6 +137,9 @@ export function buildImportGraph(
         effective === undefined
           ? []
           : Object.entries(effective.paths)
+              // A `layer-rules/` target is a ban the type-check enforces (core's `three`), not a file in this
+              // repository: left in, every `import "three"` read as unresolved and reached every core change.
+              .filter(([, targets]) => !targets.some((target) => target.includes("layer-rules/")))
               .map(([key, targets]) => ({
                 key,
                 targets: targets.map((target) => posixPath.normalize(posixPath.join(relPosix(root, effective.dir), target))),

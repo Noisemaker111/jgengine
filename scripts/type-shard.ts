@@ -1,5 +1,5 @@
-// The CI `types` job runs this: every check whose table row names the `types` job, with the
-// independent ones in flight together instead of one after another.
+// The repository-wide type and generator checks (`verify:fast --full`): every check whose table row names
+// `types`, with the independent ones in flight together instead of one after another.
 //
 // Measured on a runner (2026-10-23, ubuntu 4 vCPU, run 39896431876): the whole plan was 59 s,
 // of which the tsc fan-out was 21 s, `check skill-api` 10.5 s, `check capabilities` 9.7 s,

@@ -41,7 +41,6 @@ import {
 } from "./verify-fast";
 import { runSteps, type StepResult } from "./stepScheduler";
 import { buildImportGraph, specifiers, type ImportGraph } from "./import-graph";
-import { matchingShard, walkTestFiles } from "./test-shard";
 import { FRAME_GAMES, REPRESENTATIVE_GAME } from "./ci-scope";
 import { findCheck, jobChecks } from "./run-stages";
 
@@ -84,7 +83,7 @@ describe("what changed", () => {
       for (const path of [".github/workflows", "packages/a/src/old", "packages/b/src", "apps/dev", "apps/web", "apps/desktop", "scripts", "games"]) {
         mkdirSync(join(dir, path), { recursive: true });
       }
-      writeFileSync(join(dir, ".github", "workflows", "ci.yml"), "shard: [a]\n");
+      writeFileSync(join(dir, ".github", "workflows", "ci.yml"), "jobs:\n");
       writeFileSync(join(dir, "package.json"), '{"workspaces":["packages/*"]}\n');
       for (const name of ["a", "b"]) {
         writeFileSync(join(dir, "packages", name, "package.json"), '{"scripts":{"check-types":"tsgo"}}\n');
@@ -863,7 +862,7 @@ describe("commands", () => {
     expect(plan.inputs["test:scripts/x.test.ts"]).toEqual(["*"]);
   });
 
-  test("--full runs the quick job, the types job, every test shard and the other jobs", async () => {
+  test("--full runs the quick gates, the types gates, every test shard and the site build", async () => {
     const steps = await fullSteps(root, ["README.md"]);
     const names = steps.map((step) => step.name);
     for (const name of ["artifacts", "build", "export-manifest", "types (type-shard)", "web-build"]) {
@@ -872,14 +871,6 @@ describe("commands", () => {
     for (const shard of ["a", "b", "c", "d", "e", "f", "g", "h"]) expect(names).toContain(`test shard ${shard}`);
     expect(names.filter((name) => name.startsWith("test shard i"))).toHaveLength(2);
     expect(names.some((name) => name.startsWith("smoke "))).toBe(false);
-  });
-
-  test("the Windows suite is not repeated: the shard that covers its files runs on this machine", async () => {
-    const files = walkTestFiles(root, ["packages/jgengine/src"]);
-    expect(files.length).toBeGreaterThan(0);
-    for (const file of files) expect(matchingShard(file)).not.toBeNull();
-    const steps = await fullSteps(root, ["README.md"]);
-    expect(steps.some((step) => step.name.startsWith("windows-tests"))).toBe(false);
   });
 
   test("the split shard covers every file its CI step covers, exactly once", async () => {

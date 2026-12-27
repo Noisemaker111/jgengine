@@ -55,7 +55,7 @@ the first 10 minutes beat by beat with what each teaches or unlocks, a content b
 and the onboarding style.
 
 A game's `proofs/flows/from-zero.flow.ts` boots a new game with no save and plays to the end of its
-first loop through real input. `games/scripts/fromZero.test.ts` runs every game's flow headless and
+first loop through real input. `games/scripts/fromZero.measure.test.ts` runs every game's flow headless and
 lists a browser-only one as skipped; `bun run drive <game> --flow from-zero` plays one.
 
 Every game's README states the same six-section design checklist (core loop, progression, failure
@@ -128,7 +128,7 @@ Third-party versions shared with the engine (three, Vite, Convex) come
 from the root `catalog`. The engine packages take three as a peer dependency (no React), and
 `engineSource` dedupes the ones a game declares, so each game loads one copy of each.
 
-CI’s `games` job runs save-state and capability checks, then type-checks and tests the games. Browser boot probes are local checks, not part of that CI job.
+CI runs the save-state and capability checks, type-checks and tests for the games a change reaches. Browser boot probes are local checks, not part of CI.
 
 ## Credits
 
